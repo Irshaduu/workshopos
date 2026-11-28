@@ -49,8 +49,8 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 | Suggested price and markup | Customer price suggested from cost, with a markup badge | `jobs` | Go-live |
 | **Suggested job amounts** (new in v2) | An empty amount box shows, in grey, what the same job came to on the last settled bill of a car of the same model, with its date; a model with no such bill shows nothing. One button, Fill suggested amounts, fills every empty box that has one, and the person checks them by eye and saves. Never filled by itself. A bargain goes into the discount at settle, never into a job's amount, so the last amount stays the usual one | `jobs` | After |
 | Parts transport | Courier and parcel costs, counted in profit | `jobs` | Go-live |
-| Live board | Every car in the workshop, filtered by mechanic | `jobs` | Go-live |
-| Live report | Unfilled bills, parts on the way, each mechanic's open work | `reports` | Go-live |
+| Live board | Every car in the workshop, filtered by mechanic. The cars that can be worked on now come first; the cars on hold sit under one line with their count, each with its reason and how long, like Parts, 8 days. Put On Hold asks why: Parts, already picked when a part is on the way, or Other, with a note. Owners, Office and Floor may put a car on hold and take it off, as in v1, and starting a concern also takes it off hold. A part that arrives never takes a car off hold: owners or Office decide when its work starts. A mechanic's chip shows that mechanic's own cars, in the same order. The order is new: v1 showed every car in one list | `jobs` | Go-live |
+| Live report | For owners and Office: unfilled bills, parts on the way, and each mechanic's work. Work is counted in mechanics, never in cars: a car on hold is not work. First, the mechanics free now: a mechanic is free when none of their cars can be worked on, and one with no car is free too. Then Parts here: each car on hold for parts that has some of them, like 2 parts here, 3 on the way, counted from its parts and never typed, so owners and Office see which car can start. Then each mechanic's cars: being worked on, can be worked on, and on hold. Floor has no such page: owners and Office assign the cars, and each mechanic sees their own on the live board | `reports` | Go-live |
 | Job card view | One read-only page for each car; a Copy button for the VIN, which copies its 17 characters with no spaces | `jobs` | Go-live |
 | Completed list | Cars ready to bill, with undo | `jobs` | Go-live |
 | Ready-date estimate | An expected ready date, from parts on the way and each shop's past delivery times; flags parts not ordered yet | `jobs` | After |
@@ -59,7 +59,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 
 | Module | What it does | App | When |
 |---|---|---|---|
-| Appointments | Book a date for a car; see how full each day is; suggest free dates | `jobs` | After (client confirms) |
+| Appointments | A day booked for a car to come in, with a time if one was given, and what the customer said. Office and owners book it. Floor sees only today's cars, on the live board, with no name or phone (ROLE-17). It is its own record, never a job card, because a job card is made when the car comes (JOB-24); it makes no customer or car record, and a known plate only fills its boxes. It is Booked, Arrived, Cancelled with a reason, or Did not come. A month calendar shows each day's booked cars, with one soft shade on a day that has some. A past day turns soft red while it still has a Booked one, which is Missed, worked out when the page opens. Under the calendar, every appointment from today on, nearest first. A tap opens its card with the step that is due: Remind on WhatsApp the day before (only if the owners want it), Start job card on the day, then New day or Did not come. When the car comes, its new job card finds the appointment by the plate, takes its concerns and marks it Arrived, in the same save. A car has one booked appointment a day. Booked cars are not the workload, so the booking page also shows the mechanics free today (Live report). The phone follows What Office sees. With the Ready-date estimate, the calendar also shows the parts due each day | `jobs` | After (client confirms) |
 
 ## Bills and cash
 
@@ -118,10 +118,11 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 
 | Module | What it does | App | When |
 |---|---|---|---|
-| Overview | An owner's first page: cars on the floor, money and what needs a look today, each number opening its page. It only reads, with no table of its own. Owners' tabs become Overview, Work (the live board), Completed, Alerts and Manage, and the Live tab becomes a tile. First in line after go-live; if the client wants it on day one, it is built last in Phase 6 | `reports` | After |
+| Overview | An owner's first page: cars on the floor, the mechanics free now, money and what needs a look today, each number opening its page. It only reads, with no table of its own. Owners' tabs become Overview, Work (the live board), Completed, Alerts and Manage, and the Live tab becomes a tile. First in line after go-live; if the client wants it on day one, it is built last in Phase 6 | `reports` | After |
 | Profit | Turnover, expenses and what earned the profit, for any period | `reports` | After |
 | Cash and position | Cash in and out; who owes what; stock on the shelf | `reports` | After |
 | Deep analysis | Mechanics, parts, stock, cars, fleet, shops and more | `reports` | After |
+| **Workload ahead** (new in v2) | The coming days for each mechanic, busy or free, and whether a new car can be taken in and when it would be ready. Worked out from the workshop's own history: how long each job took, and each shop's usual days. Built only once that history can back it; until then the Live report shows today | `reports` | After |
 
 ## Car records
 

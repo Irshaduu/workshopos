@@ -110,6 +110,13 @@ the code (models, functions, files, URLs) and in the docs.
 | Edit window | `edit_window_hours`, `money_change_refusal()` | delete window, lock window | How long Office may change money after recording it: 24 hours at first. Each workshop's own setting |
 | Back-date limit | `back_date_days` | backdate floor | How many days back Office may date money: 3 at first. Each workshop's own setting |
 | Live board | `live_board` | dashboard, floor board | The home page: every car open in this branch |
+| On hold | | paused; waiting, as a state | An open job card whose work must wait, with its reason: Parts, or Other with a note. Its buttons are Put On Hold and Take Off Hold. Not built yet |
+| Can be worked on | | workable, active | An open job card that is not on hold, so its mechanic can work on it now. Not built yet |
+| Free, for a mechanic | | idle, available | A mechanic none of whose cars can be worked on now, or one with no car. Not built yet |
+| Parts here | | parts arrived, ready to fit | A car on hold for parts that has some of them, like 2 parts here, 3 on the way. Not built yet |
+| Appointment | | booking, reservation | A day booked for a car to come in, with what the customer said. Never a job card: the car's job card is made when it comes. Not built yet |
+| Booked, Arrived, Cancelled, Did not come | | confirmed; no-show | An appointment's state. It is Arrived when the car's new job card is saved. Cancelled keeps its reason, like a cancelled job card. Not built yet |
+| Missed | | overdue, late | A Booked appointment whose day has passed. Worked out when the page opens, never saved. Not built yet |
 | Turned off | `is_active`, `turn_off()`, `turn_on()` | retired, archived, deactivated | A staff member or an account kept on record but no longer in use. Never deleted; Turn on brings them back |
 | Supplier | `suppliers` (the app) | | Any shop we buy from: a spare shop or a supplies shop |
 | Spare shop | `SpareShop` | | A shop we buy a part from for one job |
