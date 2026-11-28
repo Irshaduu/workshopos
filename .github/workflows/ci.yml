@@ -13,7 +13,7 @@ permissions:
 
 env:
   # Keep these the same as the uv and the Node on the laptop.
-  UV_VERSION: "0.13.1"
+  UV_VERSION: "0.13.10"
   NODE_VERSION: "24.19.0"
 
 jobs:
