@@ -42,9 +42,7 @@ Marks: `[x]` done, `[~]` in progress, `[ ]` to do
 - **Go live with the daily-work modules** (marked Go-live in
   `docs/MODULES.md`). Everything else follows after go-live.
 - **Go live complete for daily work.** Extra features and polish wait
-  until after go-live; correctness, edge cases and tests never wait. One
-  exception: the sign-in page's second design comes with Linked devices,
-  because it is every person's first screen (ADR-0027).
+  until after go-live; correctness, edge cases and tests never wait.
 - **No delivery date until Slice 1 (Phase 5) has been timed.**
 - **GST is printed only for a workshop with a valid GSTIN.** All tax rules
   live in one place.
@@ -253,7 +251,8 @@ work gets its own pull request, just before the page that first uses it.
 7. Known plate: old plates, the VIN, moving an open job card
 8. Settle bill: payments, the discount, the frozen copy, the money dates,
    the first settings, the audit log
-9. Linked devices (ADR-0027), with the second design of the sign-in page
+9. Linked devices (ADR-0027): a device code on the sign-in page, and Logins
+   and devices
 10. Browser tests and limits, with the Playwright ADR
 11. Close: the hours sorted, the other modules sized, the delivery date
 
@@ -375,8 +374,8 @@ work gets its own pull request, just before the page that first uses it.
 - [x] A page that only shows and a page that saves ask for different
       permissions, so a read-only role added later can never save (ROLE-5)
 - [ ] Linked devices, as ADR-0027 decides: one pull request before the
-      browser tests, with the second design of the sign-in page through the
-      lab, checked on an Android phone and a laptop before it merges; the
+      browser tests, with its screens as the lab chose (`docs/design/`),
+      checked on an Android phone and a laptop before it merges; the
       sign-in rules change in that pull request
 - [ ] Browser tests (Playwright, with its ADR first) for the key flows
       only: sign in, open a job card, settle a bill; in both Chrome's and

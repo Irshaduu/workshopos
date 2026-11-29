@@ -120,10 +120,11 @@ phone and a laptop.
   wanted, which then only shows its name and logo (Phase 7).
 - **How it is built:** the `SignInCode` model holds both kinds of code, with
   who made it (empty for a sign-in code sent by email); a new path in
-  `SignInBackend`; a code step on the sign-in page; and an owners' page to
-  make codes and see the devices. The password page and its form go. One
-  pull request, step 9 of the build order, so the browser tests cover the
-  final page, with the second design of the sign-in page through the lab.
+  `SignInBackend`; the sign-in page's one box takes a device code as well as
+  an email; and an owners' page, Logins and devices, to make codes and see
+  the devices. The password page and its form go. One pull request, step 9
+  of the build order, so the browser tests cover the final page, with its
+  screens through the lab.
 - **Checked before it merges,** on an Android phone and a laptop: an owner
   makes a code on one, the other types it and says what it became, the code
   works only once, and Remove signs the device out at its next request.
