@@ -30,9 +30,8 @@ the code (models, functions, files, URLs) and in the docs.
 | Locked | `minutes_locked()` | | An account with a password that cannot sign in for 15 minutes, after 5 wrong passwords in a row |
 | Unlock | `unlock()` | | An owner lets a locked Office or Floor account sign in again at once |
 | Sign-in code | `SignInCode` | OTP, reset code | 6 digits emailed to an owner, who types them to sign in. It works once, for 10 minutes, in the browser that asked for it |
-| Link a device | `link_device`, the page `link-device/` | pair, approve a device | What an approver does so a new device signs in: types its device code, picks a login and agrees (ADR-0027). Not built yet |
-| Device code | `DeviceCode` | pairing code, PIN | 8 letters a new device shows while it waits to be linked. It only names the waiting device, and ends after 10 minutes. Not built yet |
-| Approver | | | Someone signed in who may link devices: an owner, at first |
+| Link a device | `link_device` | pair, approve a device | What an owner does so a new device signs in: makes a device code for one login and shares it, and the new device types it (ADR-0027). Not built yet |
+| Device code | `SignInCode`, made by an owner | pairing code, PIN | 8 letters an owner makes for one login, shown in two groups of 4, like BCDF-GHJK. A new device types it to sign in. It works once, for 10 minutes, on any device. Not built yet |
 | Remove | `remove_device()` | kick out, revoke | An owner ends a device's session from the list of devices. The device is out at its next request. Not built yet |
 | Branch Owner | `Role.BRANCH_OWNER` | branch partner | A login limited to one branch, for a partner in that place; read-only for a funder (ADR-0028). Not built yet |
 | History switch | | | One per branch: whether its visits show at the workshop's other branches (ADR-0028). Not built yet |
