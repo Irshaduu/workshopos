@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Logins and devices | Linked devices lab</title>
+  <link rel="stylesheet" href="../../../static/css/tokens.css">
+  <link rel="stylesheet" href="../../../static/css/base.css">
+  <link rel="stylesheet" href="../../../static/css/components.css">
+  <link rel="stylesheet" href="../../../static/css/app.css">
+  <link rel="stylesheet" href="devices.css">
+  <link rel="stylesheet" href="lab.css">
+  <script src="../../../static/js/dialog.js" type="module"></script>
+  <script src="../../../static/js/info.js" type="module"></script>
+  <script src="lab.js" type="module"></script>
+</head>
+<body>
+
+<header class="lab-head">
+  <a class="back" href="index.html">Linked devices lab</a>
+  <p class="lab-intro">The owners' page, rebuilt from v1's Account Management and Security Hub: a card for each login, and in it every device signed in to that login. New code shows the code once, at the top. Remove asks first. Ravi is the owner looking at it. A prototype, never used by the app. All data is fake.</p>
+  <fieldset class="lab-switch">
+    <legend>Show</legend>
+    <label class="lab-switch__option"><input type="radio" name="lab-state" value="list" checked> The page</label>
+    <label class="lab-switch__option"><input type="radio" name="lab-state" value="new-code"> After New code</label>
+    <label class="lab-switch__option"><input type="radio" name="lab-state" value="remove"> Remove asks first</label>
+    <label class="lab-switch__option"><input type="radio" name="lab-state" value="removed"> After Remove</label>
+  </fieldset>
+</header>
+
+<nav class="tab-bar" aria-label="Main">
+  <div class="tab-bar__inner">
+    <a class="tab" href="app.html#owner-menu">
+      <span class="tab__glyph"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#house"></use></svg></span>
+      <span class="tab__label">Owner</span>
+    </a>
+    <button class="tab" type="button" aria-haspopup="dialog" aria-controls="owner-menu" aria-expanded="false" data-dialog-open="owner-menu" data-lit>
+      <span class="tab__glyph"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#menu"></use></svg></span>
+      <span class="tab__label">Manage</span>
+    </button>
+  </div>
+</nav>
+
+<main class="app-main">
+  <div class="notice notice--success" role="status" data-shown-in="removed">
+    <svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>
+    <p class="notice__text">Removed: <span data-lab-device-name>Floor, Android phone, Chrome</span>. It is signed out at its next tap.</p>
+  </div>
+
+  <div class="logins-head">
+    <h1>Logins and devices</h1>
+    <button class="info" type="button" aria-label="How this page works" aria-expanded="false" aria-controls="logins-note">
+      <svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#info"></use></svg>
+    </button>
+  </div>
+  <p class="info-note" id="logins-note" hidden>A login is what a person signs in as. New code makes a code for one login, and the new device types it, once, within 10 minutes. Remove signs a device out at its next tap. An owner signs in with their email, so an owner's login has no New code.</p>
+
+  <!-- The code, shown once, right after New code (ADR-0027). It is kept only as a hash,
+       so it can never be shown again: a lost code is replaced by a new one. -->
+  <section class="card card--warning code-card" aria-labelledby="code-title" data-shown-in="new-code" hidden>
+    <h2 class="code-card__title" id="code-title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#key-round"></use></svg><span>Code for <span data-lab-login>Floor</span></span></h2>
+    <p class="code-card__code" data-lab-code>BCDF-GHJK</p>
+    <p>On the new device, open app.example.com and type this code. It works once, until 10:25 AM.</p>
+    <p class="code-card__warn"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#triangle-alert"></use></svg><span>Give it only to someone you know. Whoever types it first gets in as <span data-lab-login>Floor</span>.</span></p>
+    <div class="code-card__actions">
+      <button class="btn" type="button" data-lab-copy hidden><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#copy"></use></svg><span>Copy</span></button>
+      <button class="btn" type="button" data-lab-share="Your WorkshopOS code: CODE. Open app.example.com and type it. It works once, until 10:25 AM." hidden><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#share-2"></use></svg><span>Share</span></button>
+      <a class="btn btn--primary code-card__done" href="#list">Done</a>
+    </div>
+  </section>
+
+  <div class="logins">
+    <section class="login-card" aria-labelledby="login-office">
+      <div class="login-card__head">
+        <h2 class="login-card__title" id="login-office">Office</h2>
+        <form class="login-card__new" action="#" method="post" data-lab-step="new-code" data-lab-login="Office">
+          <button class="btn" type="submit" aria-label="New code for Office"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#key-round"></use></svg>New code</button>
+        </form>
+      </div>
+      <ul class="device-list">
+        <li class="device">
+          <span class="device__tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#laptop"></use></svg></span>
+          <span class="device__about">
+            <span class="device__name">Windows, Edge</span>
+            <span class="device__line">Signed in 3 Oct 2026 with a code from Ravi</span>
+            <span class="device__line">Last used 12 minutes ago</span>
+          </span>
+          <button class="btn device__remove" type="button" aria-label="Remove Office, Windows, Edge" data-lab-device="Office, Windows, Edge"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#log-out"></use></svg>Remove</button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="login-card" aria-labelledby="login-priya">
+      <div class="login-card__head">
+        <h2 class="login-card__title" id="login-priya">Priya</h2>
+        <span class="login-card__role">Office</span>
+        <form class="login-card__new" action="#" method="post" data-lab-step="new-code" data-lab-login="Priya">
+          <button class="btn" type="submit" aria-label="New code for Priya"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#key-round"></use></svg>New code</button>
+        </form>
+      </div>
+      <p class="device-list__empty">No device yet.</p>
+    </section>
+
+    <section class="login-card" aria-labelledby="login-floor">
+      <div class="login-card__head">
+        <h2 class="login-card__title" id="login-floor">Floor</h2>
+        <form class="login-card__new" action="#" method="post" data-lab-step="new-code" data-lab-login="Floor">
+          <button class="btn" type="submit" aria-label="New code for Floor"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#key-round"></use></svg>New code</button>
+        </form>
+      </div>
+      <ul class="device-list">
+        <li class="device">
+          <span class="device__tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#tablet"></use></svg></span>
+          <span class="device__about">
+            <span class="device__name">Android tablet, Chrome</span>
+            <span class="device__line">Signed in 3 Oct 2026 with a code from Ravi</span>
+            <span class="device__line">Last used 2 minutes ago</span>
+          </span>
+          <button class="btn device__remove" type="button" aria-label="Remove Floor, Android tablet, Chrome" data-lab-device="Floor, Android tablet, Chrome"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#log-out"></use></svg>Remove</button>
+        </li>
+        <li class="device" data-hidden-in="removed">
+          <span class="device__tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#smartphone"></use></svg></span>
+          <span class="device__about">
+            <span class="device__name">Android phone, Chrome</span>
+            <span class="device__line">Signed in 26 Nov 2026 with a code from Anil</span>
+            <span class="device__line">Last used 2 days ago</span>
+          </span>
+          <button class="btn device__remove" type="button" aria-label="Remove Floor, Android phone, Chrome" data-lab-device="Floor, Android phone, Chrome"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#log-out"></use></svg>Remove</button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="login-card" aria-labelledby="login-anil">
+      <div class="login-card__head">
+        <h2 class="login-card__title" id="login-anil">Anil</h2>
+        <span class="login-card__role">Owner</span>
+      </div>
+      <ul class="device-list">
+        <li class="device">
+          <span class="device__tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#smartphone"></use></svg></span>
+          <span class="device__about">
+            <span class="device__name">iPhone, Safari</span>
+            <span class="device__line">Signed in 12 Oct 2026 with a sign-in code</span>
+            <span class="device__line">Last used 3 hours ago</span>
+          </span>
+          <button class="btn device__remove" type="button" aria-label="Remove Anil, iPhone, Safari" data-lab-device="Anil, iPhone, Safari"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#log-out"></use></svg>Remove</button>
+        </li>
+        <li class="device">
+          <span class="device__tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#tablet"></use></svg></span>
+          <span class="device__about">
+            <span class="device__name">iPad or Mac, Safari</span>
+            <span class="device__line">Signed in 5 Oct 2026 with a sign-in code</span>
+            <span class="device__line">Last used 6 days ago</span>
+          </span>
+          <button class="btn device__remove" type="button" aria-label="Remove Anil, iPad or Mac, Safari" data-lab-device="Anil, iPad or Mac, Safari"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#log-out"></use></svg>Remove</button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="login-card" aria-labelledby="login-ravi">
+      <div class="login-card__head">
+        <h2 class="login-card__title" id="login-ravi">Ravi</h2>
+        <span class="login-card__role">Owner</span>
+      </div>
+      <ul class="device-list">
+        <li class="device">
+          <span class="device__tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#smartphone"></use></svg></span>
+          <span class="device__about">
+            <span class="device__name">iPhone, Safari</span>
+            <span class="device__line">Signed in 1 Oct 2026 with a sign-in code</span>
+            <span class="device__line">Last used just now</span>
+          </span>
+          <span class="badge device__this">This device</span>
+        </li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<!-- Remove asks first (SIGN-40's card). Red: it puts a device out at once. -->
+<dialog class="confirm confirm--danger" id="remove-card" aria-labelledby="remove-title" aria-describedby="remove-text" data-open-in="remove">
+  <form method="dialog">
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#log-out"></use></svg></div>
+    <h2 class="confirm__title" id="remove-title">Remove this device?</h2>
+    <p class="confirm__text" id="remove-text"><strong data-lab-device-name>Floor, Android phone, Chrome</strong>. It is signed out at its next tap, and only a new code brings it back.</p>
+    <div class="confirm__actions">
+      <button class="btn" value="no" autofocus>Cancel</button>
+      <button class="btn btn--danger" value="yes">Remove</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- The owner's menu, with this page's row under Administration (ROLE-36). -->
+<dialog class="menu" id="owner-menu" aria-label="Manage">
+  <div class="menu__head">
+    <details class="menu-account">
+      <summary class="menu-account__toggle">
+        <span class="menu-account__avatar"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user"></use></svg></span>
+        <span class="menu-account__who">
+          <span class="menu-account__name">Ravi</span>
+          <span class="menu-account__role">Owner account</span>
+        </span>
+        <svg class="icon menu-account__chevron" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg>
+      </summary>
+      <div class="menu-account__rows">
+        <button class="menu-row" type="button" role="switch" aria-checked="true">
+          <span class="menu-sounds-on"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#volume-2"></use></svg>Sounds on</span>
+          <span class="menu-sounds-off"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#volume-x"></use></svg>Sounds off</span>
+        </button>
+        <a class="menu-row" href="sign-out.html#owner"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#log-out"></use></svg>Sign out</a>
+      </div>
+    </details>
+    <button class="menu__close" type="button" aria-label="Close menu" data-dialog-close>
+      <svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#x"></use></svg>
+    </button>
+  </div>
+  <div class="menu__body">
+    <h2 class="menu-label">Money</h2>
+    <ul class="menu-list">
+      <li>
+        <a class="menu-link" href="#">
+          <span class="menu-link__tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#receipt-indian-rupee"></use></svg></span>
+          Paid bills
+          <svg class="icon menu-link__chevron" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-right"></use></svg>
+        </a>
+      </li>
+    </ul>
+    <h2 class="menu-label">Administration</h2>
+    <ul class="menu-list">
+      <li>
+        <a class="menu-link" href="#">
+          <span class="menu-link__tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#users"></use></svg></span>
+          Staff list
+          <svg class="icon menu-link__chevron" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-right"></use></svg>
+        </a>
+      </li>
+      <li>
+        <a class="menu-link" href="devices.html" aria-current="page">
+          <span class="menu-link__tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#monitor-smartphone"></use></svg></span>
+          Logins and devices
+          <svg class="icon menu-link__chevron" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-right"></use></svg>
+        </a>
+      </li>
+    </ul>
+  </div>
+</dialog>
+
+</body>
+</html>

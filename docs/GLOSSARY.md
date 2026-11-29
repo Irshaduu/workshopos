@@ -30,9 +30,12 @@ the code (models, functions, files, URLs) and in the docs.
 | Locked | `minutes_locked()` | | An account with a password that cannot sign in for 15 minutes, after 5 wrong passwords in a row |
 | Unlock | `unlock()` | | An owner lets a locked Office or Floor account sign in again at once |
 | Sign-in code | `SignInCode` | OTP, reset code | 6 digits emailed to an owner, who types them to sign in. It works once, for 10 minutes, in the browser that asked for it |
-| Link a device | `link_device` | pair, approve a device | What an owner does so a new device signs in: makes a device code for one login and shares it, and the new device types it (ADR-0027). Not built yet |
+| Login | `User`, with its `Membership` | user, login account, station | What a person signs in as: an owner's own, or one for Office or Floor, kept by one person or shared, like Floor on the floor tablet. A device code is made for one login |
+| Logins and devices | `logins_and_devices`, the page `logins/` | Account Management, Security Hub, Control Hub | The owners' page of the workshop's logins, each with the devices signed in to it: New code on a login, Remove on a device. Not built yet |
+| Device | | session, on screen | A phone, tablet or laptop signed in to a login, as one row of Logins and devices: its system and browser, how and when it got in, and when it was last used. Not built yet |
+| Link a device | `link_device` | pair, approve a device | What an owner does so a new device signs in: presses New code on a login, in Logins and devices, and shares the device code; the new device types it (ADR-0027). Not built yet |
 | Device code | `SignInCode`, made by an owner | pairing code, PIN | 8 letters an owner makes for one login, shown in two groups of 4, like BCDF-GHJK. A new device types it to sign in. It works once, for 10 minutes, on any device. Not built yet |
-| Remove | `remove_device()` | kick out, revoke | An owner ends a device's session from the list of devices. The device is out at its next request. Not built yet |
+| Remove | `remove_device()` | kick out, revoke | An owner ends a device's session from Logins and devices, after a confirmation card. The device is out at its next request, and only a new code brings it back. Not built yet |
 | Branch Owner | `Role.BRANCH_OWNER` | branch partner | A login limited to one branch, for a partner in that place; read-only for a funder (ADR-0028). Not built yet |
 | History switch | | | One per branch: whether its visits show at the workshop's other branches (ADR-0028). Not built yet |
 | Overview | `overview` | dashboard, for this page | An owner's first page: cars on the floor, money and what needs a look today. Not built yet |
