@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign out? | Linked devices lab</title>
+  <link rel="stylesheet" href="../../../static/css/tokens.css">
+  <link rel="stylesheet" href="../../../static/css/base.css">
+  <link rel="stylesheet" href="../../../static/css/components.css">
+  <link rel="stylesheet" href="lab.css">
+  <script src="lab.js" type="module"></script>
+</head>
+<body>
+
+<header class="lab-head">
+  <a class="back" href="index.html">Linked devices lab</a>
+  <p class="lab-intro">The sign-out card as built (SIGN-40), with one new line. Office keeps Sign out, and its card says an owner must make a new code to get back in. The card asks how the account signs in, never its role (ROLE-7). Floor has no Sign out. A prototype, never used by the app.</p>
+  <fieldset class="lab-switch">
+    <legend>Show</legend>
+    <label class="lab-switch__option"><input type="radio" name="lab-state" value="office" checked> Office, with a device code</label>
+    <label class="lab-switch__option"><input type="radio" name="lab-state" value="owner"> An owner, as today</label>
+  </fieldset>
+</header>
+
+<main class="state-page" data-state="office">
+  <div class="confirm">
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user"></use></svg></div>
+    <h1 class="confirm__title">Sign out?</h1>
+    <p class="confirm__text">You will need a new code from an owner to get back in.</p>
+    <form class="confirm__actions" action="#" method="post" data-lab-step="stay">
+      <a class="btn" href="#office">Stay signed in</a>
+      <button class="btn btn--primary" type="submit">Sign out</button>
+    </form>
+  </div>
+</main>
+
+<main class="state-page" data-state="owner" hidden>
+  <div class="confirm">
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user"></use></svg></div>
+    <h1 class="confirm__title">Sign out?</h1>
+    <p class="confirm__text">You will need a new code from your email to get back in.</p>
+    <form class="confirm__actions" action="#" method="post" data-lab-step="stay">
+      <a class="btn" href="#owner">Stay signed in</a>
+      <button class="btn btn--primary" type="submit">Sign out</button>
+    </form>
+  </div>
+</main>
+
+</body>
+</html>

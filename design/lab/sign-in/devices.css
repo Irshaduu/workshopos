@@ -1,0 +1,210 @@
+/* Logins and devices (ADR-0027): the owners' page. v1's Account Management and its
+   Security Hub, rebuilt as one page: a card for each login, as v1's Office Account and
+   Floor Account cards, and in it the devices signed in to that login, as v1's Security
+   Hub rows. A prototype; sizes stay as chosen here until the screen is built, and every
+   colour is a token.
+
+   Fixed to our rules, from v1: rows, not a table, so a phone never scrolls sideways;
+   New code and Remove carry their words and a 44-pixel tap; one plain colour for the
+   tiles and the badges, because colour means status; no internet address, which the
+   ADR does not list and an owner cannot use. */
+
+@layer page {
+  /* The title, with its info button beside it (the Staff list's head). */
+  .logins-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .logins-head + .info-note {
+    margin-top: var(--space-1);
+  }
+
+  /* ---------- The code, shown once (ADR-0027) ---------- */
+  /* Amber, because it is a key while it travels. It sits at the top, so it is seen
+     before anything else after New code. */
+  .code-card {
+    margin-top: var(--space-4);
+  }
+
+  .code-card__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-bold);
+    letter-spacing: normal;
+  }
+
+  /* Read out letter by letter, or copied from the screen: big, spaced, and a tap
+     selects the whole code. */
+  .code-card__code {
+    margin: var(--space-3) 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-sunken);
+    font-size: var(--text-3xl);
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.2em;
+    text-align: center;
+    text-indent: 0.2em;
+    user-select: all;
+  }
+
+  .code-card__warn {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    color: var(--color-warning-text);
+    font-weight: var(--weight-semibold);
+  }
+
+  .code-card__warn .icon {
+    margin-top: 0.125em;
+  }
+
+  .code-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+
+  /* Done on the right of a wide card; on a phone it takes its own line. */
+  .code-card__done {
+    flex: 1 0 8rem;
+  }
+
+  @media (min-width: 680px) {
+    .code-card__done {
+      flex: none;
+      margin-left: auto;
+    }
+  }
+
+  /* ---------- One card for each login ---------- */
+  /* Two columns of cards, one on a phone (v1's Account Management, and the Staff
+     list). */
+  .logins {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  @media (max-width: 680px) {
+    .logins {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .login-card {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* The login's name, its role when the name is not the role's own word, and New
+     code. An owner's login has no New code: an owner signs in with their email. */
+  .login-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: calc(var(--tap-min) + var(--space-4));
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .login-card__title {
+    font-size: var(--text-base);
+    font-weight: var(--weight-bold);
+    letter-spacing: normal;
+  }
+
+  /* The role, in plain words: it is not a status, so it gets no badge. */
+  .login-card__role {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .login-card__new {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  /* ---------- The devices signed in to a login ---------- */
+  .device-list {
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A phone: Remove goes on its own line under the device when the line is full,
+     so a device's words are never cut to fit it. */
+  .device {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .device:last-child {
+    border-bottom: 0;
+  }
+
+  /* What kind of device, in v1's plain tile; the words say the same. */
+  .device__tile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-md);
+    background: var(--color-neutral-soft);
+    color: var(--color-neutral-text);
+  }
+
+  .device__about {
+    display: grid;
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .device__name {
+    font-weight: var(--weight-semibold);
+  }
+
+  .device__line {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .device__remove,
+  .device__this {
+    flex: none;
+    margin-left: auto;
+  }
+
+  .device-list__empty {
+    padding: var(--space-6) var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+
+  /* ---------- Floor's menu: no Sign out (ADR-0027) ---------- */
+  .menu-note {
+    padding: 0 var(--space-4) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+}
