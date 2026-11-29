@@ -32,7 +32,7 @@ Marks: `[x]` done, `[~]` in progress, `[ ]` to do
   only when a wall is truly needed, by law or by choice. (ADR-0028)
 - **Two kinds of account: workshop members and platform staff.** (ADR-0007)
 - **No passwords for workshop people.** Owners use their email and a code;
-  every other role links a device. (ADR-0027)
+  every other role signs in with a device code made by an owner. (ADR-0027)
 - **Modules can be switched on or off per workshop.** Off hides, never
   deletes. (ADR-0011)
 - **SaaS business features are planned now and built when a second workshop
@@ -376,8 +376,8 @@ work gets its own pull request, just before the page that first uses it.
       permissions, so a read-only role added later can never save (ROLE-5)
 - [ ] Linked devices, as ADR-0027 decides: one pull request before the
       browser tests, with the second design of the sign-in page through the
-      lab, proved on real devices before it merges; the sign-in rules change
-      in that pull request
+      lab, checked on an Android phone and a laptop before it merges; the
+      sign-in rules change in that pull request
 - [ ] Browser tests (Playwright, with its ADR first) for the key flows
       only: sign in, open a job card, settle a bill; in both Chrome's and
       Safari's engines (`docs/DESIGN.md`), in their own CI job, which
@@ -490,6 +490,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [ ] Trial on staging with the client
 - [ ] In the trial, the real users try every go-live screen on their own
       devices (`docs/DESIGN.md`)
+- [ ] In the trial, the owners' iPhones and the floor tablet sign in, and
+      are still signed in a week later (ADR-0027)
 - [ ] In the trial, each go-live screen's size and speed measured on the
       floor tablet; the Slice 1 limit confirmed or changed
 - [ ] Short training for each role
