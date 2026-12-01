@@ -18,7 +18,7 @@ costs.
 | [0011](0011-module-switches-per-workshop.md) | Module switches per workshop | Accepted |
 | [0012](0012-local-postgresql-without-docker.md) | Local PostgreSQL 17, without Docker | Superseded by 0019 |
 | [0013](0013-code-checks-and-tests.md) | Code checks and tests: ruff, pre-commit, pytest-django | Accepted |
-| [0014](0014-ci-on-github-actions.md) | CI on GitHub Actions | Accepted |
+| [0014](0014-ci-on-github-actions.md) | CI on GitHub Actions | Accepted; its four jobs are five with 0033 |
 | [0015](0015-translatable-text-from-day-one.md) | Translatable text from day one; Malayalam later | Accepted |
 | [0016](0016-htmx-for-server-calls.md) | htmx 4 for server calls; small JavaScript modules for the rest | Accepted |
 | [0017](0017-plain-css-with-our-own-tokens.md) | Plain CSS with our own tokens; no CSS framework, no build step | Accepted |
@@ -37,6 +37,7 @@ costs.
 | [0030](0030-cars-customers-and-the-job-card.md) | Cars and customers as records, and a job card that keeps its visit | Accepted |
 | [0031](0031-known-plate.md) | Known plate: which car a plate names, and a save that asks first | Accepted |
 | [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted |
+| [0033](0033-browser-tests.md) | Browser tests: Playwright for Python, in Chrome's and Safari's engines | Proposed |
 
 ## Rules
 
