@@ -129,7 +129,12 @@ reads it first.
 - **Every model builds on `core`'s base model** (`apps/core/models.py`), so
   its key is a UUID7 that exists before saving (ADR-0022). To know if a
   record is saved, ask Django's `_state.adding`, never "is the key empty?".
-  A test checks every model.
+  A test checks every model. A model left out, like `Device`, Django's own
+  session row, which Django saves by the session's key (ADR-0027), is listed
+  with why in `tests/test_primary_keys.py`.
+- **A code a person types never appears in a log, an error report or a web
+  address.** It travels only in a POST body, its view hides the box from error
+  reports (`sensitive_post_parameters`), and only its hash is kept (SIGN-60).
 - **Every page needs sign-in.** A public page is marked
   `@login_not_required`, with a comment saying why.
 - **Every page needs a workshop that may work now**, read from

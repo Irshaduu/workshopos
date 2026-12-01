@@ -1,11 +1,13 @@
 # Rules: sign-in
 
-The rules of the Sign-in module (`docs/MODULES.md`), taken from v1 and
-checked in v1's code. Why each choice was made: ADR-0025. Words:
-`docs/GLOSSARY.md`. The code: `apps/accounts/`.
+The rules of the Sign-in module, and of Logins and devices in Staff logins and
+devices (`docs/MODULES.md`), taken from v1 and checked in v1's code. Why each
+choice was made: ADR-0025 and ADR-0027. Words: `docs/GLOSSARY.md`. The code:
+`apps/accounts/`.
 
 - Each rule has an ID. A test names the ID of the rule it protects.
-- An ID never changes. A new rule takes the next free number.
+- An ID never changes. A new rule takes the next free number. A rule that
+  went keeps its ID, with why.
 - Each rule says where it comes from: **v1** (kept as it was), **v1,
   changed** (and what changed), or **new** (v2 only).
 - Every rule is built in Slice 1, unless it says when.
@@ -14,8 +16,10 @@ checked in v1's code. Why each choice was made: ADR-0025. Words:
 
 - **SIGN-1** One sign-in page for every role. It names no role and links
   to no other way in. *v1: `login_view`, "the one door".*
-- **SIGN-2** The page asks first for an email or a username. An email goes
-  on to a code; a username goes on to a password. *New.*
+- **SIGN-2** The page's one box takes an email or a device code. An email
+  goes on to an owner's code; anything else is read as a device code, which
+  signs the device in (SIGN-50 to SIGN-61). *v1, changed: v1's box took an
+  email or a username, and then a password (ADR-0027).*
 - **SIGN-3** An owner signs in with their email and a 6-digit code sent to
   it. An owner has no password. *v1, changed: v1 owners had a password,
   and an emailed code only reset it. v1's owners already used the code
@@ -23,27 +27,33 @@ checked in v1's code. Why each choice was made: ADR-0025. Words:
 - **SIGN-4** Every owner has an email. A workshop cannot get an owner
   without one. *v1, changed: an owner with no email signed in with a
   username.*
-- **SIGN-5** An owner's username never signs them in, and a try with it
-  does not count towards a lockout. *v1: `resolve_login_identifier`, and
-  its tests.*
-- **SIGN-6** Office and Floor sign in with their username and password,
-  and have no email. An owner sets their passwords (Staff logins, Phase
-  6). *v1, changed: v1 also took a mobile number, which was not in use.*
+- **SIGN-5** A member's username never signs them in, whatever password
+  comes with it, and the try does not count towards a lockout. Only platform
+  staff have a password (SIGN-35). *v1: `resolve_login_identifier`, and its
+  tests, for owners; changed: no member has a password now (ADR-0027).*
+- **SIGN-6** Office and Floor sign in with a device code made by an owner
+  (SIGN-50). They have no password and no email, and type no username. *v1,
+  changed: v1 gave them a username and a password, set by an owner
+  (ADR-0027). v1 also took a mobile number, which was not in use.*
 - **SIGN-7** Every username starts with its workshop's short code and a
   dot, like `ab.floor`. So it stays unique on a shared server, and when a
-  workshop moves to one. *New.*
+  workshop moves to one. Nobody types it now: a login with no name of its
+  own is shown by the part after the dot, like Floor (SIGN-62). *New.*
 - **SIGN-8** A short code is 2 to 8 small letters or digits, set when the
   workshop is made and never changed. No two workshops on a server share
   one. *New.*
 - **SIGN-9** Usernames are unique on the server whatever their capitals:
   `AB.Floor` and `ab.floor` are the same username. Emails too. PostgreSQL
   refuses a second one. *v1, changed: v1 checked this only in its forms.*
-- **SIGN-10** Capitals never matter when signing in: `AB.FLOOR` finds
-  `ab.floor`, and an email in any capitals finds its owner. *v1, changed:
-  v1 matched usernames exactly, so a wrong capital was refused.*
-- **SIGN-11** A wrong username, an owner's username, a turned-off account
-  and a wrong password all get the same answer: "Wrong username or
-  password." *v1: "Invalid credentials."*
+- **SIGN-10** Capitals never matter when signing in: an email in any
+  capitals finds its owner, a device code's capitals never matter (SIGN-52),
+  and a platform staff username in any capitals finds its account. *v1,
+  changed: v1 matched usernames exactly, so a wrong capital was refused.*
+- **SIGN-11** Our sign-in page takes no password. At the Django admin's
+  page, a wrong username, a member's username, a turned-off account and a
+  wrong password all get the admin's one answer, and the password hasher
+  runs anyway, so the answer never tells which usernames exist. *v1:
+  "Invalid credentials."*
 - **SIGN-12** Someone already signed in who opens the sign-in page goes to
   the home page. *v1.*
 - **SIGN-13** After signing in, a person goes to the page they first asked
@@ -55,11 +65,17 @@ checked in v1's code. Why each choice was made: ADR-0025. Words:
 
 ## The owner's code
 
-- **SIGN-15** The email step gives one answer, whatever was typed: "If this
-  email belongs to an owner, a 6-digit code is on its way. You can ask for
-  a new code once a minute." So this step never tells who has an account,
-  unless the email cannot be sent (SIGN-25). A turned-off owner gets no
-  code. *v1: the first step of its reset.*
+- **SIGN-15** The email step gives one answer, whatever was typed: the code
+  step, which says in one quiet line, with the email typed: "If (the email)
+  belongs to an owner, a code is on its way." It has no coloured box,
+  because nothing went wrong. Send a new code adds a notice: "You asked for
+  a new code. You can ask for another one once a minute." So its words
+  never tell who has an account, unless the email cannot be sent
+  (SIGN-25). Its time still can: only an owner's email waits for the mail
+  service (ADR-0025), so a script that times the answer could tell.
+  Phase 7 closes that gap, with the mail service. A turned-off owner gets
+  no code. *v1: the first step of its reset; changed, so the first answer
+  is calmer.*
 - **SIGN-16** The code has 6 digits. It works once, for 10 minutes, and
   only in the browser that asked for it. *v1: `PasswordResetOTP`. Why a
   code and not a link: ADR-0025.*
@@ -78,9 +94,10 @@ checked in v1's code. Why each choice was made: ADR-0025. Words:
   tries are left. *v1.*
 - **SIGN-23** A wrong code stays in its box, so one wrong digit can be
   fixed. *v1.*
-- **SIGN-24** The code is kept only as a hash made with the server's secret
-  key, never as the code itself. *v1, changed: v1 kept a plain hash, and a
-  6-digit code can be found from a plain hash in a few seconds.*
+- **SIGN-24** A code, of either kind, is kept only as a hash made with the
+  server's secret key, never as the code itself. *v1, changed: v1 kept a
+  plain hash, and a 6-digit code can be found from a plain hash in a few
+  seconds.*
 - **SIGN-25** If the email cannot be sent, the code is deleted, the page
   says the email did not go out, and the try counts towards no limit.
   *v1.*
@@ -91,9 +108,86 @@ checked in v1's code. Why each choice was made: ADR-0025. Words:
   server, for an owner who has started signing in, and give it to them by
   phone. *New.*
 
+## A device code
+
+Every other login signs in with a code an owner makes (ADR-0027).
+
+- **SIGN-50** An owner makes a device code for one login, with New code on
+  Logins and devices. Making one is a permission (`link_device`), owners only
+  for now (ROLE-21). A code is never made for a login that signs in by
+  email, like an owner's, nor for one that is turned off. *New.*
+- **SIGN-51** The code is 8 letters from 20, with no vowels and nothing
+  that looks like a digit (RFC 8628's example), shown in two groups of 4,
+  like BCDF-GHJK. It is made with Python's `secrets`, never `random`. *New.*
+- **SIGN-52** Capitals, spaces and the dash never matter when it is typed.
+  *New.*
+- **SIGN-53** It works once, for 10 minutes, on any device. A new code for
+  the same login ends the one before. *New.*
+- **SIGN-54** It is shown once, in the answer to New code, never in a
+  redirect or a page that can show it again; a lost code is replaced by a
+  new one. New code sent twice from one open page, by a double tap or a
+  refresh, makes one code, and says one was made a moment ago. Copy and
+  Share show only where the browser can do them. Share's message names the
+  login, the address and when the code ends, so the person knows which login
+  before typing, and the owner's chat keeps a record. *New.*
+- **SIGN-55** A code that fails gets one answer, whatever the reason:
+  wrong, used, ended, for a turned-off login, for a login that signs in by
+  email, or not 8 letters from the 20: "That code does not work. Check the
+  letters, or ask an owner for a new one." So the page never tells a
+  stranger who signs in here. What was typed stays in the box. *New.*
+- **SIGN-56** A browser that types 5 wrong codes in 15 minutes waits, and is
+  told when it can try again: "Too many wrong codes on this device. Try
+  again in 12 minutes." It counts this browser only. An owner's email still
+  goes on to the emailed code. *New.*
+- **SIGN-57** The whole server takes no device code while 20 wrong ones
+  came in the last 15 minutes, from anywhere, so a script that starts a new
+  browser for every try is stopped too. The page says so in the same words
+  to everyone: "Device codes are paused after many wrong tries. Try again in
+  12 minutes." Devices already signed in, and owners' emailed codes, are not
+  touched. The developer is told by a line in the log, with no code in it
+  (Sentry or an email from Phase 7). A text that cannot be a code counts for
+  neither limit. *New (2026-11-29).*
+- **SIGN-58** Two devices that type one code at the same moment meet at a
+  lock: only one gets in. *New.*
+- **SIGN-59** Every code keeps who made it, for which login, when it was
+  made, and when it was used. *New.*
+- **SIGN-60** A code never appears in a log, an error report or a web
+  address. It travels only in a POST body, the sign-in box is hidden from
+  error reports, and the server keeps only its hash (SIGN-24). A code in an
+  address signs nobody in. Share puts it into a message on purpose: the
+  owner's choice. *New.*
+- **SIGN-61** After a device code works, the device opens the page first
+  asked for, or the live board, and says once what it became: "This device
+  is now Floor. If that is wrong, tell an owner." *New.*
+
+## Logins and devices
+
+- **SIGN-62** Owners see every turned-on login of the workshop, each in its
+  card with the devices signed in to it, in one column: the owners, then
+  Office logins, then Floor, each by name. A login's role shows beside its
+  name when the name is not the role's own word. A device shows its system
+  and browser, how it got in (a sign-in code, whose device code, or a code
+  made on the server), when, and when it was last used, the newest first. A
+  device is the browser's own session with its login, so every sign-in makes
+  its row and no signed-in device is missing. No internet address. Opening
+  the page is a permission (`see_logins`), owners only for now. *v1,
+  changed: v1's Control Hub showed the logins and the sessions apart, with
+  the internet address (ADR-0027); its Security Hub listed the owners
+  first.*
+- **SIGN-63** Remove signs a device out at its next request, after a red
+  confirmation card; only a new code brings it back. This device has no
+  Remove: Sign out is in the menu. A device already signed out is said so,
+  and a device of another workshop is never found. Remove is a permission
+  (`remove_device`), owners only for now. *v1: Revoke, changed: v1 kept its
+  own table beside Django's sessions, written by a middleware.*
+- **SIGN-64** A bad day: a command for the developer on the server makes a
+  device code for a login, like SIGN-28. It never makes one for a login that
+  signs in by email, nor for one that is turned off. *New.*
+
 ## Lockout
 
-For a password: Office, Floor, and the platform's own staff.
+For a password: the platform's own staff only, at the Django admin's page
+(ADR-0027).
 
 - **SIGN-29** Five wrong passwords in a row lock the account for 15
   minutes from the last one. *v1: `AccountLockout`.*
@@ -102,18 +196,16 @@ For a password: Office, Floor, and the platform's own staff.
   until a right password, so a few slips over several weeks could lock
   the shared Floor login.*
 - **SIGN-31** The count is kept per account, in the database. One person's
-  wrong tries never lock anyone else, though the whole workshop uses one
-  internet connection. *v1.*
+  wrong tries never lock anyone else. *v1.*
 - **SIGN-32** A locked account is refused even with the right password.
   Its tries are not counted, so the lock never grows longer. *v1.*
-- **SIGN-33** The page says the account is locked, and for how long: "Too
-  many wrong passwords. Try again in 12 minutes." This tells a stranger
-  that the account exists; v1 accepted that, so a locked person knows why.
-  *v1.*
+- **SIGN-33** A locked account gets the Django admin's one answer, like any
+  wrong try. *v1, changed: v1's page said that the account was locked, and
+  for how long; only platform staff have a password now (ADR-0027).*
 - **SIGN-34** The right password clears the count. *v1.*
 - **SIGN-35** The lockout guards every way in that takes a password, the
-  Django admin's sign-in page too. *New: in v1 no account could enter the
-  admin.*
+  Django admin's sign-in page too. Platform staff sign in only there. *New:
+  in v1 no account could enter the admin.*
 
 ## Staying signed in
 
@@ -138,19 +230,33 @@ For a password: Office, Floor, and the platform's own staff.
 - **SIGN-42** Signing out works even when the workshop is suspended. *New
   (ADR-0023).*
 - **SIGN-43** After signing out, the sign-in page shows. *v1.*
+- **SIGN-65** Floor has no Sign out, because nobody on the floor could sign
+  back in alone. Its menu says "Only an owner can sign this device out.",
+  and the sign-out page refuses it. Who may sign out is a permission
+  (`sign_out`), so the menu, the sign-out page and the not-allowed page
+  agree. Platform staff, and an account with no workshop, can always sign
+  out. *New (ADR-0027).*
+- **SIGN-66** The sign-out card says how to get back in, by how the login
+  signs in: a new code from the email, or a new code from an owner. It asks
+  a permission, never a role (ROLE-7). *v1, changed: v1's card asked for the
+  password.*
 
 ## Changing a login (Phase 6)
 
 Built with the Staff logins page.
 
-- **SIGN-44** An owner can unlock an Office or Floor account at once. The
-  Unlock button shows only while the account is locked. *v1:
-  `manage_unlock_account`.*
+- **SIGN-44** Went with ADR-0027: no member has a password to lock, so there
+  is nothing to unlock. *v1: `manage_unlock_account`.*
 - **SIGN-45** An owner's email changes only after a code sent to the new
   email is typed in, and the old email gets a notice. The email is an
   owner's only key. *New.*
-- **SIGN-46** A new password for an Office or Floor account signs that
-  account out on every device. *v1 (Django's own check).*
+- **SIGN-46** Turning a login off deletes its devices, so it is signed out on
+  every device at its next request, turning it on again never lets an old
+  device back in, and no code works for it while it is off (SIGN-55). The
+  service that turns a login off does it, with the Staff logins page. Until
+  then, Django refuses a turned-off login's sessions only while it is off,
+  and Logins and devices does not list them. *v1, changed: v1 signed a login
+  out everywhere with a new password.*
 
 ## With the bell (Phase 6)
 
@@ -161,27 +267,31 @@ device that caused it.
 - **SIGN-47** Every sign-in sends a push alert, "Owner signed in" or
   "Staff signed in", with the role and the device. It goes to the owners,
   and to the account's own other devices. *v1, changed: v1 never told the
-  account itself. With codes, a stranger who reads an owner's email could
-  sign in quietly; this alert is how the owner finds out.*
-- **SIGN-48** An Office or Floor account that locks alerts the owners
-  once, saying how the lock ends: by itself in 15 minutes, or with Unlock.
-  *v1: `ACCOUNT_LOCKED`.*
+  account itself. With codes, a stranger who reads an owner's email, or
+  types a leaked device code, could sign in quietly; this alert is how the
+  owners find out.*
+- **SIGN-48** Went with ADR-0027: no Office or Floor account has a password
+  that could lock. *v1: `ACCOUNT_LOCKED`.*
 - **SIGN-49** Three codes asked for in an hour, or a code guessed wrong 5
   times, alert the owners, at most once an hour each. *v1:
   `RESET_CODE_LIMIT`, `RESET_CODE_ATTEMPTS_SPENT`.*
 
 ## Left out from v1
 
-Why each one: ADR-0025.
+Why each one: ADR-0025 and ADR-0027.
 
 - Owner passwords, with v1's password reset and its Change password page:
   owners sign in with a code instead (SIGN-3).
+- Passwords for Office and Floor, with Unlock and the lockout's alert: they
+  sign in with a device code (SIGN-6).
 - Signing in with a mobile number: not in use.
 - An owner with no email signing in with a username: every owner has an
   email now (SIGN-4).
 - The limit per internet address (20 wrong tries from one address lock
   that address for 15 minutes): decided in Phase 7, when the host is
-  known.
+  known. The limit for the whole server on device codes (SIGN-57) comes
+  first.
+- The internet address on the list of devices: an owner cannot use it.
 - The old second sign-in address (`/admin-login/`): v2 has no old
   bookmarks to keep.
 - The alert for a finished password reset: there is no reset.

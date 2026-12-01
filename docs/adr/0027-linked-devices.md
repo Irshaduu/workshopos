@@ -1,8 +1,6 @@
 # 0027: Linked devices: no passwords for workshop people
 
-**Status:** Proposed (2026-11-04; changed on 2026-11-29 to a device code
-made by an owner). Accepted when it is built and checked on an Android
-phone and a laptop.
+**Status:** Accepted (2026-12-01)
 
 ## Context
 
@@ -84,8 +82,14 @@ phone and a laptop.
 - **A code that fails gets one answer,** whatever the reason: wrong, used,
   ended, or for a login that is turned off. So the page never tells a
   stranger who signs in here. A browser that types 5 wrong codes in 15
-  minutes waits, and is told when it can try again. Two devices that type
-  one code at the same moment meet at a lock: only one gets in.
+  minutes waits, and is told when it can try again. The whole server takes
+  no device code while 20 wrong ones came in the last 15 minutes, from
+  anywhere, so a script that starts a new browser for every try gets about
+  20 tries at a code (2026-11-29, a check of the code's safety): the page
+  says when to try again, in the same words for everyone, signed-in devices
+  and owners' emailed codes are not touched, and the developer is told. Two
+  devices that type one code at the same moment meet at a lock: only one
+  gets in.
 - **Who may make a code** is a permission (ADR-0026), owners first. A code
   is never made for an Owner login. Only owners make codes for Main Manager
   and Branch Owner logins, and a Branch Owner only for its own branch's
@@ -119,12 +123,18 @@ phone and a laptop.
   nobody types it now. It is widened only if a workshop's own address is
   wanted, which then only shows its name and logo (Phase 7).
 - **How it is built:** the `SignInCode` model holds both kinds of code, with
-  who made it (empty for a sign-in code sent by email); a new path in
-  `SignInBackend`; the sign-in page's one box takes a device code as well as
-  an email; and an owners' page, Logins and devices, to make codes and see
-  the devices. The password page and its form go. One pull request, step 9
-  of the build order, so the browser tests cover the final page, with its
-  screens through the lab.
+  its kind and who made it (empty for a sign-in code sent by email, and for a
+  code made on the server); a new path in `SignInBackend`; the sign-in page's
+  one box takes a device code as well as an email; and an owners' page,
+  Logins and devices, to make codes and see the devices. A device is
+  Django's own session row with its login added (`Device`, Django's
+  documented way to extend database sessions): every save reads the login
+  from the session's own data, so no signed-in device can hide. Its key stays
+  Django's session key, so it is the one model left out of ADR-0022's keys,
+  and a device is named by the code it signed in with, never by that key.
+  The password page and its form go. One pull request, step 9 of the build
+  order, so the browser tests cover the final page, with its screens through
+  the lab.
 - **Checked before it merges,** on an Android phone and a laptop: an owner
   makes a code on one, the other types it and says what it became, the code
   works only once, and Remove signs the device out at its next request.
