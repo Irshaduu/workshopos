@@ -38,7 +38,7 @@ workshopos/
 ├── templates/         base layouts (base.html, app.html), shared components, state pages
 ├── static/            design system CSS (ADR-0017), icons (ADR-0018), shared JS modules, vendor/htmx (ADR-0016)
 ├── locale/            translations (Malayalam later, ADR-0015)
-├── tests/             project-wide tests (settings, safe defaults, layers, keys, tenancy, queries, query counts, money); js/ JavaScript unit tests (ADR-0020); e2e/ browser tests (Playwright)
+├── tests/             project-wide tests (settings, safe defaults, layers, keys, tenancy, queries, query counts, money); js/ JavaScript unit tests (ADR-0020); e2e/ browser tests (Playwright, ADR-0033)
 ├── design/lab/        UI lab prototypes, never imported by the app
 ├── docs/
 ├── .github/workflows/ CI

@@ -47,10 +47,12 @@ polish, not decoration.
   none when the device asks for less motion.
 - **Delight at key moments:** a friendly empty state, a clear success with
   its sound, loading shaped like the content.
-- **Measured, not guessed.** A speed limit is set in Slice 1 from the
-  real job card, measured in Chrome set to act like a slow phone. The
-  staging trial (Phase 8) measures every go-live screen on the floor
-  tablet, and confirms or changes the limit.
+- **Measured, not guessed.** The new job card's page, the heaviest, has a
+  size limit that CI checks (`tests/e2e/test_speed.py`). Its time on a slow
+  phone, Chrome set to Lighthouse's Slow 4G with a CPU 4 times slower, is
+  measured on the laptop at the end of each phase: 2.6 seconds, last
+  measured on 2026-12-01. The staging trial (Phase 8) measures every go-live
+  screen on the floor tablet, and confirms or changes the limit.
 
 ## Devices and their users
 
