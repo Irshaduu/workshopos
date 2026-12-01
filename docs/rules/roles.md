@@ -43,7 +43,8 @@ permissions.
   role meant changing pages.*
 - **ROLE-8** A page with no mark is refused to everyone, so a forgotten
   mark fails safe. The sign-in steps and signing out name their module
-  and need no permission. *New.*
+  and need no permission; signing out then asks a member's permission
+  itself, so Floor cannot (SIGN-65). *New.*
 - **ROLE-9** A visitor who is not signed in goes to the sign-in page, and
   back to the page after (SIGN-38). A signed-in person whose role may not
   open the page gets "Not open to your role" (403), with none of the
@@ -150,8 +151,11 @@ checks its own line again, and its pages' marks follow it.
   shows beside it. A tap beside it, its close button, or the Escape key
   closes it. *v1.*
 - **ROLE-34** The menu's head shows who is signed in: their name, and
-  their role, like "Owner account". A tap on it opens two rows: Sounds on
-  or off, for this device only, and Sign out. *v1.*
+  their role, like "Owner account". A login with no name of its own shows
+  the part of its username after the dot, with a capital, like Floor. A tap
+  on it opens Sounds on or off, for this device only, and Sign out; a role
+  that may not sign out, like Floor, gets "Only an owner can sign this
+  device out." instead (SIGN-65). *v1, changed (ADR-0027).*
 - **ROLE-35** Sign out in the menu opens the confirmation card (SIGN-40).
   It is the app's one Sign out control. *v1: `LogoutConfirmationTests`.*
 - **ROLE-36** For Office and Owners the menu has these sections, in this
@@ -162,7 +166,7 @@ checks its own line again, and its pages' marks follow it.
   - Stock & Suppliers: Inventory; Supplies Shops, Spare Shops
   - Records: Car Profiles, Warranty; Estimates, Master Data, Legacy Data,
     Change History
-  - Administration: Staff list (STAFF-26)
+  - Administration: Staff list (STAFF-26), Logins and devices (SIGN-62)
   - Insights: Analysis & Reports
   - Guide: About
 

@@ -54,7 +54,7 @@ workshopos/
 |---|---|
 | `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, money, dates, template helpers. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
 | `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, profile, status, the module list and switches (ADR-0011) |
-| `accounts` | users, memberships, roles, platform staff, login security |
+| `accounts` | users, memberships, roles, platform staff, login security, devices (each browser's session, ADR-0027) |
 | `audit` | change history: deleted, edited, back-dated |
 | `notifications` | the bell, push alerts, email |
 | `photos` | photos of cars and parts: a real link to the job card or the part, and a database check that exactly one is set (v1's shape) |
@@ -269,7 +269,7 @@ How each workshop's data stays its own: ADR-0023.
 | Notifications, web push, email | `notifications` |
 | Photos | `photos` |
 | Legacy Data screens, PDF reader, go-live lock | `onboarding` |
-| Login, roles, sessions, lockout, password reset, Control Hub | `accounts` |
+| Login, roles, sessions, lockout, Control Hub (password reset left out, ADR-0025) | `accounts` |
 | Business constants (discount threshold, edit window, back-date limit, markup) | the app of the rule that uses each (ADR-0024) |
 | Bill and job card number series | `billing`, `jobs` |
 | `money.py`, `money_dates.py`, base templates, design system | `core`, `templates/`, `static/` |

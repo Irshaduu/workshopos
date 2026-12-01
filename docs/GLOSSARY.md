@@ -22,20 +22,19 @@ the code (models, functions, files, URLs) and in the docs.
 | Role menu | `RoleMenu` | | One role's tabs and menu sections, written once in `apps/accounts/menu.py` |
 | Menu | `menu` | drawer, for the menu | The list of every other page, opened from the tab bar's Manage (Office, Owners) or Menu (Floor) |
 | What Office sees | | Office access, Office permissions | An owner's page of switches that hide a few facts from Office, like customer numbers. Not built yet |
-| Sign in | `sign_in`, the page `sign-in/` | log in, login (as a verb) | Start using the system: an owner types the email and the code sent to it; Office and Floor type a username and the password |
+| Sign in | `sign_in`, the page `sign-in/` | log in, login (as a verb) | Start using the system: an owner types the email and the code sent to it; every other login types a device code made by an owner, in the same box |
 | Sign out | `sign_out`, the page `sign-out/` | log out, logout | End the session on this device |
-| Username | `username` | identifier | What Office and Floor type to sign in. It starts with the workshop's short code and a dot, like `ab.floor` |
+| Username | `username` | identifier | A login's name on the server, which nobody in a workshop types. It starts with the workshop's short code and a dot, like `ab.floor`. Platform staff type theirs at the Django admin's page |
 | Login name | `login_name` | | The part of a username after the short code and its dot: `floor` in `ab.floor`. Small letters and digits |
 | Short code | `short_code` | | A workshop's 2 to 8 small letters or digits, set once and unique on the server. Every username of the workshop starts with it |
-| Locked | `minutes_locked()` | | An account with a password that cannot sign in for 15 minutes, after 5 wrong passwords in a row |
-| Unlock | `unlock()` | | An owner lets a locked Office or Floor account sign in again at once |
-| Sign-in code | `SignInCode` | OTP, reset code | 6 digits emailed to an owner, who types them to sign in. It works once, for 10 minutes, in the browser that asked for it |
+| Locked | `minutes_locked()` | | A platform staff account that cannot sign in for 15 minutes, after 5 wrong passwords in a row. No workshop login has a password |
+| Sign-in code | `SignInCode`, of kind email | OTP, reset code | 6 digits emailed to an owner, who types them to sign in. It works once, for 10 minutes, in the browser that asked for it |
 | Login | `User`, with its `Membership` | user, login account, station | What a person signs in as: an owner's own, or one for Office or Floor, kept by one person or shared, like Floor on the floor tablet. A device code is made for one login |
-| Logins and devices | `logins_and_devices`, the page `logins/` | Account Management, Security Hub, Control Hub | The owners' page of the workshop's logins, each with the devices signed in to it: New code on a login, Remove on a device. Not built yet |
-| Device | | session, on screen | A phone, tablet or laptop signed in to a login, as one row of Logins and devices: its system and browser, how and when it got in, and when it was last used. Not built yet |
-| Link a device | `link_device` | pair, approve a device | What an owner does so a new device signs in: presses New code on a login, in Logins and devices, and shares the device code; the new device types it (ADR-0027). Not built yet |
-| Device code | `SignInCode`, made by an owner | pairing code, PIN | 8 letters an owner makes for one login, shown in two groups of 4, like BCDF-GHJK. A new device types it to sign in. It works once, for 10 minutes, on any device. Not built yet |
-| Remove | `remove_device()` | kick out, revoke | An owner ends a device's session from Logins and devices, after a confirmation card. The device is out at its next request, and only a new code brings it back. Not built yet |
+| Logins and devices | `logins_and_devices`, the page `logins/` | Account Management, Security Hub, Control Hub | The owners' page of the workshop's logins, each with the devices signed in to it: New code on a login, Remove on a device |
+| Device | `Device`, Django's own session row | session, on screen | A phone, tablet or laptop signed in to a login, as one row of Logins and devices: its system and browser, how and when it got in, and when it was last used |
+| Link a device | `link_device` | pair, approve a device | What an owner does so a new device signs in: presses New code on a login, in Logins and devices, and shares the device code; the new device types it (ADR-0027) |
+| Device code | `SignInCode`, of kind device | pairing code, PIN | 8 letters an owner makes for one login, shown in two groups of 4, like BCDF-GHJK. A new device types it to sign in. It works once, for 10 minutes, on any device |
+| Remove | `remove_device()` | kick out, revoke | An owner ends a device's session from Logins and devices, after a confirmation card. The device is out at its next request, and only a new code brings it back |
 | Branch Owner | `Role.BRANCH_OWNER` | branch partner | A login limited to one branch, for a partner in that place; read-only for a funder (ADR-0028). Not built yet |
 | History switch | | | One per branch: whether its visits show at the workshop's other branches (ADR-0028). Not built yet |
 | Overview | `overview` | dashboard, for this page | An owner's first page: cars on the floor, money and what needs a look today. Not built yet |

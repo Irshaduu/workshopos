@@ -5,8 +5,8 @@ How we work: `CONTRIBUTING.md`. Structure: `docs/ARCHITECTURE.md`.
 Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 
 **Now:** Phase 5, Slice 1, is in progress: Sign-in, Roles, the base for the
-first pages, the Staff list, the money base, the job card, Known plate and Settle bill are
-built. Linked devices is next.
+first pages, the Staff list, the money base, the job card, Known plate, Settle bill and
+Linked devices are built. The browser tests are next.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -373,7 +373,7 @@ work gets its own pull request, just before the page that first uses it.
       (v1: a Floor post changed a price it could not see)
 - [x] A page that only shows and a page that saves ask for different
       permissions, so a read-only role added later can never save (ROLE-5)
-- [ ] Linked devices, as ADR-0027 decides: one pull request before the
+- [x] Linked devices, as ADR-0027 decides: one pull request before the
       browser tests, with its screens as the lab chose (`docs/design/`),
       checked on an Android phone and a laptop before it merges; the
       sign-in rules change in that pull request
@@ -465,7 +465,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       SMTP below its Pro plan, so v1 used Resend); the shared settings have
       none. Owners sign in with an emailed code (ADR-0025), so the sending
       domain gets its SPF, DKIM and DMARC records, and a code is tried in
-      each owner's own mailbox
+      each owner's own mailbox; and the email step's time no longer tells
+      an owner's email from any other (SIGN-15)
 - [ ] Deploy configuration in the repo; migrations run before traffic moves
 - [ ] Safe-migration rules written down, before the first real data
 - [ ] Decide (ADR): one Dockerfile as the deploy recipe, built in CI and used

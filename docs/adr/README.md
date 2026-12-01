@@ -29,9 +29,9 @@ costs.
 | [0022](0022-uuid7-primary-keys.md) | Primary keys: UUID7, made by Python, with PostgreSQL as backup | Accepted |
 | [0023](0023-tenancy.md) | Tenancy: the workshop passed by hand, links kept inside one workshop | Accepted |
 | [0024](0024-per-workshop-settings.md) | Per-workshop settings: each beside the rule that uses it | Accepted |
-| [0025](0025-sign-in.md) | Sign-in: a code by email for owners, a password for Office and Floor | Accepted |
+| [0025](0025-sign-in.md) | Sign-in: a code by email for owners, a password for Office and Floor | Accepted; its password for Office and Floor is replaced by 0027 |
 | [0026](0026-roles.md) | Roles: each app lists its permissions, and every page asks has_perm | Accepted |
-| [0027](0027-linked-devices.md) | Linked devices: no passwords for workshop people | Proposed |
+| [0027](0027-linked-devices.md) | Linked devices: no passwords for workshop people | Accepted |
 | [0028](0028-several-places.md) | Several places: one workshop by default | Accepted |
 | [0029](0029-money.md) | Money: one column and one box for every amount | Accepted |
 | [0030](0030-cars-customers-and-the-job-card.md) | Cars and customers as records, and a job card that keeps its visit | Accepted |
