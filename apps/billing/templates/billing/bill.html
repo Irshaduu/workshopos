@@ -45,7 +45,7 @@ bill the change box (SETTLE-38).
   <p class="bill-who">{{ nothing_to_bill }}</p>
 {% endif %}
 {% if sheet.settled %}
-  <p class="bill-who">{% blocktranslate with who=sheet.bill.settled_by.get_full_name|default:sheet.bill.settled_by.get_username when=sheet.bill.settled_at %}Settled by {{ who }}, {{ when }}.{% endblocktranslate %}</p>
+  <p class="bill-who">{% blocktranslate with who=sheet.bill.settled_by.shown_name when=sheet.bill.settled_at %}Settled by {{ who }}, {{ when }}.{% endblocktranslate %}</p>
 {% endif %}
 {% if change_refusal %}
   {% comment %}Office past the edit window: why, in place of Change payments (SETTLE-46, CHANGE-12).{% endcomment %}

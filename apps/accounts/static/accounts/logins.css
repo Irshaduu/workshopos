@@ -1,15 +1,113 @@
-/* Logins and devices (ADR-0027): the owners' page. v1's Account Management and its
-   Security Hub, rebuilt as one page: a card for each login, as v1's Office Account and
-   Floor Account cards, and in it the devices signed in to that login, as v1's Security
-   Hub rows. A prototype; sizes stay as chosen here until the screen is built, and every
-   colour is a token.
+/* Logins and devices (ADR-0027, SIGN-62): the owners' page (docs/design/linked-devices.jpg).
+   v1's Account Management and its Security Hub, rebuilt as one page: a card for each
+   login, as v1's Office Account and Floor Account cards, and in it the devices signed
+   in to that login, as v1's Security Hub rows. One column, the owners first, as the
+   Security Hub listed them.
 
-   Fixed to our rules, from v1: rows, not a table, so a phone never scrolls sideways;
-   New code and Remove carry their words and a 44-pixel tap; one plain colour for the
-   tiles and the badges, because colour means status; no internet address, which the
-   ADR does not list and an owner cannot use. */
+   Fixed to our rules, from v1: rows, not a table, so a phone never scrolls
+   sideways; New code and Remove carry their words and a 44-pixel tap; one plain
+   colour for the tiles and the badges, because colour means status; no internet
+   address, which the ADR does not list and an owner cannot use. */
 
 @layer page {
+  /* ---------- The code, shown once (SIGN-54) ---------- */
+  /* Alone on the page, in a small card like every question card, so the eyes take it
+     in at once, on a laptop too. Its disc is amber, because it is a key while it
+     travels. */
+  .code-card {
+    margin: var(--space-6) auto 0;
+  }
+
+  /* Read out letter by letter, or copied from the screen: big, spaced, and a tap
+     selects the whole code. */
+  .code-card__code {
+    margin: var(--space-4) 0;
+    padding: var(--space-3) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-sunken);
+    font-size: var(--text-3xl);
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.2em;
+    text-align: center;
+    text-indent: 0.2em;
+    /* Safari, on every iPhone, still takes only its own prefixed name. */
+    -webkit-user-select: all;
+    user-select: all;
+  }
+
+  /* A phone: a little smaller and closer, so even the widest code, WWWW-WWWW, stays on
+     one line at 320 pixels wide (measured in Windows' font: 229 pixels of 238). A
+     bigger font setting breaks it at its dash, never sideways. */
+  @media (max-width: 420px) {
+    .code-card {
+      padding-inline: var(--space-4);
+    }
+
+    .code-card__code {
+      font-size: var(--text-2xl);
+      letter-spacing: 0.12em;
+      text-indent: 0.12em;
+    }
+  }
+
+  /* Where to type it, and until when. A long address, like a test tunnel's, wraps
+     instead of pushing the card wider. */
+  .code-card__where {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .code-card__where strong {
+    color: var(--color-text);
+    font-weight: var(--weight-semibold);
+  }
+
+  .code-card__warn {
+    margin-top: var(--space-3);
+    color: var(--color-warning-text);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  /* In the line, before its first word: the reset makes an icon a block. */
+  .code-card__warn .icon {
+    display: inline-block;
+    margin-right: var(--space-1);
+    vertical-align: text-bottom;
+  }
+
+  /* Copy and Share side by side, then Done across the card: the one step left. */
+  .code-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+
+  .code-card__actions .btn {
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  /* Copy and Share show only when code-card.js finds that the browser can do them. */
+  .code-card__actions [hidden] {
+    display: none;
+  }
+
+  .code-card__actions .code-card__done {
+    flex-basis: 100%;
+  }
+
+  /* ---------- One card for each login ---------- */
+  /* One column, read top to bottom: the owners, then Office, then Floor. On a laptop
+     it stays narrow, so the eyes never cross the whole screen. */
+  .logins-page {
+    max-width: var(--logins-max-width);
+    margin-inline: auto;
+  }
+
   /* The title, with its info button beside it (the Staff list's head). */
   .logins-head {
     display: flex;
@@ -21,85 +119,10 @@
     margin-top: var(--space-1);
   }
 
-  /* ---------- The code, shown once (ADR-0027) ---------- */
-  /* Amber, because it is a key while it travels. It sits at the top, so it is seen
-     before anything else after New code. */
-  .code-card {
-    margin-top: var(--space-4);
-  }
-
-  .code-card__title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
-    letter-spacing: normal;
-  }
-
-  /* Read out letter by letter, or copied from the screen: big, spaced, and a tap
-     selects the whole code. */
-  .code-card__code {
-    margin: var(--space-3) 0;
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-sunken);
-    font-size: var(--text-3xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.2em;
-    text-align: center;
-    text-indent: 0.2em;
-    user-select: all;
-  }
-
-  .code-card__warn {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
-    color: var(--color-warning-text);
-    font-weight: var(--weight-semibold);
-  }
-
-  .code-card__warn .icon {
-    margin-top: 0.125em;
-  }
-
-  .code-card__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin-top: var(--space-4);
-  }
-
-  /* Done on the right of a wide card; on a phone it takes its own line. */
-  .code-card__done {
-    flex: 1 0 8rem;
-  }
-
-  @media (min-width: 680px) {
-    .code-card__done {
-      flex: none;
-      margin-left: auto;
-    }
-  }
-
-  /* ---------- One card for each login ---------- */
-  /* Two columns of cards, one on a phone (v1's Account Management, and the Staff
-     list). */
   .logins {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
     gap: var(--space-4);
     margin-top: var(--space-4);
-  }
-
-  @media (max-width: 680px) {
-    .logins {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 
   .login-card {
@@ -166,8 +189,8 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 2rem;
-    height: 2rem;
+    width: var(--device-tile-size);
+    height: var(--device-tile-size);
     border-radius: var(--radius-md);
     background: var(--color-neutral-soft);
     color: var(--color-neutral-text);
@@ -175,7 +198,7 @@
 
   .device__about {
     display: grid;
-    flex: 1 1 12rem;
+    flex: 1 1 var(--device-about-min-width);
     min-width: 0;
   }
 
@@ -199,12 +222,5 @@
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     text-align: center;
-  }
-
-  /* ---------- Floor's menu: no Sign out (ADR-0027) ---------- */
-  .menu-note {
-    padding: 0 var(--space-4) var(--space-3);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
   }
 }

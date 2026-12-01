@@ -19,7 +19,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import path, reverse
 from test_permissions import PAGES
 
-from apps.accounts.tests.factories import MembershipFactory
+from apps.accounts.tests.factories import DeviceCodeFactory, MembershipFactory, signed_in_device
 from apps.billing.tests.factories import BillFactory, PaymentFactory
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
@@ -33,8 +33,12 @@ MANY = 12
 NO_ROWS = {
     "accounts:sign_in",
     "accounts:sign_in_code",
-    "accounts:sign_in_password",
     "accounts:sign_out",
+    # These two answer a GET by going to Logins and devices, and a send that went through
+    # shows it through the same selector; apps/accounts/tests/test_logins_page.py opens
+    # New code's answer with its code card.
+    "accounts:link_device",
+    "accounts:remove_device",
     # These four answer a GET by going to the list. A refused send shows the list
     # through the same selector, and apps/staff/tests/test_pages.py opens it both ways.
     "staff:new",
@@ -60,6 +64,18 @@ def staff_list_rows(member):
 
 def live_board_rows(member):
     return reverse("jobs:live_board"), lambda: JobCardFactory(workshop=member.workshop)
+
+
+def logins_rows(member):
+    """Logins and devices, with a Floor login and its device, with an owner's device code,
+    for each row (SIGN-62)."""
+
+    def add_row():
+        login = MembershipFactory(workshop=member.workshop)
+        code = DeviceCodeFactory(user=login.user, made_by=member.user, used=True)
+        signed_in_device(login.user, code)
+
+    return reverse("accounts:logins_and_devices"), add_row
 
 
 def paid_bills_rows(member):
@@ -105,6 +121,7 @@ def card_rows(name):
 #: Each page that shows rows. The function gets a signed-in owner's membership, and
 #: answers with the page's address and a function that adds one row to it.
 WITH_ROWS = {
+    "accounts:logins_and_devices": logins_rows,
     "staff:list": staff_list_rows,
     "jobs:live_board": live_board_rows,
     "jobs:edit": card_rows("jobs:edit"),

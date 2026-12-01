@@ -11,19 +11,35 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.debug import sensitive_variables
 
-from apps.accounts.models import Membership, Role, SignInCode, User
+from apps.accounts.models import (
+    CodeKind,
+    Device,
+    Membership,
+    Role,
+    SignInCode,
+    User,
+    WrongDeviceCode,
+)
 from apps.accounts.selectors import (
     CODE_TIME,
+    DEVICE_CODE_LENGTH,
+    DEVICE_CODE_LETTERS,
     LOCK_TIME,
+    WRONG_CODE_TIME,
     WRONG_CODES,
+    WRONG_CODES_ON_THE_SERVER,
+    devices_signed_in_with,
     may_ask_for_code,
     membership_of,
     minutes_locked,
     owner_by_email,
+    takes_device_code,
     tries_left,
 )
 from apps.workshops.models import Branch, Workshop
+from apps.workshops.services import save_once
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +124,7 @@ def code_hash(code):
     return salted_hmac("accounts.SignInCode", code, algorithm="sha256").hexdigest()
 
 
+@sensitive_variables()
 def send_sign_in_code(email):
     """Emails a new sign-in code to the owner with this email, if there is one (SIGN-15 to SIGN-20).
 
@@ -132,7 +149,9 @@ def send_sign_in_code(email):
         code = _new_code()
         now = timezone.now()
         # A new code ends the one before (SIGN-19).
-        SignInCode.objects.filter(user=owner, used_at=None, ends_at__gt=now).update(ends_at=now)
+        SignInCode.objects.filter(
+            user=owner, kind=CodeKind.EMAIL, used_at=None, ends_at__gt=now
+        ).update(ends_at=now)
         record = SignInCode.objects.create(
             user=owner, code_hash=code_hash(code), created_at=now, ends_at=now + CODE_TIME
         )
@@ -140,6 +159,7 @@ def send_sign_in_code(email):
     return record
 
 
+@sensitive_variables()
 def remake_sign_in_code(email):
     """A new value for the code an owner's browser holds, to give by phone (SIGN-28).
 
@@ -156,7 +176,13 @@ def remake_sign_in_code(email):
         now = timezone.now()
         record = (
             SignInCode.objects.select_for_update()
-            .filter(user=owner, used_at=None, ends_at__gt=now, wrong_tries__lt=WRONG_CODES)
+            .filter(
+                user=owner,
+                kind=CodeKind.EMAIL,
+                used_at=None,
+                ends_at__gt=now,
+                wrong_tries__lt=WRONG_CODES,
+            )
             .order_by("-created_at")
             .first()
         )
@@ -175,6 +201,7 @@ def _new_code():
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
+@sensitive_variables()
 def _email_code(owner, code):
     """The code in the subject line, so a phone's banner shows it (SIGN-17); the
     owner's own workshop, and a warning never to share it (SIGN-18)."""
@@ -195,15 +222,21 @@ def _email_code(owner, code):
         raise CodeNotSent
 
 
+@sensitive_variables()
 @transaction.atomic
 def check_sign_in_code(sign_in_code_id, code):
-    """The owner, when the code is right for the code this browser holds; otherwise None.
+    """The code's record, when the code is right for the code this browser holds;
+    otherwise None. Its account is the owner it lets in.
 
     A used, ended or unknown code is always wrong (SIGN-16). A wrong code
     counts one wrong try, and the fifth ends the code (SIGN-22). The right
     code is used up, and ends every other code of the account (SIGN-27).
     """
-    record = SignInCode.objects.select_for_update().filter(pk=sign_in_code_id).first()
+    record = (
+        SignInCode.objects.select_for_update()
+        .filter(pk=sign_in_code_id, kind=CodeKind.EMAIL)
+        .first()
+    )
     if not tries_left(record):
         return None
     now = timezone.now()
@@ -218,4 +251,115 @@ def check_sign_in_code(sign_in_code_id, code):
     SignInCode.objects.filter(user_id=record.user_id, used_at=None, ends_at__gt=now).update(
         ends_at=now
     )
-    return record.user
+    return record
+
+
+def new_device_code():
+    """8 letters from the 20, from the operating system's secure random source (SIGN-51)."""
+    return "".join(secrets.choice(DEVICE_CODE_LETTERS) for _ in range(DEVICE_CODE_LENGTH))
+
+
+@sensitive_variables()
+@transaction.atomic
+def link_device(membership, key, *, by):
+    """A new device code for this login, saved under this key (SIGN-50, SIGN-53, SIGN-54).
+
+    Answers the code and its record: the plain code, to be shown once, and never kept
+    (SIGN-24). None when the key is saved already: the same New code sent again, by a
+    double tap or a refresh. Its code was shown in the first answer only, so a repeat
+    never ends it and never shows a code. A key sent for another login is not found
+    (save_once()).
+
+    `by` is the owner who made it, or None for the developer's command (SIGN-64).
+    """
+    if not takes_device_code(membership):
+        raise ValueError("A device code is only for a turned-on login that signs in with one.")
+    # One new code at a time for a login: its row is locked first, so two New codes at
+    # the same moment end one another in turn, never both.
+    User.objects.select_for_update().get(pk=membership.user_id)
+    code = new_device_code()
+    now = timezone.now()
+    record, made = save_once(
+        SignInCode(
+            id=key,
+            user_id=membership.user_id,
+            kind=CodeKind.DEVICE,
+            made_by=by,
+            code_hash=code_hash(code),
+            created_at=now,
+            ends_at=now + CODE_TIME,
+        ),
+        parent="user",
+    )
+    if not made:
+        return None
+    # A new code for the same login ends the one before (SIGN-53).
+    SignInCode.objects.filter(
+        user_id=membership.user_id, kind=CodeKind.DEVICE, used_at=None, ends_at__gt=now
+    ).exclude(pk=record.pk).update(ends_at=now)
+    return code, record
+
+
+@sensitive_variables()
+@transaction.atomic
+def check_device_code(code):
+    """The code's record, when this device code lets a device in now; otherwise None.
+
+    It is found by its hash, under a lock on its row, so two devices that type one
+    code at the same moment meet there, and the second finds it used (SIGN-58). It
+    works once, for 10 minutes (SIGN-53), and never for a login that is turned off or
+    that signs in by email (SIGN-55). The right code is used up.
+    """
+    now = timezone.now()
+    record = (
+        SignInCode.objects.select_for_update()
+        .filter(kind=CodeKind.DEVICE, code_hash=code_hash(code), used_at=None, ends_at__gt=now)
+        .first()
+    )
+    # Its links are read after the lock (CONTRIBUTING).
+    if record is None or not takes_device_code(membership_of(record.user)):
+        return None
+    record.used_at = now
+    record.save(update_fields=["used_at"])
+    return record
+
+
+def count_wrong_device_code():
+    """Counts one wrong device code for the whole server (SIGN-57).
+
+    Only when it came, never what was typed. Rows older than the count's 15 minutes
+    are deleted as new ones come, so the table stays small. When the count reaches the
+    limit, the server takes no device code for a while, and the developer is told by a
+    line in the log, with no code in it.
+    """
+    now = timezone.now()
+    with transaction.atomic():
+        WrongDeviceCode.objects.filter(typed_at__lte=now - WRONG_CODE_TIME).delete()
+        WrongDeviceCode.objects.create(typed_at=now)
+        count = WrongDeviceCode.objects.count()
+    if count >= WRONG_CODES_ON_THE_SERVER:
+        logger.error(
+            "Device codes are paused: %d wrong device codes in the last %d minutes.",
+            count,
+            int(WRONG_CODE_TIME.total_seconds() // 60),
+        )
+
+
+@transaction.atomic
+def remove_device(workshop, code_key):
+    """Signs out the device that signed in with this code: its session is deleted, so
+    it goes to the sign-in page at its next request, and only a new code brings it back
+    (SIGN-63).
+
+    Answers the login's name and the device's words, like ("Floor", "Android phone,
+    Chrome"); nothing, (), when that device is already signed out; None when the code
+    is not one of this workshop's logins'.
+    """
+    found = devices_signed_in_with(workshop, code_key)
+    if found is None:
+        return None
+    name, devices = found
+    deleted, _ = Device.objects.filter(pk__in=[device.row.pk for device in devices]).delete()
+    if not deleted:
+        return ()
+    return name, devices[0].name

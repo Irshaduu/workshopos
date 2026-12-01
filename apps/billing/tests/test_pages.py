@@ -287,7 +287,7 @@ def test_settle_25_a_settle_from_another_page_says_who_settled_it_and_when(clien
 
     assert response.url == address("billing:bill", card)
     (notice,) = notices_of(response)
-    assert notice.startswith(f"{office.by.get_full_name() or office.by.get_username()} settled")
+    assert notice.startswith(f"{office.by.shown_name()} settled")
     assert notice.endswith("so nothing was saved.")
     assert bills_of(office).count() == 1
 
@@ -383,7 +383,7 @@ def test_settle_36_a_settled_cards_page_says_who_settled_it_and_every_box_is_loc
     html = client.get(address("jobs:edit", card)).text
 
     assert 'class="job-settled__title"' in html
-    assert f"{office.by.get_full_name() or office.by.get_username()}, " in html
+    assert f"{office.by.shown_name()}, " in html
     assert "The bill is final, so every box is locked." in html
     assert '<fieldset class="job-form" disabled>' in html
     assert f'href="{address("billing:bill", card)}"' in html

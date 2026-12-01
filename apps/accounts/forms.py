@@ -6,15 +6,26 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from apps.accounts.selectors import DEVICE_CODE_LENGTH, DEVICE_CODE_LETTERS
+
+#: A device code once it is tidied: 8 letters from the 20 (SIGN-51).
+DEVICE_CODE = re.compile(f"[{DEVICE_CODE_LETTERS}]{{{DEVICE_CODE_LENGTH}}}")
+
 
 class WhoForm(forms.Form):
-    """Step 1, for every role: an email or a username (SIGN-2)."""
+    """Step 1, for every role: an email or a device code (SIGN-2)."""
 
-    who = forms.CharField(label=_("Email or username"), max_length=254)
+    who = forms.CharField(label=_("Email or device code"), max_length=254)
 
     def is_email(self):
-        """An email goes on to a code; a username to a password (SIGN-2)."""
+        """An email goes on to an owner's code; anything else is a device code (SIGN-2)."""
         return "@" in self.cleaned_data["who"]
+
+    def device_code(self):
+        """The device code that was typed, with capitals, spaces and the dash read as
+        nothing, like BCDFGHJK for " bcdf-ghjk " (SIGN-52); None when it cannot be one."""
+        code = re.sub(r"[\s-]", "", self.cleaned_data["who"]).upper()
+        return code if DEVICE_CODE.fullmatch(code) else None
 
 
 class CodeForm(forms.Form):
@@ -28,9 +39,3 @@ class CodeForm(forms.Form):
         if not re.fullmatch(r"[0-9]{6}", code):
             raise ValidationError(_("The code has 6 digits."))
         return code
-
-
-class PasswordForm(forms.Form):
-    """Office and Floor's password. Never typed back into the page (SIGN-11)."""
-
-    password = forms.CharField(label=_("Password"), strip=False)

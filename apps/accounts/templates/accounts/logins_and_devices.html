@@ -1,0 +1,122 @@
+{% extends "app.html" %}
+{% load i18n static humanize %}
+{% comment %}
+Logins and devices (SIGN-62), the owners' page: v1's Account Management and
+Security Hub rebuilt. One column, read top to bottom: the owners first, as v1's
+Security Hub listed them, then Office, then Floor; each login a card, with every
+device signed in to it. New code answers with the code alone, in a small card
+like every question card, the only place a code is ever shown (SIGN-54), and
+Done brings the list back. Remove asks first, on a red card (SIGN-63). What
+saves shows only to a role that may save. It has no back control: the menu
+opens it.
+{% endcomment %}
+{% block title %}{% translate "Logins and devices" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'accounts/logins.css' %}">
+{% endblock %}
+{% block page_js %}
+  <script src="{% static 'js/info.js' %}" type="module"></script>
+  <script src="{% static 'accounts/code-card.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+{% if new_code %}
+  <section class="confirm confirm--warning code-card" aria-labelledby="code-title" data-code-card>
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#key-round"></use></svg></div>
+    <h1 class="confirm__title" id="code-title">{% blocktranslate with login=new_code.login %}Code for {{ login }}{% endblocktranslate %}</h1>
+    <p class="code-card__code" data-code>{{ new_code.code }}</p>
+    <p class="code-card__where">{% blocktranslate with address=address time=new_code.ends_at|time %}On the new device, open <strong>{{ address }}</strong> and type this code. It works once, until {{ time }}.{% endblocktranslate %}</p>
+    <p class="code-card__warn">
+      <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg>
+      {% blocktranslate with login=new_code.login %}Give it only to someone you know. Whoever types it first gets in as {{ login }}.{% endblocktranslate %}
+    </p>
+    {% blocktranslate asvar share_text with login=new_code.login code=new_code.code address=address time=new_code.ends_at|time %}Your WorkshopOS code for {{ login }}: {{ code }}. Open {{ address }} and type it. It works once, until {{ time }}.{% endblocktranslate %}
+    <div class="code-card__actions">
+      <button class="btn" type="button" data-copy="{{ new_code.code }}" data-copied="{% translate 'Copied' %}" hidden>
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#copy"></use></svg>
+        <span>{% translate "Copy" %}</span>
+      </button>
+      <button class="btn" type="button" data-share="{{ share_text }}" hidden>
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#share-2"></use></svg>
+        <span>{% translate "Share" %}</span>
+      </button>
+      <a class="btn btn--primary code-card__done" href="{% url 'accounts:logins_and_devices' %}">{% translate "Done" %}</a>
+    </div>
+  </section>
+{% else %}
+<div class="logins-page">
+  <div class="logins-head">
+    <h1>{% translate "Logins and devices" %}</h1>
+    <button class="info" type="button" aria-label="{% translate 'How this page works' %}" aria-expanded="false" aria-controls="logins-note">
+      <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>
+    </button>
+  </div>
+  <p class="info-note" id="logins-note" hidden>{% translate "A login is what a person signs in as. New code makes a code for one login, and the new device types it, once, within 10 minutes. A new code for a login ends the one before. Remove signs a device out at its next tap. An owner signs in with their email, so an owner's login has no New code." %}</p>
+
+  <div class="logins">
+    {% for login in logins %}
+      <section class="login-card" aria-labelledby="login-{{ login.membership.pk }}">
+        <div class="login-card__head">
+          <h2 class="login-card__title" id="login-{{ login.membership.pk }}">{{ login.name }}</h2>
+          {% if login.role_word %}<span class="login-card__role">{{ login.role_word }}</span>{% endif %}
+          {% if login.takes_device_code and perms.accounts.link_device %}
+            <form class="login-card__new" action="{% url 'accounts:link_device' login.membership.pk login.new_key %}" method="post">
+              {% csrf_token %}
+              <button class="btn" type="submit" aria-label="{% blocktranslate with login=login.name %}New code for {{ login }}{% endblocktranslate %}">
+                <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#key-round"></use></svg>
+                {% translate "New code" %}
+              </button>
+            </form>
+          {% endif %}
+        </div>
+        {% if login.devices %}
+          <ul class="device-list">
+            {% for device in login.devices %}
+              <li class="device">
+                <span class="device__tile"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{{ device.icon }}"></use></svg></span>
+                <span class="device__about">
+                  <span class="device__name">{{ device.name }}</span>
+                  {% if device.code %}
+                    <span class="device__line">
+                      {% if device.by_email %}
+                        {% blocktranslate with day=device.code.used_at|date %}Signed in {{ day }} with a sign-in code{% endblocktranslate %}
+                      {% elif device.maker %}
+                        {% blocktranslate with day=device.code.used_at|date maker=device.maker %}Signed in {{ day }} with a code from {{ maker }}{% endblocktranslate %}
+                      {% else %}
+                        {% blocktranslate with day=device.code.used_at|date %}Signed in {{ day }} with a code made on the server{% endblocktranslate %}
+                      {% endif %}
+                    </span>
+                  {% endif %}
+                  <span class="device__line">{% blocktranslate with time=device.row.last_used_at|naturaltime %}Last used {{ time }}{% endblocktranslate %}</span>
+                </span>
+                {% if device.is_this_device %}
+                  <span class="badge device__this">{% translate "This device" %}</span>
+                {% elif device.key and perms.accounts.remove_device %}
+                  <button class="btn device__remove" type="button" data-dialog-open="remove-{{ device.key }}" aria-label="{% blocktranslate with login=login.name device=device.name %}Remove {{ login }}, {{ device }}{% endblocktranslate %}">
+                    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#log-out"></use></svg>
+                    {% translate "Remove" %}
+                  </button>
+                  <dialog class="confirm confirm--danger" id="remove-{{ device.key }}" aria-labelledby="remove-{{ device.key }}-title" aria-describedby="remove-{{ device.key }}-text">
+                    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#log-out"></use></svg></div>
+                    <h2 class="confirm__title" id="remove-{{ device.key }}-title">{% translate "Remove this device?" %}</h2>
+                    <p class="confirm__text" id="remove-{{ device.key }}-text"><strong>{% blocktranslate with login=login.name device=device.name %}{{ login }}, {{ device }}{% endblocktranslate %}</strong>. {% translate "It is signed out at its next tap, and only a new code brings it back." %}</p>
+                    <form class="confirm__actions" action="{% url 'accounts:remove_device' device.key %}" method="post">
+                      {% csrf_token %}
+                      <button class="btn" type="button" data-dialog-close autofocus>{% translate "Cancel" %}</button>
+                      <button class="btn btn--danger" type="submit">{% translate "Remove" %}</button>
+                    </form>
+                  </dialog>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="device-list__empty">{% translate "No device yet." %}</p>
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

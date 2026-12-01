@@ -8,4 +8,7 @@ MODULES = (
     Module("sign_in", _("Sign-in"), core=True),
     # The tab bar and the menu.
     Module("roles", _("Roles"), core=True),
+    # Logins and devices; Staff logins comes with its page (Phase 6). Always on: with
+    # it off, no Office or Floor device could ever sign in (ADR-0027).
+    Module("staff_logins_and_devices", _("Staff logins and devices"), core=True),
 )

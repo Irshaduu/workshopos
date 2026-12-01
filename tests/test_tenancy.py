@@ -21,6 +21,11 @@ from apps.workshops.tests.factories import BranchFactory, WorkshopFactory
 NOT_WORKSHOP_MODELS = {
     "accounts.User": "one person can belong to several workshops",
     "accounts.SignInCode": "it belongs to an account, not to a workshop (ADR-0025)",
+    "accounts.Device": (
+        "Django's own session row: a browser on the sign-in steps has no workshop yet, "
+        "and a device's workshop is its login's (ADR-0027)"
+    ),
+    "accounts.WrongDeviceCode": "a wrong device code names no login, so no workshop (SIGN-57)",
     "workshops.Workshop": "it is the workshop itself",
 }
 

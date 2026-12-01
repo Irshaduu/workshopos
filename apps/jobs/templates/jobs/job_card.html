@@ -78,7 +78,7 @@ The customer is in it only for a role whose form has the customer (KNOWN-8).
       <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>
       {% translate "Settled" %}
     </h2>
-    <p class="job-state__who">{% blocktranslate with who=settled.by.get_full_name|default:settled.by.get_username when=settled.at %}{{ who }}, {{ when }}. The bill is final, so every box is locked.{% endblocktranslate %}</p>
+    <p class="job-state__who">{% blocktranslate with who=settled.by.shown_name when=settled.at %}{{ who }}, {{ when }}. The bill is final, so every box is locked.{% endblocktranslate %}</p>
   </div>
 {% elif cancelled %}
   <div class="card card--danger job-state">
@@ -87,7 +87,7 @@ The customer is in it only for a role whose form has the customer (KNOWN-8).
       {% translate "Cancelled" %}
     </h2>
     <p>{{ card.cancel_reason }}</p>
-    <p class="job-state__who">{% blocktranslate with who=cancelled.by.get_full_name|default:cancelled.by.get_username when=cancelled.at number=card.number %}{{ who }}, {{ when }}. The number {{ number }} stays with this card.{% endblocktranslate %}</p>
+    <p class="job-state__who">{% blocktranslate with who=cancelled.by.shown_name when=cancelled.at number=card.number %}{{ who }}, {{ when }}. The number {{ number }} stays with this card.{% endblocktranslate %}</p>
   </div>
 {% endif %}
 

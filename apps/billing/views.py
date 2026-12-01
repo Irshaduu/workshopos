@@ -310,7 +310,7 @@ def _ended(request, card):
         request,
         _("%(who)s settled this bill on %(when)s, so nothing was saved.")
         % {
-            "who": settled.settled_by.get_full_name() or settled.settled_by.get_username(),
+            "who": settled.settled_by.shown_name(),
             "when": date_format(timezone.localtime(settled.settled_at), "DATETIME_FORMAT"),
         },
     )

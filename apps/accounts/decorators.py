@@ -18,7 +18,7 @@ def page(module, permission=None):
     the view: the one check that reads it, may_open() in selectors.py, runs
     for every page from apps/accounts/middleware.py (ROLE-6). A page with no
     mark is refused to everyone (ROLE-8). Only a public page, or one that
-    works without a workshop, names no permission.
+    works without a workshop, may name no permission.
     """
     mark = PageMark(module, permission)
 
