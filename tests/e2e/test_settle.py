@@ -1,0 +1,43 @@
+"""Settling a bill, in a real browser (docs/rules/settle-bill.md): the cards over the page,
+the check, and the settle that is sent once."""
+
+import re
+from decimal import Decimal
+
+from django.urls import reverse
+from playwright.sync_api import expect
+
+from apps.jobs.tests.factories import JobCardFactory
+
+
+def test_settle_10_20_25_a_bill_settles_through_its_check_and_a_second_send_sends_nothing(
+    page, sign_in, office, workshop, send_twice
+):
+    card = JobCardFactory(workshop=workshop, car__plate="KL07EF4321", labour=Decimal("3000.00"))
+    sign_in(page.context, office)
+    page.goto(reverse("billing:bill", args=[card.pk]))
+
+    # Settle bill first says what is not filled, and never stops the settle (SETTLE-10).
+    page.get_by_role("button", name="Settle bill").click()
+    before = page.get_by_role("dialog", name="Before you settle")
+    expect(before).to_contain_text("no mileage")
+    before.get_by_role("button", name="Continue").click()
+
+    # What the customer paid, by method. The rest of the bill is the discount, shown before
+    # anything is saved (SETTLE-20).
+    box = page.get_by_role("dialog", name="Settle bill")
+    box.get_by_label("Cash").fill("2500")
+    box.get_by_role("button", name="Settle bill").click()
+    check = page.get_by_role("dialog", name="Discount ₹ 500.00")
+    expect(check).to_contain_text("Net")
+    expect(check).to_contain_text("₹ 2,500.00")
+
+    # The busy button stops a second send of the check's Settle bill, and the one send
+    # settles the bill, with its number (SETTLE-24, SETTLE-25).
+    send_twice(page, check.get_by_role("button", name="Settle bill"), "**/bill/settle/*/")
+    expect(
+        page.get_by_text(
+            re.compile(r"^KL07EF4321 settled\. Its bill number is INV-\d\d-\d\d-0001\.$")
+        )
+    ).to_be_visible()
+    expect(page.locator(".bill-bar").get_by_text("Settled", exact=True)).to_be_visible()
