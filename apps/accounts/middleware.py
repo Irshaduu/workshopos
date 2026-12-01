@@ -23,8 +23,9 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
 
     A visitor whose session ended while saving sends a POST. They go to the
     sign-in page like anyone else, and back to the page after signing in;
-    the sign-in page says that the change was not saved. A request from inside
-    a page sends the whole page there (SIGN-39).
+    the sign-in page says that the change was not saved. It gives no reason:
+    a long break, or an owner's Remove (SIGN-63), ends a session alike. A
+    request from inside a page sends the whole page there (SIGN-39).
     """
 
     def handle_no_permission(self, request, view_func):
@@ -32,8 +33,8 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
             messages.warning(
                 request,
                 _(
-                    "You were signed out after a long break, so your last change was not "
-                    "saved. Sign in, then enter it again."
+                    "You were signed out, so your last change was not saved. Sign in, then "
+                    "enter it again."
                 ),
             )
         if request.headers.get("HX-Request") == "true":

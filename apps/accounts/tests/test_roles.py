@@ -43,6 +43,26 @@ def test_role_7_a_member_has_the_permissions_listed_for_their_role(see_money, ro
     assert fresh(member.user).has_perm(see_money) is has_it
 
 
+#: Accounts' own permissions, typed by hand (ADR-0027): who has each one.
+ACCOUNTS_PERMISSIONS = {
+    "accounts.sign_in_by_email": {Role.OWNER},
+    "accounts.sign_out": {Role.OWNER, Role.OFFICE},
+    "accounts.see_logins": {Role.OWNER},
+    "accounts.link_device": {Role.OWNER},
+    "accounts.remove_device": {Role.OWNER},
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE, Role.FLOOR])
+def test_sign_62_accounts_permissions_go_to_these_roles_only(role):
+    member = fresh(MembershipFactory(role=role).user)
+
+    has = {name for name in ACCOUNTS_PERMISSIONS if member.has_perm(name)}
+
+    assert has == {name for name, roles in ACCOUNTS_PERMISSIONS.items() if role in roles}
+
+
 @pytest.mark.django_db
 def test_role_7_a_permission_nobody_listed_is_a_no(see_money):
     owner = fresh(MembershipFactory(owner=True).user)

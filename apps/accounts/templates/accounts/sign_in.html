@@ -1,8 +1,11 @@
 {% extends "accounts/sign_in_layout.html" %}
 {% load i18n %}
 {% comment %}
-Step 1, for every role: an email goes on to a code, a username to a
-password (SIGN-2).
+Step 1, for every role: an email goes on to an owner's code, and anything else
+is a device code, which signs this device in (SIGN-2). The box asks for no
+capitals by itself; the server reads capitals, spaces and the dash of a code
+as nothing (SIGN-52). A code that does not work stays in the box, with its one
+answer (SIGN-55).
 {% endcomment %}
 {% block title %}{% translate "Sign in" %}{% endblock %}
 
@@ -11,7 +14,7 @@ password (SIGN-2).
   {% csrf_token %}
   <h1 class="signin__title">{% translate "Sign in" %}</h1>
   <div class="field">
-    <label class="field__label" for="sign-in-who">{% translate "Email or username" %}</label>
+    <label class="field__label" for="sign-in-who">{% translate "Email or device code" %}</label>
     <input class="field__input" id="sign-in-who" name="who" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required autofocus value="{{ form.who.value|default_if_none:'' }}"{% if form.who.errors %} aria-invalid="true" aria-describedby="sign-in-who-error"{% endif %}>
     {% if form.who.errors %}
       <p class="field__error" id="sign-in-who-error" role="alert">{{ form.who.errors.0 }}</p>

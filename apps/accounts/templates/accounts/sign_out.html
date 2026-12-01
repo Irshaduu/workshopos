@@ -3,8 +3,10 @@
 {% comment %}
 Signing out takes two taps: Sign out, then Sign out again on this card, so
 one tap never signs a mechanic out in the middle of a job card (SIGN-40).
-v1's card and words, changed for codes: an owner has no password. The card
-asks how the account signs in, never its role (ROLE-7).
+v1's card and words, changed for codes. The card asks how the account signs
+in, never its role (ROLE-7): platform staff, who are never members, use their
+password at the admin's page; an owner gets a new code from their email; every
+other login a new code from an owner (SIGN-66).
 {% endcomment %}
 {% block title %}{% translate "Sign out?" %}{% endblock %}
 
@@ -14,10 +16,12 @@ asks how the account signs in, never its role (ROLE-7).
     <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user"></use></svg></div>
     <h1 class="confirm__title">{% translate "Sign out?" %}</h1>
     <p class="confirm__text">
-      {% if user.has_usable_password %}
+      {% if not request.membership %}
         {% translate "You will need your username and password to get back in." %}
-      {% else %}
+      {% elif perms.accounts.sign_in_by_email %}
         {% translate "You will need a new code from your email to get back in." %}
+      {% else %}
+        {% translate "You will need a new code from an owner to get back in." %}
       {% endif %}
     </p>
     <form class="confirm__actions" action="{% url 'accounts:sign_out' %}" method="post">

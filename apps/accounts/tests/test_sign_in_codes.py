@@ -70,7 +70,7 @@ def test_sign_16_the_code_has_6_digits_and_works_once(owner):
     record = send_sign_in_code(OWNER_EMAIL)
     code = code_in_last_email()
 
-    assert check_sign_in_code(record.pk, code) == owner
+    assert check_sign_in_code(record.pk, code).user == owner
     assert check_sign_in_code(record.pk, code) is None
 
 
@@ -90,7 +90,7 @@ def test_sign_16_a_code_works_only_for_the_code_its_browser_holds(owner):
     elsewhere = send_sign_in_code(other.email)
 
     assert check_sign_in_code(elsewhere.pk, code) is None
-    assert check_sign_in_code(record.pk, code) == owner
+    assert check_sign_in_code(record.pk, code).user == owner
 
 
 @pytest.mark.django_db
@@ -118,7 +118,7 @@ def test_sign_19_a_new_code_ends_the_one_before(owner):
     second = send_sign_in_code(OWNER_EMAIL)
 
     assert check_sign_in_code(first.pk, first_code) is None
-    assert check_sign_in_code(second.pk, code_in_last_email()) == owner
+    assert check_sign_in_code(second.pk, code_in_last_email()).user == owner
 
 
 @pytest.mark.django_db
@@ -176,7 +176,7 @@ def test_sign_25_an_email_that_cannot_be_sent_leaves_no_code_and_spends_no_limit
         send_sign_in_code(OWNER_EMAIL)
 
     assert SignInCode.objects.count() == 1
-    assert check_sign_in_code(earlier.pk, earlier_code) == owner
+    assert check_sign_in_code(earlier.pk, earlier_code).user == owner
 
 
 @pytest.mark.django_db
@@ -209,7 +209,7 @@ def test_sign_27_the_right_code_ends_every_code_of_the_account(owner):
 def test_sign_3_an_owner_signs_in_with_the_right_code(owner):
     record = send_sign_in_code(OWNER_EMAIL)
 
-    assert authenticate(None, sign_in_code_id=record.pk, code=code_in_last_email()) == owner
+    assert authenticate(None, sign_in_code_id=record.pk, code_secret=code_in_last_email()) == owner
 
 
 @pytest.mark.django_db
@@ -218,7 +218,7 @@ def test_sign_3_an_owner_turned_off_after_the_code_was_sent_does_not_sign_in(own
     owner.is_active = False
     owner.save()
 
-    assert authenticate(None, sign_in_code_id=record.pk, code=code_in_last_email()) is None
+    assert authenticate(None, sign_in_code_id=record.pk, code_secret=code_in_last_email()) is None
 
 
 @pytest.mark.django_db
@@ -226,4 +226,4 @@ def test_sign_3_an_account_that_is_no_longer_an_owner_does_not_sign_in_with_a_co
     record = send_sign_in_code(OWNER_EMAIL)
     MembershipFactory._meta.model.objects.filter(user=owner).update(role="office")
 
-    assert authenticate(None, sign_in_code_id=record.pk, code=code_in_last_email()) is None
+    assert authenticate(None, sign_in_code_id=record.pk, code_secret=code_in_last_email()) is None

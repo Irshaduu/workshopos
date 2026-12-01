@@ -22,7 +22,12 @@ def save_once(record, *, parent=None):
     success. A record under a parent, like a bill under its job card, names its link
     as `parent`: a key taken under another parent answers "not found" too, so a key
     sent again for another parent never adds to that record (v1's lesson).
+
+    A record with no workshop, like an account's device code, must name its parent:
+    with no workshop to compare, its parent is the only guard.
     """
+    if not hasattr(record, "workshop_id") and parent is None:
+        raise ValueError(f"A {type(record).__name__} has no workshop, so name its parent.")
     # An address can be typed by hand, and only a UUID7 may become a key (ADR-0022).
     if record.pk.version != 7:
         raise Http404
@@ -50,5 +55,6 @@ def _parent(record, link):
 
 
 def _place(record):
-    """A record's workshop and branch. A workshop-wide record has no branch."""
-    return record.workshop_id, getattr(record, "branch_id", None)
+    """A record's workshop and branch. A workshop-wide record has no branch, and a record
+    of an account, like a device code, has neither: its parent keeps it in its place."""
+    return getattr(record, "workshop_id", None), getattr(record, "branch_id", None)

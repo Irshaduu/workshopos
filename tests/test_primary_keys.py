@@ -10,6 +10,15 @@ from django.db.models.functions import UUID7
 
 from apps.accounts.models import User
 
+#: Models whose key is not a UUID7, and why. A short list: every other model builds on
+#: core's base model.
+NOT_UUID7_KEYS = {
+    "accounts.Device": (
+        "Django's own session row: Django's store saves a session by its key, the cookie's "
+        "secret, which no page or address ever shows (ADR-0027)"
+    ),
+}
+
 
 def key_problem(model):
     """What is wrong with a model's key, or None when it is right."""
@@ -24,9 +33,20 @@ def key_problem(model):
 
 
 def test_every_model_in_our_apps_has_the_uuid7_key(our_models):
-    problems = {model._meta.label: key_problem(model) for model in our_models}
+    problems = {
+        model._meta.label: key_problem(model)
+        for model in our_models
+        if model._meta.label not in NOT_UUID7_KEYS
+    }
 
     assert {label: problem for label, problem in problems.items() if problem} == {}
+
+
+def test_every_model_left_out_still_exists_and_truly_has_another_key(our_models):
+    labels = {model._meta.label: model for model in our_models}
+
+    assert NOT_UUID7_KEYS.keys() - labels.keys() == set()
+    assert all(key_problem(labels[label]) for label in NOT_UUID7_KEYS)
 
 
 def test_a_model_without_the_base_model_is_caught():

@@ -59,7 +59,15 @@ OFFICE_SECTIONS = (
         _("Money"),
         groups=((Link("billing:paid_bills", _("Paid bills"), "receipt-indian-rupee"),),),
     ),
-    Section(_("Administration"), groups=((Link("staff:list", _("Staff list"), "users"),),)),
+    Section(
+        _("Administration"),
+        groups=(
+            (
+                Link("staff:list", _("Staff list"), "users"),
+                Link("accounts:logins_and_devices", _("Logins and devices"), "monitor-smartphone"),
+            ),
+        ),
+    ),
 )
 
 #: Every role's own tab bar and menu. A new role names its own here.
@@ -137,12 +145,15 @@ def on_the_tab_bar(request, page):
 
 
 def menu(request):
-    """What the menu shows this person: who is signed in, and their rows (ROLE-34,
-    ROLE-36). Its rows light the page open now (ROLE-37)."""
+    """What the menu shows this person: who is signed in, Sign out when their role may
+    sign out (ROLE-34, SIGN-65), and their rows (ROLE-36). Its rows light the page open
+    now (ROLE-37)."""
     role_menu = ROLE_MENUS[request.membership.role]
     return {
-        "name": request.user.get_full_name() or request.user.username,
+        "name": request.user.shown_name(),
         "role": request.membership.get_role_display(),
+        # The same permission the sign-out page asks (ROLE-12).
+        "may_sign_out": request.user.has_perm("accounts.sign_out"),
         "menu_word": role_menu.menu_word,
         "sections": _sections(role_menu, request),
     }

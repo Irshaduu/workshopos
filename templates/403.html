@@ -3,8 +3,9 @@
 {% comment %}
 Shown by Django when a page refuses someone. A refusal that says why, like
 "This workshop is suspended." (apps/accounts/middleware.py), shows its own
-words; otherwise the page was for other roles. A signed-in person can
-always sign out from here (SIGN-42); its address is plain, so this page
+words; otherwise the page was for other roles. A signed-in person can sign
+out from here (SIGN-42), unless their role may not, like Floor's (SIGN-65):
+the same question the sign-out page asks. Its address is plain, so this page
 needs nothing from the app's address list.
 {% endcomment %}
 {% block title %}{% if exception %}{% translate "Not allowed" %}{% else %}{% translate "Not open to your role" %}{% endif %}{% endblock %}
@@ -23,7 +24,9 @@ needs nothing from the app's address list.
     <div class="state-card__actions">
       <a class="btn btn--primary" href="/">{% translate "Go to the home page" %}</a>
       {% if user.is_authenticated %}
-        <a class="btn" href="/sign-out/">{% translate "Sign out" %}</a>
+        {% if perms.accounts.sign_out or not request.membership %}
+          <a class="btn" href="/sign-out/">{% translate "Sign out" %}</a>
+        {% endif %}
       {% endif %}
     </div>
   </div>

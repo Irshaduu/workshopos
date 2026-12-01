@@ -139,6 +139,11 @@
     --staff-more-band: 0.4375rem;
     --staff-count-min-width: 1.75rem;
     --staff-card-max-height: 20rem;
+    /* Logins and devices (v1's Control Hub): a device's 32-pixel tile, the width under
+       which Remove takes its own line, and the page's one column on a wide screen */
+    --device-tile-size: 2rem;
+    --device-about-min-width: 12rem;
+    --logins-max-width: 45rem;
     /* The job card (v1): its pinned head and the room to keep clear under it, a section's
        tile, the colour swatch, a status box, the labour box and the main button. The colour
        choices' box, a choice's patch, and the stripes of no colour. The VIN's meter: one

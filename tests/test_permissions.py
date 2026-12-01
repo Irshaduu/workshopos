@@ -24,7 +24,12 @@ from test_queries import form_classes
 
 from apps.accounts.models import Role
 from apps.accounts.selectors import membership_of
-from apps.accounts.tests.factories import MembershipFactory, UserFactory
+from apps.accounts.tests.factories import (
+    DeviceCodeFactory,
+    MembershipFactory,
+    UserFactory,
+    signed_in_device,
+)
 from apps.billing.tests.factories import BillFactory
 from apps.jobs.tests.factories import JobCardFactory
 from apps.staff.tests.factories import StaffMemberFactory
@@ -46,11 +51,13 @@ STAFF = "platform staff"
 SUPERUSER = "superuser"
 VISITORS = (SIGNED_OUT, OWNER, OFFICE, FLOOR, STAFF, SUPERUSER)
 
-#: Where a visitor is sent: the sign-in page, the home page, or the Staff list.
+#: Where a visitor is sent: the sign-in page, the home page, the Staff list, or Logins
+#: and devices.
 TO_SIGN_IN = "/sign-in/"
 TO_HOME = "/"
 TO_STAFF_LIST = "/staff/"
 TO_NEW_JOB_CARD = "/job-cards/new/"
+TO_LOGINS = "/logins/"
 
 #: A page's answer when only owners may in, and a GET goes on to this page.
 ONLY_OWNERS_GO_TO_STAFF_LIST = {
@@ -61,6 +68,9 @@ ONLY_OWNERS_GO_TO_STAFF_LIST = {
     STAFF: 403,
     SUPERUSER: 403,
 }
+
+#: The same, for the pages of Logins and devices.
+ONLY_OWNERS_GO_TO_LOGINS = {**ONLY_OWNERS_GO_TO_STAFF_LIST, OWNER: TO_LOGINS}
 
 #: A page's answer when Office and owners may in, and Floor may not.
 OFFICE_AND_OWNERS = {
@@ -138,23 +148,28 @@ MATRIX = {
         STAFF: TO_HOME,
         SUPERUSER: TO_HOME,
     },
-    "accounts:sign_in_password": {
-        SIGNED_OUT: TO_SIGN_IN,
-        OWNER: TO_HOME,
-        OFFICE: TO_HOME,
-        FLOOR: TO_HOME,
-        STAFF: TO_HOME,
-        SUPERUSER: TO_HOME,
-    },
-    # Signing out works for every account, with or without a workshop (SIGN-42).
+    # Signing out works with or without a workshop (SIGN-42), but never for Floor: nobody
+    # on the floor could sign back in alone (SIGN-65).
     "accounts:sign_out": {
         SIGNED_OUT: TO_SIGN_IN,
         OWNER: 200,
         OFFICE: 200,
-        FLOOR: 200,
+        FLOOR: 403,
         STAFF: 200,
         SUPERUSER: 200,
     },
+    # Only owners see the logins, make a device code and remove a device (SIGN-62). A GET
+    # of the two saving addresses goes to the page (SIGN-38).
+    "accounts:logins_and_devices": {
+        SIGNED_OUT: TO_SIGN_IN,
+        OWNER: 200,
+        OFFICE: 403,
+        FLOOR: 403,
+        STAFF: 403,
+        SUPERUSER: 403,
+    },
+    "accounts:link_device": ONLY_OWNERS_GO_TO_LOGINS,
+    "accounts:remove_device": ONLY_OWNERS_GO_TO_LOGINS,
     # Only owners open the Staff list (STAFF-18).
     "staff:list": {
         SIGNED_OUT: TO_SIGN_IN,
@@ -172,6 +187,20 @@ MATRIX = {
     "staff:turn_on": ONLY_OWNERS_GO_TO_STAFF_LIST,
 }
 
+
+def a_floor_login(workshop=None):
+    """A Floor login, which takes a device code (SIGN-50)."""
+    return MembershipFactory(**({"workshop": workshop} if workshop else {}))
+
+
+def a_signed_in_device(workshop=None):
+    """The code a Floor login's device signed in with: Remove's key (SIGN-63)."""
+    login = a_floor_login(workshop)
+    code = DeviceCodeFactory(user=login.user, used=True)
+    signed_in_device(login.user, code)
+    return code
+
+
 #: Each page that finds a record by the key in its address, and how to make such a
 #: record, in the state the page would change. A new one adds its line here.
 RECORD_PAGES = {
@@ -184,13 +213,26 @@ RECORD_PAGES = {
     "staff:edit": StaffMemberFactory,
     "staff:turn_off": StaffMemberFactory,
     "staff:turn_on": partial(StaffMemberFactory, is_active=False),
+    "accounts:link_device": a_floor_login,
+    "accounts:remove_device": a_signed_in_device,
+}
+
+#: Pages whose record belongs to the workshop, not to one of its branches, and why. The
+#: test for another branch leaves them out.
+WORKSHOP_WIDE_PAGES = {
+    "accounts:link_device": "a login belongs to the workshop; Branch screens limit it (ADR-0028)",
+    "accounts:remove_device": "a device's login belongs to the workshop (ADR-0028)",
 }
 
 #: Each page whose key is a new record's, not yet saved (ADR-0022).
 NEW_KEY_PAGES = {"staff:new", "jobs:create"}
 
 #: Each page with a record's key and a new record's key too: the new key's name.
-SECOND_NEW_KEY = {"billing:settle": "new_key", "billing:change_payments": "change_key"}
+SECOND_NEW_KEY = {
+    "billing:settle": "new_key",
+    "billing:change_payments": "change_key",
+    "accounts:link_device": "new_key",
+}
 
 
 def keys_of(name, key):
@@ -330,8 +372,12 @@ def test_role_10_a_record_of_another_workshop_is_not_found_and_stays_as_it_was(c
     assert model_to_dict(theirs) == before
 
 
+def test_every_workshop_wide_page_has_a_key():
+    assert WORKSHOP_WIDE_PAGES.keys() <= RECORD_PAGES.keys()
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize("name", sorted(RECORD_PAGES))
+@pytest.mark.parametrize("name", sorted(RECORD_PAGES.keys() - WORKSHOP_WIDE_PAGES.keys()))
 def test_role_10_a_record_of_another_branch_is_not_found_and_stays_as_it_was(client, name):
     # Today every page works in the workshop's first branch (branch_of()).
     member = MembershipFactory(owner=True)

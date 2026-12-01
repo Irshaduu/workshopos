@@ -25,7 +25,10 @@ INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
+    # For its clearsessions command only: the sessions live in accounts' own
+    # table (SESSION_ENGINE below), so Django's own table stays empty.
     "django.contrib.sessions",
+    "django.contrib.humanize",
     "django.contrib.messages",
     "django.contrib.staticfiles",
     # Our apps, each on its floor (docs/ARCHITECTURE.md).
@@ -90,6 +93,10 @@ LOGIN_URL = "/sign-in/"
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 40
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+
+# Django's database sessions, each kept as a Device with its login, so the owners
+# see every signed-in device and Remove can end one (ADR-0027).
+SESSION_ENGINE = "apps.accounts.sessions"
 
 # Our models get a UUID7 key from apps/core/models.py (ADR-0022). This is
 # only for the tables Django makes itself, like its many-to-many link tables.

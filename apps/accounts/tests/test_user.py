@@ -14,8 +14,9 @@ def test_the_project_uses_our_own_user():
 
 
 @pytest.mark.django_db
-def test_a_user_from_the_factory_can_sign_in(client):
-    user = UserFactory()
+def test_platform_staff_from_the_factory_can_sign_in(client):
+    # Only platform staff have a password (ADR-0027).
+    user = UserFactory(is_staff=True)
 
     assert client.login(username=user.username, password=PASSWORD)
 
@@ -44,7 +45,7 @@ def test_sign_9_an_email_in_other_capitals_belongs_to_one_account_only():
 
 @pytest.mark.django_db
 def test_sign_6_many_accounts_may_have_no_email():
-    # Office and Floor sign in with a username and have no email.
+    # Office and Floor sign in with a device code and have no email.
     UserFactory(email="")
     UserFactory(email="")
 

@@ -2,9 +2,11 @@
 {% comment %}
 The menu (ROLE-33 to ROLE-37), opened by static/js/menu.js. Its head shows who
 is signed in; a tap on it opens Sounds and the app's one Sign out link, which
-leads to the confirmation card (SIGN-40). The server sends both Sounds words,
-and app.css shows the one that matches the switch. The rows come from
-apps/accounts/menu.py, and only those whose page lets this person in.
+leads to the confirmation card (SIGN-40). A login that may not sign out, like
+Floor's, gets a line instead, because nobody on the floor could sign back in
+alone (SIGN-65). The server sends both Sounds words, and app.css shows the one
+that matches the switch. The rows come from apps/accounts/menu.py, and only
+those whose page lets this person in.
 {% endcomment %}
 <dialog class="menu" id="app-menu" aria-label="{{ menu_word }}">
   <div class="menu__head">
@@ -22,7 +24,11 @@ apps/accounts/menu.py, and only those whose page lets this person in.
           <span class="menu-sounds-on"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#volume-2"></use></svg>{% translate "Sounds on" %}</span>
           <span class="menu-sounds-off"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#volume-x"></use></svg>{% translate "Sounds off" %}</span>
         </button>
-        <a class="menu-row" href="{% url 'accounts:sign_out' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#log-out"></use></svg>{% translate "Sign out" %}</a>
+        {% if may_sign_out %}
+          <a class="menu-row" href="{% url 'accounts:sign_out' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#log-out"></use></svg>{% translate "Sign out" %}</a>
+        {% else %}
+          <p class="menu-note">{% translate "Only an owner can sign this device out." %}</p>
+        {% endif %}
       </div>
     </details>
     <button class="menu__close" type="button" aria-label="{% translate 'Close menu' %}" data-dialog-close>

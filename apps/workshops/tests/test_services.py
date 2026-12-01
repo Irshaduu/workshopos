@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection
 from django.http import Http404
 
-from apps.workshops.models import Branch
+from apps.workshops.models import Branch, Workshop
 from apps.workshops.services import save_once
 from apps.workshops.tests.factories import BranchFactory, WorkshopFactory
 
@@ -176,6 +176,17 @@ def test_a_repeat_under_the_same_parent_gets_the_saved_record(planted_under, wor
 
     assert saved_now is False
     assert saved.parent_id == first.pk
+
+
+def test_a_record_with_no_workshop_must_name_its_parent(db):
+    # With no workshop to compare, a key of someone else's record would pass for a repeat.
+    # A device code names its login as its parent (apps/accounts/tests/test_device_codes.py).
+    # The workshop itself has no workshop link either.
+    other = WorkshopFactory()
+
+    with pytest.raises(ValueError, match="no workshop, so name its parent"):
+        save_once(Workshop(id=other.pk, name="Workshop B", short_code="wb"))
+    assert not Workshop.objects.filter(short_code="wb").exists()
 
 
 def test_a_real_rule_still_refuses_with_a_new_key(workshop):

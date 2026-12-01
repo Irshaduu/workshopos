@@ -293,7 +293,10 @@ def test_role_23_the_sign_in_steps_have_no_bar(client):
 
 @pytest.mark.django_db
 def test_role_23_the_sign_out_card_has_no_bar(client):
-    assert "tab-bar" not in signed_in(client, Role.FLOOR).get("/sign-out/").text
+    response = signed_in(client, Role.OFFICE).get("/sign-out/")
+
+    assert "Sign out?" in response.text
+    assert "tab-bar" not in response.text
 
 
 @pytest.mark.django_db
@@ -315,14 +318,14 @@ def test_role_34_the_menus_head_shows_the_name_and_the_role(client):
 
 
 @pytest.mark.django_db
-def test_role_34_an_account_with_no_name_shows_its_username(client):
-    member = MembershipFactory(owner=True)
+def test_role_34_a_login_with_no_name_shows_its_login_name_with_a_capital(client):
+    member = MembershipFactory(user__username="ab.floor")
     client.force_login(member.user)
 
     html = menu_of(client.get("/"))
 
-    assert f'<span class="menu-account__name">{member.user.username}</span>' in html
-    assert '<span class="menu-account__role">Owner account</span>' in html
+    assert '<span class="menu-account__name">Floor</span>' in html
+    assert '<span class="menu-account__role">Floor account</span>' in html
 
 
 @pytest.mark.django_db
@@ -335,10 +338,35 @@ def test_role_34_the_menu_has_the_sounds_switch_with_both_its_words(client):
 
 
 @pytest.mark.django_db
-def test_role_35_a_page_of_the_app_has_one_link_to_sign_out(client):
-    html = signed_in(client, Role.FLOOR).get("/").text
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE])
+def test_role_35_a_page_of_the_app_has_one_link_to_sign_out(client, role):
+    html = signed_in(client, role).get("/").text
 
     assert html.count('href="/sign-out/"') == 1
+    assert "Only an owner can sign this device out." not in html
+
+
+@pytest.mark.django_db
+def test_sign_65_floors_menu_has_no_sign_out_and_says_who_can(client):
+    html = menu_of(signed_in(client, Role.FLOOR).get("/"))
+
+    assert "/sign-out/" not in html
+    assert '<p class="menu-note">Only an owner can sign this device out.</p>' in html
+    assert "Sounds on" in html
+
+
+@pytest.mark.django_db
+def test_sign_62_owners_see_logins_and_devices_in_administration(client):
+    html = menu_of(signed_in(client, Role.OWNER).get("/"))
+
+    assert '<a class="menu-link" href="/logins/">' in html
+    assert html.index("Administration") < html.index("Staff list") < html.index("Logins")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", [Role.OFFICE, Role.FLOOR])
+def test_sign_62_other_roles_see_no_door_to_logins_and_devices(client, role):
+    assert "/logins/" not in menu_of(signed_in(client, role).get("/"))
 
 
 @pytest.mark.django_db
