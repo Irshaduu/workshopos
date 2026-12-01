@@ -261,7 +261,12 @@ reads it first.
 - **A longer list never means more queries** (`tests/test_query_counts.py`):
   every page says whether it shows rows, and each page that does is opened
   with a few rows and with many. A new page says so in the same pull request.
-- **Browser tests** for the key flows.
+- **Browser tests** (`tests/e2e/`, ADR-0033) for the key flows only, and only for what a
+  browser shows: a script, a card over the page, a second tap. A rule is still tested at
+  its service. Each runs in Chrome's and Safari's engines, on its own:
+  `uv run pytest tests/e2e --browser chromium --browser webkit`.
+- **The new job card's page has a size limit** (`tests/e2e/test_speed.py`). A change that
+  passes it makes the page lighter, or raises the limit and says why in its pull request.
 - **A JavaScript module's plain functions are tested with Node's own test
   runner**, in `tests/js/` (ADR-0020). No npm and no test library.
 - **A failing test means the code regressed.** Fix the code, not the test.

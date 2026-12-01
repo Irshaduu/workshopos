@@ -5,8 +5,8 @@ How we work: `CONTRIBUTING.md`. Structure: `docs/ARCHITECTURE.md`.
 Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 
 **Now:** Phase 5, Slice 1, is in progress: Sign-in, Roles, the base for the
-first pages, the Staff list, the money base, the job card, Known plate, Settle bill and
-Linked devices are built. The browser tests are next.
+first pages, the Staff list, the money base, the job card, Known plate, Settle bill,
+Linked devices and the browser tests are built. Closing Slice 1 is next.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -254,7 +254,8 @@ work gets its own pull request, just before the page that first uses it.
 9. Linked devices (ADR-0027): a device code on the sign-in page, and Logins
    and devices
 10. Browser tests and limits, with the Playwright ADR
-11. Close: the hours sorted, the other modules sized, the delivery date
+11. Close: the hours sorted, the other modules sized, the delivery date, and the browser
+    tests' time limit from their runs
 
 - [ ] One car, from sign-in to a settled bill, end to end, with tests. It
       builds these Go-live modules whole (`docs/MODULES.md`), each through
@@ -377,15 +378,15 @@ work gets its own pull request, just before the page that first uses it.
       browser tests, with its screens as the lab chose (`docs/design/`),
       checked on an Android phone and a laptop before it merges; the
       sign-in rules change in that pull request
-- [ ] Browser tests (Playwright, with its ADR first) for the key flows
+- [x] Browser tests (Playwright, with its ADR first) for the key flows
       only: sign in, open a job card, settle a bill; in both Chrome's and
       Safari's engines (`docs/DESIGN.md`), in their own CI job, which
       `main` also requires; the real iPhones are checked in the staging
       trial (Phase 8)
-- [ ] The full test suite timed, and a time limit set from it in CI (the
+- [x] The full test suite timed, and a time limit set from it in CI (the
       test job's `timeout-minutes`), so a slow suite fails loudly; checked
       again at the end of each phase
-- [ ] A stand-in speed limit, measured with Playwright in Chrome set to act
+- [x] A stand-in speed limit, measured with Playwright in Chrome set to act
       like a slow phone (`docs/DESIGN.md`): CI fails when the job card
       page's size (bytes downloaded, number of files) passes the limit;
       its time on a slow phone is written down at the end of each phase,

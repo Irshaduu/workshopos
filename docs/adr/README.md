@@ -37,7 +37,7 @@ costs.
 | [0030](0030-cars-customers-and-the-job-card.md) | Cars and customers as records, and a job card that keeps its visit | Accepted |
 | [0031](0031-known-plate.md) | Known plate: which car a plate names, and a save that asks first | Accepted |
 | [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted |
-| [0033](0033-browser-tests.md) | Browser tests: Playwright for Python, in Chrome's and Safari's engines | Proposed |
+| [0033](0033-browser-tests.md) | Browser tests: Playwright for Python, in Chrome's and Safari's engines | Accepted |
 
 ## Rules
 

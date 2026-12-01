@@ -6,7 +6,7 @@ reports.
 
 ## Status
 
-**Phase 5 (Slice 1) is in progress: Sign-in, Roles, the base for the first pages, the Staff list, the money base, the job card, Known plate, Settle bill and Linked devices are built; the browser tests are next.** The Django
+**Phase 5 (Slice 1) is in progress: Sign-in, Roles, the base for the first pages, the Staff list, the money base, the job card, Known plate, Settle bill, Linked devices and the browser tests are built; closing Slice 1 is next.** The Django
 project exists (`manage.py`, `config/`) with code checks, tests and CI;
 the design system and the three signature screens are in the UI lab
 (`design/lab/`); the first apps are `core` (the base model and the money column), `workshops` (the

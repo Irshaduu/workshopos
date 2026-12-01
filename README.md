@@ -4,7 +4,8 @@ Management system for premium automotive workshops: job cards, billing,
 parts and stock, supplier ledgers, cash, staff pay and owner reports.
 
 > **Status: Phase 5, Slice 1, is in progress: Sign-in, Roles, the base for the
-> first pages, the Staff list, the money base, the job card, Known plate, Settle bill and Linked devices are built.** The Django
+> first pages, the Staff list, the money base, the job card, Known plate, Settle bill,
+> Linked devices and the browser tests are built.** The Django
 > project and the base every later app stands on are set up; the first business
 > pages are the Staff list and the job card. See [the plan](docs/PLAN.md).
 
@@ -24,10 +25,15 @@ You need [uv](https://docs.astral.sh/uv/) and PostgreSQL 18
 ## Checks and tests
 
 - `uv run pre-commit install` once: the checks then run before every commit.
-- `uv run pytest` runs the tests.
+- `uv run pytest` runs the tests, all but the browser tests.
 - `node --test "tests/js/*.test.js"` runs the JavaScript unit tests, with
   Node's own test runner and nothing to install
   ([ADR-0020](docs/adr/0020-javascript-unit-tests-with-node.md)).
+- `uv run playwright install chromium webkit` once, then
+  `uv run pytest tests/e2e --browser chromium --browser webkit` runs the browser
+  tests, in Chrome's and Safari's engines
+  ([ADR-0033](docs/adr/0033-browser-tests.md)). Add `--headed --slowmo 500` to
+  watch them. The new job card page's time on a slow phone prints as they run.
 - `uv run ruff check .` and `uv run ruff format .` check and format by hand.
 - `uv run lint-imports` checks by hand that each app imports only from the
   floors below its own; the tests run it too
