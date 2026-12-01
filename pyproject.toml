@@ -11,10 +11,12 @@ dependencies = [
 dev = [
     "factory-boy>=3.3.3",
     "import-linter>=2.15",
+    "playwright>=1.65.2",
     "pre-commit>=4.7.0",
     "pytest>=9.1.1",
     "pytest-cov>=7.1.0",
     "pytest-django>=4.14.0",
+    "pytest-playwright>=0.10.0",
     "ruff>=0.17.0",
 ]
 
@@ -66,6 +68,9 @@ exhaustive = true
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 testpaths = ["tests", "apps"]
 addopts = "-ra --strict-markers"
+# The browser tests run on their own: uv run pytest tests/e2e (ADR-0033). The other
+# names are pytest's own, which this list replaces.
+norecursedirs = ["e2e", "*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}"]
 
 [tool.coverage.run]
 branch = true
