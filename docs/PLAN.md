@@ -4,9 +4,8 @@ What we build, in what order, and where we are.
 How we work: `CONTRIBUTING.md`. Structure: `docs/ARCHITECTURE.md`.
 Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 
-**Now:** Phase 5, Slice 1, is in progress: Sign-in, Roles, the base for the
-first pages, the Staff list, the money base, the job card, Known plate, Settle bill,
-Linked devices and the browser tests are built. Closing Slice 1 is next.
+**Now:** Phase 5, Slice 1, is closed: one car goes from sign-in to a settled bill,
+timed. Phase 6, the go-live modules, is next.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -84,7 +83,7 @@ Marks: `[x]` done, `[~]` in progress, `[ ]` to do
 | 2 | Understand v1 | `[x]` |
 | 3 | Design system (UI lab) | `[x]` |
 | 4 | Core architecture | `[x]` |
-| 5 | Slice 1, timed | `[~]` |
+| 5 | Slice 1, timed | `[x]` |
 | 6 | Go-live modules | `[ ]` |
 | 7 | Ready to run live | `[ ]` |
 | 8 | Staging trial, go-live, close watch | `[ ]` |
@@ -257,7 +256,7 @@ work gets its own pull request, just before the page that first uses it.
 11. Close: the hours sorted, the other modules sized, the delivery date, and the browser
     tests' time limit from their runs
 
-- [ ] One car, from sign-in to a settled bill, end to end, with tests. It
+- [x] One car, from sign-in to a settled bill, end to end, with tests. It
       builds these Go-live modules whole (`docs/MODULES.md`), each through
       the loop in `CONTRIBUTING.md`: Sign-in, Roles, Staff list, Job
       card, Known plate, Settle bill. The rest waits for
@@ -300,15 +299,12 @@ work gets its own pull request, just before the page that first uses it.
       the line says why not (ADR-0023); it also flags Django's shortcuts that
       query by themselves (`get_object_or_404(Model, ...)`, a class-based
       view's `model =`, `_default_manager`) and raw SQL
-- [~] History from day one, with the job card: kilometres as a whole
+- [x] History from day one, with the job card: kilometres as a whole
       number at every visit, or blank when the odometer does not work,
       never miles (settle warns when it is blank, as v1 does); the time of
       every step the workflow has, kept as rows, one per change, because
-      ready can be undone: car in, each concern started and fixed, and settled
-      are in;
-      on hold and back, and ready, come with their buttons on the live board,
-      and part ordered and received with parts (Phase 6); a delivered step
-      only if the client asks (v1 had none)
+      ready can be undone: car in, each concern started and fixed, and
+      settled. The other steps come with their buttons (Phase 6)
 - [x] The first per-workshop settings (ADR-0024), with settle: how far
       back Office may date money (v1: 3 days), and how long Office may
       change a settled bill before only owners can (v1: 24 hours); the
@@ -391,13 +387,15 @@ work gets its own pull request, just before the page that first uses it.
       page's size (bytes downloaded, number of files) passes the limit;
       its time on a slow phone is written down at the end of each phase,
       and the floor tablet confirms it in the staging trial
-- [ ] Time recorded per pull request, each sorted as one module's work or
+- [x] Time recorded per pull request, each sorted as one module's work or
       one-time setup (base work gets its own pull request, before the page
       that first uses it); then every other Go-live module and every Phase 7
-      task sized small, medium or large against them
-- [ ] From that, a delivery date for the client, as a range: the rest of
+      task sized small, medium or large against them (kept privately,
+      outside this repo, with the hours)
+- [x] From that, a delivery date for the client, as a range: the rest of
       Phases 6 to 8, from the measured sizes and hours per week, saying the
-      hours per week it assumes; checked again at the end of each phase
+      hours per week it assumes (kept privately, outside this repo); checked
+      again at the end of each phase
 
 ### Phase 6: Go-live modules
 
@@ -405,7 +403,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 `CONTRIBUTING.md`. Suggested order (the final order is agreed with the client):
 
 - [ ] The rest of the job card and the floor: live board, live report,
-      completed list
+      completed list, with their steps in the history: on hold and back,
+      and ready; a delivered step only if the client asks (v1 had none)
 - [ ] The rule for rounding money, half up as in v1, with the first calculation
       that needs one, like a rate times a quantity (ADR-0029)
 - [ ] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
@@ -425,7 +424,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [ ] Spare shops, unassigned spares and payments
 - [ ] Supplies shops, inventory and stock costing
 - [ ] Parts on the job card, and on its bill, with Change job card
-      (`docs/rules/settle-bill.md`)
+      (`docs/rules/settle-bill.md`), and the history's part ordered and
+      received
 - [ ] Job amounts, with Parts on the job card, and an ADR first, because
       they replace the one labour charge (`docs/MODULES.md`)
 - [ ] What Office sees, once the shops and parts are built, with an ADR

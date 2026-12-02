@@ -3,9 +3,8 @@
 Management system for premium automotive workshops: job cards, billing,
 parts and stock, supplier ledgers, cash, staff pay and owner reports.
 
-> **Status: Phase 5, Slice 1, is in progress: Sign-in, Roles, the base for the
-> first pages, the Staff list, the money base, the job card, Known plate, Settle bill,
-> Linked devices and the browser tests are built.** The Django
+> **Status: Phase 5, Slice 1, is closed: one car goes from sign-in to a settled bill,
+> timed. Phase 6, the go-live modules, is next.** The Django
 > project and the base every later app stands on are set up; the first business
 > pages are the Staff list and the job card. See [the plan](docs/PLAN.md).
 
