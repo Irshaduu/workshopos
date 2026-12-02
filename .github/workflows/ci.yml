@@ -81,9 +81,9 @@ jobs:
     # Named, not ubuntu-latest: Playwright supports this Ubuntu, and ubuntu-latest can move
     # to one it does not support yet, while main requires this job (ADR-0033).
     runs-on: ubuntu-26.04
-    # For now; set from its measured runs when Slice 1 closes, then checked again at the
-    # end of each phase (docs/PLAN.md).
-    timeout-minutes: 10
+    # About 3 times the job's slowest run when last checked, so a slow run fails loudly.
+    # Checked again at the end of each phase (docs/PLAN.md).
+    timeout-minutes: 6
     # The same database and settings as Tests.
     services:
       postgres:
