@@ -228,6 +228,12 @@ reads it first.
   stay as chosen; when a screen is built, each size takes the nearest
   token, or a new token when the difference shows. pre-commit checks it
   outside `design/lab/`.
+- **A finger always gets at least `--tap-min`, whatever size a control looks.** A
+  control's least height, or the invisible band of one that looks smaller, is worked
+  out from that token (the shared small button, `.btn--small`, has one), so one change
+  to `--tap-min` reaches every control. A control taller on purpose, like the sign-in
+  page's boxes, has its own token, kept above `--tap-min` (`docs/DESIGN.md`,
+  Accessibility).
 - **The server decides; JavaScript only shows** (ADR-0016). htmx 4 for
   server calls: mark inherited attributes with `:inherited`, use the htmx 4
   event names, and no `hx-on`, `js:` values or trigger filters. In htmx 4,

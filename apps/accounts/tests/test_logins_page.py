@@ -174,7 +174,7 @@ def test_sign_63_this_device_has_no_remove_and_every_other_one_has(client, owner
     html = page(client.get(PAGE))
 
     assert html.count('class="badge device__this"') == 1
-    assert html.count('class="btn device__remove"') == 1
+    assert html.count('class="btn btn--small btn--danger-outline device__remove"') == 1
     assert 'aria-label="Remove Floor, Android phone, Chrome"' in html
     assert "Remove Ravi" not in html
 

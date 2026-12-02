@@ -63,7 +63,7 @@ opens it.
           {% if login.takes_device_code and perms.accounts.link_device %}
             <form class="login-card__new" action="{% url 'accounts:link_device' login.membership.pk login.new_key %}" method="post">
               {% csrf_token %}
-              <button class="btn" type="submit" aria-label="{% blocktranslate with login=login.name %}New code for {{ login }}{% endblocktranslate %}">
+              <button class="btn btn--small btn--primary-outline" type="submit" aria-label="{% blocktranslate with login=login.name %}New code for {{ login }}{% endblocktranslate %}">
                 <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#key-round"></use></svg>
                 {% translate "New code" %}
               </button>
@@ -93,7 +93,7 @@ opens it.
                 {% if device.is_this_device %}
                   <span class="badge device__this">{% translate "This device" %}</span>
                 {% elif device.key and perms.accounts.remove_device %}
-                  <button class="btn device__remove" type="button" data-dialog-open="remove-{{ device.key }}" aria-label="{% blocktranslate with login=login.name device=device.name %}Remove {{ login }}, {{ device }}{% endblocktranslate %}">
+                  <button class="btn btn--small btn--danger-outline device__remove" type="button" data-dialog-open="remove-{{ device.key }}" aria-label="{% blocktranslate with login=login.name device=device.name %}Remove {{ login }}, {{ device }}{% endblocktranslate %}">
                     <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#log-out"></use></svg>
                     {% translate "Remove" %}
                   </button>

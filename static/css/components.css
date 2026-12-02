@@ -129,6 +129,43 @@
     color: var(--color-on-save);
   }
 
+  /* A small button for one row's action, like New code or Remove: it looks
+     smaller, with smaller words, and an invisible band still gives a finger the
+     full tap size (docs/DESIGN.md). The busy spinner uses ::before. */
+  .btn--small {
+    position: relative;
+    min-height: var(--btn-small-height);
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  .btn--small::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--tap-min)) / 2) 0;
+  }
+
+  /* An outline in the colour of what the action does, on the plain surface:
+     blue for a page's main action, red for one that takes something away. Quieter
+     than a filled button, for an action that repeats on many rows. */
+  .btn--primary-outline {
+    border-color: var(--color-primary);
+    color: var(--color-primary-text);
+  }
+
+  .btn--primary-outline:hover {
+    background: var(--color-primary-soft);
+  }
+
+  .btn--danger-outline {
+    border-color: var(--color-danger);
+    color: var(--color-danger-text);
+  }
+
+  .btn--danger-outline:hover {
+    background: var(--color-danger-soft);
+  }
+
   .btn:disabled {
     opacity: 0.55;
     cursor: not-allowed;
