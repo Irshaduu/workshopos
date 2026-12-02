@@ -134,13 +134,15 @@
   }
 
   /* The login's name, its role when the name is not the role's own word, and New
-     code. An owner's login has no New code: an owner signs in with their email. */
+     code. An owner's login has no New code: an owner signs in with their email.
+     Every head is as tall as one with New code, its bottom line included, so the
+     cards line up. */
   .login-card__head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    min-height: calc(var(--tap-min) + var(--space-4));
+    min-height: calc(var(--btn-small-height) + var(--space-4) + 1px);
     padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
     border-bottom: 1px solid var(--color-border);
   }

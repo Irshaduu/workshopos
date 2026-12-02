@@ -108,6 +108,9 @@
 
     /* Touch: every control is at least this tall (docs/DESIGN.md) */
     --tap-min: 44px;
+    /* A small button for one row's action looks this tall; an invisible band
+       still gives a finger --tap-min (.btn--small in components.css) */
+    --btn-small-height: 2.25rem;
     --focus-width: 3px;
     --edge-width: 4px;
 
@@ -133,10 +136,9 @@
     --signin-max-width: 26.25rem;
     --signin-control-height: 3.25rem;
     /* The Staff list (v1): a row's letter tile and three-dot button look 32
-       pixels, and an invisible band makes the button 46 to a finger; a long
-       card stops growing at about five rows and scrolls inside itself */
+       pixels, and an invisible band makes the button the tap size to a finger;
+       a long card stops growing at about five rows and scrolls inside itself */
     --staff-tile-size: 2rem;
-    --staff-more-band: 0.4375rem;
     --staff-count-min-width: 1.75rem;
     --staff-card-max-height: 20rem;
     /* Logins and devices (v1's Control Hub): a device's 32-pixel tile, the width under

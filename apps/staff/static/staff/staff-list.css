@@ -182,7 +182,7 @@
     text-decoration: line-through;
   }
 
-  /* v1's square, with an invisible band that makes it bigger to a finger
+  /* v1's square, with an invisible band that makes it the tap size to a finger
      (docs/DESIGN.md). */
   .staff-row__more {
     position: relative;
@@ -200,10 +200,12 @@
     cursor: pointer;
   }
 
+  /* The band is worked out from the tap size, whatever size the square looks, so a
+     finger always gets --tap-min. 100% is the square inside its border. */
   .staff-row__more::after {
     content: "";
     position: absolute;
-    inset: calc(var(--staff-more-band) * -1);
+    inset: calc((100% - var(--tap-min)) / 2);
   }
 
   .staff-row__more:hover,
