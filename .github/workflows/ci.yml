@@ -81,9 +81,10 @@ jobs:
     # Named, not ubuntu-latest: Playwright supports this Ubuntu, and ubuntu-latest can move
     # to one it does not support yet, while main requires this job (ADR-0033).
     runs-on: ubuntu-26.04
-    # About 3 times the job's slowest run when last checked, so a slow run fails loudly.
-    # Checked again at the end of each phase (docs/PLAN.md).
-    timeout-minutes: 6
+    # Loose on purpose, only to stop a job that hangs: a slow mirror can make the download
+    # alone take about half an hour. The tests have their own limit below. Both limits are
+    # checked again at the end of each phase (ADR-0035).
+    timeout-minutes: 40
     # The same database and settings as Tests.
     services:
       postgres:
@@ -115,10 +116,13 @@ jobs:
       - name: Install from uv.lock
         run: uv sync --locked
       # No cache: Playwright's docs say restoring one takes about as long as downloading,
-      # and the system packages cannot be cached.
+      # and that the system packages are not cacheable (ADR-0035).
       - name: Chrome's and Safari's engines, with the system packages they need
         run: uv run playwright install --with-deps --only-shell chromium webkit
       - name: Browser tests in both engines (ADR-0033)
+        # About 3 times the step's slowest run when last checked, so a slow suite fails
+        # loudly (ADR-0035).
+        timeout-minutes: 2
         run: uv run pytest tests/e2e --browser chromium --browser webkit --tracing retain-on-failure
       # Fake data only, so a trace is safe in public.
       - name: Keep the traces of the tests that failed

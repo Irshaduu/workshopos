@@ -1,6 +1,6 @@
 # 0033: Browser tests: Playwright for Python, in Chrome's and Safari's engines
 
-**Status:** Accepted (2026-12-01)
+**Status:** Accepted (2026-12-01). Its time limit for Browser tests is replaced by ADR-0035.
 
 ## Context
 
