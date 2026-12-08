@@ -1,8 +1,8 @@
 """What a typed plate names, and the lookup's answer (docs/rules/known-plate.md, KNOWN-1 to
 KNOWN-9, KNOWN-18 and KNOWN-19; apps/jobs/selectors.py and views.py). Writing the answer into
 the boxes (KNOWN-5, KNOWN-6) needs a browser: its plain functions are in
-tests/js/job-card.test.js, and the rest is clicked through by hand until the browser tests
-(step 10 of Slice 1)."""
+tests/js/job-card.test.js, the fill and what a new plate takes back in
+tests/e2e/test_job_card.py, and the rest is clicked through by hand."""
 
 import pytest
 from django.urls import reverse

@@ -87,7 +87,7 @@ car's record is used for another.
   typed stays. If the plate was the Toyota's plate today, it has none until it is found again
   (KNOWN-3). A car with that plate today and an open job card is refused before any of this
   (JOB-4). The same question comes when the brand changes on a saved card whose car has
-  another visit. *New (`docs/PLAN.md`, ADR-0030).*
+  another visit. *New (ADR-0030).*
 - **KNOWN-11** A VIN saved on another car is never moved quietly: the save asks. When the
   other car has the same brand, and the car in front of you has no record of its own yet (a
   plate the workshop has never seen, a card's car with no other visit, or after the person
@@ -96,8 +96,8 @@ car's record is used for another.
   is its plate from today, while its earlier cards keep theirs. Otherwise it asks to check
   the VIN on this car's RC. When this car keeps the VIN, the other car's VIN is emptied, and
   its empty box asks for it at its next visit (JOB-48). Two cars that both have visits are
-  never joined: there is no merge tool. *New (`docs/PLAN.md`: a VIN never decides alone, and
-  "same car?" comes only when the brand matches). It replaces JOB-20's refusal.*
+  never joined: there is no merge tool. *New: a VIN never decides alone, and "same car?"
+  comes only when the brand matches. It replaces JOB-20's refusal.*
 - **KNOWN-12** A plate or a VIN is never taken from a car with an open job card, because
   then both cars are in the workshop and one card is wrong. The save is refused next to the
   box, naming that card, with a link when it is in this branch, so that card is fixed
@@ -119,8 +119,7 @@ car's record is used for another.
   form goes on that car, except as KNOWN-16 says, and its boxes then show its own. An old
   plate has one more answer: it is another car, so this card's car takes the plate, and
   nothing changes on the other car. A plate another car has today has no such answer, because
-  a plate is on one car: fix the box instead. *New (`docs/PLAN.md`). It replaces JOB-15's
-  refusal.*
+  a plate is on one car: fix the box instead. *New. It replaces JOB-15's refusal.*
 - **KNOWN-15** On an open job card, a plate that names no other car becomes its car's plate
   with no question when the car has no other visit: a typing slip fixed. When it has, the save
   asks whether the car got a new plate. A new plate: the car's plate changes from today, and
@@ -158,7 +157,7 @@ car's record is used for another.
 - The car's page, with its plates, its visits and its VIN: Car profiles (After), with these
   same rules.
 - Joining two cars that both have visits: only if the staging trial shows a need
-  (`docs/PLAN.md`).
+  (ADR-0031).
 - Suggestions while typing a brand or a model: Phase 6.
 - The History switch (ADR-0028) may hide another branch's visits from the line under the
   plate box and from the questions: with Branch screens.

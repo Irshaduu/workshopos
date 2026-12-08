@@ -38,7 +38,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-6** The count runs per branch and never restarts, from a counter row locked in the
   same transaction as the job card. Two cards saved at one moment never take one number,
   and a save that fails uses no number. It is never a PostgreSQL sequence, which skips a
-  number when a save fails. *New (`docs/PLAN.md`): v1 read every number of the year under
+  number when a save fails. *New: v1 read every number of the year under
   a lock, and once sorted them as text, so 999 came after 1000.*
 - **JOB-7** A number is unique in its branch, by PostgreSQL, and it never changes. A
   cancelled card keeps its number, and that number is never given again. *v1.*
@@ -62,8 +62,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   change on a job card changes the car, so it is right on the next visit. *New. A
   settled bill keeps its own frozen copy (Settle bill).*
 - **JOB-13** A job card keeps the plate of that visit. A new plate changes the car from
-  that day on, and an old card still shows the plate it came with. *New
-  (`docs/PLAN.md`).*
+  that day on, and an old card still shows the plate it came with. *New.*
 - **JOB-14** A plate typed on a new job card finds its car, by its plate today or an old
   plate (KNOWN-1), and a plate the workshop has never seen makes a new car. What was typed
   is the car in front of you, so it replaces what the record says, and a box left empty
@@ -100,7 +99,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   `_prepare_vehicle_ids`.*
 - **JOB-20** A VIN belongs to one car in a workshop, by PostgreSQL. A VIN saved on
   another car asks first (KNOWN-11), and one on a car with an open job card is refused next
-  to the box, naming that card (KNOWN-12). *New (`docs/PLAN.md`).*
+  to the box, naming that card (KNOWN-12). *New.*
 - **JOB-21** The colour is optional: v1's 14 colours, or Other, where the browser's own
   colour box picks any colour, or Not set. Other left at the box's starting grey is
   refused, because nobody chose it. A swatch opens the choices, each with its name
@@ -190,7 +189,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 - **JOB-39** Every step of a card is a row with its time, one per change, saved in the
   same transaction as the change: Car in when the card is made, and each change of a
-  concern's status. It cannot be filled in later. *New (`docs/PLAN.md`). On hold, back,
+  concern's status. It cannot be filled in later. *New. On hold, back,
   Ready and its undo come with their buttons (live board, Phase 6), part ordered and
   received with parts (Phase 6).*
 - **JOB-40** A step also keeps who acted, by login, and the lead mechanic at that
@@ -205,7 +204,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   holds the new record's key, and a repeat opens the card saved the first time, with
   the same notice. Another plate sent with a key already used, like from a page brought
   back by Back, is not saved, and the notice says so. The key used by another workshop
-  or branch answers "Not found". *New (`docs/PLAN.md`).*
+  or branch answers "Not found". *New.*
 - **JOB-43** A save changes only what this person changed since opening the page, in
   one locked transaction. So a tablet left open all morning can never put back Office's
   fix or a concern's old status. When two people change one box, the later save wins. A
@@ -229,7 +228,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 ## Cancelling
 
 - **JOB-49** A job card is never deleted. A card that ends with no bill is cancelled,
-  and it keeps its number and everything on it. *v1, changed (`docs/PLAN.md`): v1 deleted
+  and it keeps its number and everything on it. *v1, changed: v1 deleted
   a card with no parts, no labour and no payment, and kept a copy in its Deletion
   History.*
 - **JOB-50** Only Office and owners cancel. The button asks first, on a card over the
@@ -273,8 +272,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   number.*
 - **JOB-59** The plate comes first, before the brand and the model, as on v1's Old Bills,
   so a known car can fill them (KNOWN-4). *v1, chosen in the lab.*
-- **JOB-60** A longer list never means more queries (`tests/test_query_counts.py`).
-  *New (`docs/PLAN.md`).*
+- **JOB-60** A longer list never means more queries (`tests/test_query_counts.py`). *New.*
 
 ## The first live board
 

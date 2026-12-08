@@ -4,8 +4,10 @@ How work is done here.
 What is planned: `docs/PLAN.md`. Structure: `docs/ARCHITECTURE.md`. Why: `docs/adr/`.
 
 `ruff`, `pre-commit` and `pytest` are set up (ADR-0013), and CI runs every
-check on GitHub (ADR-0014). **`main` is protected:** every change reaches it
-through a pull request, and only when CI is green.
+check on GitHub (ADR-0014). `pyproject.toml` holds the list of rules `ruff`
+checks, each with what it catches: more than ADR-0013's first list.
+**`main` is protected:** every change reaches it through a pull request, and
+only when CI is green.
 
 ---
 
@@ -14,7 +16,9 @@ through a pull request, and only when CI is green.
 1. A **branch**: `feat/<short-name>`, `fix/...`, `docs/...`, `refactor/...`, `chore/...`.
 2. **Small commits**, each with its tests.
 3. A **pull request** into `main`. Its template says why and what changed,
-   and carries the definition of done. CI must pass.
+   and carries the definition of done. CI must pass. Base work, which later
+   pages stand on, gets its own pull request, just before the page that first
+   uses it.
 4. **Rebase and merge**: each commit lands on `main` with its own checked
    message, in a straight line, and the branch is deleted. Staging deploys.
    A **release tag** deploys to production, on every server.
@@ -136,7 +140,8 @@ reads it first.
   address.** It travels only in a POST body, its view hides the box from error
   reports (`sensitive_post_parameters`), and only its hash is kept (SIGN-60).
 - **Every page needs sign-in.** A public page is marked
-  `@login_not_required`, with a comment saying why.
+  `@login_not_required`, with a comment saying why. A signed-in page is never
+  kept by the browser (`NoStoreMiddleware` in `apps/accounts/middleware.py`).
 - **Every page needs a workshop that may work now**, read from
   `request.workshop` (ADR-0023). A page that works without one, like
   signing out, is marked `@workshop_not_required`

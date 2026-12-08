@@ -2,8 +2,10 @@
 their service, selector and form.
 
 Who may open each page, and a record of another workshop: tests/test_permissions.py. Typing
-into the open row, the colour choices and the meter need a browser: that test comes with
-Playwright (step 10 of Slice 1). Until then they are clicked through by hand.
+into the open row, the colour choices and the meter need a browser. Browser tests cover only
+the key flows (ADR-0033), so these are clicked through by hand. Two parts have tests of their
+own: the open row's new names (tests/js/job-card.test.js), and the colour a known plate writes
+(tests/e2e/test_job_card.py).
 """
 
 import re

@@ -37,7 +37,7 @@ workshopos/
 ├── config/            settings (base, local, test, production), urls, wsgi, health check
 ├── templates/         base layouts (base.html, app.html), shared components, state pages
 ├── static/            design system CSS (ADR-0017), icons (ADR-0018), shared JS modules, vendor/htmx (ADR-0016)
-├── locale/            translations (Malayalam later, ADR-0015)
+├── locale/            translations (Malayalam later, ADR-0015); the folder comes with the first one
 ├── tests/             project-wide tests (settings, safe defaults, layers, keys, tenancy, queries, query counts, money); js/ JavaScript unit tests (ADR-0020); e2e/ browser tests (Playwright, ADR-0033)
 ├── design/lab/        UI lab prototypes, never imported by the app
 ├── docs/
@@ -274,6 +274,14 @@ How each workshop's data stays its own: ADR-0023.
 | Bill and job card number series | `billing`, `jobs` |
 | `money.py`, `money_dates.py`, base templates, design system | `core`, `templates/`, `static/` |
 | About page and system map | feature audit: keep or drop |
+
+**Left behind**, each checked in v1's code; more may show up in each section's loop:
+- dormant columns: `JobCard.is_deleted`, `JobCardLabourItem.amount`,
+  `CarBrand.logo_image`
+- an unused model: `ConsumptionRecord`
+- dead templates: the old fleet payment pages (`bulk_payments.html` and its
+  partial), `workshop/home.html`, `inventory/home.html`
+- dead code: the soft-delete signals in `inventory/signals.py`
 
 ---
 

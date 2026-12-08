@@ -1,4 +1,4 @@
-"""A longer list never means more queries (docs/PLAN.md, Phase 5).
+"""A longer list never means more queries (CONTRIBUTING.md, Tests).
 
 A page that asks the database once for each row gets slower with every row, and
 nobody sees it until a workshop has thousands of them. So each page that shows rows

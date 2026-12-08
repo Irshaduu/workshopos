@@ -6,7 +6,7 @@ from django.http import Http404
 
 
 def save_once(record, *, parent=None):
-    """Saves a new record once, however many times its form is sent (docs/PLAN.md, Phase 5).
+    """Saves a new record once, however many times its form is sent (docs/ARCHITECTURE.md).
 
     The page made the record's key when it opened the form, and put it in the
     form's address (a UUID7 key exists before saving, ADR-0022). So a double tap,

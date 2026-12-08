@@ -34,7 +34,7 @@ keep that for every money record, in one place.
   its paise, a date as a date. A save that moves nothing keeps nothing. *v1:
   `EditLog.change`, "Stored RAW".*
 - **CHANGE-5** Every change says why, in a box that must be filled, up to 255 characters.
-  *New (`docs/PLAN.md`: who, when and why). v1 kept no reason for an edit.*
+  *New: v1 kept no reason for an edit.*
 - **CHANGE-6** A change is never changed or removed by anyone, in the app or in the Django
   admin. *v1: "Immutable".*
 - **CHANGE-7** Recording money the first time is not a change: settling a bill keeps none,

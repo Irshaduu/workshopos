@@ -1,4 +1,4 @@
-"""A double tap never saves a record twice (apps/workshops/services.py, docs/PLAN.md).
+"""A double tap never saves a record twice (apps/workshops/services.py, docs/ARCHITECTURE.md).
 
 The tests save branches, because a branch is a real record with a unique name. The
 Staff list is the first page that uses this.
