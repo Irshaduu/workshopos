@@ -13,6 +13,7 @@ import {
   groupFill,
   mayWrite,
   numbered,
+  stillCopied,
   stillFilled,
   stillPainted,
   vinCount,
@@ -69,6 +70,19 @@ test("KNOWN-5: on a page that came back, Other's own colour is part of what the 
   assert.equal(stillPainted("other", "#222222", other), false);
   assert.equal(stillPainted("red", "#808080", { colour: "red", colour_other: "" }), true);
   assert.equal(stillPainted("red", "#808080", other), false);
+});
+
+test("KNOWN-7: a customer still as Use last visit copied it goes when the plate changes", () => {
+  const copied = { name: "Customer 1", number: "9000000001" };
+  assert.equal(stillCopied("Customer 1", "9000000001", copied), true);
+  assert.equal(stillCopied("", "", null), false);
+});
+
+test("KNOWN-7: a copied customer with either box changed since is kept whole", () => {
+  const copied = { name: "Customer 1", number: "9000000001" };
+  assert.equal(stillCopied("Customer 1", "9000000002", copied), false);
+  assert.equal(stillCopied("Customer 2", "9000000001", copied), false);
+  assert.equal(stillCopied("", "", copied), false);
 });
 
 test("JOB-19: spaces and dashes do not count in a VIN", () => {
