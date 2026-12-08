@@ -42,22 +42,30 @@ car's record is used for another.
   a card never shows one car's brand beside another car's model. The mileage, the lead
   mechanic, the date and the note belong to this visit, so they are never filled. *v1:
   `known_car.py`, "each is answered whole".*
-- **KNOWN-5** A box a person typed into, or emptied, is never touched. A box the fill wrote
-  is written again when the plate changes, so a plate typed wrong and then corrected swaps
-  the first car's details for the second car's, or takes them off. An answer that comes
-  after the plate changed again is dropped. A page that comes back after a refused save or
-  a question has the plate's answer with it: a box that still holds what the car holds counts
-  as the fill's, and a box holding anything else counts as typed. That page cannot know a box
-  was emptied before, so an empty box is filled. If the server cannot be reached, nothing
-  happens, and typing still works. *v1: the lookup script.*
+- **KNOWN-5** A box a person typed into, or emptied, is never touched. When the plate
+  changes, what the fill wrote is taken off at once, with the line, the offer and a customer
+  copied from it (KNOWN-7), and the new answer fills it again. So a plate typed wrong and then corrected never keeps the first
+  car's details: not while the new answer is on its way, and not when it never comes. A save
+  tapped before it comes sends those boxes empty, and when the fill wrote the brand and the
+  model, it is stopped until they are filled. An answer that comes after the plate changed again is dropped. A page that comes
+  back after a refused save or a question has the plate's answer with it: a box that still
+  holds what the car holds counts as the fill's, and a box holding anything else counts as
+  typed. That page cannot know a box was emptied before, so an empty box is filled. If the
+  server cannot be reached, typing still works. *v1, changed: v1's lookup script took the
+  details off only when an answer came, so a failed answer kept the first car's.*
 - **KNOWN-6** A fill marks the card unsaved, as typing does (JOB-47), and the VIN's meter
   and the colour's swatch, rail and dot show what it wrote. *v1: `jcFormTouched()`.*
 - **KNOWN-7** The last customer (JOB-29) is offered, never filled. Their name and number
   show greyed and in italics inside the two customer boxes, with one Use last visit button
   beside the name's label, which copies both. The offer shows only while both boxes are
   empty, and it stays on a page that comes back. The customer section opens to show it, but
-  never again after someone closed it. *v1: "the customer is offered, never filled", because
-  cars change hands, and that number is the one the bill's WhatsApp button opens.*
+  never again after someone closed it. When the plate changes, the customer copied is taken
+  off with the fill (KNOWN-5), because it is the last customer of the plate before; a person
+  who changed either box since keeps both. A page that comes back counts the two boxes as
+  copied while they hold the answer's customer. *v1, changed: v1 offered the customer the
+  same way ("the customer is offered, never filled", because cars change hands, and that
+  number is the one the bill's WhatsApp button opens), but kept a copied customer when the
+  plate changed.*
 - **KNOWN-8** Floor's answer has nothing about the customer: no name, no number and no
   button, anywhere in what is sent (ROLE-17). The same permission that picks Floor's form
   decides it. *v1: `include_customer`.*
@@ -140,7 +148,8 @@ car's record is used for another.
 
 - **KNOWN-19** The answer is a small part of the job card's page, made by the server
   (ADR-0016). A lookup whose session has ended sends the whole page to sign in (SIGN-39).
-  Any other refusal or error leaves the page as it was, by the base page's htmx setting. *New.*
+  Any other refusal or error stays out of the page, by the base page's htmx setting, so the
+  page stays as the plate's change left it (KNOWN-5). *New.*
 
 ## Left out for now
 

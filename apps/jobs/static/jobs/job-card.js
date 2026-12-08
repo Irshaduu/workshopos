@@ -46,6 +46,12 @@ export function stillPainted(word, own, held) {
   return word === (held.colour ?? "") && (word !== "other" || own === held.colour_other);
 }
 
+// Whether both customer boxes still hold what Use last visit copied: then a plate that changes
+// takes it back, like the fill. A box changed since keeps both, as one group (KNOWN-7).
+export function stillCopied(name, number, copied) {
+  return copied !== null && name === copied.name && number === copied.number;
+}
+
 // Everything below needs a browser.
 
 function showVinMeter(box, meter) {
@@ -235,6 +241,8 @@ function startKnownPlate(form, holder, page) {
   const useLast = document.getElementById("job-use-last");
   let offer = null;
   let opened = false;
+  // What Use last visit copied into the two boxes, so a plate that changes can take it back.
+  let copied = null;
 
   function showOffer() {
     if (!useLast) {
@@ -273,12 +281,29 @@ function startKnownPlate(form, holder, page) {
     useLast.addEventListener("click", () => {
       box("customer_name").value = offer.name;
       box("contact_number").value = offer.number;
+      copied = { name: box("customer_name").value, number: box("contact_number").value };
       page.markDirty(box("customer_name"));
       page.markDirty(box("contact_number"));
       showOffer();
     });
     box("customer_name").addEventListener("input", showOffer);
     box("contact_number").addEventListener("input", showOffer);
+  }
+
+  // The customer copied for the plate before is that plate's last customer, not this one's.
+  function takeBackTheCopy() {
+    if (!useLast) {
+      return;
+    }
+    const boxes = [box("customer_name"), box("contact_number")];
+    if (stillCopied(boxes[0].value, boxes[1].value, copied)) {
+      for (const element of boxes) {
+        element.value = "";
+        element.classList.toggle("is-changed", element.value !== element.defaultValue);
+      }
+      page.markDirty();
+    }
+    copied = null;
   }
 
   const answerOnThePage = () => holder.querySelector("[data-known]")?.dataset ?? null;
@@ -296,12 +321,33 @@ function startKnownPlate(form, holder, page) {
       written.set("colour", box("colour").value);
     }
     offerFrom(cameBack);
+    // A customer still as the answer holds it counts as copied, as a box still holding what
+    // the car holds counts as the fill's (KNOWN-7).
+    if (useLast && "customer_name" in cameBack) {
+      const held = { name: cameBack.customer_name, number: cameBack.contact_number };
+      if (stillCopied(box("customer_name").value, box("contact_number").value, held)) {
+        copied = held;
+      }
+    }
   }
+
+  const plate = box("plate");
+
+  // A plate that changes takes back what the fill wrote, with its line, the last customer's
+  // offer and the customer copied from it, at once, so they never stay for another car: not
+  // while the new answer is on its way, and not when it never comes. A save tapped before it
+  // comes sends those boxes empty, and an empty brand or model stops it. Both engines send the
+  // change before the tap or the Enter that saves (the browser tests).
+  plate.addEventListener("change", () => {
+    takeBackTheCopy();
+    holder.replaceChildren();
+    fill(null);
+    offerFrom(null);
+  });
 
   // htmx 4 sends htmx:before:request to the box that asked, and htmx:after:settle to the part
   // of the page that changed: this holder (measured in the browser, htmx 4.0.1). An answer is
   // dropped when the plate changed while it was on its way (KNOWN-5).
-  const plate = box("plate");
   let asked = null;
   plate.addEventListener("htmx:before:request", () => {
     asked = plate.value;
