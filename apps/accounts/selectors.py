@@ -4,9 +4,8 @@ import math
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from django.db.models import Count, Max
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -39,6 +38,12 @@ CODE_TIME = timedelta(minutes=10)
 WRONG_CODES = 5
 CODE_GAP = timedelta(minutes=1)
 CODES_PER_HOUR = 3
+CODE_HOUR = timedelta(hours=1)
+
+# Emails that are not an owner's, counted over the last 15 minutes: 5 on one
+# browser make it wait (SIGN-67).
+WRONG_EMAIL_TIME = timedelta(minutes=15)
+WRONG_EMAILS_ON_A_BROWSER = 5
 
 # A device code (ADR-0027): 8 letters from 20, with no vowels and nothing that
 # looks like a digit, RFC 8628's example (SIGN-51).
@@ -153,20 +158,45 @@ def owner_by_email(email):
     return account if account is not None and signs_in_by_email(membership_of(account)) else None
 
 
-def may_ask_for_code(user):
-    """Whether this account may get a new code now: one a minute, 3 an hour (SIGN-20).
+@dataclass(frozen=True)
+class CodeWait:
+    """Why an account may not get a new code now, and until when (SIGN-20)."""
 
-    Counted from the codes in the database, so clearing a browser's cookies
-    never resets it.
+    #: True for 3 codes in the last hour; False for a code in the last minute.
+    per_hour: bool
+    until: datetime
+
+
+def code_wait(user):
+    """Why this account, or the account with this id, may not get a new code now, and
+    until when; None when it may (SIGN-20): one a minute, 3 an hour.
+
+    Counted from the codes in the database, so clearing a browser's cookies never
+    resets it. When both limits hold, the page says the one that ends later.
     """
-    now = timezone.now()
-    last_hour = SignInCode.objects.filter(
-        user=user, kind=CodeKind.EMAIL, created_at__gt=now - timedelta(hours=1)
+    sent = list(
+        SignInCode.objects.filter(
+            user=user, kind=CodeKind.EMAIL, created_at__gt=timezone.now() - CODE_HOUR
+        ).values_list("created_at", flat=True)
     )
-    asked = last_hour.aggregate(count=Count("id"), newest=Max("created_at"))
-    if asked["newest"] is not None and now - asked["newest"] < CODE_GAP:
-        return False
-    return asked["count"] < CODES_PER_HOUR
+    hour_ends = wait_ends_at(sent, CODES_PER_HOUR, CODE_HOUR)
+    gap_ends = wait_ends_at(sent, 1, CODE_GAP)
+    if hour_ends is None and gap_ends is None:
+        return None
+    if gap_ends is None or (hour_ends is not None and hour_ends >= gap_ends):
+        return CodeWait(per_hour=True, until=hour_ends)
+    return CodeWait(per_hour=False, until=gap_ends)
+
+
+def new_code_wait(sign_in_code_id):
+    """code_wait() for the account of the code a browser holds, found by its id; None
+    when it may get a new code, or when there is no such code (SIGN-20)."""
+    user_id = (
+        SignInCode.objects.filter(pk=sign_in_code_id, kind=CodeKind.EMAIL)
+        .values_list("user_id", flat=True)
+        .first()
+    )
+    return None if user_id is None else code_wait(user_id)
 
 
 def tries_left(sign_in_code):
@@ -193,24 +223,31 @@ def shown_code(code):
     return f"{code[:half]}-{code[half:]}"
 
 
-def minutes_to_wait(times, limit):
-    """How many minutes until fewer than `limit` of these times are left in the last 15
-    minutes; 0 when fewer are already (SIGN-56, SIGN-57).
-
-    A part of a minute counts as a whole one, so the page never says "0 minutes".
+def wait_ends_at(times, limit, within):
+    """When a wait ends: the moment fewer than `limit` of these times are left in the
+    last `within`; None when fewer are already. Every wait of signing in is worked out
+    here (SIGN-20, SIGN-56, SIGN-57, SIGN-67).
     """
     now = timezone.now()
-    recent = sorted(time for time in times if now - time < WRONG_CODE_TIME)
+    recent = sorted(time for time in times if now - time < within)
     if len(recent) < limit:
-        return 0
-    # The oldest ones must leave the 15 minutes until fewer than the limit are left;
-    # the last of them to leave is this one.
-    frees_at = recent[len(recent) - limit] + WRONG_CODE_TIME
-    return max(1, math.ceil((frees_at - now).total_seconds() / 60))
+        return None
+    # The oldest ones must leave `within` until fewer than the limit are left; the last
+    # of them to leave is this one.
+    return recent[len(recent) - limit] + within
 
 
-def device_codes_paused():
-    """How many more minutes the whole server takes no device code; 0 when it takes them.
+def shown_until(moment):
+    """When a wait ends, as the sign-in page says it: in India time, rounded up to the
+    next whole minute, so trying at that time always works (SIGN-68)."""
+    local = timezone.localtime(moment)
+    if local.second or local.microsecond:
+        local = local.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    return local
+
+
+def device_codes_paused_until():
+    """Until when the whole server takes no device code; None when it takes them.
 
     While 20 wrong device codes came in the last 15 minutes, from anywhere, no device
     code is checked (SIGN-57). Counted in the database, so no browser or computer of an
@@ -218,7 +255,7 @@ def device_codes_paused():
     """
     since = timezone.now() - WRONG_CODE_TIME
     times = WrongDeviceCode.objects.filter(typed_at__gt=since).values_list("typed_at", flat=True)
-    return minutes_to_wait(list(times), WRONG_CODES_ON_THE_SERVER)
+    return wait_ends_at(list(times), WRONG_CODES_ON_THE_SERVER, WRONG_CODE_TIME)
 
 
 def device_of(user_agent):

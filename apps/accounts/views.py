@@ -1,17 +1,14 @@
 """Pages of accounts: thin, from the request to a form, a service and the answer (ADR-0005).
 
-Signing in is one page in steps (ADR-0025, ADR-0027). Its one box takes an email
-or a device code: an email goes on to the owner's code step, and a device code
-signs the device in there and then. Each step has its own address, and a form
-that went through answers with a redirect, so Back or refresh never sends it
-again.
+Signing in is one page in steps (ADR-0025, ADR-0027, ADR-0034). Its one box takes
+an email or a device code: an owner's email goes on to the code step, any other
+email is told so, and a device code signs the device in there and then. Each step
+has its own address, and a form that went through answers with a redirect, so
+Back or refresh never sends it again.
 
 Logins and devices is the owners' page of the workshop's logins, each with its
 devices: New code on a login, and Remove on a device (ADR-0027).
 """
-
-import math
-from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -20,7 +17,7 @@ from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import redirect, render
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -32,38 +29,49 @@ from apps.accounts import services
 from apps.accounts.decorators import page, workshop_not_required
 from apps.accounts.forms import CodeForm, WhoForm
 from apps.accounts.selectors import (
-    CODE_GAP,
-    CODE_TIME,
     CODES_PER_HOUR,
     WRONG_CODE_TIME,
-    WRONG_CODES,
     WRONG_CODES_ON_A_BROWSER,
+    WRONG_EMAIL_TIME,
+    WRONG_EMAILS_ON_A_BROWSER,
     code_tries_left,
-    device_codes_paused,
+    device_codes_paused_until,
     device_of,
     devices_signed_in_with,
     login_for_a_code,
     logins_with_devices,
-    minutes_to_wait,
+    new_code_wait,
     on_this_site,
+    owner_by_email,
     shown_code,
+    shown_until,
+    wait_ends_at,
 )
-from apps.accounts.services import CodeNotSent, count_wrong_device_code, send_sign_in_code
+from apps.accounts.services import (
+    CodeNotSent,
+    CodeNotYet,
+    count_wrong_device_code,
+    send_sign_in_code,
+)
 from apps.accounts.sessions import DEVICE
 
 # What the browser's session keeps between the steps, under one key that is
 # removed at sign-in: what was typed ("who"), the step it reached, the page
-# first asked for ("next"), and on the code step the code's id ("code"),
-# when it was asked for ("asked_at"), and the wrong tries of an email with
-# no code behind it ("wrong").
+# first asked for ("next"), and on the code step the code's id ("code") and
+# whether Send a new code made it ("new").
 PENDING = "sign_in"
 
-# This browser's code requests in the last hour (SIGN-21), kept apart, so a
-# new email typed in step 1 does not wipe them.
-ASKED = "sign_in_codes_asked"
+# When this browser typed an email that is not an owner's, in the last 15 minutes
+# (SIGN-67).
+WRONG_EMAILS = "sign_in_wrong_emails"
 
 # When this browser typed a wrong device code, in the last 15 minutes (SIGN-56).
 WRONG_DEVICE_CODES = "sign_in_wrong_device_codes"
+
+# The emails this browser was told are an owner's, in small letters. While it waits
+# after wrong emails, these are still looked up, because the wait hides nothing there
+# (SIGN-67). Only an owner's email is ever kept here, so the list stays short.
+KNOWN_OWNER_EMAILS = "sign_in_known_owner_emails"
 
 
 @page("sign_in")
@@ -73,8 +81,9 @@ WRONG_DEVICE_CODES = "sign_in_wrong_device_codes"
 @sensitive_post_parameters("who")
 @require_http_methods(["GET", "POST"])
 def sign_in(request):
-    """Step 1, for every role (SIGN-1): an email goes on to an owner's code, and anything
-    else is a device code, which signs this device in (SIGN-2)."""
+    """Step 1, for every role (SIGN-1): an owner's email goes on to the code step, any
+    other email is told so (SIGN-15), and anything else is a device code, which signs
+    this device in (SIGN-2)."""
     if request.user.is_authenticated:
         return redirect("jobs:live_board")
     pending = request.session.get(PENDING, {})
@@ -83,8 +92,9 @@ def sign_in(request):
         next_url = request.POST.get("next", "")
         if form.is_valid():
             if form.is_email():
-                return _ask_for_code(request, form.cleaned_data["who"], next_url)
-            answer = _with_device_code(request, form, next_url)
+                answer = _with_email(request, form, next_url)
+            else:
+                answer = _with_device_code(request, form, next_url)
             if answer is not None:
                 return answer
     else:
@@ -105,38 +115,43 @@ def sign_in_code(request):
     if request.user.is_authenticated:
         return redirect("jobs:live_board")
     pending = request.session.get(PENDING, {})
-    if pending.get("step") != "code":
+    if pending.get("step") != "code" or not pending.get("code"):
         return redirect("accounts:sign_in")  # SIGN-26
     form = CodeForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         code = form.cleaned_data["code"]
-        if pending["code"]:
-            owner = authenticate(request, sign_in_code_id=pending["code"], code_secret=code)
-            if owner is not None:
-                return _signed_in(request, owner, pending["next"])
-            left = code_tries_left(pending["code"])
-        else:
-            # No code went out for this email. It is answered as a real code
-            # would be, so this step never tells who has an account (SIGN-15).
-            pending["wrong"] += 1
-            request.session[PENDING] = pending
-            left = _tries_left_without_a_code(pending)
+        owner = authenticate(request, sign_in_code_id=pending["code"], code_secret=code)
+        if owner is not None:
+            return _signed_in(request, owner, pending["next"])
+        left = code_tries_left(pending["code"])
         if not left:
             # Used, too old, or guessed wrong 5 times: back to step 1, with
-            # the email kept (SIGN-16, SIGN-22).
+            # the email kept (SIGN-16, SIGN-22). When no new code can go out
+            # yet, the page says when one can, never Press Continue (SIGN-20).
+            wait = new_code_wait(pending["code"])
             request.session[PENDING] = {"who": pending["who"], "next": pending["next"]}
-            messages.error(
-                request, _("That code no longer works. Press Continue to get a new one.")
-            )
+            if wait:
+                messages.error(
+                    request,
+                    _("That code no longer works. %(wait)s") % {"wait": _code_wait_words(wait)},
+                )
+            else:
+                messages.error(
+                    request, _("That code no longer works. Press Continue to get a new one.")
+                )
             return redirect("accounts:sign_in")
         form.add_error(
             "code",
             ngettext("Wrong code. %(left)d try left.", "Wrong code. %(left)d tries left.", left)
             % {"left": left},
         )
+    # Send a new code says when it works again (SIGN-20).
+    wait = new_code_wait(pending["code"])
     context = {
         "form": form,
         "email": pending["who"],
+        "new_code": pending.get("new", False),
+        "new_code_after": shown_until(wait.until) if wait else None,
         "next": pending["next"],
     }
     return render(request, "accounts/sign_in_code.html", context)
@@ -236,27 +251,70 @@ def _logins_page(request, new_code=None):
     return render(request, "accounts/logins_and_devices.html", context)
 
 
-def _ask_for_code(request, email, next_url):
-    """Sends a code, unless this browser asked too often (SIGN-15, SIGN-21, SIGN-25)."""
-    pending = request.session.get(PENDING, {})
-    # Asked again for the email of the code step this browser is on: Send a new code.
-    again = pending.get("step") == "code" and pending["who"].lower() == email.lower()
-    wait = _too_often(request)
-    if wait:
-        # No code is sent. The code step shows when this browser can ask
-        # again; for the same email, the code it holds still works.
-        request.session[PENDING] = (
-            {**pending, "next": next_url} if again else _code_step(email, next_url, None)
-        )
+def _with_email(request, form, next_url):
+    """An email: an owner's goes on to the code step, and any other is told so (SIGN-15).
+    None when the email step shows again, with the email in its box."""
+    email = form.cleaned_data["who"]
+    wait = _wrong_email_wait(request)
+    if wait and not _is_known_owner_email(request, email):
+        # No email is looked up while this browser waits, an owner's too, so the wait
+        # itself never tells. An email this browser was already told is an owner's is
+        # still looked up: the wait hides nothing there, and Send a new code or Continue
+        # works at the time the page gave (SIGN-67, SIGN-68).
         messages.warning(request, wait)
-        return redirect("accounts:sign_in_code")
-    _log_ask(request)
+        return None
+    owner = owner_by_email(email)
+    if owner is not None:
+        # Whatever the answer, it tells this browser the email is an owner's (SIGN-15).
+        _keep_known_owner_email(request, email)
+        return _ask_for_code(request, owner, email, next_url, _is_send_a_new_code(request, email))
+    if not wait:
+        # Counted only outside a wait, so a try during it never moves the time already
+        # shown (SIGN-67, SIGN-68).
+        _keep_times(request, WRONG_EMAILS, [*_wrong_emails(request), timezone.now()])
+        wait = _wrong_email_wait(request)
+    if wait:
+        # The fifth wrong email starts the wait: it is said at once, before another
+        # email is tried.
+        messages.warning(request, wait)
+    else:
+        form.add_error("who", _("No owner signs in with this email. Check it, or try another one."))
+    return None
+
+
+def _is_known_owner_email(request, email):
+    """Whether this browser was already told that this email is an owner's, in any
+    capitals (SIGN-10, SIGN-67)."""
+    return email.lower() in request.session.get(KNOWN_OWNER_EMAILS, [])
+
+
+def _keep_known_owner_email(request, email):
+    """Keeps that this browser was told this email is an owner's (SIGN-67)."""
+    known = request.session.get(KNOWN_OWNER_EMAILS, [])
+    if email.lower() not in known:
+        request.session[KNOWN_OWNER_EMAILS] = [*known, email.lower()]
+
+
+def _is_send_a_new_code(request, email):
+    """Whether this email is the one of the code step this browser is on, in any capitals:
+    then asking for it is Send a new code (SIGN-10, SIGN-20)."""
+    pending = request.session.get(PENDING, {})
+    return pending.get("step") == "code" and pending["who"].lower() == email.lower()
+
+
+def _ask_for_code(request, owner, email, next_url, again):
+    """Sends this owner a code, unless the account may not get one yet (SIGN-20) or the
+    email does not go out (SIGN-25). `again` is Send a new code. None when the email step
+    shows again, with the email in its box."""
+    pending = request.session.get(PENDING, {})
     try:
-        record = send_sign_in_code(email)
+        record = send_sign_in_code(owner)
+    except CodeNotYet as refused:
+        # No code is sent, and the page says which limit holds, and until when.
+        messages.warning(request, _code_wait_words(refused.wait))
+        return _not_sent(request, pending, email, next_url, again)
     except CodeNotSent:
         # Said plainly, and this try counts towards no limit (SIGN-25).
-        _forget_last_ask(request)
-        request.session[PENDING] = {"who": email, "next": next_url}
         messages.error(
             request,
             _(
@@ -264,35 +322,70 @@ def _ask_for_code(request, email, next_url):
                 "If it keeps happening, tell your developer."
             ),
         )
-        return redirect("accounts:sign_in")
-    request.session[PENDING] = _code_step(email, next_url, record)
-    if again:
-        # The code step looks as it did, so it says the new ask was taken, in the same
-        # words whatever was typed; the step itself says a code is on its way, if the
-        # email is an owner's. A first code needs no notice (SIGN-15).
-        messages.info(
-            request, _("You asked for a new code. You can ask for another one once a minute.")
-        )
-    return redirect("accounts:sign_in_code")
-
-
-def _code_step(email, next_url, record):
-    return {
+        return _not_sent(request, pending, email, next_url, again)
+    request.session[PENDING] = {
         "who": email,
         "step": "code",
         "next": next_url,
-        "code": str(record.pk) if record else None,
-        "asked_at": timezone.now().isoformat(),
-        "wrong": 0,
+        "code": str(record.pk),
+        # The code step then says a new code was sent (SIGN-15).
+        "new": again,
+    }
+    return redirect("accounts:sign_in_code")
+
+
+def _not_sent(request, pending, email, next_url, again):
+    """After an ask that sent no code: when this browser holds a code for this email that
+    still works, the code step stays, so that code can still be typed (SIGN-20, SIGN-25).
+    Otherwise None: the email step shows again, with the email in its box."""
+    if again and code_tries_left(pending["code"]):
+        request.session[PENDING] = {**pending, "next": next_url}
+        return redirect("accounts:sign_in_code")
+    if again:
+        # The code it holds no longer works, so its step closes, as after the fifth wrong
+        # code (SIGN-22, SIGN-26).
+        request.session[PENDING] = {"who": email, "next": next_url}
+    return None
+
+
+def _code_wait_words(wait):
+    """What the page says when the account may not get a new code yet (SIGN-20)."""
+    time = _clock(wait.until)
+    if wait.per_hour:
+        return ngettext(
+            "%(count)d code was sent to this email in the last hour. "
+            "You can ask for another after %(time)s.",
+            "%(count)d codes were sent to this email in the last hour. "
+            "You can ask for another after %(time)s.",
+            CODES_PER_HOUR,
+        ) % {"count": CODES_PER_HOUR, "time": time}
+    return _(
+        "A code was sent to this email a moment ago. You can ask for another after %(time)s."
+    ) % {"time": time}
+
+
+def _wrong_emails(request):
+    """When this browser typed an email that is not an owner's, in the last 15 minutes
+    (SIGN-67)."""
+    return _times(request, WRONG_EMAILS, WRONG_EMAIL_TIME)
+
+
+def _wrong_email_wait(request):
+    """What to say while this browser may not try an email; None when it may (SIGN-67).
+
+    5 wrong emails in 15 minutes make it wait. It counts this browser only.
+    """
+    until = wait_ends_at(_wrong_emails(request), WRONG_EMAILS_ON_A_BROWSER, WRONG_EMAIL_TIME)
+    if until is None:
+        return None
+    return _("Too many wrong emails on this device. Try again after %(time)s.") % {
+        "time": _clock(until)
     }
 
 
-def _tries_left_without_a_code(pending):
-    """For an email with no code behind it: the tries a real code would have
-    left, and none after the 10 minutes a real code lasts (SIGN-15)."""
-    if timezone.now() - parse_datetime(pending["asked_at"]) >= CODE_TIME:
-        return 0
-    return max(0, WRONG_CODES - pending["wrong"])
+def _clock(moment):
+    """A wait's end in the Time style, like 2:43 PM (docs/DESIGN.md, SIGN-68)."""
+    return formats.time_format(shown_until(moment))
 
 
 def _times(request, key, within):
@@ -304,48 +397,6 @@ def _times(request, key, within):
 
 def _keep_times(request, key, times):
     request.session[key] = [time.isoformat() for time in times]
-
-
-def _codes_asked(request):
-    """This browser's code requests in the last hour, oldest first (SIGN-21)."""
-    return _times(request, ASKED, timedelta(hours=1))
-
-
-def _too_often(request):
-    """What to say when this browser asked too often; None when it may ask (SIGN-21).
-
-    It counts this browser only, never the account, so it cannot tell who has
-    an account. The account's own limits stay underneath, unseen (SIGN-20).
-    """
-    asked = _codes_asked(request)
-    now = timezone.now()
-    if asked and now - asked[-1] < CODE_GAP:
-        seconds = math.ceil((asked[-1] + CODE_GAP - now).total_seconds())
-        return ngettext(
-            "A code was asked for on this device a moment ago. "
-            "You can ask for another in %(seconds)d second.",
-            "A code was asked for on this device a moment ago. "
-            "You can ask for another in %(seconds)d seconds.",
-            seconds,
-        ) % {"seconds": seconds}
-    if len(asked) >= CODES_PER_HOUR:
-        minutes = math.ceil((asked[0] + timedelta(hours=1) - now).total_seconds() / 60)
-        return ngettext(
-            "%(count)d codes were asked for on this device in the last hour. "
-            "You can ask for another in %(minutes)d minute.",
-            "%(count)d codes were asked for on this device in the last hour. "
-            "You can ask for another in %(minutes)d minutes.",
-            minutes,
-        ) % {"count": len(asked), "minutes": minutes}
-    return None
-
-
-def _log_ask(request):
-    _keep_times(request, ASKED, [*_codes_asked(request), timezone.now()])
-
-
-def _forget_last_ask(request):
-    _keep_times(request, ASKED, _codes_asked(request)[:-1])
 
 
 @sensitive_variables()
@@ -392,8 +443,9 @@ def _count_wrong_device_code(request):
 
 
 def _waiting(request, words, next_url):
-    """The sign-in page again, with the wait above an empty box. Nothing is checked, and
-    an owner's email still goes on to the emailed code (SIGN-56, SIGN-57)."""
+    """The sign-in page again, with the wait above the box. The box never shows the device
+    code typed (SIGN-60), only an owner's email typed before. Nothing is checked, and an
+    owner's email still goes on to the emailed code (SIGN-56, SIGN-57)."""
     request.session[PENDING] = {**request.session.get(PENDING, {}), "next": next_url}
     messages.warning(request, words)
     return redirect("accounts:sign_in")
@@ -406,20 +458,16 @@ def _device_code_wait(request):
     takes none while 20 wrong ones came in the last 15 minutes, and says so in the
     same words to everyone, so it tells nothing about any login (SIGN-57).
     """
-    minutes = minutes_to_wait(_wrong_device_codes(request), WRONG_CODES_ON_A_BROWSER)
-    if minutes:
-        return ngettext(
-            "Too many wrong codes on this device. Try again in %(minutes)d minute.",
-            "Too many wrong codes on this device. Try again in %(minutes)d minutes.",
-            minutes,
-        ) % {"minutes": minutes}
-    minutes = device_codes_paused()
-    if minutes:
-        return ngettext(
-            "Device codes are paused after many wrong tries. Try again in %(minutes)d minute.",
-            "Device codes are paused after many wrong tries. Try again in %(minutes)d minutes.",
-            minutes,
-        ) % {"minutes": minutes}
+    until = wait_ends_at(_wrong_device_codes(request), WRONG_CODES_ON_A_BROWSER, WRONG_CODE_TIME)
+    if until is not None:
+        return _("Too many wrong codes on this device. Try again after %(time)s.") % {
+            "time": _clock(until)
+        }
+    until = device_codes_paused_until()
+    if until is not None:
+        return _("Device codes are paused after many wrong tries. Try again after %(time)s.") % {
+            "time": _clock(until)
+        }
     return None
 
 
@@ -431,7 +479,7 @@ def _signed_in(request, account, next_url):
     which the session's store copies to the device's row at every save, for the
     owners' list (SIGN-62): the code it signed in with, and its system and browser.
     """
-    for key in (PENDING, ASKED, WRONG_DEVICE_CODES):
+    for key in (PENDING, WRONG_EMAILS, WRONG_DEVICE_CODES, KNOWN_OWNER_EMAILS):
         request.session.pop(key, None)
     login(request, account)
     code = getattr(account, "sign_in_code", None)

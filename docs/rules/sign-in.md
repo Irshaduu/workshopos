@@ -2,8 +2,8 @@
 
 The rules of the Sign-in module, and of Logins and devices in Staff logins and
 devices (`docs/MODULES.md`), taken from v1 and checked in v1's code. Why each
-choice was made: ADR-0025 and ADR-0027. Words: `docs/GLOSSARY.md`. The code:
-`apps/accounts/`.
+choice was made: ADR-0025, ADR-0027 and ADR-0034. Words: `docs/GLOSSARY.md`. The
+code: `apps/accounts/`.
 
 - Each rule has an ID. A test names the ID of the rule it protects.
 - An ID never changes. A new rule takes the next free number. A rule that
@@ -16,10 +16,11 @@ choice was made: ADR-0025 and ADR-0027. Words: `docs/GLOSSARY.md`. The code:
 
 - **SIGN-1** One sign-in page for every role. It names no role and links
   to no other way in. *v1: `login_view`, "the one door".*
-- **SIGN-2** The page's one box takes an email or a device code. An email
-  goes on to an owner's code; anything else is read as a device code, which
-  signs the device in (SIGN-50 to SIGN-61). *v1, changed: v1's box took an
-  email or a username, and then a password (ADR-0027).*
+- **SIGN-2** The page's one box takes an email or a device code. An owner's
+  email goes on to the code step, and any other email is told so (SIGN-15);
+  anything that is not an email is read as a device code, which signs the
+  device in (SIGN-50 to SIGN-61). *v1, changed: v1's box took an email or a
+  username, and then a password (ADR-0027).*
 - **SIGN-3** An owner signs in with their email and a 6-digit code sent to
   it. An owner has no password. *v1, changed: v1 owners had a password,
   and an emailed code only reset it. v1's owners already used the code
@@ -65,17 +66,28 @@ choice was made: ADR-0025 and ADR-0027. Words: `docs/GLOSSARY.md`. The code:
 
 ## The owner's code
 
-- **SIGN-15** The email step gives one answer, whatever was typed: the code
-  step, which says in one quiet line, with the email typed: "If (the email)
-  belongs to an owner, a code is on its way." It has no coloured box,
-  because nothing went wrong. Send a new code adds a notice: "You asked for
-  a new code. You can ask for another one once a minute." So its words
-  never tell who has an account, unless the email cannot be sent
-  (SIGN-25). Its time still can: only an owner's email waits for the mail
-  service (ADR-0025), so a script that times the answer could tell.
-  Phase 7 closes that gap, with the mail service. A turned-off owner gets
-  no code. *v1: the first step of its reset; changed, so the first answer
-  is calmer.*
+- **SIGN-15** The email step says whether an owner signs in with the email.
+  An owner's email goes on to the code step, which says in one quiet line,
+  with the email typed: "We sent a code to (the email)", with Change beside
+  it, and no coloured box, because nothing went wrong. After Send a new code
+  it says "We sent a new code to (the email)". Any other email stays on the
+  page, kept in its box: "No owner signs in with this email. Check it, or try
+  another one." A turned-off owner's email, and the email of a login that
+  does not sign in by email, get that answer too, and no code. *v1, changed:
+  v1's reset, and ADR-0025, gave one answer for any email, so owners with
+  several emails got stuck (ADR-0034).*
+- **SIGN-67** A browser that types 5 wrong emails in 15 minutes waits, and is
+  told when it can try again: "Too many wrong emails on this device. Try
+  again after 3:05 PM." The fifth says so at once. While it waits, no email
+  is looked up, an owner's too, so the wait itself never tells, and a try is
+  not counted, so the time it was told never moves. One exception: an email
+  this browser was already told is an owner's is still looked up, so Send a
+  new code and Continue work at the time the page gave (SIGN-20, SIGN-68);
+  the wait hides nothing there. Any other email still waits. It counts this
+  browser only, so it stops a person, not a script, which can start a new
+  browser for every try or send its tries all at once (the limit per
+  internet address, Phase 7). A device code still signs in. *New
+  (ADR-0034).*
 - **SIGN-16** The code has 6 digits. It works once, for 10 minutes, and
   only in the browser that asked for it. *v1: `PasswordResetOTP`. Why a
   code and not a link: ADR-0025.*
@@ -86,10 +98,26 @@ choice was made: ADR-0025 and ADR-0027. Words: `docs/GLOSSARY.md`. The code:
   name for the whole server, and had no warning against a trick call.*
 - **SIGN-19** A new code ends the one before. *v1.*
 - **SIGN-20** An account gets at most one code a minute, and 3 an hour,
-  counted in the database. *v1.*
-- **SIGN-21** When this browser has asked too often, the page says so, and
-  when it can ask again. It counts only this browser, never the account,
-  so it cannot tell who has an account. *v1.*
+  counted in the database. When it may not get one, the page says which
+  limit, and when to ask again: "A code was sent to this email a moment ago.
+  You can ask for another after 2:43 PM." or "3 codes were sent to this email
+  in the last hour. You can ask for another after 3:27 PM." When this
+  browser holds a code for this email that still works, the code step stays,
+  so that code can still be typed. Otherwise the email step shows it, with
+  the email kept, and a code step whose code no longer works closes. A code
+  that stops working while no new code can go out, like after five wrong
+  codes, says the limit too, never Press Continue. Send a new code says when
+  it works again: "Send a new code after 2:43 PM". *v1, changed: v1 kept the
+  account's limit silent, so it never told who has an account (ADR-0034).*
+- **SIGN-21** Went with ADR-0034: the account's own limits are shown now
+  (SIGN-20). This browser's count of code requests was kept only to show a
+  limit without telling who has an account, and v1's code says it was not a
+  security control, because clearing cookies resets it. *v1.*
+- **SIGN-68** Every wait on the sign-in page says the clock time it ends, in
+  India time, rounded up to the next whole minute, so trying at that time
+  always works (SIGN-20, SIGN-56, SIGN-57, SIGN-67). A page stays open
+  while an owner reads the email, and a clock time stays true. *v1,
+  changed: v1 said a clock time only for its hour limit (ADR-0034).*
 - **SIGN-22** Five wrong codes end the code. Each wrong code says how many
   tries are left. *v1.*
 - **SIGN-23** A wrong code stays in its box, so one wrong digit can be
@@ -99,8 +127,10 @@ choice was made: ADR-0025 and ADR-0027. Words: `docs/GLOSSARY.md`. The code:
   plain hash, and a 6-digit code can be found from a plain hash in a few
   seconds.*
 - **SIGN-25** If the email cannot be sent, the code is deleted, the page
-  says the email did not go out, and the try counts towards no limit.
-  *v1.*
+  says the email did not go out, and the try counts towards no limit. The
+  code sent before still works, so when this browser holds it, the code step
+  stays, as in SIGN-20. *v1, changed: v1 had already ended the code before,
+  so it went back to the email step (ADR-0034).*
 - **SIGN-26** The code step cannot be opened without the email step. *v1.*
 - **SIGN-27** The right code signs the owner in and ends every code of the
   account. *v1, changed: v1's code only let the owner set a new password.*
@@ -137,13 +167,13 @@ Every other login signs in with a code an owner makes (ADR-0027).
   stranger who signs in here. What was typed stays in the box. *New.*
 - **SIGN-56** A browser that types 5 wrong codes in 15 minutes waits, and is
   told when it can try again: "Too many wrong codes on this device. Try
-  again in 12 minutes." It counts this browser only. An owner's email still
+  again after 3:05 PM." It counts this browser only. An owner's email still
   goes on to the emailed code. *New.*
 - **SIGN-57** The whole server takes no device code while 20 wrong ones
   came in the last 15 minutes, from anywhere, so a script that starts a new
   browser for every try is stopped too. The page says so in the same words
-  to everyone: "Device codes are paused after many wrong tries. Try again in
-  12 minutes." Devices already signed in, and owners' emailed codes, are not
+  to everyone: "Device codes are paused after many wrong tries. Try again
+  after 3:05 PM." Devices already signed in, and owners' emailed codes, are not
   touched. The developer is told by a line in the log, with no code in it
   (Sentry or an email from Phase 7). A text that cannot be a code counts for
   neither limit. *New (2026-11-29).*
@@ -278,10 +308,12 @@ device that caused it.
 
 ## Left out from v1
 
-Why each one: ADR-0025 and ADR-0027.
+Why each one: ADR-0025, ADR-0027 and ADR-0034.
 
 - Owner passwords, with v1's password reset and its Change password page:
   owners sign in with a code instead (SIGN-3).
+- The count of code requests per browser (SIGN-21): the account's own limits
+  are shown instead (SIGN-20).
 - Passwords for Office and Floor, with Unlock and the lockout's alert: they
   sign in with a device code (SIGN-6).
 - Signing in with a mobile number: not in use.

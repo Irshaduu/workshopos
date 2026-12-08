@@ -29,7 +29,7 @@ costs.
 | [0022](0022-uuid7-primary-keys.md) | Primary keys: UUID7, made by Python, with PostgreSQL as backup | Accepted |
 | [0023](0023-tenancy.md) | Tenancy: the workshop passed by hand, links kept inside one workshop | Accepted |
 | [0024](0024-per-workshop-settings.md) | Per-workshop settings: each beside the rule that uses it | Accepted |
-| [0025](0025-sign-in.md) | Sign-in: a code by email for owners, a password for Office and Floor | Accepted; its password for Office and Floor is replaced by 0027 |
+| [0025](0025-sign-in.md) | Sign-in: a code by email for owners, a password for Office and Floor | Accepted; its password for Office and Floor is replaced by 0027, its one answer for any email by 0034 |
 | [0026](0026-roles.md) | Roles: each app lists its permissions, and every page asks has_perm | Accepted |
 | [0027](0027-linked-devices.md) | Linked devices: no passwords for workshop people | Accepted |
 | [0028](0028-several-places.md) | Several places: one workshop by default | Accepted |
@@ -38,6 +38,7 @@ costs.
 | [0031](0031-known-plate.md) | Known plate: which car a plate names, and a save that asks first | Accepted |
 | [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted |
 | [0033](0033-browser-tests.md) | Browser tests: Playwright for Python, in Chrome's and Safari's engines | Accepted |
+| [0034](0034-sign-in-answers.md) | Sign-in: the email step tells an owner's email from any other | Accepted |
 
 ## Rules
 

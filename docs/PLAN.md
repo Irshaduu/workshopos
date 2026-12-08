@@ -466,8 +466,7 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       SMTP below its Pro plan, so v1 used Resend); the shared settings have
       none. Owners sign in with an emailed code (ADR-0025), so the sending
       domain gets its SPF, DKIM and DMARC records, and a code is tried in
-      each owner's own mailbox; and the email step's time no longer tells
-      an owner's email from any other (SIGN-15)
+      each owner's own mailbox
 - [ ] Deploy configuration in the repo; migrations run before traffic moves
 - [ ] Safe-migration rules written down, before the first real data
 - [ ] Decide (ADR): one Dockerfile as the deploy recipe, built in CI and used
@@ -481,7 +480,7 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       OWASP Top 10
 - [ ] Decide a sign-in limit per internet address, once the host's proxy
       is measured; needed before a second workshop shares a server
-      (ADR-0025)
+      (ADR-0025, ADR-0034)
 - [ ] Automatic backups, an off-site copy, a test restore
 - [ ] `RUNBOOK.md`
 

@@ -34,7 +34,7 @@ def phoned_code(email):
 
 @pytest.mark.django_db
 def test_sign_28_the_code_by_phone_works_for_the_code_the_owners_browser_holds(owner):
-    record = send_sign_in_code(OWNER_EMAIL)
+    record = send_sign_in_code(owner)
     emailed = re.match(r"\d{6}", mail.outbox[-1].subject).group()
 
     phoned = phoned_code(OWNER_EMAIL)
@@ -47,7 +47,7 @@ def test_sign_28_the_code_by_phone_works_for_the_code_the_owners_browser_holds(o
 
 @pytest.mark.django_db
 def test_sign_28_the_code_by_phone_spends_no_limit_and_starts_its_tries_again(owner):
-    record = send_sign_in_code(OWNER_EMAIL)
+    record = send_sign_in_code(owner)
     for _ in range(3):
         check_sign_in_code(record.pk, "abcdef")
 

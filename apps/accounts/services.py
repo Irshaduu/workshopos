@@ -30,11 +30,12 @@ from apps.accounts.selectors import (
     WRONG_CODE_TIME,
     WRONG_CODES,
     WRONG_CODES_ON_THE_SERVER,
+    code_wait,
     devices_signed_in_with,
-    may_ask_for_code,
     membership_of,
     minutes_locked,
     owner_by_email,
+    signs_in_by_email,
     takes_device_code,
     tries_left,
 )
@@ -115,6 +116,15 @@ class CodeNotSent(Exception):
     """The email with a sign-in code did not go out (SIGN-25)."""
 
 
+class CodeNotYet(Exception):
+    """The account may not get a new code yet (SIGN-20). `wait` says which limit holds,
+    and until when (selectors.CodeWait)."""
+
+    def __init__(self, wait):
+        super().__init__(wait)
+        self.wait = wait
+
+
 def code_hash(code):
     """A sign-in code, kept only as a hash made with the server's secret key (SIGN-24).
 
@@ -125,27 +135,28 @@ def code_hash(code):
 
 
 @sensitive_variables()
-def send_sign_in_code(email):
-    """Emails a new sign-in code to the owner with this email, if there is one (SIGN-15 to SIGN-20).
+def send_sign_in_code(owner):
+    """Emails this owner a new sign-in code, and returns the code's record (SIGN-16 to
+    SIGN-20).
 
-    Returns the code's record, or None when no code went out: no turned-on
-    owner has this email, or the account asked too often. The page gives one
-    answer either way, so it never tells who has an account.
+    The page finds the owner first, by the email typed (owner_by_email(), SIGN-15). When
+    the account may not get a code yet, it raises CodeNotYet, with the limit that holds
+    and until when (SIGN-20).
 
     The email goes out during the request, inside the transaction. When it
     cannot be sent, the transaction is undone: the new code is gone, the one
     before still works, and nothing counts towards a limit (SIGN-25). Then it
     raises CodeNotSent.
     """
-    owner = owner_by_email(email)
-    if owner is None:
-        return None
+    if not (owner.is_active and signs_in_by_email(membership_of(owner))):
+        raise ValueError("A sign-in code is only for a turned-on login that signs in by email.")
     with transaction.atomic():
         # The account's row is locked, so two asks at the same moment meet
         # the limits one after the other.
         User.objects.select_for_update().get(pk=owner.pk)
-        if not may_ask_for_code(owner):
-            return None
+        wait = code_wait(owner)
+        if wait is not None:
+            raise CodeNotYet(wait)
         code = _new_code()
         now = timezone.now()
         # A new code ends the one before (SIGN-19).

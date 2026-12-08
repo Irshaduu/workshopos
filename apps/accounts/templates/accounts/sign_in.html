@@ -1,11 +1,13 @@
 {% extends "accounts/sign_in_layout.html" %}
 {% load i18n %}
 {% comment %}
-Step 1, for every role: an email goes on to an owner's code, and anything else
-is a device code, which signs this device in (SIGN-2). The box asks for no
-capitals by itself; the server reads capitals, spaces and the dash of a code
-as nothing (SIGN-52). A code that does not work stays in the box, with its one
-answer (SIGN-55).
+Step 1, for every role: an owner's email goes on to the code step, and anything
+that is not an email is a device code, which signs this device in (SIGN-2). The
+box asks for no capitals by itself; the server reads capitals, spaces and the
+dash of a code as nothing (SIGN-52). An email that is not an owner's stays in the box, told so
+(SIGN-15), and so does a code that does not work, with its one answer
+(SIGN-55). A wait shows as a notice above the card (SIGN-20, SIGN-56, SIGN-57,
+SIGN-67).
 {% endcomment %}
 {% block title %}{% translate "Sign in" %}{% endblock %}
 
