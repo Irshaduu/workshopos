@@ -35,7 +35,7 @@ permissions.
 ## How a page is guarded
 
 - **ROLE-6** Every page has one mark that names its module and the
-  permission it needs, and one check reads both. *New (`docs/PLAN.md`).*
+  permission it needs, and one check reads both. *New.*
 - **ROLE-7** No page, menu, form or template checks a role by its name. It
   asks for a permission, like "see prices". *v1, changed: v1 had three
   checks named after roles (`owner_required`, `office_required`,
@@ -68,7 +68,7 @@ permissions.
   not send from any screen: its form leaves the field out, never hides it.
   *v1: `_floor_locked_data`, after a Floor login sent a price of 1 and
   turned a 5,000 rupee bill into 1 rupee. Built with the first form per
-  role (the job card), as `docs/PLAN.md` says.*
+  role (the job card).*
 
 ## What each role may do
 

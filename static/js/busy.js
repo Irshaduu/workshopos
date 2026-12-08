@@ -2,7 +2,7 @@
 // button shows it is busy, and a second tap or Enter sends nothing, so a
 // double tap never sends a form twice (SIGN-14). It only shows that the
 // first tap is on its way: the server still refuses a double save
-// (docs/PLAN.md, Phase 5).
+// (docs/ARCHITECTURE.md, Saving once).
 //
 // Two marks. data-sending on the form is the guard: a second submit stops,
 // whichever button or key sent it. aria-busy on the tapped button is what

@@ -55,7 +55,7 @@ code: `apps/staff/`.
   address holds the new record's key, and a repeat shows the list with the person
   saved the first time, and the same notice. Another name sent with a key already
   used, like from a page brought back by Back, is not saved, and the notice says
-  so. *New (`docs/PLAN.md`, Phase 5).*
+  so. *New.*
 
 ## Changing
 
@@ -93,7 +93,7 @@ code: `apps/staff/`.
   off (ROLE-21). *v1: `@owner_required`.*
 - **STAFF-19** Showing and saving ask for different permissions, so a read-only
   role added later sees the list, gets no form and no button, and is refused if
-  it sends one by hand (ROLE-5). *New (`docs/PLAN.md`, Phase 5).*
+  it sends one by hand (ROLE-5). *New.*
 
 ## The screen
 
@@ -115,7 +115,7 @@ code: `apps/staff/`.
   no Control Hub page, so it has no back control, like v1's other pages opened
   from the menu. *v1, changed: a page of three tiles is a second menu (ROLE-23).*
 - **STAFF-27** A longer list never means more queries
-  (`tests/test_query_counts.py`). *New (`docs/PLAN.md`, Phase 5).*
+  (`tests/test_query_counts.py`). *New.*
 
 ## Left out for now
 

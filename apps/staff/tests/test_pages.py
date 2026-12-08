@@ -2,8 +2,8 @@
 tested at their service and selector.
 
 Who may open each page, and a record of another workshop: tests/test_permissions.py.
-Opening the row buttons and the card needs a browser: that test comes with Playwright
-(step 10 of Slice 1). Until then it is clicked through by hand.
+Opening the row buttons and the card needs a browser. Browser tests cover only the key
+flows (ADR-0033), so it is clicked through by hand.
 """
 
 import uuid

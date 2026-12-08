@@ -52,7 +52,7 @@ the discount, and the bill is final.
 - **SETTLE-7** A settled bill also shows the discount, labelled Discount, and the net,
   labelled Net. Its amount is never labelled Paid. A bill settled with no discount shows
   no discount line. Under them, the bill shows how it was paid, method by method. *v1,
-  changed (`docs/PLAN.md`): v1 hid the discount and printed Paid with the amount received,
+  changed: v1 hid the discount and printed Paid with the amount received,
   so the bill would not invite more bargaining. The client wants every discount shown,
   with its label.*
 - **SETTLE-8** Every amount on the bill shows its paise, like 17,800.00, because a
@@ -91,7 +91,7 @@ the discount, and the bill is final.
   money is cancelled with its reason (JOB-49). *v1, changed: v1 read a 0 as "not paid" and
   put the card back to unpaid.*
 - **SETTLE-17** The payments together are never more than the total. More is refused,
-  naming the total. *v1, changed (`docs/PLAN.md`): v1 kept it and called it an
+  naming the total. *v1, changed: v1 kept it and called it an
   overpayment.*
 - **SETTLE-18** A bill whose total is 0 is never settled. The page says so: add the labour
   charge, or cancel the job card with its reason. *New.*
@@ -125,7 +125,7 @@ the discount, and the bill is final.
 - **SETTLE-25** A double tap or a slow network never settles a bill twice. The settle
   form's address holds the new bill's key, so a repeat shows the bill settled the first
   time, with the same notice. A settle sent from another page after the bill was settled
-  is refused, saying who settled it and when. *New (`docs/PLAN.md`).*
+  is refused, saying who settled it and when. *New.*
 - **SETTLE-26** The settle box sends the total it showed, and so does the check. If the job
   card changed the total since then, the settle is refused and the box shows the new total,
   so a discount is never worked out on a total nobody saw. A send that says no total is
@@ -137,7 +137,9 @@ the discount, and the bill is final.
 
 - **SETTLE-28** A bill gets its number when it is settled, never before: the letters INV,
   its financial year, and a count of at least four digits, like INV-26-27-0045. A financial
-  year runs from 1 April to 31 March. *New (ADR-0030).*
+  year runs from 1 April to 31 March. *New (ADR-0030): the number comes when the bill is
+  final, never when it is paid, because a fleet account pays weeks later (Fleet accounts,
+  Phase 6).*
 - **SETTLE-29** The count runs per branch and starts again at 0001 each financial year,
   from a counter row locked in the same transaction as the settle. Two bills settled at
   one moment never take one number, and a settle that fails uses no number. It is never a
@@ -165,7 +167,7 @@ the discount, and the bill is final.
   records, like a name fixed on another card, the car's next visit, a renamed brand
   (Master lists, Phase 6) or a customer's request to delete their data, never changes a
   settled bill. The plate and the mileage are already the visit's own (JOB-13, JOB-22).
-  *New (`docs/PLAN.md`). Parts (Phase 6) add each part's name and job word to the copy,
+  *New. Parts (Phase 6) add each part's name and job word to the copy,
   so a renamed category or job word never changes a settled bill.*
 - **SETTLE-35** A preview reads the records as they are now. A settled bill reads only its
   copy. *New.*
@@ -210,7 +212,7 @@ the discount, and the bill is final.
 - **SETTLE-44** A change never moves a bill into another financial year, because its
   number belongs to its year. *New.*
 - **SETTLE-45** A change runs in one locked transaction, so two changes at one moment
-  never undo each other, and a repeat changes nothing twice. *New (`docs/PLAN.md`).*
+  never undo each other, and a repeat changes nothing twice. *New.*
 - **SETTLE-46** Office past the edit window sees why, in place of the buttons that change
   the bill (ROLE-12, CHANGE-12). *v1: `settle_past_window`, `unlock_past_window`.*
 - **SETTLE-52** A change sent after someone else changed the bill's payments or its date

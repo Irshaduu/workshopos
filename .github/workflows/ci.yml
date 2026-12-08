@@ -34,7 +34,7 @@ jobs:
     name: Tests
     runs-on: ubuntu-latest
     # About 3 times the job's slowest run when last checked, so a slow suite fails loudly.
-    # Checked again at the end of each phase (docs/PLAN.md).
+    # Checked again at the end of each phase (ADR-0033).
     timeout-minutes: 4
     services:
       postgres:

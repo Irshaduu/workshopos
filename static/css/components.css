@@ -172,7 +172,8 @@
   }
 
   /* Saving: the label stays, a spinner shows, and a second tap does
-     nothing. The server still refuses a double save (docs/PLAN.md). */
+     nothing. The server still refuses a double save (docs/ARCHITECTURE.md,
+     Saving once). */
   .btn[aria-busy="true"] {
     pointer-events: none;
   }
