@@ -1,7 +1,7 @@
 # 0025: Sign-in: a code by email for owners, a password for Office and Floor
 
 **Status:** Accepted (2026-10-29). Its password for Office and Floor is
-replaced by ADR-0027.
+replaced by ADR-0027, and its one answer for any email by ADR-0034.
 
 ## Context
 

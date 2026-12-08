@@ -15,13 +15,14 @@ from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core import mail
 from django.db.models import F
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.views.debug import ExceptionReporter
 
 from apps.accounts import views
 from apps.accounts.models import CodeKind, SignInCode, WrongDeviceCode
-from apps.accounts.services import count_wrong_device_code, link_device
+from apps.accounts.services import count_wrong_device_code, link_device, send_sign_in_code
 from apps.accounts.sessions import SessionStore
-from apps.accounts.tests.factories import MembershipFactory
+from apps.accounts.tests.factories import MembershipFactory, UserFactory
 from apps.workshops.tests.factories import WorkshopFactory
 
 STEP_1 = "/sign-in/"
@@ -29,6 +30,7 @@ CODE_STEP = "/sign-in/code/"
 HOME = "/"
 OWNER_EMAIL = "ravi@example.com"
 DOES_NOT_WORK = "That code does not work. Check the letters, or ask an owner for a new one."
+NO_OWNER = "No owner signs in with this email. Check it, or try another one."
 BROKEN_MAILER = {"default": {"BACKEND": "apps.accounts.tests.test_sign_in_codes.BrokenMailer"}}
 
 
@@ -68,6 +70,40 @@ def page(response):
 def wrong_codes(client, times):
     for _ in range(times):
         client.post(STEP_1, {"who": "BCDF-BCDF"})
+
+
+def wrong_emails(client, times):
+    for n in range(times):
+        client.post(STEP_1, {"who": f"nobody{n}@example.com"})
+
+
+def clock(moment):
+    """A wait's end as the page shows it: India time, rounded up to the next whole minute,
+    like 2:43 PM (SIGN-68)."""
+    local = timezone.localtime(moment)
+    if local.second or local.microsecond:
+        local = local.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    return f"{local.hour % 12 or 12}:{local.minute:02d} {'AM' if local.hour < 12 else 'PM'}"
+
+
+def first_kept(client, key):
+    """The oldest time this browser's session keeps under this key."""
+    return parse_datetime(client.session[key][0])
+
+
+def kept_wrong_emails(client):
+    """The times this browser's session keeps for its wrong emails (SIGN-67)."""
+    return [parse_datetime(value) for value in client.session[views.WRONG_EMAILS]]
+
+
+def keep_wrong_emails(client, times):
+    session = client.session
+    session[views.WRONG_EMAILS] = [time.isoformat() for time in times]
+    session.save()
+
+
+def a_minute_passes_for_wrong_emails(client):
+    keep_wrong_emails(client, [time - timedelta(minutes=1) for time in kept_wrong_emails(client)])
 
 
 @pytest.mark.django_db
@@ -161,7 +197,8 @@ def test_sign_56_a_browser_waits_after_5_wrong_codes_and_is_told_until_when(clie
 
     response = client.post(STEP_1, {"who": right}, follow=True)
 
-    assert "Too many wrong codes on this device. Try again in 15 minutes." in page(response)
+    ends = first_kept(client, views.WRONG_DEVICE_CODES) + timedelta(minutes=15)
+    assert f"Too many wrong codes on this device. Try again after {clock(ends)}." in page(response)
     assert not signed_in(client)
     # Nothing was checked: the code still works on another device.
     client.cookies.clear()
@@ -176,8 +213,15 @@ def test_sign_56_the_fifth_wrong_code_says_wait_at_once(client):
     response = client.post(STEP_1, {"who": "BCDF-BCDF"}, follow=True)
 
     # Said at once, so nobody asks an owner for a code that would end before the wait.
-    assert "Too many wrong codes on this device. Try again in 15 minutes." in page(response)
+    ends = first_kept(client, views.WRONG_DEVICE_CODES) + timedelta(minutes=15)
+    assert f"Too many wrong codes on this device. Try again after {clock(ends)}." in page(response)
     assert DOES_NOT_WORK not in page(response)
+
+
+def paused_words():
+    oldest = WrongDeviceCode.objects.order_by("typed_at").first().typed_at
+    ends = clock(oldest + timedelta(minutes=15))
+    return f"Device codes are paused after many wrong tries. Try again after {ends}."
 
 
 @pytest.mark.django_db
@@ -187,8 +231,7 @@ def test_sign_57_the_wrong_code_that_makes_20_says_paused_at_once(client):
 
     response = client.post(STEP_1, {"who": "BCDF-BCDF"}, follow=True)
 
-    words = "Device codes are paused after many wrong tries. Try again in 15 minutes."
-    assert words in page(response)
+    assert paused_words() in page(response)
     assert DOES_NOT_WORK not in page(response)
 
 
@@ -223,8 +266,7 @@ def test_sign_57_the_whole_server_pauses_after_20_wrong_codes_from_anywhere(clie
 
     response = client.post(STEP_1, {"who": right}, follow=True)
 
-    words = "Device codes are paused after many wrong tries. Try again in 15 minutes."
-    assert words in page(response)
+    assert paused_words() in page(response)
     assert not signed_in(client)
 
 
@@ -371,6 +413,13 @@ def test_sign_13_the_page_first_asked_for_is_kept_through_a_wrong_code(client, o
     assert 'name="next" value="/health/"' in html
 
 
+@pytest.mark.django_db
+def test_sign_13_the_page_first_asked_for_is_kept_through_a_wrong_email(client):
+    html = page(client.post(STEP_1, {"who": "nobody@example.com", "next": "/health/"}))
+
+    assert 'name="next" value="/health/"' in html
+
+
 def the_answer(response, email):
     """The page that an email was answered with, without the email itself and the form's
     token, which differ on every visit."""
@@ -378,77 +427,423 @@ def the_answer(response, email):
     return re.sub(r'name="csrfmiddlewaretoken" value="[^"]+"', "", main.replace(email, "EMAIL"))
 
 
-def a_minute_later(client):
-    """This browser's last ask, and every code made, a minute older, so Send a new code
-    sends again (SIGN-20, SIGN-21)."""
-    session = client.session
-    session[views.ASKED] = [(timezone.now() - timedelta(minutes=1)).isoformat()]
-    session.save()
+def a_minute_later():
+    """Every code made a minute older, so Send a new code sends again (SIGN-20)."""
     SignInCode.objects.update(created_at=F("created_at") - timedelta(minutes=1))
 
 
 @pytest.mark.django_db
-def test_sign_15_the_email_step_gives_one_answer_whatever_was_typed(client, owner):
-    answers = []
-    for email in [OWNER_EMAIL, "nobody@example.com"]:
-        client.cookies.clear()
-        answers.append(the_answer(client.post(STEP_1, {"who": email}, follow=True), email))
+def test_sign_15_an_owners_email_goes_on_to_the_code_step_which_names_it(client, owner):
+    response = client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True)
 
-    assert answers[0] == answers[1]
-    assert "If <strong>EMAIL</strong> belongs to an owner, a code is on its way." in answers[0]
+    html = page(response)
+    assert response.redirect_chain[-1][0] == CODE_STEP
+    assert f"We sent a code to <strong>{OWNER_EMAIL}</strong>" in html
     # Nothing went wrong, so the page has no coloured box (docs/DESIGN.md).
-    assert 'class="notice' not in answers[0]
+    assert 'class="notice' not in html
     assert len(mail.outbox) == 1
 
 
 @pytest.mark.django_db
-def test_sign_15_send_a_new_code_says_one_is_on_its_way_whatever_was_typed(client, owner):
-    answers = []
-    for email in [OWNER_EMAIL, "nobody@example.com"]:
-        client.cookies.clear()
-        client.post(STEP_1, {"who": email})
-        a_minute_later(client)
-        answers.append(the_answer(client.post(STEP_1, {"who": email}, follow=True), email))
+def test_sign_15_any_other_email_is_told_so_and_stays_in_its_box(client):
+    response = client.post(STEP_1, {"who": "nobody@example.com"})
 
-    assert answers[0] == answers[1]
-    assert "You asked for a new code. You can ask for another one once a minute." in answers[0]
-    assert len(mail.outbox) == 2
-
-
-@pytest.mark.django_db
-def test_sign_15_an_email_with_no_owner_gets_the_same_wrong_code_answers(client):
-    client.post(STEP_1, {"who": "nobody@example.com"})
-
-    assert "Wrong code. 4 tries left." in page(client.post(CODE_STEP, {"code": "123456"}))
-
-
-@pytest.mark.django_db
-def test_sign_15_a_floor_logins_email_gets_no_code(client, floor):
-    floor.user.email = "floor@example.com"
-    floor.user.save()
-
-    client.post(STEP_1, {"who": "floor@example.com"})
-
+    html = page(response)
+    assert response.status_code == 200
+    assert NO_OWNER in html
+    assert 'value="nobody@example.com"' in html
+    assert 'aria-invalid="true"' in html
     assert len(mail.outbox) == 0
 
 
 @pytest.mark.django_db
-def test_sign_21_this_browser_is_told_when_it_asked_too_often(client, owner):
+def test_sign_15_a_turned_off_owner_and_logins_that_sign_in_otherwise_get_the_same_answer(
+    client, workshop, floor
+):
+    MembershipFactory(
+        owner=True, workshop=workshop, user__email="off@example.com", user__is_active=False
+    )
+    floor.user.email = "floor@example.com"
+    floor.user.save()
+    UserFactory(is_staff=True, email="staff@example.com")
+
+    for email in ["off@example.com", "floor@example.com", "staff@example.com"]:
+        assert NO_OWNER in page(client.post(STEP_1, {"who": email}))
+    assert len(mail.outbox) == 0
+
+
+@pytest.mark.django_db
+def test_sign_15_send_a_new_code_says_a_new_code_was_sent(client, owner):
     client.post(STEP_1, {"who": OWNER_EMAIL})
+    a_minute_later()
 
     html = page(client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True))
 
-    assert "A code was asked for on this device a moment ago." in html
+    assert f"We sent a new code to <strong>{OWNER_EMAIL}</strong>" in html
+    assert 'class="notice' not in html
+    assert len(mail.outbox) == 2
+
+
+@pytest.mark.django_db
+def test_sign_26_an_email_with_no_owner_never_opens_the_code_step(client):
+    client.post(STEP_1, {"who": "nobody@example.com"})
+
+    assert client.get(CODE_STEP).url == STEP_1
+
+
+@pytest.mark.django_db
+def test_sign_67_the_fifth_wrong_email_says_wait_at_once_and_until_when(client):
+    wrong_emails(client, 4)
+
+    html = page(client.post(STEP_1, {"who": "nobody4@example.com"}))
+
+    ends = first_kept(client, views.WRONG_EMAILS) + timedelta(minutes=15)
+    assert f"Too many wrong emails on this device. Try again after {clock(ends)}." in html
+    assert NO_OWNER not in html
+    assert 'value="nobody4@example.com"' in html
+
+
+@pytest.mark.django_db
+def test_sign_67_while_it_waits_an_owners_email_waits_too_so_the_wait_never_tells(client, owner):
+    wrong_emails(client, 5)
+
+    for_the_owner = client.post(STEP_1, {"who": OWNER_EMAIL})
+    for_a_stranger = client.post(STEP_1, {"who": "nobody@example.com"})
+
+    assert for_the_owner.status_code == 200
+    assert "Too many wrong emails on this device." in page(for_the_owner)
+    assert the_answer(for_the_owner, OWNER_EMAIL) == the_answer(
+        for_a_stranger, "nobody@example.com"
+    )
+    assert len(mail.outbox) == 0
+
+
+@pytest.mark.django_db
+def test_sign_67_a_device_code_still_signs_in_while_emails_wait(client, owner, floor):
+    wrong_emails(client, 5)
+
+    client.post(STEP_1, {"who": device_code_for(floor, owner)})
+
+    assert signed_in(client)
+
+
+@pytest.mark.django_db
+def test_sign_67_the_wait_ends_15_minutes_after_the_first_of_the_5(client, owner):
+    now = timezone.now()
+    first = now - timedelta(minutes=14)
+    keep_wrong_emails(client, [first, *(now - timedelta(minutes=m) for m in (10, 5, 2, 1))])
+
+    html = page(client.post(STEP_1, {"who": OWNER_EMAIL}))
+
+    ends = clock(first + timedelta(minutes=15))
+    assert f"Too many wrong emails on this device. Try again after {ends}." in html
+    # A minute later the first of the 5 has left the 15 minutes, so the wait is over.
+    a_minute_passes_for_wrong_emails(client)
+    assert client.post(STEP_1, {"who": OWNER_EMAIL}).url == CODE_STEP
+
+
+@pytest.mark.django_db
+def test_sign_67_a_try_during_the_wait_is_not_counted_so_its_end_never_moves(client, owner):
+    now = timezone.now()
+    keep_wrong_emails(client, [now - timedelta(minutes=m) for m in (14, 13, 12, 11, 10)])
+
+    client.post(STEP_1, {"who": "nobody@example.com"})
+
+    # The time already shown still holds (SIGN-68): a minute later the first of the 5 has
+    # left the 15 minutes, and an owner's email goes on.
+    assert len(kept_wrong_emails(client)) == 5
+    a_minute_passes_for_wrong_emails(client)
+    assert client.post(STEP_1, {"who": OWNER_EMAIL}).url == CODE_STEP
+
+
+def waiting_on_a_code_step(client):
+    """4 wrong emails, the owner's email, whose code step opens, then Change and a fifth
+    wrong email: this browser waits, and still holds the owner's code step (SIGN-67)."""
+    wrong_emails(client, 4)
+    client.post(STEP_1, {"who": OWNER_EMAIL})
+    client.post(STEP_1, {"who": "nobody4@example.com"})
+
+
+@pytest.mark.django_db
+def test_sign_67_the_wait_never_takes_away_the_code_step_of_an_owners_email(client, owner):
+    waiting_on_a_code_step(client)
+    code = code_in_last_email()
+
+    response = client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True)
+
+    # This browser was already told the email is an owner's, so the wait hides nothing
+    # here: SIGN-20 answers, and the code it holds still signs in.
+    assert response.redirect_chain[-1][0] == CODE_STEP
+    assert "A code was sent to this email a moment ago." in page(response)
+    client.post(CODE_STEP, {"code": code})
+    assert signed_in(client)
+
+
+@pytest.mark.django_db
+def test_sign_67_send_a_new_code_still_sends_while_this_browser_waits(client, owner):
+    waiting_on_a_code_step(client)
+    a_minute_later()
+
+    html = page(client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True))
+
+    assert f"We sent a new code to <strong>{OWNER_EMAIL}</strong>" in html
+    assert len(mail.outbox) == 2
+
+
+@pytest.mark.django_db
+def test_sign_67_after_its_code_step_closes_the_email_still_goes_on_at_the_time_given(
+    client, owner
+):
+    waiting_on_a_code_step(client)
+    a_minute_later()
+    # The owner asks on another device, which ends the code this browser holds (SIGN-19).
+    send_sign_in_code(owner)
+    refused = client.post(STEP_1, {"who": OWNER_EMAIL})
+    assert "A code was sent to this email a moment ago." in page(refused)
+    assert client.get(CODE_STEP).url == STEP_1
+
+    a_minute_later()
+    response = client.post(STEP_1, {"who": OWNER_EMAIL})
+
+    # At the time the page gave, the email goes on, though this browser still waits.
+    assert response.url == CODE_STEP
+    assert len(mail.outbox) == 3
+
+
+@pytest.mark.django_db
+def test_sign_67_continue_after_the_fifth_wrong_code_still_sends_while_this_browser_waits(
+    client, owner
+):
+    waiting_on_a_code_step(client)
+    right = code_in_last_email()
+    wrong = "000000" if right != "000000" else "111111"
+    a_minute_later()
+    for _ in range(4):
+        client.post(CODE_STEP, {"code": wrong})
+    fifth = client.post(CODE_STEP, {"code": wrong}, follow=True)
+    assert "That code no longer works. Press Continue to get a new one." in page(fifth)
+
+    response = client.post(STEP_1, {"who": OWNER_EMAIL})
+
+    assert response.url == CODE_STEP
+    assert len(mail.outbox) == 2
+
+
+@pytest.mark.django_db
+def test_sign_67_an_owners_email_told_on_its_first_ask_still_goes_on_while_this_browser_waits(
+    client, owner
+):
+    wrong_emails(client, 4)
+    # The owner asked on another device a moment ago, so the first ask here is refused.
+    send_sign_in_code(owner)
+    refused = client.post(STEP_1, {"who": OWNER_EMAIL})
+    assert "A code was sent to this email a moment ago." in page(refused)
+    client.post(STEP_1, {"who": "nobody4@example.com"})
+    a_minute_later()
+
+    response = client.post(STEP_1, {"who": OWNER_EMAIL})
+
+    assert response.url == CODE_STEP
+    assert len(mail.outbox) == 2
+
+
+@pytest.mark.django_db
+def test_sign_67_two_owners_on_one_browser_both_still_go_on_while_it_waits(client, workshop, owner):
+    other = MembershipFactory(owner=True, workshop=workshop).user
+    wrong_emails(client, 4)
+    client.post(STEP_1, {"who": OWNER_EMAIL})
+    # The second owner's code step takes the place of the first one's.
+    client.post(STEP_1, {"who": other.email})
+    assert "Too many wrong emails on this device." in page(
+        client.post(STEP_1, {"who": "nobody4@example.com"})
+    )
+    a_minute_later()
+
+    first = client.post(STEP_1, {"who": OWNER_EMAIL})
+    # Now the first owner's code step takes the place of the second one's.
+    second = client.post(STEP_1, {"who": other.email})
+
+    assert first.url == CODE_STEP
+    assert second.url == CODE_STEP
+    assert len(mail.outbox) == 4
+
+
+@pytest.mark.django_db
+def test_sign_67_an_owners_email_told_while_the_mail_was_down_still_goes_on_while_it_waits(
+    client, owner, settings
+):
+    working = settings.MAILERS
+    wrong_emails(client, 4)
+    settings.MAILERS = BROKEN_MAILER
+    down = client.post(STEP_1, {"who": OWNER_EMAIL})
+    assert "The email did not go out, so no code was sent." in page(down)
+    assert "Too many wrong emails on this device." in page(
+        client.post(STEP_1, {"who": "nobody4@example.com"})
+    )
+    settings.MAILERS = working
+
+    response = client.post(STEP_1, {"who": OWNER_EMAIL})
+
+    assert response.url == CODE_STEP
     assert len(mail.outbox) == 1
 
 
 @pytest.mark.django_db
-def test_sign_21_the_browsers_limit_says_the_same_for_an_email_with_no_owner(client):
-    client.post(STEP_1, {"who": "nobody@example.com"})
+def test_sign_67_the_email_it_was_told_about_still_goes_on_in_other_capitals(client, owner):
+    wrong_emails(client, 4)
+    client.post(STEP_1, {"who": "Ravi@Example.com"})
+    client.post(STEP_1, {"who": "nobody4@example.com"})
+    a_minute_later()
 
-    html = page(client.post(STEP_1, {"who": "nobody@example.com"}, follow=True))
+    response = client.post(STEP_1, {"who": "RAVI@EXAMPLE.COM"})
 
-    assert "A code was asked for on this device a moment ago." in html
+    assert response.url == CODE_STEP
+    assert len(mail.outbox) == 2
+
+
+@pytest.mark.django_db
+def test_sign_67_while_it_waits_only_the_emails_it_was_told_about_are_looked_up(
+    client, workshop, owner
+):
+    other = MembershipFactory(owner=True, workshop=workshop).user
+    waiting_on_a_code_step(client)
+
+    response = client.post(STEP_1, {"who": other.email})
+
+    assert "Too many wrong emails on this device." in page(response)
+    assert len(mail.outbox) == 1
+
+
+@pytest.mark.django_db
+def test_sign_67_an_owners_email_never_counts_as_wrong(client, owner):
+    # One code, then five refusals of SIGN-20.
+    for _ in range(6):
+        client.post(STEP_1, {"who": OWNER_EMAIL})
+
+    assert NO_OWNER in page(client.post(STEP_1, {"who": "nobody@example.com"}))
+
+
+@pytest.mark.django_db
+def test_sign_67_it_counts_this_browser_only(client):
+    wrong_emails(client, 5)
+    client.cookies.clear()
+
+    assert NO_OWNER in page(client.post(STEP_1, {"who": "nobody@example.com"}))
+
+
+@pytest.mark.django_db
+def test_sign_20_send_a_new_code_too_soon_says_until_when_and_the_code_still_works(client, owner):
+    client.post(STEP_1, {"who": OWNER_EMAIL})
+    code = code_in_last_email()
+
+    response = client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True)
+
+    ends = clock(SignInCode.objects.get().created_at + timedelta(minutes=1))
+    words = f"A code was sent to this email a moment ago. You can ask for another after {ends}."
+    assert response.redirect_chain[-1][0] == CODE_STEP
+    assert words in page(response)
+    assert len(mail.outbox) == 1
+    client.post(CODE_STEP, {"code": code})
+    assert signed_in(client)
+
+
+@pytest.mark.django_db
+def test_sign_20_on_another_device_the_email_step_says_the_limit_with_the_email_kept(client, owner):
+    for _ in range(3):
+        record = send_sign_in_code(owner)
+        SignInCode.objects.filter(pk=record.pk).update(
+            created_at=F("created_at") - timedelta(minutes=20)
+        )
+
+    response = client.post(STEP_1, {"who": OWNER_EMAIL})
+
+    oldest = SignInCode.objects.order_by("created_at").first().created_at
+    words = (
+        "3 codes were sent to this email in the last hour. "
+        f"You can ask for another after {clock(oldest + timedelta(hours=1))}."
+    )
+    html = page(response)
+    assert response.status_code == 200
+    assert words in html
+    assert f'value="{OWNER_EMAIL}"' in html
+    assert len(mail.outbox) == 3
+
+
+@pytest.mark.django_db
+def test_sign_20_a_held_code_that_no_longer_works_leaves_the_email_step(client, owner):
+    client.post(STEP_1, {"who": OWNER_EMAIL})
+    SignInCode.objects.update(ends_at=timezone.now())
+
+    response = client.post(STEP_1, {"who": OWNER_EMAIL})
+
+    assert response.status_code == 200
+    assert "A code was sent to this email a moment ago." in page(response)
+    # Its code step closes, so Back never shows it again for a code that cannot work.
+    assert client.get(CODE_STEP).url == STEP_1
+
+
+@pytest.mark.django_db
+def test_sign_20_send_a_new_code_says_when_it_works_again(client, owner):
+    html = page(client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True))
+
+    ends = clock(SignInCode.objects.get().created_at + timedelta(minutes=1))
+    assert f"Send a new code after {ends}" in html
+
+    a_minute_later()
+    html = page(client.get(CODE_STEP))
+    assert "Send a new code after" not in html
+    assert "Send a new code" in html
+
+
+@pytest.mark.django_db
+def test_sign_20_counts_each_account_so_two_owners_on_one_device_each_get_a_code(
+    client, workshop, owner
+):
+    other = MembershipFactory(owner=True, workshop=workshop).user
+
+    client.post(STEP_1, {"who": OWNER_EMAIL})
+    response = client.post(STEP_1, {"who": other.email}, follow=True)
+
+    assert response.redirect_chain[-1][0] == CODE_STEP
+    # The first code for this email, not Send a new code (SIGN-15).
+    assert f"We sent a code to <strong>{other.email}</strong>" in page(response)
+    assert len(mail.outbox) == 2
+
+
+@pytest.mark.django_db
+def test_sign_20_another_owners_limit_never_opens_the_code_step_this_browser_holds(
+    client, workshop, owner
+):
+    other = MembershipFactory(owner=True, workshop=workshop).user
+    send_sign_in_code(other)
+    client.post(STEP_1, {"who": OWNER_EMAIL})
+
+    response = client.post(STEP_1, {"who": other.email})
+
+    html = page(response)
+    assert response.status_code == 200
+    assert "A code was sent to this email a moment ago." in html
+    assert f'value="{other.email}"' in html
+
+
+@pytest.mark.django_db
+def test_sign_10_an_email_in_any_capitals_and_spaces_goes_on_to_the_code_step(client, owner):
+    response = client.post(STEP_1, {"who": " Ravi@EXAMPLE.com "})
+
+    assert response.url == CODE_STEP
+    assert mail.outbox[0].to == [OWNER_EMAIL]
+
+
+@pytest.mark.django_db
+def test_sign_10_send_a_new_code_in_other_capitals_is_the_same_email(client, owner):
+    client.post(STEP_1, {"who": "Ravi@EXAMPLE.com"})
+
+    response = client.post(STEP_1, {"who": "ravi@example.COM"}, follow=True)
+
+    assert response.redirect_chain[-1][0] == CODE_STEP
+    a_minute_later()
+    html = page(client.post(STEP_1, {"who": "RAVI@example.com"}, follow=True))
+    assert "We sent a new code to" in html
 
 
 @pytest.mark.django_db
@@ -463,6 +858,7 @@ def test_sign_22_the_fifth_wrong_code_goes_back_to_step_1_with_the_email_kept(cl
     client.post(STEP_1, {"who": OWNER_EMAIL})
     right = code_in_last_email()
     wrong = "000000" if right != "000000" else "111111"
+    a_minute_later()
     for _ in range(4):
         client.post(CODE_STEP, {"code": wrong})
 
@@ -472,6 +868,27 @@ def test_sign_22_the_fifth_wrong_code_goes_back_to_step_1_with_the_email_kept(cl
     assert response.redirect_chain[-1][0] == STEP_1
     assert "That code no longer works. Press Continue to get a new one." in html
     assert f'value="{OWNER_EMAIL}"' in html
+
+
+@pytest.mark.django_db
+def test_sign_20_a_code_that_no_longer_works_says_when_another_can_be_asked_for(client, owner):
+    client.post(STEP_1, {"who": OWNER_EMAIL})
+    right = code_in_last_email()
+    wrong = "000000" if right != "000000" else "111111"
+    for _ in range(4):
+        client.post(CODE_STEP, {"code": wrong})
+
+    # The fifth wrong code, inside the minute after the code was sent.
+    response = client.post(CODE_STEP, {"code": wrong}, follow=True)
+
+    html = page(response)
+    ends = clock(SignInCode.objects.get().created_at + timedelta(minutes=1))
+    assert response.redirect_chain[-1][0] == STEP_1
+    assert (
+        "That code no longer works. A code was sent to this email a moment ago. "
+        f"You can ask for another after {ends}."
+    ) in html
+    assert "Press Continue" not in html
 
 
 @pytest.mark.django_db
@@ -493,15 +910,31 @@ def test_a_code_that_is_not_6_digits_spends_no_try(client, owner):
 def test_sign_25_the_page_says_when_the_email_did_not_go_out(client, owner, settings):
     settings.MAILERS = BROKEN_MAILER
 
-    response = client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True)
+    response = client.post(STEP_1, {"who": OWNER_EMAIL})
 
     html = page(response)
-    assert response.redirect_chain[-1][0] == STEP_1
+    assert response.status_code == 200
     assert "The email did not go out, so no code was sent." in html
     assert f'value="{OWNER_EMAIL}"' in html
-    # It spent no limit of this browser either: the next try is not told to wait.
-    again = page(client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True))
-    assert "a moment ago" not in again
+    # It spent no limit: the next try is not told to wait.
+    assert "a moment ago" not in page(client.post(STEP_1, {"who": OWNER_EMAIL}))
+
+
+@pytest.mark.django_db
+def test_sign_25_when_a_new_code_cannot_go_out_the_code_held_still_works(client, owner, settings):
+    client.post(STEP_1, {"who": OWNER_EMAIL})
+    code = code_in_last_email()
+    a_minute_later()
+    settings.MAILERS = BROKEN_MAILER
+
+    response = client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True)
+
+    # The code step stays, so the code already emailed, or one read out by phone
+    # (SIGN-28), can still be typed.
+    assert response.redirect_chain[-1][0] == CODE_STEP
+    assert "The email did not go out, so no code was sent." in page(response)
+    client.post(CODE_STEP, {"code": code})
+    assert signed_in(client)
 
 
 @pytest.mark.django_db

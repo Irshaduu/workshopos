@@ -17,9 +17,9 @@ from django.utils import timezone
 from apps.accounts.models import CodeKind, Role, SignInCode, WrongDeviceCode
 from apps.accounts.selectors import (
     DEVICE_CODE_LETTERS,
-    device_codes_paused,
-    minutes_to_wait,
+    device_codes_paused_until,
     shown_code,
+    wait_ends_at,
 )
 from apps.accounts.services import (
     check_device_code,
@@ -264,11 +264,12 @@ def test_sign_57_the_server_counts_wrong_codes_with_no_code_kept():
 def test_sign_57_twenty_wrong_codes_in_15_minutes_pause_every_device_code():
     for _ in range(19):
         count_wrong_device_code()
-    assert device_codes_paused() == 0
+    assert device_codes_paused_until() is None
 
     count_wrong_device_code()
 
-    assert device_codes_paused() == 15
+    oldest = WrongDeviceCode.objects.order_by("typed_at").first()
+    assert device_codes_paused_until() == oldest.typed_at + timedelta(minutes=15)
 
 
 @pytest.mark.django_db
@@ -278,11 +279,11 @@ def test_sign_57_the_pause_ends_when_the_oldest_leaves_the_15_minutes():
     oldest = WrongDeviceCode.objects.order_by("typed_at").first()
     oldest.typed_at -= timedelta(minutes=14, seconds=30)
     oldest.save()
-    assert device_codes_paused() == 1
+    assert device_codes_paused_until() == oldest.typed_at + timedelta(minutes=15)
 
     oldest.typed_at -= timedelta(seconds=30)
     oldest.save()
-    assert device_codes_paused() == 0
+    assert device_codes_paused_until() is None
 
 
 @pytest.mark.django_db
@@ -307,7 +308,11 @@ def test_sign_57_the_developer_is_told_with_no_code_in_the_line(caplog):
 def test_sign_56_the_wait_is_counted_over_the_last_15_minutes():
     now = timezone.now()
     four = [now - timedelta(minutes=minutes) for minutes in (1, 2, 3, 4)]
+    within = timedelta(minutes=15)
 
-    assert minutes_to_wait(four, 5) == 0
-    assert minutes_to_wait([*four, now], 5) == 11
-    assert minutes_to_wait([*four, now - timedelta(minutes=16)], 5) == 0
+    assert wait_ends_at(four, 5, within) is None
+    assert wait_ends_at([*four, now], 5, within) == now + timedelta(minutes=11)
+    assert wait_ends_at([*four, now - timedelta(minutes=16)], 5, within) is None
+    # With 6, the wait ends when the two oldest have left: fewer than 5 are left then.
+    six = [*four, now, now - timedelta(minutes=5)]
+    assert wait_ends_at(six, 5, within) == now + timedelta(minutes=11)

@@ -18,7 +18,7 @@ class WhoForm(forms.Form):
     who = forms.CharField(label=_("Email or device code"), max_length=254)
 
     def is_email(self):
-        """An email goes on to an owner's code; anything else is a device code (SIGN-2)."""
+        """Whether an email was typed: it has an @. Anything else is a device code (SIGN-2)."""
         return "@" in self.cleaned_data["who"]
 
     def device_code(self):

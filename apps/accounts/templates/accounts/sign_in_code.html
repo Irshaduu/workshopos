@@ -1,12 +1,12 @@
 {% extends "accounts/sign_in_layout.html" %}
 {% load i18n %}
 {% comment %}
-Step 2 for an owner: the code from the email (SIGN-3). Every email that comes
-here gets this same page, so it never tells who has an account (SIGN-15). It
-says so in one quiet line, with no coloured box, because nothing went wrong
-(docs/DESIGN.md: colour means status); Send a new code answers with a notice.
-A wrong code stays in its box, so one wrong digit can be fixed (SIGN-23).
-"Send a new code" runs step 1 again with the same email.
+Step 2 for an owner: the code from the email (SIGN-3). Only an owner's email comes
+here. It names the email the code went to, with Change beside it, in one quiet
+line with no coloured box, because nothing went wrong (SIGN-15; docs/DESIGN.md:
+colour means status). A wrong code stays in its box, so one wrong digit can be
+fixed (SIGN-23). "Send a new code" runs step 1 again with the same email, and
+says when it works again, as a clock time (SIGN-20, SIGN-68).
 {% endcomment %}
 {% block title %}{% translate "Enter your code" %}{% endblock %}
 
@@ -14,7 +14,7 @@ A wrong code stays in its box, so one wrong digit can be fixed (SIGN-23).
 <form class="signin__card" action="{% url 'accounts:sign_in_code' %}" method="post">
   {% csrf_token %}
   <h1 class="signin__title">{% translate "Enter your code" %}</h1>
-  <p class="signin__who"><span>{% blocktranslate %}If <strong>{{ email }}</strong> belongs to an owner, a code is on its way.{% endblocktranslate %}</span> <a class="signin__change" href="{% url 'accounts:sign_in' %}">{% translate "Change" %}</a></p>
+  <p class="signin__who"><span>{% if new_code %}{% blocktranslate %}We sent a new code to <strong>{{ email }}</strong>{% endblocktranslate %}{% else %}{% blocktranslate %}We sent a code to <strong>{{ email }}</strong>{% endblocktranslate %}{% endif %}</span> <a class="signin__change" href="{% url 'accounts:sign_in' %}">{% translate "Change" %}</a></p>
   <div class="field">
     <label class="field__label" for="sign-in-code">{% translate "6-digit code" %}</label>
     {% if form.code.errors %}
@@ -22,7 +22,7 @@ A wrong code stays in its box, so one wrong digit can be fixed (SIGN-23).
       <p class="field__error" id="sign-in-code-error" role="alert">{{ form.code.errors.0 }}</p>
     {% else %}
       <input class="field__input signin__code" id="sign-in-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required autofocus aria-describedby="sign-in-code-hint">
-      <p class="field__hint" id="sign-in-code-hint">{% translate "It is in the email's subject line. Not there? Look in spam." %}</p>
+      <p class="field__hint" id="sign-in-code-hint">{% translate "It is in the subject line. Check spam too." %}</p>
     {% endif %}
   </div>
   <button class="btn btn--primary signin__submit" type="submit">{% translate "Sign in" %}</button>
@@ -31,6 +31,6 @@ A wrong code stays in its box, so one wrong digit can be fixed (SIGN-23).
   {% csrf_token %}
   <input type="hidden" name="who" value="{{ email }}">
   <input type="hidden" name="next" value="{{ next }}">
-  <button class="btn signin__switch" type="submit">{% translate "Send a new code" %}</button>
+  <button class="btn signin__switch" type="submit">{% if new_code_after %}{% blocktranslate with time=new_code_after|time %}Send a new code after {{ time }}{% endblocktranslate %}{% else %}{% translate "Send a new code" %}{% endif %}</button>
 </form>
 {% endblock %}
