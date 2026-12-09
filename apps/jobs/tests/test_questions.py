@@ -571,7 +571,7 @@ def test_job_4_a_move_that_loses_a_race_is_refused_not_a_crash(place, monkeypatc
         return None if len(calls) == 1 else real(workshop, car)
 
     monkeypatch.setattr(services, "open_card_of", blind_at_first)
-    monkeypatch.setattr(JobCard, "full_clean", lambda self: None)
+    monkeypatch.setattr(JobCard, "full_clean", lambda self, **_kwargs: None)
 
     with pytest.raises(CarHasOpenCard) as refused:
         change(place, card, changes={"plate": "KL10AB2000"}, answers={said("move", "move", audi)})
