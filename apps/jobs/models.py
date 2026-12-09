@@ -53,12 +53,31 @@ class NumberCounter(BranchModel):
 
 
 class JobCardStatus(models.TextChoices):
-    """A job card's state (JOB-3). Settled ends it with its bill (SETTLE-23); Ready comes with
-    the live board (Phase 6)."""
+    """A job card's state (JOB-3). Settled ends it with its bill (SETTLE-23). An open card may
+    be on hold (BOARD-19). Ready comes with the Completed list (Phase 6)."""
 
     OPEN = "open", _("Open")
     CANCELLED = "cancelled", _("Cancelled")
     SETTLED = "settled", _("Settled")
+
+
+#: The longest note of a hold for another reason (BOARD-21).
+HOLD_NOTE_MAX_LENGTH = 100
+
+
+class HoldReason(models.TextChoices):
+    """Why a car on hold waits (BOARD-19): its parts, or something else, said in a note."""
+
+    PARTS = "parts", _("Parts")
+    OTHER = "other", _("Other")
+
+
+def a_note_only_for_other():
+    """Other always has its note, and Parts, or no hold at all, never has one (BOARD-21). A
+    job card and its On hold step both keep this."""
+    return Q(hold=HoldReason.OTHER, hold_note__regex=r"\S") | (
+        ~Q(hold=HoldReason.OTHER) & Q(hold_note="")
+    )
 
 
 class JobCard(BranchModel):
@@ -109,6 +128,17 @@ class JobCard(BranchModel):
     note = models.CharField(_("internal note"), max_length=255, blank=True)
     labour = MoneyField(_("labour charge"), allow_zero=True, blank=True, default=Decimal("0"))
     cancel_reason = models.CharField(_("reason"), max_length=255, blank=True, editable=False)
+    # Empty when the card is not on hold. Only a service changes them, with their step
+    # (BOARD-28), so no form can take them by mistake.
+    hold = models.CharField(
+        _("on hold"), max_length=20, choices=HoldReason, blank=True, editable=False
+    )
+    hold_note = models.CharField(
+        _("what it waits for"), max_length=HOLD_NOTE_MAX_LENGTH, blank=True, editable=False
+    )
+    # The card's last change (BOARD-3): it was made, a box, a concern or a job changed, or it
+    # went on hold or came off. The live board puts the card changed last first.
+    changed_at = models.DateTimeField(_("last change"), default=timezone.now, editable=False)
 
     class Meta(BranchModel.Meta):
         verbose_name = _("job card")
@@ -153,6 +183,18 @@ class JobCard(BranchModel):
                 ),
                 name="jobs_jobcard_cancelled_has_a_reason",
             ),
+            models.CheckConstraint(
+                condition=Q(hold="") | Q(hold__in=HoldReason.values),
+                name="jobs_jobcard_hold_known",
+            ),
+            # An ended card is never on hold (BOARD-26).
+            models.CheckConstraint(
+                condition=Q(hold="") | Q(status=JobCardStatus.OPEN),
+                name="jobs_jobcard_on_hold_only_when_open",
+            ),
+            models.CheckConstraint(
+                condition=a_note_only_for_other(), name="jobs_jobcard_hold_note_only_for_other"
+            ),
         ]
 
     def __str__(self):
@@ -169,6 +211,21 @@ class JobCard(BranchModel):
     @property
     def is_cancelled(self):
         return self.status == JobCardStatus.CANCELLED
+
+    @property
+    def is_on_hold(self):
+        return bool(self.hold)
+
+    @property
+    def can_be_worked_on(self):
+        """Open and not on hold, so its mechanic can work on it now (BOARD-2). The one home of
+        this rule: the live board reads it, and the Live report will."""
+        return self.is_open and not self.is_on_hold
+
+    @property
+    def waits_for(self):
+        """What a car on hold waits for, in words: Parts, or the note of Other (BOARD-11)."""
+        return self.hold_note or self.get_hold_display()
 
 
 class ConcernStatus(models.TextChoices):
@@ -243,13 +300,15 @@ class JobLine(WorkshopModel):
 
 
 class StepKind(models.TextChoices):
-    """The steps a job card has today (JOB-39). On hold, back, Ready and its undo come with
-    their buttons, and part ordered and received with parts (Phase 6)."""
+    """The steps a job card has today (JOB-39). Ready and its undo come with the Completed
+    list, and part ordered and received with parts (Phase 6)."""
 
     CAR_IN = "car_in", _("Car in")
     CONCERN_PENDING = "concern_pending", _("Concern pending")
     CONCERN_WORKING = "concern_working", _("Concern working")
     CONCERN_FIXED = "concern_fixed", _("Concern fixed")
+    ON_HOLD = "on_hold", _("On hold")
+    OFF_HOLD = "off_hold", _("Off hold")
     CANCELLED = "cancelled", _("Cancelled")
     SETTLED = "settled", _("Settled")
 
@@ -293,6 +352,12 @@ class JobCardStep(WorkshopModel):
         blank=True,
         verbose_name=_("lead mechanic"),
     )
+    # An On hold step keeps the hold as it was put on, so a later change never rewrites
+    # its history (BOARD-28). Every other step has none.
+    hold = models.CharField(_("on hold"), max_length=20, choices=HoldReason, blank=True)
+    hold_note = models.CharField(
+        _("what it waits for"), max_length=HOLD_NOTE_MAX_LENGTH, blank=True
+    )
 
     class Meta(WorkshopModel.Meta):
         ordering = ["id"]
@@ -312,6 +377,17 @@ class JobCardStep(WorkshopModel):
                     | (~Q(kind__in=list(CONCERN_STEPS.values())) & Q(concern__isnull=True))
                 ),
                 name="jobs_jobcardstep_concern_when_about_one",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(kind=StepKind.ON_HOLD, hold__in=HoldReason.values)
+                    | (~Q(kind=StepKind.ON_HOLD) & Q(hold=""))
+                ),
+                name="jobs_jobcardstep_hold_only_on_hold",
+            ),
+            models.CheckConstraint(
+                condition=a_note_only_for_other(),
+                name="jobs_jobcardstep_hold_note_only_for_other",
             ),
         ]
 

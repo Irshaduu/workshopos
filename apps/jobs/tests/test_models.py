@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from apps.core.tests.postgresql import refused_by_postgresql
-from apps.jobs.models import ConcernStatus, JobCardStatus, StepKind, number_from
+from apps.jobs.models import ConcernStatus, HoldReason, JobCardStatus, StepKind, number_from
 from apps.jobs.tests.factories import (
     ConcernFactory,
     JobCardFactory,
@@ -222,3 +222,63 @@ def test_job_41_removing_a_concern_removes_its_steps():
     concern.delete()
 
     assert [step.kind for step in card.steps.all()] == [StepKind.CAR_IN]
+
+
+# On hold.
+
+
+def test_board_19_a_hold_is_parts_or_other():
+    refused_by_postgresql(lambda: JobCardFactory(hold="paused"), "jobs_jobcard_hold_known")
+
+
+@pytest.mark.parametrize("status", [JobCardStatus.SETTLED, JobCardStatus.CANCELLED])
+def test_board_26_an_ended_card_is_never_on_hold(status):
+    reason = "No work done" if status == JobCardStatus.CANCELLED else ""
+
+    refused_by_postgresql(
+        lambda: JobCardFactory(status=status, cancel_reason=reason, hold=HoldReason.PARTS),
+        "jobs_jobcard_on_hold_only_when_open",
+    )
+
+
+@pytest.mark.parametrize(
+    ("hold", "note"),
+    [
+        (HoldReason.OTHER, ""),
+        (HoldReason.OTHER, "   "),
+        (HoldReason.PARTS, "Brake pads"),
+        ("", "A note with no hold"),
+    ],
+)
+def test_board_21_other_has_its_note_and_nothing_else_has_one(hold, note):
+    refused_by_postgresql(
+        lambda: JobCardFactory(hold=hold, hold_note=note),
+        "jobs_jobcard_hold_note_only_for_other",
+    )
+
+
+def test_board_21_parts_alone_and_other_with_its_note_are_kept():
+    assert JobCardFactory(hold=HoldReason.PARTS).is_on_hold
+    assert JobCardFactory(hold=HoldReason.OTHER, hold_note="Customer to approve").is_on_hold
+
+
+@pytest.mark.parametrize(
+    ("kind", "hold"),
+    [
+        (StepKind.ON_HOLD, ""),
+        (StepKind.OFF_HOLD, HoldReason.PARTS),
+        (StepKind.CAR_IN, HoldReason.PARTS),
+    ],
+)
+def test_board_28_only_an_on_hold_step_keeps_a_hold_and_it_always_does(kind, hold):
+    refused_by_postgresql(
+        lambda: JobCardStepFactory(kind=kind, hold=hold), "jobs_jobcardstep_hold_only_on_hold"
+    )
+
+
+def test_board_28_an_on_hold_step_for_other_keeps_its_note():
+    refused_by_postgresql(
+        lambda: JobCardStepFactory(kind=StepKind.ON_HOLD, hold=HoldReason.OTHER),
+        "jobs_jobcardstep_hold_note_only_for_other",
+    )
+    assert JobCardStepFactory(kind=StepKind.ON_HOLD, hold=HoldReason.OTHER, hold_note="Paint")

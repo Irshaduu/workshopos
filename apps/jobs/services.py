@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.core.text import tidy_spaces
@@ -12,6 +13,7 @@ from apps.jobs.models import (
     CONCERN_STEPS,
     Concern,
     ConcernStatus,
+    HoldReason,
     JobCard,
     JobCardStatus,
     JobCardStep,
@@ -45,6 +47,8 @@ CAR_OWN_BOXES = ("chassis_code", "vin", "colour", "colour_other")
 CAR_BOXES = ("plate", "brand", "car_model", *CAR_OWN_BOXES)
 #: The boxes that belong to this visit, and live on the card itself.
 CARD_BOXES = ("lead_mechanic", "admitted_date", "mileage", "note", "labour")
+#: What a change of a card's hold saves: the hold, and the card's last change (BOARD-3).
+HOLD_FIELDS = ["hold", "hold_note", "changed_at"]
 
 
 class CarHasOpenCard(ValidationError):
@@ -318,8 +322,9 @@ class RowRefused(ValidationError):
 
 def _step(card, by, kind, concern=None):
     """One change in the card's life, with who acted and the lead mechanic at this moment
-    (JOB-39, JOB-40)."""
+    (JOB-39, JOB-40). An On hold step keeps the hold as the card has it now (BOARD-28)."""
     # By their keys, so a card read under its lock needs no other row read.
+    on_hold = kind == StepKind.ON_HOLD
     JobCardStep(
         workshop_id=card.workshop_id,
         job_card=card,
@@ -327,12 +332,16 @@ def _step(card, by, kind, concern=None):
         concern=concern,
         by=by,
         mechanic_id=card.lead_mechanic_id,
+        hold=card.hold if on_hold else "",
+        hold_note=card.hold_note if on_hold else "",
     ).save()
 
 
 def _add_concerns(card, by, rows, saved_words):
     """Adds new concerns, leaving out repeats with no error, so a slow network can never
-    add lines twice (JOB-37). A new concern already Working or Fixed gets its step (JOB-41)."""
+    add lines twice (JOB-37). A new concern already Working or Fixed gets its step (JOB-41).
+    It answers with the status of each concern it added."""
+    added = []
     for row in rows:
         text = tidy_spaces(row["text"])
         if text and text.lower() not in saved_words:
@@ -340,17 +349,33 @@ def _add_concerns(card, by, rows, saved_words):
             concern = Concern(workshop=card.workshop, job_card=card, text=text)
             concern.status = row.get("status") or ConcernStatus.PENDING
             concern.save()
+            added.append(concern.status)
             if concern.status != ConcernStatus.PENDING:
                 _step(card, by, CONCERN_STEPS[concern.status], concern)
+    return added
 
 
 def _add_job_lines(card, rows, saved_words):
-    """Adds new job lines, leaving out repeats, the same way (JOB-37)."""
+    """Adds new job lines, leaving out repeats, the same way (JOB-37). It answers whether it
+    added any."""
+    added = False
     for row in rows:
         text = tidy_spaces(row["text"])
         if text and text.lower() not in saved_words:
             saved_words.add(text.lower())
             JobLine(workshop=card.workshop, job_card=card, text=text).save()
+            added = True
+    return added
+
+
+def _end_hold(card, by):
+    """Ends the card's hold with its Off hold step: the one place a hold ends, for Take Off
+    Hold, a concern started, a settle and a cancel (BOARD-24, BOARD-26, BOARD-28). A card not
+    on hold changes nothing. The caller saves the card."""
+    if card.is_on_hold:
+        card.hold = ""
+        card.hold_note = ""
+        _step(card, by, StepKind.OFF_HOLD)
 
 
 def _refuse_a_second_open_card(workshop, car):
@@ -444,44 +469,60 @@ def _changed_words(rows, key, typed):
 
 def _remove_emptied(rows, saved):
     """Emptied words remove a saved row (JOB-36). These go first, so a row's old words are
-    free for another row in the same save (JOB-37)."""
+    free for another row in the same save (JOB-37). It answers whether it removed one."""
+    removed = False
     for key, changes in saved:
         if key in rows and "text" in changes and not tidy_spaces(changes["text"]):
             rows.pop(key).delete()
+            removed = True
+    return removed
 
 
 def _change_concerns(card, by, saved, new):
     """Applies what changed on each saved concern. An emptied row goes with its steps (JOB-36,
     JOB-41). A row someone else removed stays removed (JOB-43). A status that is already set
-    adds no step, so a repeat adds none (JOB-41)."""
+    adds no step, so a repeat adds none (JOB-41).
+
+    It answers whether a concern changed, and whether one is now Working that was not, which
+    starts the car's work (BOARD-24)."""
     rows = {row.pk: row for row in card.concerns.all()}
-    _remove_emptied(rows, saved)
+    changed = _remove_emptied(rows, saved)
+    started = False
     for key, changes in saved:
         row = rows.get(key)
         if row is None:
             continue
+        before = (row.text, row.status)
         if "text" in changes:
             row.text = _changed_words(rows, key, changes["text"])
         status = changes.get("status") or row.status
         moved = status != row.status
         row.status = status
-        row.save()
+        if (row.text, row.status) != before:
+            row.save()
+            changed = True
         if moved:
             _step(card, by, CONCERN_STEPS[status], row)
-    _add_concerns(card, by, new, {row.text.lower() for row in rows.values()})
+            started = started or status == ConcernStatus.WORKING
+    added = _add_concerns(card, by, new, {row.text.lower() for row in rows.values()})
+    return changed or bool(added), started or ConcernStatus.WORKING in added
 
 
 def _change_job_lines(card, saved, new):
-    """The same for job lines, which have no status (JOB-36, JOB-43)."""
+    """The same for job lines, which have no status (JOB-36, JOB-43). It answers whether a
+    job line changed."""
     rows = {row.pk: row for row in card.job_lines.all()}
-    _remove_emptied(rows, saved)
+    changed = _remove_emptied(rows, saved)
     for key, changes in saved:
         row = rows.get(key)
         if row is None or "text" not in changes:
             continue
-        row.text = _changed_words(rows, key, changes["text"])
-        row.save()
-    _add_job_lines(card, new, {row.text.lower() for row in rows.values()})
+        words = _changed_words(rows, key, changes["text"])
+        if words != row.text:
+            row.text = words
+            row.save()
+            changed = True
+    return _add_job_lines(card, new, {row.text.lower() for row in rows.values()}) or changed
 
 
 def change_job_card(
@@ -504,6 +545,9 @@ def change_job_card(
     A change of the car's boxes can move the card to the right car, after asking (KNOWN-14,
     KNOWN-15), and a car the move leaves with no job card is removed (KNOWN-16). A question
     undoes all of it, and `answers` are the answers to questions this form already asked.
+
+    A save that changed something is the card's last change (BOARD-3), and one that starts a
+    concern takes the car off hold (BOARD-24). A save that changed nothing moves nothing.
     """
     with transaction.atomic():
         card = lock_job_card(workshop, branch, key)
@@ -523,7 +567,9 @@ def change_job_card(
             if box in changes:
                 setattr(card, box, changes[box])
         if changes:
-            card.full_clean()
+            # Not the hold's boxes: no form changes them, and each check would be one more
+            # query. PostgreSQL still checks them on every save.
+            card.full_clean(exclude=HOLD_FIELDS)
             try:
                 # Its own savepoint, so the refusal below can still ask the database.
                 with transaction.atomic():
@@ -534,8 +580,13 @@ def change_job_card(
                 raise
         if left is not None:
             remove_if_unused(workshop, left)
-        _change_concerns(card, by, saved_concerns, new_concerns)
-        _change_job_lines(card, saved_lines, new_lines)
+        concerns_changed, started = _change_concerns(card, by, saved_concerns, new_concerns)
+        lines_changed = _change_job_lines(card, saved_lines, new_lines)
+        if changes or concerns_changed or lines_changed:
+            if started:
+                _end_hold(card, by)
+            card.changed_at = timezone.now()
+            card.save(update_fields=HOLD_FIELDS)
     return card
 
 
@@ -546,24 +597,70 @@ def not_open_words(card):
     return _("This job card is cancelled, so nothing was saved.")
 
 
+def _open_card_to_hold(workshop, branch, key):
+    """The open job card with this key, locked. An ended card is refused in plain words
+    (BOARD-25)."""
+    card = lock_job_card(workshop, branch, key)
+    if not card.is_open:
+        raise ValidationError(not_open_words(card))
+    return card
+
+
+def put_on_hold(workshop, branch, key, by, *, hold, note=""):
+    """Puts an open job card on hold with its reason, and its On hold step (BOARD-19 to
+    BOARD-21, BOARD-28): Other keeps its note, and Parts keeps none.
+
+    It answers with the card, and whether it changed: a card already on hold changes nothing,
+    and keeps its own reason (BOARD-25)."""
+    with transaction.atomic():
+        card = _open_card_to_hold(workshop, branch, key)
+        if card.is_on_hold:
+            return card, False
+        card.hold = hold
+        card.hold_note = tidy_spaces(note) if hold == HoldReason.OTHER else ""
+        card.changed_at = timezone.now()
+        card.save(update_fields=HOLD_FIELDS)
+        _step(card, by, StepKind.ON_HOLD)
+    return card, True
+
+
+def take_off_hold(workshop, branch, key, by):
+    """Takes an open job card off hold, with its Off hold step (BOARD-20, BOARD-22). It answers
+    with the card, and whether it changed: a card not on hold changes nothing (BOARD-25)."""
+    with transaction.atomic():
+        card = _open_card_to_hold(workshop, branch, key)
+        if not card.is_on_hold:
+            return card, False
+        _end_hold(card, by)
+        card.changed_at = timezone.now()
+        card.save(update_fields=HOLD_FIELDS)
+    return card, True
+
+
 def end_as_settled(card, by):
-    """Ends an open job card as Settled, with its step (SETTLE-23). Billing calls it inside its
-    own transaction, after it locked the card with lock_job_card() and checked it is open."""
+    """Ends an open job card as Settled, with its step (SETTLE-23), and its hold (BOARD-26).
+    Billing calls it inside its own transaction, after it locked the card with
+    lock_job_card() and checked it is open."""
     if not card.is_open:
         raise ValueError(f"Only an open job card is settled, and {card.number} is {card.status}.")
     card.status = JobCardStatus.SETTLED
-    card.save(update_fields=["status"])
+    _end_hold(card, by)
+    card.changed_at = timezone.now()
+    card.save(update_fields=["status", *HOLD_FIELDS])
     _step(card, by, StepKind.SETTLED)
 
 
 def cancel_job_card(workshop, branch, key, by, reason):
     """Ends a job card with no bill: it keeps its number and everything on it, and its car is
-    free at once for a new card (JOB-49, JOB-51). A repeat changes nothing."""
+    free at once for a new card (JOB-49, JOB-51). It ends its hold too (BOARD-26). A repeat
+    changes nothing."""
     with transaction.atomic():
         card = lock_job_card(workshop, branch, key)
         if card.is_open:
             card.status = JobCardStatus.CANCELLED
             card.cancel_reason = tidy_spaces(reason)
-            card.save(update_fields=["status", "cancel_reason"])
+            _end_hold(card, by)
+            card.changed_at = timezone.now()
+            card.save(update_fields=["status", "cancel_reason", *HOLD_FIELDS])
             _step(card, by, StepKind.CANCELLED)
     return card
