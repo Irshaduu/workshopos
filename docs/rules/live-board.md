@@ -129,7 +129,7 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 
 ## The screen
 
-- **BOARD-29** The board is the lab's design (`design/lab/live-board/`): one, two or three
+- **BOARD-29** The board is the lab's design (`docs/design/live-board.jpg`): one, two or three
   columns by the width, inside the frame of every screen. *v1, changed: v1 had one column,
   800 pixels wide.*
 - **BOARD-30** A longer board never means more queries (`tests/test_query_counts.py`).

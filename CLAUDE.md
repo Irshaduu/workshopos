@@ -6,13 +6,13 @@ reports.
 
 ## Status
 
-**Phase 5 (Slice 1) is closed: Sign-in, Roles, the base for the first pages, the Staff list, the money base, the job card, Known plate, Settle bill, Linked devices and the browser tests are built. Phase 6, the go-live modules, is next.** The Django
+**Phase 5 (Slice 1) is closed: Sign-in, Roles, the base for the first pages, the Staff list, the money base, the job card, Known plate, Settle bill, Linked devices and the browser tests are built. Phase 6, the go-live modules, is in progress: the live board is built.** The Django
 project exists (`manage.py`, `config/`) with code checks, tests and CI;
 the design system and the three signature screens are in the UI lab
 (`design/lab/`); the first apps are `core` (the base model and the money column), `workshops` (the
 workshop, its branches and the base of every business model),
 `accounts` (the user, memberships, sign-in with its device codes, Logins and devices, roles, and the tab bar and menu) and
-`staff` (the Staff list), `vehicles` (cars and customers), `jobs` (the job card and the first live board), `audit` (who may date or change money, and the change history) and `billing` (the bill, settling, Change payments and the first Paid bills). Run every command through `uv run` (see `README.md`). Every new
+`staff` (the Staff list), `vehicles` (cars and customers), `jobs` (the job card, and the live board with a car on hold), `audit` (who may date or change money, and the change history) and `billing` (the bill, settling, Change payments and the first Paid bills). Run every command through `uv run` (see `README.md`). Every new
 dependency needs an ADR first.
 
 ## The documents: each fact has one home
