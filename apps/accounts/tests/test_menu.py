@@ -102,13 +102,17 @@ def signed_in(client, role):
 
 
 def bar_of(response):
+    # Its own end: a page may hold another <nav>, like the live board's chips.
     html = response.text
-    return html[html.index('<nav class="tab-bar"') : html.index("</nav>")]
+    start = html.index('<nav class="tab-bar"')
+    return html[start : html.index("</nav>", start)]
 
 
 def menu_of(response):
+    # Its own end: a page may hold another card over it, like the live board's hold card.
     html = response.text
-    return html[html.index('<dialog class="menu"') : html.index("</dialog>")]
+    start = html.index('<dialog class="menu"')
+    return html[start : html.index("</dialog>", start)]
 
 
 def test_role_5_every_role_has_its_tab_bar_and_menu():

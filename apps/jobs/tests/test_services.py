@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from apps.accounts.tests.factories import UserFactory
 from apps.jobs.models import ConcernStatus, JobCard, JobCardStatus, StepKind
-from apps.jobs.selectors import cancelled_step, job_card, open_card_of, open_job_cards
+from apps.jobs.selectors import cancelled_step, floor, job_card, open_card_of
 from apps.jobs.services import (
     CarHasOpenCard,
     Question,
@@ -72,8 +72,8 @@ def test_job_2_a_card_belongs_to_the_branch_it_was_made_in(place):
     card = make_job_card(workshop, there, uuid.uuid7(), by, typed=typed())
 
     assert card.branch == there
-    assert open_job_cards(workshop, there).get() == card
-    assert not open_job_cards(workshop, branch).exists()
+    assert floor(workshop, there).get() == card
+    assert not floor(workshop, branch).exists()
 
 
 def test_job_54_a_new_card_from_floor_has_no_customer_and_no_labour(place):
@@ -670,21 +670,6 @@ def test_a_cards_car_customer_and_mechanic_come_with_it_in_one_query(
         assert found.car.name == "BMW 520d"
         assert found.customer.name == "Arun"
         assert found.lead_mechanic == mechanic
-
-
-# The first live board.
-
-
-def test_job_61_the_board_lists_this_branchs_open_cards_newest_first(place):
-    workshop, branch, by = place
-    older = make(place, plate="KL10AA1000")
-    newer = make(place, plate="KL10AA1001")
-    gone = make(place, plate="KL10AA1002")
-    cancel_job_card(workshop, branch, gone.pk, by, "Customer left")
-    JobCardFactory(workshop=workshop, branch=BranchFactory(workshop=workshop))
-    JobCardFactory()
-
-    assert list(open_job_cards(workshop, branch)) == [newer, older]
 
 
 def test_a_job_line_belongs_to_its_card():

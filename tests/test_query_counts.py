@@ -8,6 +8,7 @@ Like the permission matrix, this test finds every page by itself, so a new page 
 say here whether it shows rows.
 """
 
+import itertools
 import uuid
 from decimal import Decimal
 
@@ -21,7 +22,13 @@ from test_permissions import PAGES
 
 from apps.accounts.tests.factories import DeviceCodeFactory, MembershipFactory, signed_in_device
 from apps.billing.tests.factories import BillFactory, PaymentFactory
-from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
+from apps.jobs.models import HoldReason, StepKind
+from apps.jobs.tests.factories import (
+    ConcernFactory,
+    JobCardFactory,
+    JobCardStepFactory,
+    JobLineFactory,
+)
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.workshops.models import Branch
 from apps.workshops.tests.factories import BranchFactory
@@ -51,6 +58,8 @@ NO_ROWS = {
     "jobs:create",
     # It shows the job card's page, through the same selector as jobs:edit.
     "jobs:cancel",
+    # It answers a GET by going to the board. Its send goes there too.
+    "jobs:off_hold",
     # What one plate names: one car, never a list (KNOWN-4).
     "jobs:known_plate",
     # It shows the bill page, through the same selector as billing:bill.
@@ -62,8 +71,38 @@ def staff_list_rows(member):
     return reverse("staff:list"), lambda: StaffMemberFactory(workshop=member.workshop)
 
 
+def board_cars(member):
+    """What adds one car to the live board, with all a car brings: a lead mechanic, so a chip,
+    a concern and a job in its drawer, and every second car on hold, with its step
+    (BOARD-30)."""
+    workshop = member.workshop
+    added = itertools.count()
+
+    def add_car():
+        held = next(added) % 2 == 1
+        card = JobCardFactory(
+            workshop=workshop,
+            lead_mechanic=StaffMemberFactory(workshop=workshop),
+            hold=HoldReason.PARTS if held else "",
+        )
+        ConcernFactory(workshop=workshop, job_card=card)
+        JobLineFactory(workshop=workshop, job_card=card)
+        if held:
+            JobCardStepFactory(
+                workshop=workshop, job_card=card, kind=StepKind.ON_HOLD, hold=HoldReason.PARTS
+            )
+
+    return add_car
+
+
 def live_board_rows(member):
-    return reverse("jobs:live_board"), lambda: JobCardFactory(workshop=member.workshop)
+    return reverse("jobs:live_board"), board_cars(member)
+
+
+def hold_page_rows(member):
+    """The hold page shows the board, with Put On Hold: Other's card open for one car."""
+    card = JobCardFactory(workshop=member.workshop)
+    return reverse("jobs:hold", kwargs={"key": card.pk}), board_cars(member)
 
 
 def logins_rows(member):
@@ -124,6 +163,7 @@ WITH_ROWS = {
     "accounts:logins_and_devices": logins_rows,
     "staff:list": staff_list_rows,
     "jobs:live_board": live_board_rows,
+    "jobs:hold": hold_page_rows,
     "jobs:edit": card_rows("jobs:edit"),
     "billing:bill": card_rows("billing:bill"),
     "billing:paid_bills": paid_bills_rows,

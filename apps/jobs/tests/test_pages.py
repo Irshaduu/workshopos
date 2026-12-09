@@ -23,7 +23,14 @@ from apps.accounts.models import Role
 from apps.accounts.roles import PERMISSIONS
 from apps.accounts.tests.factories import MembershipFactory
 from apps.core.tests.postgresql import wait_for_a_lock
-from apps.jobs.models import ConcernStatus, JobCard, JobCardStatus, NumberCounter, StepKind
+from apps.jobs.models import (
+    ConcernStatus,
+    HoldReason,
+    JobCard,
+    JobCardStatus,
+    NumberCounter,
+    StepKind,
+)
 from apps.jobs.services import end_as_settled, lock_job_card
 from apps.jobs.tests.cards import visit
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
@@ -93,45 +100,58 @@ def send_card(client, card, **typed):
     return client.post(address_of_card, what_the_page_sends(html, **typed))
 
 
-# The first live board.
+# The live board (docs/rules/live-board.md). Its rules are tested at its read (test_board.py)
+# and at the hold's services (test_holds.py); these test the pages' wiring.
 
 
-def test_job_61_the_board_lists_the_open_cards(client, office):
-    card_of(office, plate="KL10AA1000", car__plate="KL10AA1000", number="JC-0007")
+def test_board_1_the_home_page_is_the_live_board(client, office):
+    card_of(office, plate="KL10AA1000", car__plate="KL10AA1000")
 
     html = client.get(HOME).text
 
-    assert "<h1>Live board</h1>" in html
+    assert '<h1 class="board-title" id="board-title">Live board</h1>' in html
     assert "KL10AA1000" in html
-    assert "JC-0007" in html
 
 
-def test_job_61_a_tap_opens_the_card(client, office):
+def test_board_8_the_cars_name_is_a_real_link_to_its_job_card(client, office):
     card = card_of(office)
 
-    assert f'href="{address("jobs:edit", card)}"' in client.get(HOME).text
+    html = client.get(HOME).text
+
+    assert f'<a href="{address("jobs:edit", card)}">{card.car.name}</a>' in html
 
 
-def test_job_61_an_empty_board_says_so_with_the_next_step(client, office):
+def test_board_5_the_head_counts_the_cars_in_the_workshop(client, office):
+    card_of(office)
+    card_of(office, hold=HoldReason.PARTS)
+
+    html = client.get(HOME).text
+
+    assert '<span class="board-stat__n num">2</span>' in html
+
+
+def test_board_7_an_empty_board_says_so_with_the_next_step_and_has_no_chips(client, office):
     html = client.get(HOME).text
 
     assert "No cars in the workshop" in html
     assert f'class="btn btn--primary" href="{NEW}"' in html
+    assert "board-chips" not in html
 
 
-def test_job_61_a_cancelled_card_is_not_on_the_board(client, office):
-    card = card_of(
-        office, status=JobCardStatus.CANCELLED, cancel_reason="Customer left", number="JC-0007"
-    )
+def test_board_7_every_car_on_hold_says_so_in_the_first_groups_place(client, office):
+    card_of(office, hold=HoldReason.PARTS)
 
-    assert card.number not in client.get(HOME).text
+    html = client.get(HOME).text
+
+    assert "Every car is on hold." in html
+    assert "board-group--hold" in html
 
 
 def test_job_62_owners_and_office_start_a_card_from_the_board(client, office):
     card_of(office)
     html = client.get(HOME).text
 
-    assert f'class="btn btn--primary" href="{NEW}"' in html
+    assert f'class="btn board-new" href="{NEW}"' in html
     assert 'class="tab" href="/job-cards/new/"' not in html
 
 
@@ -140,7 +160,226 @@ def test_job_62_floor_starts_a_card_from_its_tab_bar(client, floor):
     html = client.get(HOME).text
 
     assert 'class="tab" href="/job-cards/new/"' in html
-    assert f'class="btn btn--primary" href="{NEW}"' not in html
+    assert "board-new" not in html
+
+
+def test_board_12_the_board_never_shows_the_customer_or_money(client, office):
+    customer = CustomerFactory(workshop=office.workshop, name="Arun Kumar")
+    card_of(office, customer=customer, labour=Decimal("43219"))
+
+    html = client.get(HOME).text
+
+    assert "Arun Kumar" not in html
+    assert customer.contact_number not in html
+    # Every way an amount is shown; a comma or a point never appears in a key.
+    assert "43,219" not in html
+    assert "43219." not in html
+
+
+def test_board_13_14_the_drawer_holds_each_concern_with_its_status_word_and_the_jobs(
+    client, office
+):
+    card = card_of(office)
+    ConcernFactory(
+        workshop=office.workshop, job_card=card, text="Brake noise", status=ConcernStatus.WORKING
+    )
+    JobLineFactory(workshop=office.workshop, job_card=card, text="Brake disc skim")
+
+    html = client.get(HOME).text
+
+    assert 'Brake noise<span class="board-sr">, Working</span>' in html
+    assert "Brake disc skim" in html
+    assert "No concerns or jobs yet." not in html
+
+
+def test_board_13_a_drawer_with_nothing_says_so(client, office):
+    card_of(office)
+
+    assert "No concerns or jobs yet." in client.get(HOME).text
+
+
+def test_board_15_rows_past_25_stay_on_the_job_card(client, office):
+    card = card_of(office)
+    for _ in range(27):
+        ConcernFactory(workshop=office.workshop, job_card=card)
+
+    assert "+2 more on the job card" in client.get(HOME).text
+
+
+def test_board_17_the_address_keeps_the_chip_and_exactly_one_is_lit(client, office):
+    ajay = StaffMemberFactory(workshop=office.workshop, name="Ajay")
+    card_of(office, lead_mechanic=ajay)
+    card_of(office)
+
+    html = client.get(f"{HOME}?mechanic={ajay.pk}").text
+
+    assert html.count('aria-current="true"') == 1
+    assert f'href="/?mechanic={ajay.pk}" aria-current="true">Ajay' in html
+    assert 'href="/?mechanic=none">No mechanic' in html
+
+
+def test_board_20_put_on_hold_for_a_car_that_can_be_worked_on_and_take_off_for_one_on_hold(
+    client, office
+):
+    free = card_of(office)
+    held = card_of(office, hold=HoldReason.PARTS)
+
+    html = client.get(HOME).text
+
+    assert f'formaction="{address("jobs:hold", free)}" name="hold" value="parts"' in html
+    assert f'href="{address("jobs:hold", free)}" data-hold-other' in html
+    assert f'formaction="{address("jobs:off_hold", held)}"' in html
+    assert f'"{address("jobs:hold", held)}"' not in html
+    assert f'"{address("jobs:off_hold", free)}"' not in html
+
+
+def test_board_21_parts_holds_the_car_at_once(client, office):
+    card = card_of(office)
+
+    response = client.post(address("jobs:hold", card), {"hold": "parts"})
+
+    assert (response.status_code, response.url) == (302, HOME)
+    assert notices_of(response) == [f"{card.plate} put on hold: Parts."]
+    card.refresh_from_db()
+    assert card.hold == HoldReason.PARTS
+
+
+def test_board_21_other_puts_it_on_hold_with_its_note(client, office):
+    card = card_of(office)
+
+    response = client.post(
+        address("jobs:hold", card), {"hold": "other", "note": "Customer to approve the cost"}
+    )
+
+    assert notices_of(response) == [f"{card.plate} put on hold: Customer to approve the cost."]
+    card.refresh_from_db()
+    assert (card.hold, card.hold_note) == (HoldReason.OTHER, "Customer to approve the cost")
+
+
+HOLD_CARD_OPEN = 'id="board-hold" aria-labelledby="board-hold-title" open>'
+
+
+def test_board_21_other_with_no_note_shows_the_board_with_its_card_open_and_the_error(
+    client, office
+):
+    card = card_of(office)
+
+    response = client.post(address("jobs:hold", card), {"hold": "other", "note": "   "})
+
+    assert response.status_code == 200
+    assert HOLD_CARD_OPEN in response.text
+    assert "Type what the car waits for." in response.text
+    assert f'action="{address("jobs:hold", card)}"' in response.text
+    card.refresh_from_db()
+    assert not card.is_on_hold
+
+
+def test_board_21_the_hold_page_opens_others_card_for_its_car_with_no_script(client, office):
+    card = card_of(office)
+
+    html = client.get(address("jobs:hold", card)).text
+
+    assert HOLD_CARD_OPEN in html
+    assert f"{card.car.name}, {card.plate}." in html
+    assert f'action="{address("jobs:hold", card)}"' in html
+    assert HOLD_CARD_OPEN not in client.get(HOME).text
+
+
+def test_board_21_the_hold_page_of_a_car_on_hold_goes_to_the_board(client, office):
+    card = card_of(office, hold=HoldReason.PARTS)
+
+    response = client.get(address("jobs:hold", card))
+
+    assert (response.status_code, response.url) == (302, HOME)
+
+
+def test_board_22_take_off_hold_asks_nothing(client, office):
+    card = card_of(office, hold=HoldReason.PARTS)
+
+    response = client.post(address("jobs:off_hold", card))
+
+    assert notices_of(response) == [f"{card.plate} taken off hold."]
+    card.refresh_from_db()
+    assert not card.is_on_hold
+
+
+def test_board_22_a_get_of_take_off_hold_changes_nothing_and_goes_to_the_board(client, office):
+    card = card_of(office, hold=HoldReason.PARTS)
+
+    response = client.get(address("jobs:off_hold", card))
+
+    assert (response.status_code, response.url) == (302, HOME)
+    card.refresh_from_db()
+    assert card.is_on_hold
+
+
+def test_board_25_a_send_that_finds_the_car_as_it_already_is_says_so(client, office):
+    card = card_of(office)
+    # Each send's notice shows on the board it goes to, so the next one has its own.
+    client.post(address("jobs:hold", card), {"hold": "parts"}, follow=True)
+
+    again = client.post(address("jobs:hold", card), {"hold": "other", "note": "Paint"})
+    assert notices_of(again) == [f"{card.plate} is already on hold: Parts."]
+
+    client.post(address("jobs:off_hold", card), follow=True)
+    again = client.post(address("jobs:off_hold", card))
+    assert notices_of(again) == [f"{card.plate} is already off hold."]
+
+
+def test_board_25_an_ended_card_is_refused_in_words(client, office):
+    card = card_of(office, status=JobCardStatus.CANCELLED, cancel_reason="Customer left")
+
+    response = client.post(address("jobs:hold", card), {"hold": "parts"})
+
+    assert (response.status_code, response.url) == (302, HOME)
+    assert notices_of(response) == ["This job card is cancelled, so nothing was saved."]
+
+
+def test_board_27_the_board_comes_back_with_the_same_chip(client, office):
+    ajay = StaffMemberFactory(workshop=office.workshop, name="Ajay")
+    card = card_of(office, lead_mechanic=ajay)
+    chip = f"?mechanic={ajay.pk}"
+
+    held = client.post(address("jobs:hold", card) + chip, {"hold": "parts"})
+    taken_off = client.post(address("jobs:off_hold", card) + chip)
+
+    assert held.url == taken_off.url == HOME + chip
+    html = client.get(HOME + chip).text
+    assert f'formaction="{address("jobs:hold", card)}{chip}"' in html
+    assert f'href="{address("jobs:hold", card)}{chip}" data-hold-other' in html
+
+
+@pytest.mark.parametrize(
+    ("asked", "back"),
+    [("none", "/?mechanic=none"), ("https://example.com", HOME), ("", HOME)],
+)
+def test_board_17_only_a_chip_the_page_checked_goes_into_the_address(client, office, asked, back):
+    card = card_of(office)
+
+    response = client.post(f"{address('jobs:hold', card)}?mechanic={asked}", {"hold": "parts"})
+
+    assert response.url == back
+
+
+def test_board_24_a_save_that_starts_a_concern_says_the_car_is_off_hold_now(client, office):
+    card = card_of(office, hold=HoldReason.PARTS)
+    concern = ConcernFactory(workshop=office.workshop, job_card=card, text="Oil leak")
+
+    response = send_card(client, card, **{f"concern-{concern.pk}-status": ConcernStatus.WORKING})
+
+    assert notices_of(response) == [f"{card.plate} updated. It is off hold now."]
+    card.refresh_from_db()
+    assert card.can_be_worked_on
+
+
+def test_board_24_a_save_that_starts_nothing_says_only_updated(client, office):
+    card = card_of(office, hold=HoldReason.PARTS)
+
+    response = send_card(client, card, note="Waiting for the gasket")
+
+    assert notices_of(response) == [f"{card.plate} updated."]
+    card.refresh_from_db()
+    assert card.is_on_hold
 
 
 # A new card.
@@ -1122,8 +1361,10 @@ def test_job_2_each_page_works_in_this_branch(client, office):
 
 
 def bar_of(response):
+    # Its own end: the live board holds another <nav>, its chips.
     html = response.text
-    return html[html.index('<nav class="tab-bar"') : html.index("</nav>")]
+    start = html.index('<nav class="tab-bar"')
+    return html[start : html.index("</nav>", start)]
 
 
 def test_job_63_a_job_cards_page_lights_the_home_tab(client, office):

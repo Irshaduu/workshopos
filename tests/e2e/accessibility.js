@@ -199,11 +199,13 @@ function reaches(control, hit) {
   return [...(control.labels ?? [])].some((label) => label === hit || label.contains(hit));
 }
 
-/** Controls a finger cannot hit with a 44-pixel tap (our rule; WCAG 2.5.8 asks 24). */
+/** Controls a finger cannot hit with a 44-pixel tap (our rule; WCAG 2.5.8 asks 24). While a
+ * card is open over the page, only its own controls can be tapped: the rest is behind it. */
 function tapFindings() {
   const findings = [];
   const controls = "a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex='0'], [role=button]";
-  for (const control of document.querySelectorAll(controls)) {
+  const reachable = document.querySelector("dialog:modal") ?? document;
+  for (const control of reachable.querySelectorAll(controls)) {
     if (!shown(control) || isDisabled(control)) continue;
     control.scrollIntoView({ block: "center", inline: "center" });
     const box = control.getBoundingClientRect();

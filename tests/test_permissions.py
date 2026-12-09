@@ -6,7 +6,8 @@ from the permission lists: this test is the second opinion on them.
 
 A page with a record's key in its address is also asked for a record of another
 workshop, of another branch, and for a key that does not exist. Each must answer
-"Not found" and change nothing (ROLE-10). The first such pages are the Staff list's.
+"Not found" and change nothing, not even a box no form shows, like a job card's hold
+(ROLE-10). The first such pages are the Staff list's.
 
 A page that only shows refuses a save, so a read-only role added later can never
 save (ROLE-5). A form never hides a field a role may not change (ROLE-13).
@@ -18,7 +19,6 @@ from urllib.parse import urlsplit
 
 import pytest
 from django import forms
-from django.forms.models import model_to_dict
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from test_queries import form_classes
 
@@ -31,6 +31,7 @@ from apps.accounts.tests.factories import (
     signed_in_device,
 )
 from apps.billing.tests.factories import BillFactory
+from apps.jobs.models import HoldReason
 from apps.jobs.tests.factories import JobCardFactory
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.workshops.models import Branch
@@ -92,6 +93,9 @@ EVERY_ROLE_OPENS = {
     SUPERUSER: 403,
 }
 
+#: The same, when a GET goes on to the home page.
+EVERY_ROLE_GOES_HOME = {**EVERY_ROLE_OPENS, OWNER: TO_HOME, OFFICE: TO_HOME, FLOOR: TO_HOME}
+
 #: Each page's answer for each visitor: a status code, or the page it sends
 #: them to. Typed by hand.
 MATRIX = {
@@ -112,6 +116,11 @@ MATRIX = {
         STAFF: 403,
         SUPERUSER: 403,
     },
+    # Every role puts a car on hold and takes it off (BOARD-23). A GET of the hold address
+    # shows the board with Put On Hold: Other's card open, for no script (BOARD-21); a GET of
+    # the other goes to the board (SIGN-38).
+    "jobs:hold": EVERY_ROLE_OPENS,
+    "jobs:off_hold": EVERY_ROLE_GOES_HOME,
     # Only Office and owners cancel (JOB-50).
     "jobs:cancel": {
         SIGNED_OUT: TO_SIGN_IN,
@@ -210,6 +219,8 @@ RECORD_PAGES = {
     "billing:change_payments": lambda **more: BillFactory(**more).job_card,
     "jobs:edit": JobCardFactory,
     "jobs:cancel": JobCardFactory,
+    "jobs:hold": JobCardFactory,
+    "jobs:off_hold": partial(JobCardFactory, hold=HoldReason.PARTS),
     "staff:edit": StaffMemberFactory,
     "staff:turn_off": StaffMemberFactory,
     "staff:turn_on": partial(StaffMemberFactory, is_active=False),
@@ -351,6 +362,12 @@ def not_found(name):
     return 404, 405 if only_shows(name) else 404
 
 
+def as_saved(record):
+    """Every column of a record as saved, the ones no form shows too."""
+    record.refresh_from_db()
+    return {field.attname: getattr(record, field.attname) for field in record._meta.concrete_fields}
+
+
 def changed_by_a_send(client, name, key):
     """The answer to a GET and a POST for this key. A POST carries what the page's form
     would, so nothing but the key can refuse it."""
@@ -364,12 +381,11 @@ def changed_by_a_send(client, name, key):
 def test_role_10_a_record_of_another_workshop_is_not_found_and_stays_as_it_was(client, name):
     client.force_login(MembershipFactory(owner=True).user)
     theirs = RECORD_PAGES[name]()
-    before = model_to_dict(theirs)
+    before = as_saved(theirs)
 
     assert changed_by_a_send(client, name, theirs.pk) == not_found(name)
 
-    theirs.refresh_from_db()
-    assert model_to_dict(theirs) == before
+    assert as_saved(theirs) == before
 
 
 def test_every_workshop_wide_page_has_a_key():
@@ -385,12 +401,11 @@ def test_role_10_a_record_of_another_branch_is_not_found_and_stays_as_it_was(cli
     there = BranchFactory(workshop=member.workshop)
     assert Branch.objects.for_workshop(member.workshop).first() != there
     other = RECORD_PAGES[name](workshop=member.workshop, branch=there)
-    before = model_to_dict(other)
+    before = as_saved(other)
 
     assert changed_by_a_send(client, name, other.pk) == not_found(name)
 
-    other.refresh_from_db()
-    assert model_to_dict(other) == before
+    assert as_saved(other) == before
 
 
 @pytest.mark.django_db

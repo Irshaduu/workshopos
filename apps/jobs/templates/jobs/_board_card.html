@@ -1,0 +1,81 @@
+{% load i18n static %}
+{% comment %}
+One car on the live board (BOARD-8 to BOARD-15), as docs/design/live-board.jpg shows it: the stripe of
+its colour, its name, plate, days in and lead mechanic, the concerns ring, why it is on hold, its
+menu, and the View drawer. A tap anywhere on it opens its job card. Never the customer and never
+money (BOARD-12). Other's own colour, the only colour a car keeps of its own (PostgreSQL
+holds this), is painted by static/js/paint.js.
+{% endcomment %}
+{% with card=car.card %}
+<article class="board-card paint-{{ card.car.paint }}{% if car.done %} is-done{% elif not car.fixed %} is-zero{% endif %}"{% if card.car.colour_other %} data-paint="{{ card.car.colour_other }}"{% endif %}>
+  <div class="board-card__body">
+    <div class="board-card__top">
+      <h3 class="board-card__car"><a href="{% url 'jobs:edit' card.pk %}">{{ card.car.name }}</a>&nbsp;{% if card.is_on_hold %}<span class="board-hold"><span class="board-dot is-hold" aria-hidden="true"></span>{% translate "On hold" %}</span>{% else %}<span class="board-dot" aria-hidden="true"></span>{% endif %}</h3>
+      {% if perms.jobs.hold_job_card %}
+        <details class="board-menu">
+          <summary aria-label="{% blocktranslate with car=card.car.name plate=card.plate %}Actions for {{ car }}, {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+          <div class="board-menu__list">
+            {% if card.is_on_hold %}
+              <button class="board-menu__item board-menu__go" type="submit" form="board-actions" formaction="{% url 'jobs:off_hold' card.pk %}{{ board.query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-play"></use></svg>{% translate "Take Off Hold" %}</button>
+            {% else %}
+              <button class="board-menu__item board-menu__warn" type="submit" form="board-actions" formaction="{% url 'jobs:hold' card.pk %}{{ board.query }}" name="hold" value="parts"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{% translate "Put On Hold: Parts" %}</button>
+              <a class="board-menu__item board-menu__warn" href="{% url 'jobs:hold' card.pk %}{{ board.query }}" data-hold-other data-car="{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}.{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{% translate "Put On Hold: Other" %}</a>
+            {% endif %}
+          </div>
+        </details>
+      {% endif %}
+    </div>
+    <div class="board-card__mid">
+      <div class="board-card__left">
+        <span class="board-plate">{{ card.plate }}</span>
+        <div class="board-meta">
+          <span class="board-age">{% if car.days_in %}{% blocktranslate with days=car.days_in %}{{ days }}d{% endblocktranslate %}{% else %}{% translate "New" %}{% endif %}</span>
+          <span class="board-mech"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user-cog"></use></svg><span class="board-mech__name">{% if card.lead_mechanic %}{{ card.lead_mechanic.name }}{% else %}{% translate "No mechanic" %}{% endif %}</span></span>
+        </div>
+        {% if card.is_on_hold %}<p class="board-why"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{{ car.why }}</p>{% endif %}
+      </div>
+      {% if car.concerns_count %}
+        <div class="board-ring" role="img" aria-label="{% blocktranslate with fixed=car.fixed count total=car.concerns_count %}{{ fixed }} of {{ total }} concern fixed{% plural %}{{ fixed }} of {{ total }} concerns fixed{% endblocktranslate %}">
+          <span class="board-ring__ratio num">{{ car.fixed }}/{{ car.concerns_count }}</span>
+          <span class="board-ring__box">
+            <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="{{ car.percent }} 100"></circle></svg>
+            <span class="board-ring__pct num">{{ car.percent }}%</span>
+          </span>
+        </div>
+      {% else %}
+        <span class="board-none">{% translate "No concerns yet" %}</span>
+      {% endif %}
+    </div>
+  </div>
+  <details class="board-drawer">
+    <summary><span class="board-view">{% translate "View" %}</span><span class="board-hide">{% translate "Hide" %}</span><span class="board-sr">, {{ card.car.name }}, {{ card.plate }}</span><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg></summary>
+    <div class="board-drawer__inner">
+      {% if car.concerns_count %}
+        <section class="board-sec">
+          <h4 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg>{% translate "Customer concerns" %}<span class="board-sec__n num">{{ car.concerns_count }}</span></h4>
+          <ul class="board-list">
+            {% for concern in car.concerns %}
+              <li class="board-item"><span class="board-st is-{{ concern.status }}">{% if concern.status == "fixed" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#check"></use></svg>{% elif concern.status == "working" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clock"></use></svg>{% endif %}</span><span class="board-item__text">{{ concern.text }}<span class="board-sr">, {{ concern.get_status_display }}</span></span></li>
+            {% endfor %}
+          </ul>
+          {% if car.more_concerns %}<p class="board-more">{% blocktranslate count more=car.more_concerns %}+{{ more }} more on the job card{% plural %}+{{ more }} more on the job card{% endblocktranslate %}</p>{% endif %}
+        </section>
+      {% endif %}
+      {% if car.jobs_count %}
+        <section class="board-sec">
+          <h4 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wrench"></use></svg>{% translate "Job performed" %}<span class="board-sec__n num">{{ car.jobs_count }}</span></h4>
+          <ul class="board-list">
+            {% for job in car.jobs %}
+              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#check"></use></svg></span><span class="board-item__text">{{ job.text }}</span></li>
+            {% endfor %}
+          </ul>
+          {% if car.more_jobs %}<p class="board-more">{% blocktranslate count more=car.more_jobs %}+{{ more }} more on the job card{% plural %}+{{ more }} more on the job card{% endblocktranslate %}</p>{% endif %}
+        </section>
+      {% endif %}
+      {% if not car.concerns_count and not car.jobs_count %}
+        <p class="board-empty"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#inbox"></use></svg>{% translate "No concerns or jobs yet." %}</p>
+      {% endif %}
+    </div>
+  </details>
+</article>
+{% endwith %}

@@ -1,49 +1,88 @@
 {% extends "app.html" %}
 {% load i18n static %}
 {% comment %}
-The first, plain live board, so a card can be found (JOB-61). Its cards, chips, drawers and
-filters are built in Phase 6, from design/lab/live-board/. New shows here unless the tab bar
-already has it (JOB-62).
+The live board (docs/rules/live-board.md), as the UI lab chose it (docs/design/live-board.jpg):
+every open car of this branch, the ones that can be worked on first (BOARD-2), and a chip for
+each mechanic. Each car is jobs/_board_card.html. One card over the page asks Put On Hold: Other's note: the board's
+script fills it for a car, and the hold page sends it open, so it works with no script too
+(BOARD-21). New shows here unless the tab bar already has it (JOB-62).
 {% endcomment %}
 {% block title %}{% translate "Live board" %}{% endblock %}
 
 {% block page_css %}
   <link rel="stylesheet" href="{% static 'jobs/live-board.css' %}">
 {% endblock %}
+{% block page_js %}
+  <script src="{% static 'js/paint.js' %}" type="module"></script>
+  <script src="{% static 'jobs/live-board.js' %}" type="module"></script>
+{% endblock %}
 
 {% block content %}
-<div class="board-head">
-  <h1>{% translate "Live board" %}</h1>
-  {% if perms.jobs.save_job_card and not new_on_the_bar %}
-    <a class="btn btn--primary" href="{% url 'jobs:new' %}">
-      <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>
-      {% translate "New" %}
-    </a>
-  {% endif %}
-</div>
+{% if perms.jobs.hold_job_card %}
+  <dialog class="confirm confirm--warning board-hold-card" id="board-hold" aria-labelledby="board-hold-title"{% if hold_card %} open{% endif %}>
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg></div>
+    <h2 class="confirm__title" id="board-hold-title">{% translate "Put on hold?" %}</h2>
+    <p class="confirm__text" data-hold-car>{% if hold_card %}{% blocktranslate with car=hold_card.car.name plate=hold_card.plate %}{{ car }}, {{ plate }}.{% endblocktranslate %}{% endif %}</p>
+    <form method="post"{% if hold_card %} action="{% url 'jobs:hold' hold_card.pk %}{{ board.query }}"{% endif %}>
+      {% csrf_token %}
+      <div class="field confirm__reason">
+        <label class="field__label" for="{{ hold_form.note.id_for_label }}">{{ hold_form.note.label }}</label>
+        {{ hold_form.note }}
+        {% if hold_form.note.errors %}<p class="field__error" id="{{ hold_form.note.auto_id }}_error">{{ hold_form.note.errors.0 }}</p>{% endif %}
+      </div>
+      <div class="confirm__actions">
+        <a class="btn" href="{% url 'jobs:live_board' %}{{ board.query }}" data-hold-cancel>{% translate "Cancel" %}</a>
+        <button class="btn btn--warning" type="submit" name="hold" value="other">{% translate "Put On Hold" %}</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
 
-{% if cards %}
-  <ul class="board-list">
-    {% for card in cards %}
-      <li>
-        <a class="board-row" href="{% url 'jobs:edit' card.pk %}">
-          <span class="board-row__car">{{ card.car.name }}</span>
-          <span class="board-row__plate">{{ card.plate }}</span>
-          <span class="board-row__number num">{{ card.number }}</span>
-          {% if card.lead_mechanic %}<span class="board-row__mechanic">{{ card.lead_mechanic.name }}</span>{% endif %}
-          <span class="board-row__date num">{{ card.admitted_date|date:"SHORT_DATE_FORMAT" }}</span>
-        </a>
-      </li>
-    {% endfor %}
-  </ul>
-{% else %}
-  <div class="empty">
-    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#car"></use></svg>
-    <p class="empty__title">{% translate "No cars in the workshop" %}</p>
-    <p class="empty__text">{% translate "Start a job card when a car comes in." %}</p>
-    {% if perms.jobs.save_job_card %}
-      <a class="btn btn--primary" href="{% url 'jobs:new' %}">{% translate "New job card" %}</a>
+<section class="board" aria-labelledby="board-title">
+  <h1 class="board-title" id="board-title">{% translate "Live board" %}</h1>
+  <div class="board-head">
+    <div class="board-stats">
+      <p class="board-stat"><span class="board-stat__n num">{{ board.in_workshop }}</span><span class="board-stat__l">{% translate "In workshop" %}</span></p>
+    </div>
+    {% if perms.jobs.save_job_card and not new_on_the_bar %}
+      <a class="btn board-new" href="{% url 'jobs:new' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% translate "New" %}</a>
     {% endif %}
   </div>
-{% endif %}
+
+  {% if board.chips %}
+    <nav class="board-chips" aria-label="{% translate 'Filter by mechanic' %}">
+      {% for chip in board.chips %}
+        <a class="board-chip{% if chip.no_mechanic %} board-chip--alert{% endif %}" href="{% url 'jobs:live_board' %}{{ chip.query }}"{% if chip.lit %} aria-current="true"{% endif %}>{{ chip.name }} <span class="board-chip__n num">{{ chip.count }}</span></a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  {% if board.in_workshop %}
+    <h2 class="board-group">{% translate "Can be worked on" %} <span class="board-group__n num">{{ board.workable|length }}</span></h2>
+    {% if board.workable %}
+      <div class="board-grid">
+        {% for car in board.workable %}{% include "jobs/_board_card.html" %}{% endfor %}
+      </div>
+    {% else %}
+      <p class="board-all-held">{% translate "Every car is on hold." %}</p>
+    {% endif %}
+    {% if board.on_hold %}
+      <h2 class="board-group board-group--hold"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{% translate "On hold" %} <span class="board-group__n num">{{ board.on_hold|length }}</span></h2>
+      <div class="board-grid">
+        {% for car in board.on_hold %}{% include "jobs/_board_card.html" %}{% endfor %}
+      </div>
+    {% endif %}
+    {% comment %}The one form every menu row sends, each with its own address (formaction).{% endcomment %}
+    {% if perms.jobs.hold_job_card %}<form id="board-actions" method="post">{% csrf_token %}</form>{% endif %}
+  {% else %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#car"></use></svg>
+      <p class="empty__title">{% translate "No cars in the workshop" %}</p>
+      <p class="empty__text">{% translate "Start a job card when a car comes in." %}</p>
+      {% if perms.jobs.save_job_card %}
+        <a class="btn btn--primary" href="{% url 'jobs:new' %}">{% translate "New job card" %}</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
 {% endblock %}
