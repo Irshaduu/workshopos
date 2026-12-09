@@ -4,7 +4,10 @@ How screens look and behave. Read it before any UI work.
 What is planned: `docs/PLAN.md`. Where the files live: `docs/ARCHITECTURE.md`.
 How the UI lab works: `CONTRIBUTING.md`. Words on screen: `docs/GLOSSARY.md`.
 
-CSS base: plain CSS with our own tokens, no framework (ADR-0017).
+CSS base: plain CSS with our own tokens, no framework (ADR-0017). The look:
+ink and warm white, with gold only as a mark (ADR-0036). Fonts: each
+device's own font for words, and Anek Malayalam, one file in the repo, for
+headings, car names, plates and big numbers (ADR-0037).
 
 - Tokens: `static/css/tokens.css`, the only home of every colour and size. One
   exception: the bill as it prints keeps its paper sizes, in millimetres and points,
@@ -13,8 +16,8 @@ CSS base: plain CSS with our own tokens, no framework (ADR-0017).
 - Components: `static/css/components.css`: card (with a status edge),
   button, field, status badge, chip, back control, payment row,
   confirmation card, form card, list search, info button, and the screen
-  states below. Each is v1's, fixed only where a rule breaks. A card over the
-  page opens and closes with `static/js/dialog.js`.
+  states below. Each holds what v1's held, in our look (ADR-0036). A card
+  over the page opens and closes with `static/js/dialog.js`.
 - A pop-up, like a part's dates box or a list of suggestions, opens in the
   browser's top layer (a popover, or a card over the page), never as a box
   inside a scrolling table. A table can cut it off: v1's dates box worked in
@@ -43,6 +46,11 @@ polish, not decoration.
   biggest thing on it.
 - **Colour means status, never decoration.** Green is done or paid; an
   amount still owed is never green.
+- **Gold is a mark, never a status.** It is our ambers' colour family, so
+  it stays in the frame's two lines and in small marks, like the dot of the
+  page you are on, and it is never a word: 2.44 to 1 on white. The dark
+  gold, 5.36 to 1, is for links, the focus ring and small accents, like the
+  plate in the job card's head (ADR-0036).
 - **Motion only with a purpose:** CSS only, moving and fading only, and
   none when the device asks for less motion.
 - **Delight at key moments:** a friendly empty state, a clear success with
@@ -74,12 +82,13 @@ token values, so components never hold a raw colour.
 
 Every screen works at phone, tablet and laptop widths. The real users try
 every go-live screen on their own devices in the staging trial, before
-go-live (Phase 8). Until then v1's design stands: the owners settled it,
-and the staff have seen it.
+go-live (Phase 8). Until then the lab's choice stands (`docs/design/`).
 
-Every screen uses one frame: content up to 1,200px wide with a 16px side
-gutter, 16px between boxes, and 12px corners on every box. A wide screen
-fills a laptop; it never gets its own width or spacing.
+Every screen uses one frame: up to 1,200px wide, with 16px at each side on
+a phone and 40px from 768px wide, and 16px between boxes. A card has 18px
+corners, a card over the page too; a field, a button and a notice keep
+smaller ones; a chip and a plate are pills. A wide screen fills a laptop;
+it never gets its own width or spacing.
 
 ## Screen states
 
