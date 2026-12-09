@@ -4,8 +4,8 @@ What we build, in what order, and where we are.
 How we work: `CONTRIBUTING.md`. Structure: `docs/ARCHITECTURE.md`.
 Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 
-**Now:** Phase 5, Slice 1, is closed: one car goes from sign-in to a settled bill,
-timed. Phase 6, the go-live modules, is next.
+**Now:** Phase 6, the go-live modules: the live board is built, with a car on hold. The
+Completed list is next.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -84,7 +84,7 @@ Marks: `[x]` done, `[~]` in progress, `[ ]` to do
 | 3 | Design system (UI lab) | `[x]` |
 | 4 | Core architecture | `[x]` |
 | 5 | Slice 1, timed | `[x]` |
-| 6 | Go-live modules | `[ ]` |
+| 6 | Go-live modules | `[~]` |
 | 7 | Ready to run live | `[ ]` |
 | 8 | Staging trial, go-live, close watch | `[ ]` |
 | 9 | After go-live: remaining modules, GST, WhatsApp | `[ ]` |
@@ -152,9 +152,10 @@ its rules: `docs/rules/`.
 Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 `CONTRIBUTING.md`. Suggested order (the final order is agreed with the client):
 
-- [ ] The rest of the job card and the floor: live board, live report,
-      completed list, with their steps in the history: on hold and back,
-      and ready; a delivered step only if the client asks (v1 had none)
+- [~] The rest of the job card and the floor: live board, live report,
+      completed list, with their steps in the history: on hold and back
+      (built with the live board), and ready; a delivered step only if the
+      client asks (v1 had none)
 - [ ] The rule for rounding money, half up as in v1, with the first calculation
       that needs one, like a rate times a quantity (ADR-0029)
 - [ ] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
