@@ -1,7 +1,7 @@
 /*
- * What every page of the app sits in (docs/design/tab-bar.jpg): the tab bar,
- * the menu, and the page between them. v1's one bar and its menu; chosen in
- * the lab, with every size now a token. Needs tokens.css first.
+ * What every page of the app sits in (docs/design/tab-bar.jpg): the frame's
+ * two gold lines, the tab bar, the menu, and the page between them. v1's one
+ * bar and its menu, in our look (ADR-0036). Needs tokens.css first.
  */
 
 @layer components {
@@ -10,7 +10,7 @@
   :root {
     --bar-h: var(--bar-height);
 
-    scroll-padding-top: calc(var(--bar-h) + var(--space-2));
+    scroll-padding-top: calc(var(--line-h) + var(--bar-h) + var(--space-2));
   }
 
   @media (max-width: 991.98px) {
@@ -20,14 +20,34 @@
   }
 
   body {
-    padding-top: var(--bar-h);
+    padding-top: calc(var(--line-h) + var(--bar-h));
   }
 
-  /* The frame of every screen (docs/DESIGN.md). */
+  /* The frame's two thin gold lines across the top of every page, above the bar: drawn by
+     the page, so no template holds them. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 70;
+    height: var(--line-h);
+    background: var(--gradient-gold-lines), var(--color-page);
+    pointer-events: none;
+  }
+
+  /* The frame of every screen (docs/DESIGN.md), with more room at its sides from 768
+     pixels wide. */
   .app-main {
     max-width: var(--frame-max-width);
     margin: 0 auto;
     padding: var(--space-6) var(--space-4) var(--space-12);
+  }
+
+  @media (min-width: 768px) {
+    .app-main {
+      padding-right: var(--frame-gutter-wide);
+      padding-left: var(--frame-gutter-wide);
+    }
   }
 
   /* The answer to what just happened, above the page's own title. */
@@ -36,19 +56,18 @@
   }
 
   /* ---------- The tab bar ---------- */
-  /* One bar on every device: blue at the top on a tablet and a laptop; on a
-     phone, the same bar floats at the bottom, white. */
+  /* One bar on every device: white, under the gold lines, at the top of a tablet and a
+     laptop; on a phone, the same bar floats at the bottom. */
 
   .tab-bar {
     position: fixed;
-    inset: 0 0 auto;
+    inset: var(--line-h) 0 auto;
     z-index: 50;
     display: flex;
     align-items: center;
     height: var(--bar-h);
-    border-bottom: 1px solid var(--color-bar-edge);
-    background: var(--gradient-bar);
-    box-shadow: var(--shadow-bar);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
   }
 
   /* The page's own frame, so the outer tabs sit right above the content's
@@ -66,6 +85,13 @@
     padding: 0 var(--space-4);
   }
 
+  @media (min-width: 768px) {
+    .tab-bar__inner {
+      padding-right: var(--frame-gutter-wide);
+      padding-left: var(--frame-gutter-wide);
+    }
+  }
+
   .tab {
     display: inline-flex;
     align-items: center;
@@ -76,7 +102,7 @@
     border: 0;
     border-radius: var(--radius-lg);
     background: transparent;
-    color: var(--color-on-bar-muted);
+    color: var(--color-text-muted);
     font-size: var(--text-sm);
     font-weight: var(--weight-bold);
     letter-spacing: 0.01em;
@@ -99,22 +125,20 @@
      last tab tapped and reads as a second "you are here" (v1). */
   @media (hover: hover) {
     .tab:hover:not([aria-current="page"], [data-lit]) {
-      background: var(--color-on-strong-wash-sm);
-      color: var(--color-text-on-strong);
+      background: var(--color-surface-sunken);
+      color: var(--color-text);
     }
   }
 
   .tab:focus-visible {
-    outline-color: var(--color-primary-edge);
-    color: var(--color-text-on-strong);
+    color: var(--color-text);
   }
 
-  /* The lit tab: a white wash, light enough that its white word passes AA at
-     the bright end of the bar. */
+  /* The lit tab: the soft gold of the page you are on, with ink words. */
   .tab[aria-current="page"],
   .tab[data-lit] {
-    background: var(--color-on-strong-wash-md);
-    color: var(--color-text-on-strong);
+    background: var(--color-primary-soft);
+    color: var(--color-text);
   }
 
   /* ---------- Phones: the same bar, floating at the bottom ---------- */
@@ -125,12 +149,12 @@
     :root {
       --bar-clear: calc(var(--bar-h) + var(--bar-inset) + var(--space-3));
 
-      scroll-padding-top: var(--space-2);
+      scroll-padding-top: calc(var(--line-h) + var(--space-2));
       scroll-padding-bottom: calc(var(--bar-clear) + var(--space-2));
     }
 
     body {
-      padding-top: 0;
+      padding-top: var(--line-h);
       padding-bottom: calc(var(--bar-clear) + var(--space-6));
     }
 
@@ -140,7 +164,6 @@
       padding: 0 var(--space-3) calc(var(--bar-inset) + var(--space-3));
       border: 0;
       background: none;
-      box-shadow: none;
     }
 
     /* Equal columns; the padding and the 1-pixel edge put each tab 4 pixels
@@ -268,11 +291,12 @@
     }
   }
 
-  /* The head: who is signed in, as tall as the bar, in the bar's blue. A tap
+  /* The head: who is signed in, as tall as the bar, white with a line under it. A tap
      opens Sounds and Sign out under it (ROLE-34). */
   .menu__head {
     position: relative;
     flex: none;
+    border-bottom: 1px solid var(--color-border);
   }
 
   .menu-account__toggle {
@@ -281,8 +305,7 @@
     gap: var(--space-2);
     height: var(--bar-h);
     padding: 0 calc(var(--tap-min) + var(--space-4)) 0 var(--space-4);
-    background: var(--gradient-bar);
-    color: var(--color-text-on-strong);
+    color: var(--color-text);
     list-style: none;
     cursor: pointer;
   }
@@ -292,17 +315,14 @@
   }
 
   .menu-account__toggle:hover {
-    background:
-      linear-gradient(var(--color-on-strong-wash-sm), var(--color-on-strong-wash-sm)),
-      var(--gradient-bar);
+    background: var(--color-primary-soft);
   }
 
   .menu-account__toggle:focus-visible {
-    outline-color: var(--color-primary-edge);
     outline-offset: calc(-2 * var(--focus-width));
   }
 
-  /* Plain: in v2 a colour means a status, so a role has none. */
+  /* The first letter of who is signed in, on gold: a mark, never a status (ADR-0036). */
   .menu-account__avatar {
     display: flex;
     flex: none;
@@ -310,10 +330,13 @@
     justify-content: center;
     width: var(--menu-avatar-size);
     height: var(--menu-avatar-size);
-    border-radius: var(--radius-md);
-    background: var(--color-neutral-soft);
-    color: var(--color-neutral-text);
-    font-size: var(--text-sm);
+    border-radius: 50%;
+    background: var(--color-gold);
+    color: var(--color-on-gold);
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-bold);
+    line-height: 1;
   }
 
   .menu-account__who {
@@ -325,7 +348,8 @@
   .menu-account__name {
     max-width: 100%;
     overflow: hidden;
-    font-size: var(--text-sm);
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
     font-weight: var(--weight-bold);
     line-height: var(--leading-tight);
     text-overflow: ellipsis;
@@ -333,19 +357,13 @@
   }
 
   .menu-account__role {
-    margin-top: 2px;
-    padding: 1px var(--space-2);
-    border-radius: var(--radius-pill);
-    background: var(--color-on-strong-wash-lg);
-    font-size: var(--text-2xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 
   .menu-account__chevron {
     margin-left: auto;
-    color: var(--color-on-bar-muted);
+    color: var(--color-text-muted);
     font-size: var(--text-xs);
     transition: transform 0.2s ease;
   }
@@ -365,17 +383,13 @@
     height: var(--tap-min);
     border: 0;
     border-radius: var(--radius-lg);
-    background: var(--color-on-strong-wash-sm);
-    color: var(--color-text-on-strong);
+    background: var(--color-neutral-soft);
+    color: var(--color-text);
     cursor: pointer;
   }
 
   .menu__close:hover {
-    background: var(--color-on-strong-wash-lg);
-  }
-
-  .menu__close:focus-visible {
-    outline-color: var(--color-primary-edge);
+    background: var(--color-border);
   }
 
   .menu-account__rows {
@@ -434,12 +448,14 @@
     padding: var(--space-1) var(--space-2) var(--space-3);
   }
 
+  /* A section's name: a small label in the device's font, though it is a heading. */
   .menu-label {
     padding: var(--space-4) var(--space-2) var(--space-1);
     color: var(--color-text-muted);
+    font-family: var(--font-sans);
     font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-wider);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.06em;
     line-height: var(--leading-normal);
     text-transform: uppercase;
   }
@@ -475,6 +491,7 @@
     font-weight: var(--weight-bold);
   }
 
+  /* Each row's icon on a soft gold tile, in the dark gold: small marks (ADR-0036). */
   .menu-link__tile {
     display: flex;
     flex: none;
@@ -482,9 +499,9 @@
     justify-content: center;
     width: var(--menu-tile-size);
     height: var(--menu-tile-size);
-    border-radius: var(--radius-lg);
-    background: var(--color-neutral-soft);
-    color: var(--color-neutral-text);
+    border-radius: var(--radius-md);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-text);
   }
 
   .menu-link__chevron {
@@ -493,8 +510,19 @@
     font-size: var(--text-xs);
   }
 
+  /* The page you are on has a gold dot in place of the arrow, so colour is never alone. */
   .menu-link[aria-current="page"] .menu-link__chevron {
-    color: var(--color-primary-text);
+    display: none;
+  }
+
+  .menu-link[aria-current="page"]::after {
+    content: "";
+    flex: none;
+    width: var(--menu-dot-size);
+    height: var(--menu-dot-size);
+    margin-left: auto;
+    border-radius: 50%;
+    background: var(--color-gold);
   }
 
   /* A thin line splits a section into its smaller groups (ROLE-36), inset to

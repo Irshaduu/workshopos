@@ -1,12 +1,16 @@
 """The live board in a real browser (docs/rules/live-board.md): a car's menu and Put On Hold:
-Other's card over the board, with a script and with none (BOARD-20 to BOARD-22, BOARD-27)."""
+Other's card over the board, with a script and with none (BOARD-20 to BOARD-22, BOARD-27);
+and the board at each width: its columns, its chips with a mouse and with a finger, and nothing
+outside a card (BOARD-8, BOARD-10, BOARD-18, BOARD-29)."""
 
 import re
 
 from django.urls import reverse
 from playwright.sync_api import expect
 
-from apps.jobs.tests.factories import JobCardFactory
+from apps.jobs.models import ConcernStatus
+from apps.jobs.tests.factories import ConcernFactory, JobCardFactory
+from apps.staff.tests.factories import StaffMemberFactory
 from apps.vehicles.tests.factories import CarBrandFactory, CarFactory, CarModelFactory
 
 NOTE = "Customer to approve the cost"
@@ -90,3 +94,104 @@ def test_board_21_with_no_script_the_hold_page_asks_for_the_note(
         expect(group_of(page, "On hold")).to_contain_text(f"{NOTE}, today")
     finally:
         context.close()
+
+
+def a_busy_floor(workshop):
+    """Eight mechanics with long names, each holding a car, and one car whose name, mechanic and
+    ring are as long as they get: too many chips for one line of a laptop."""
+    mechanics = [
+        StaffMemberFactory(workshop=workshop, name=f"Mechanic number {n} with a long name")
+        for n in range(1, 9)
+    ]
+    for mechanic in mechanics[1:]:
+        JobCardFactory(workshop=workshop, lead_mechanic=mechanic)
+    brand = CarBrandFactory(workshop=workshop, name="Mercedes-Benz")
+    model = CarModelFactory(workshop=workshop, brand=brand, name="GLE 450 4MATIC Coupe AMG Line")
+    car = CarFactory(workshop=workshop, plate="KL00AH0012", car_model=model)
+    mechanics[0].name = "C.K. Rajan with a very long name that keeps going on and on and on"
+    mechanics[0].save()
+    card = JobCardFactory(workshop=workshop, car=car, lead_mechanic=mechanics[0])
+    for n in range(12):
+        status = ConcernStatus.FIXED if n < 10 else ConcernStatus.PENDING
+        ConcernFactory(workshop=workshop, job_card=card, status=status)
+
+
+def a_board(browser, browser_context_args, sign_in, login, **device):
+    """A page of the board in its own context, as a mouse or a finger sees it."""
+    context = browser.new_context(**{**browser_context_args, **device})
+    sign_in(context, login)
+    page = context.new_page()
+    page.goto(reverse("jobs:live_board"))
+    return context, page
+
+
+CHIPS = """() => {
+  const row = document.querySelector('.board-chips');
+  const top = (chip) => Math.round(chip.getBoundingClientRect().top);
+  const tops = new Set([...row.children].map(top));
+  return { lines: tops.size, hidden: row.scrollWidth - row.clientWidth };
+}"""
+
+
+def test_board_18_chips_wrap_with_a_mouse_and_scroll_sideways_for_a_finger(
+    browser, browser_context_args, sign_in, owner, workshop
+):
+    a_busy_floor(workshop)
+    mouse = {"viewport": {"width": 1280, "height": 720}, "is_mobile": False, "has_touch": False}
+    finger = {"viewport": {"width": 375, "height": 812}, "is_mobile": True, "has_touch": True}
+
+    context, page = a_board(browser, browser_context_args, sign_in, owner, **mouse)
+    try:
+        # More lines, and not one chip hidden past the edge.
+        chips = page.evaluate(CHIPS)
+        assert chips["lines"] > 1
+        assert chips["hidden"] == 0
+    finally:
+        context.close()
+
+    context, page = a_board(browser, browser_context_args, sign_in, owner, **finger)
+    try:
+        # One line that scrolls sideways.
+        chips = page.evaluate(CHIPS)
+        assert chips["lines"] == 1
+        assert chips["hidden"] > 0
+    finally:
+        context.close()
+
+
+OUTSIDE = """() => [...document.querySelectorAll('.board-card')].flatMap((card) => {
+  const edge = card.getBoundingClientRect();
+  return [...card.querySelectorAll('*')]
+    .filter((part) => {
+      const box = part.getBoundingClientRect();
+      return box.width > 0 && (box.right > edge.right + 1 || box.left < edge.left - 1);
+    })
+    .map((part) => part.className.baseVal ?? part.className);
+})"""
+
+RING = """() => {
+  const ring = document.querySelector('.board-ring__box').getBoundingClientRect();
+  const count = document.querySelector('.board-ring__count');
+  const box = count.getBoundingClientRect();
+  return { text: count.textContent, inside: box.left >= ring.left && box.right <= ring.right };
+}"""
+
+
+def test_board_29_one_column_on_a_phone_two_from_700_pixels_and_nothing_leaves_a_card(
+    page, sign_in, office, workshop
+):
+    a_busy_floor(workshop)
+    sign_in(page.context, office)
+    page.goto(reverse("jobs:live_board"))
+
+    for width, columns in ((320, 1), (375, 1), (699, 1), (700, 2), (1280, 2)):
+        page.set_viewport_size({"width": width, "height": 800})
+        grid = page.locator(".board-grid").first
+        found = grid.evaluate(
+            "grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length"
+        )
+        assert found == columns, width
+        # A long name ends in dots, inside its card (BOARD-8), and the ring holds 10/12
+        # inside it (BOARD-10).
+        assert page.evaluate(OUTSIDE) == [], width
+        assert page.evaluate(RING) == {"text": "10/12", "inside": True}, width

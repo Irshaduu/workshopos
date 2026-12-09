@@ -17,7 +17,7 @@
     padding: 0;
     overflow: hidden;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-card);
     background: var(--color-surface);
     list-style: none;
   }
@@ -42,13 +42,16 @@
     background: var(--color-surface-sunken);
   }
 
-  .paid-row__car {
+  /* The car and its plate in the heading font (ADR-0037); the plate in the dark gold, as in
+     the job card's head. */
+  .paid-row__car,
+  .paid-row__plate {
+    font-family: var(--font-display);
     font-weight: var(--weight-bold);
   }
 
   .paid-row__plate {
     color: var(--color-primary-text);
-    font-weight: var(--weight-bold);
   }
 
   .paid-row__number,

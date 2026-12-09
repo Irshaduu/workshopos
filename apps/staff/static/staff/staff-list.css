@@ -2,9 +2,9 @@
    lab; every size is now a token.
 
    Fixed to our rules, from v1: each row button has its word and a 44-pixel tap, Add is
-   blue and Mechanic has no blue card (colour means status), a plain "Turned off" badge,
-   no hint text in an empty box, the help line behind the info button, and an error
-   next to its field with what was typed kept. */
+   the main button and Mechanic has no coloured card (colour means status), a plain
+   "Turned off" badge, no hint text in an empty box, the help line behind the info
+   button, and an error next to its field with what was typed kept. */
 
 @layer page {
   /* The title, with its info button beside it. */
@@ -79,7 +79,7 @@
   .staff-card {
     overflow: hidden;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-card);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
   }

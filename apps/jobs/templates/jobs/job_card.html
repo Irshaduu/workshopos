@@ -232,8 +232,8 @@ The customer is in it only for a role whose form has the customer (KNOWN-8).
 
     {% if not locked %}
       {% if card %}
-        {% comment %}Update: amber, the colour of your changes in v1, with dark words (JOB-46).{% endcomment %}
-        <button class="btn btn--save job-save" type="submit">
+        {% comment %}Update: the main button, in ink, as Save is (JOB-46).{% endcomment %}
+        <button class="btn btn--primary job-save" type="submit">
           <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#check"></use></svg>
           {% translate "Update Job Card" %}
         </button>

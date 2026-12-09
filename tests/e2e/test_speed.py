@@ -16,8 +16,8 @@ from apps.staff.tests.factories import StaffMemberFactory
 #: The limit: the size when it was last set, plus a quarter, rounded up to 10 KB, and its
 #: files plus 2. A change that passes it makes the page lighter, or raises the limit and
 #: says why in its pull request (CONTRIBUTING.md, Tests).
-MOST_BYTES = 210_000
-MOST_FILES = 15
+MOST_BYTES = 270_000
+MOST_FILES = 17
 
 #: Lighthouse's phone (core/config/constants.js), and its Slow 4G as Chrome applies it
 #: (docs/throttling.md: 562.5 ms, 1,474.56 Kbps down, 675 Kbps up), with a CPU 4 times

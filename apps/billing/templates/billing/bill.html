@@ -34,7 +34,7 @@ bill the change box (SETTLE-38).
   <span class="bill-bar__spacer"></span>
   <a class="btn" href="{% url 'jobs:edit' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Job card" %}</a>
   {% if form %}
-    <button class="btn btn--save" type="button" data-dialog-open="{% if unfilled %}settle-unfilled{% else %}settle-box{% endif %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg>{% translate "Settle bill" %}</button>
+    <button class="btn btn--primary" type="button" data-dialog-open="{% if unfilled %}settle-unfilled{% else %}settle-box{% endif %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg>{% translate "Settle bill" %}</button>
   {% endif %}
   {% if change_form %}
     <button class="btn btn--primary" type="button" data-dialog-open="change-box"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wallet"></use></svg>{% translate "Change payments" %}</button>

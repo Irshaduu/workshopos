@@ -12,7 +12,7 @@ those whose page lets this person in.
   <div class="menu__head">
     <details class="menu-account">
       <summary class="menu-account__toggle">
-        <span class="menu-account__avatar"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user"></use></svg></span>
+        <span class="menu-account__avatar" aria-hidden="true">{{ name|first|upper }}</span>
         <span class="menu-account__who">
           <span class="menu-account__name">{{ name }}</span>
           <span class="menu-account__role">{% blocktranslate %}{{ role }} account{% endblocktranslate %}</span>
