@@ -188,6 +188,12 @@ The target is WCAG 2.2, level AA.
   pinned header or column; scroll padding keeps it clear.
 - Reflow: no sideways page scroll at 320 pixels wide. A wide table
   scrolls inside its own box.
-- Checked: every lab page at 320, 375, 768 and 1280 pixels wide, by
-  measurement and with the keyboard. Not tried yet: a screen reader, and
-  the real devices (in the staging trial).
+- Checked in CI: every page, as every role that may open it, at 320, 375,
+  768 and 1280 pixels wide, in Chrome's engine
+  (`tests/e2e/test_accessibility.py`): the contrast of text and of a
+  field's edge, every tap 44 pixels where a finger lands (an invisible band
+  counts), and no sideways scroll.
+- Checked by hand: every lab page and every new screen at those widths,
+  with the keyboard, and what shows only after a tap, like a card over the
+  page. Not tried yet: a screen reader, and the real devices (in the
+  staging trial).

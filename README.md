@@ -64,6 +64,9 @@ Each point links to the test or the decision behind it.
   so PostgreSQL refuses a second copy. Browser tests in Chrome's and Safari's engines
   hold the first send, as a slow network would, and tap again
   ([tests/e2e/](tests/e2e/), [ADR-0033](docs/adr/0033-browser-tests.md)).
+- **Every page is measured for accessibility.** As every role, at a phone's, a tablet's
+  and a laptop's width: contrast, taps of 44 pixels and no sideways scroll
+  ([tests/e2e/test_accessibility.py](tests/e2e/test_accessibility.py)).
 - **A longer list never means more queries.** Each page that shows rows is opened with
   a few rows and with many, and both must make the same number of queries
   ([tests/test_query_counts.py](tests/test_query_counts.py)).
