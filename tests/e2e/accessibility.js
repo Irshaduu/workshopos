@@ -1,0 +1,256 @@
+// The accessibility measures of the page open now (docs/DESIGN.md, Accessibility). The browser
+// test runs it in Chrome's engine at each width (tests/e2e/test_accessibility.py). Each
+// finding is one line: the rule, the element and what was measured.
+//
+// Taken from the script the lab pages were measured with since 2026-10-25, with one change:
+// a tap is measured where a finger lands, so an invisible tap band counts.
+
+/** Contrast that normal text needs, and large text (WCAG 1.4.3). */
+export const NORMAL_TEXT = 4.5;
+export const LARGE_TEXT = 3;
+/** Contrast that a field's edge needs against what is around it (WCAG 1.4.11). */
+export const FIELD_EDGE = 3;
+
+/** Where a finger may land around the middle of a control: its middle, 21 pixels out each
+ * way, and 15 pixels out on each slant. All sit inside a circle of 44 pixels, our least
+ * tap (`--tap-min`), so a control that every point reaches is 44 pixels to a finger. */
+export const REACH = [
+  [0, 0],
+  [21, 0],
+  [-21, 0],
+  [0, 21],
+  [0, -21],
+  [15, 15],
+  [15, -15],
+  [-15, 15],
+  [-15, -15],
+];
+
+const WHITE = [255, 255, 255, 1];
+
+/** The contrast large text needs from its size in pixels and its weight: 24 pixels, or 18.66
+ * when bold (WCAG's 18 and 14 points). */
+export function contrastNeeded(sizePx, weight) {
+  const large = sizePx >= 24 || (sizePx >= 18.66 && weight >= 700);
+  return large ? LARGE_TEXT : NORMAL_TEXT;
+}
+
+const linear = (value) => {
+  const share = value / 255;
+  return share <= 0.03928 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+};
+
+/** How bright a colour is to the eye, as WCAG counts it. */
+export function luminance([red, green, blue]) {
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+}
+
+/** The contrast between two solid colours: from 1 (the same) to 21 (black on white). */
+export function ratio(one, other) {
+  const [lighter, darker] = [luminance(one), luminance(other)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** A colour with its own alpha, painted over a solid one. */
+export function over(top, under) {
+  const alpha = top[3];
+  return [0, 1, 2].map((i) => top[i] * alpha + under[i] * (1 - alpha)).concat(1);
+}
+
+/** Layers listed from the top one down, painted over a solid base. */
+export function flatten(layers, base) {
+  return [...layers].reverse().reduce((under, top) => over(top, under), base);
+}
+
+let paper = null;
+
+/** Any colour the browser can paint, as [red, green, blue, alpha], read back from a canvas,
+ * so every way of writing a colour reads the same. Null for "none". */
+function colourOf(text) {
+  if (!text || text === "none" || text === "transparent") return null;
+  paper ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  paper.clearRect(0, 0, 1, 1);
+  paper.fillStyle = "#000";
+  paper.fillStyle = text;
+  paper.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = paper.getImageData(0, 0, 1, 1).data;
+  return [red, green, blue, alpha / 255];
+}
+
+const COLOUR_WORDS = /(?:rgba?|hsla?|hwb|color|oklch|oklab|lab|lch)\([^()]*\)|#[0-9a-fA-F]{3,8}\b/g;
+
+/** The colours of a gradient, in a computed background-image. */
+function gradientColours(image) {
+  if (!image.includes("gradient")) return [];
+  return [...image.matchAll(COLOUR_WORDS)].map((found) => colourOf(found[0]));
+}
+
+/** The solid colours that may be behind an element: one, or one for each colour of a
+ * gradient under it. */
+function backdrops(element) {
+  const layers = [];
+  for (let node = element; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    const own = colourOf(style.backgroundColor);
+    const stops = gradientColours(style.backgroundImage);
+    if (stops.length) {
+      // A gradient paints over the element's own colour, which paints over its parent.
+      const under = node.parentElement ? backdrops(node.parentElement) : [WHITE];
+      const bases = under.map((colour) => (own ? over(own, colour) : colour));
+      return stops.flatMap((stop) => bases.map((base) => flatten(layers, over(stop, base))));
+    }
+    if (own && own[3] > 0) {
+      layers.push(own);
+      if (own[3] >= 1) break;
+    }
+  }
+  return [flatten(layers, WHITE)];
+}
+
+function opacityOf(element) {
+  let opacity = 1;
+  for (let node = element; node; node = node.parentElement) {
+    opacity *= Number(getComputedStyle(node).opacity);
+  }
+  return opacity;
+}
+
+/** Whether a person can see the element: it has a size, and the browser shows it. Inside a
+ * closed <details>, a box keeps its size but is not shown. */
+function shown(element) {
+  const box = element.getBoundingClientRect();
+  return (
+    box.width > 0 &&
+    box.height > 0 &&
+    element.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true })
+  );
+}
+
+const isDisabled = (element) =>
+  element.closest(":disabled, [aria-disabled='true'], fieldset:disabled") !== null;
+
+/** An element as a person would find it: its tag, id, first classes and words. */
+function named(element) {
+  const classes =
+    typeof element.className === "string" ? element.className : element.className?.baseVal || "";
+  const words = (element.getAttribute?.("aria-label") || element.textContent || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .slice(0, 40);
+  const id = element.id ? `#${element.id}` : "";
+  const shortClasses = classes.trim() ? `.${classes.trim().split(/\s+/).slice(0, 2).join(".")}` : "";
+  return `${element.tagName.toLowerCase()}${id}${shortClasses} "${words}"`;
+}
+
+/** Text, placeholders and field edges with too little contrast (WCAG 1.4.3, 1.4.11). */
+function contrastFindings() {
+  const findings = [];
+  const holders = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const holder = walker.currentNode.parentElement;
+    if (walker.currentNode.textContent.trim() && holder && shown(holder)) holders.add(holder);
+  }
+  for (const holder of holders) {
+    if (isDisabled(holder) || holder.closest("[aria-hidden='true']:not(svg)")) continue;
+    const style = getComputedStyle(holder);
+    const ink = colourOf(holder instanceof SVGElement ? style.fill : style.color);
+    if (!ink) continue;
+    const size = parseFloat(style.fontSize);
+    const needed = contrastNeeded(size, Number(style.fontWeight));
+    const alpha = opacityOf(holder) * ink[3];
+    for (const backdrop of backdrops(holder)) {
+      const seen = ratio(over([ink[0], ink[1], ink[2], alpha], backdrop), backdrop);
+      if (seen < needed) {
+        findings.push(`text contrast: ${named(holder)} ${seen.toFixed(2)}, needs ${needed} (${size}px)`);
+      }
+    }
+  }
+  for (const field of document.querySelectorAll("input[placeholder], textarea[placeholder]")) {
+    if (!shown(field) || field.value) continue;
+    const style = getComputedStyle(field, "::placeholder");
+    const ink = colourOf(style.color);
+    if (!ink) continue;
+    const backdrop = backdrops(field)[0];
+    const seen = ratio(over([ink[0], ink[1], ink[2], ink[3] * Number(style.opacity)], backdrop), backdrop);
+    if (seen < NORMAL_TEXT) findings.push(`placeholder contrast: ${named(field)} ${seen.toFixed(2)}`);
+  }
+  // A box drawn by the browser itself, like a radio button or a colour box, is the
+  // browser's own look, which WCAG leaves out.
+  const boxes = "input:not([type=hidden], [type=checkbox], [type=radio], [type=color], [type=range]), select, textarea";
+  for (const field of document.querySelectorAll(boxes)) {
+    if (!shown(field) || isDisabled(field) || Number(getComputedStyle(field).opacity) === 0) continue;
+    const style = getComputedStyle(field);
+    const around = backdrops(field.parentElement)[0];
+    const own = colourOf(style.backgroundColor);
+    const fill = own ? over(own, around) : around;
+    const edge = over(colourOf(style.borderTopColor) ?? fill, fill);
+    const best = Math.max(ratio(edge, around), ratio(fill, around));
+    if (best < FIELD_EDGE) findings.push(`field edge: ${named(field)} ${best.toFixed(2)}, needs ${FIELD_EDGE}`);
+  }
+  return findings;
+}
+
+/** Whether a tap that lands on `hit` reaches `control`: the control itself, something
+ * inside it, its invisible band (a band is part of the control), or its label. */
+function reaches(control, hit) {
+  if (!hit) return false;
+  if (hit === control || control.contains(hit)) return true;
+  return [...(control.labels ?? [])].some((label) => label === hit || label.contains(hit));
+}
+
+/** Controls a finger cannot hit with a 44-pixel tap (our rule; WCAG 2.5.8 asks 24). */
+function tapFindings() {
+  const findings = [];
+  const controls = "a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex='0'], [role=button]";
+  for (const control of document.querySelectorAll(controls)) {
+    if (!shown(control) || isDisabled(control)) continue;
+    control.scrollIntoView({ block: "center", inline: "center" });
+    const box = control.getBoundingClientRect();
+    const middleX = box.left + box.width / 2;
+    const middleY = box.top + box.height / 2;
+    const missed = [];
+    for (const [right, down] of REACH) {
+      const hit = document.elementFromPoint(middleX + right, middleY + down);
+      if (!reaches(control, hit)) missed.push(`${right},${down} on ${hit ? named(hit) : "nothing"}`);
+    }
+    if (missed.length) {
+      const size = `${Math.round(box.width)}x${Math.round(box.height)}`;
+      findings.push(`tap under 44 pixels: ${named(control)} ${size}, missed at ${missed.join("; ")}`);
+    }
+  }
+  window.scrollTo(0, 0);
+  return findings;
+}
+
+/** A page wider than the screen, with the elements that stick out (WCAG 1.4.10). */
+function reflowFindings() {
+  const page = document.documentElement;
+  if (page.scrollWidth <= page.clientWidth) return [];
+  const sticking = [...document.body.querySelectorAll("*")]
+    .filter((element) => shown(element) && element.getBoundingClientRect().right > page.clientWidth + 0.5)
+    .slice(0, 3)
+    .map(named);
+  return [`sideways scroll: ${page.scrollWidth - page.clientWidth} pixels, from ${sticking.join(", ")}`];
+}
+
+/** The longest wait for the page to settle, in milliseconds: a change held paused would
+ * otherwise keep the test waiting until the step's time limit. */
+const SETTLE_LIMIT = 2000;
+
+/** Waits for every change on the page that has an end, like a tab's colour after the screen
+ * got wider, so nothing is measured half-way. One that never ends, like a spinner, is left
+ * running. */
+async function settled() {
+  const ending = document
+    .getAnimations()
+    .filter((change) => change.effect?.getComputedTiming().endTime !== Infinity);
+  const done = Promise.all(ending.map((change) => change.finished.catch(() => null)));
+  await Promise.race([done, new Promise((resolve) => setTimeout(resolve, SETTLE_LIMIT))]);
+}
+
+/** Every finding on the page open now, at the width it is shown at. */
+export async function findings() {
+  await settled();
+  return [...contrastFindings(), ...tapFindings(), ...reflowFindings()];
+}
