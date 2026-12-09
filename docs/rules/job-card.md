@@ -214,17 +214,20 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   fix, and lists each one by what it holds, like "Concern, AC not cooling". Each error
   also sits next to its box, and everything typed stays. *v1: `_collect_problems`.*
 - **JOB-45** After a save the card stays open, with a notice and its sound. *v1.*
-- **JOB-46** The button says Save Job Card on a new card, in blue, and Update Job Card
-  on a saved one, in amber with dark words. It shows it is busy after one tap. *v1,
-  changed: v1's new-card button was green, and in v2 green means done or paid.*
-- **JOB-47** Once anything is typed and not saved, the pinned head turns amber and, from
-  576 pixels wide, says Unsaved. The changed box gets an amber edge, painted inside it
-  so nothing moves. Leaving the page asks first. A submit that really leaves clears it.
-  *v1: `jc-dirty`.*
-- **JOB-48** An empty box has a red hairline until it is filled, in colour only, so
-  nothing moves, and it never blocks a save. The customer's name and number and the note
-  have none, because they are empty on most cards. The chassis code and the VIN have one,
-  on the owners' word. *v1: `jc-optional`. It is not the error state.*
+- **JOB-46** The button says Save Job Card on a new card and Update Job Card on a saved
+  one, both in ink, our main button (ADR-0036). It shows it is busy after one tap. *v1,
+  changed: v1's new-card button was green, and in v2 green means done or paid; v1's
+  Update was amber, the colour family of our gold.*
+- **JOB-47** Once anything is typed and not saved, the pinned head turns from white to
+  soft amber with an amber line under it and, from 576 pixels wide, says Unsaved. The
+  changed box gets an amber edge, painted inside it so nothing moves. Leaving the page
+  asks first. A submit that really leaves clears it. *v1: `jc-dirty`.*
+- **JOB-48** An empty box is white with a red bar on its left until it is filled, and a
+  filled box is soft grey, in colour only, so nothing moves, and it never blocks a save.
+  The customer's name and number and the note have none, because they are empty on most
+  cards. The chassis code and the VIN have one, on the owners' word. *v1, changed: v1
+  drew a red hairline all round, which reads as an error on every new card. It is not
+  the error state.*
 
 ## Cancelling
 

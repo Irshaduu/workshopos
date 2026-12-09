@@ -41,17 +41,20 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 
 ## One car's card
 
-- **BOARD-8** Each car is one card: the stripe of the car's colour (JOB-21), the brand and
-  model, the plate, how long the car has been in, and its lead mechanic, or No mechanic. A
-  tap anywhere on the card opens its job card. The car's name is a real link, so a keyboard
-  opens it too. *v1: `_pit_card.html`. v1's card opened only with a tap.*
+- **BOARD-8** Each car is one card, tinted with the car's colour, with a dot of that colour
+  by its name (JOB-21): the brand and model, the plate, how long the car has been in, and
+  its lead mechanic, or No mechanic. A tap anywhere on the card opens its job card. The
+  car's name is a real link, so a keyboard opens it too. *v1: `_pit_card.html`. v1,
+  changed: v1 had a stripe of the colour down the card's side (ADR-0036), and its card
+  opened only with a tap.*
 - **BOARD-9** How long the car has been in counts whole days from its admitted date to
   today, in India time: New on the day it came, then 1d, 2d and on. A hold never pauses it,
   because it counts the car's time in the workshop. *v1: `_age_label`.*
-- **BOARD-10** The ring shows the concerns fixed out of all of them, like 3/5, and the share
-  fixed as a whole percent, cut down and never rounded up, so 100% means every concern is
-  fixed. It is green at 100% and blue below. A card with no concern says No concerns yet in
-  its place. *v1, changed: v1 said "Awaiting tasks".*
+- **BOARD-10** The ring shows inside it the concerns fixed out of all of them, like 3/5, and
+  its arc shows the share fixed, cut down and never rounded up, so the ring closes only when
+  every concern is fixed. It is green then, and ink before. A card with no concern says No
+  concerns yet in its place. *v1, changed: v1 also showed the share as a percent, and said
+  "Awaiting tasks".*
 - **BOARD-11** A car on hold says On hold in words, with its reason and how long: Parts, 8
   days, or the note of Other, like Customer to approve the cost, 2 days. How long counts
   whole days from the day it was put on hold, in India time: today, 1 day, 8 days. *New: v1
@@ -86,8 +89,10 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   action on the board. A chip that is no longer there, like a mechanic whose last car left,
   shows All, never an empty board. Exactly one chip is lit. *v1: `_resolve_mechanic`. v1,
   changed: v1 lost the chip after an action.*
-- **BOARD-18** The chips stay on one line, which scrolls sideways, and the lit chip is
-  scrolled into view. With no open card there is no chip row. *v1.*
+- **BOARD-18** On a touch screen the chips stay on one line, which scrolls sideways, and the
+  lit chip is scrolled into view. With a mouse they wrap onto more lines, so no chip hides
+  past the edge. With no open card there is no chip row. *v1, changed: v1 kept one line with
+  a mouse too, where a sideways scroll is hard to use.*
 
 ## On hold
 
@@ -129,9 +134,9 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 
 ## The screen
 
-- **BOARD-29** The board is the lab's design (`docs/design/live-board.jpg`): one, two or three
-  columns by the width, inside the frame of every screen. *v1, changed: v1 had one column,
-  800 pixels wide.*
+- **BOARD-29** The board is the lab's design (`docs/design/live-board.jpg`): one column on a
+  phone and two from 700 pixels wide, inside the frame of every screen. *v1, changed: v1 had
+  one column, 800 pixels wide.*
 - **BOARD-30** A longer board never means more queries (`tests/test_query_counts.py`).
   *New.*
 
