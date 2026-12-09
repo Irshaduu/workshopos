@@ -20,8 +20,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   with Parts on the job card (Phase 6).*
 - **JOB-2** A job card belongs to one branch. A card of another workshop or another
   branch is never found: its pages answer "Not found" (ROLE-10). *New (ADR-0028).*
-- **JOB-3** A job card is Open, Settled (SETTLE-23) or Cancelled. Ready comes with the
-  live board (Phase 6). *New: v1 kept these as separate flags.*
+- **JOB-3** A job card is Open, Settled (SETTLE-23) or Cancelled. An open card may be on
+  hold (BOARD-19). Ready comes with the Completed list (Phase 6). *New: v1 kept these as
+  separate flags.*
 - **JOB-4** A car has one open job card at a time, across all the branches of its
   workshop, and PostgreSQL holds this. A second is refused, with no way around it.
   The refusal names the open card's number, with a link to it when it is in this
@@ -189,9 +190,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 - **JOB-39** Every step of a card is a row with its time, one per change, saved in the
   same transaction as the change: Car in when the card is made, and each change of a
-  concern's status. It cannot be filled in later. *New. On hold, back,
-  Ready and its undo come with their buttons (live board, Phase 6), part ordered and
-  received with parts (Phase 6).*
+  concern's status, On hold and Off hold (BOARD-28). It cannot be filled in later. *New.
+  Ready and its undo come with the Completed list, part ordered and received with parts
+  (Phase 6).*
 - **JOB-40** A step also keeps who acted, by login, and the lead mechanic at that
   moment, because a shared Floor login says only Floor (ROLE-3). *New.*
 - **JOB-41** A concern's status and its newest step always agree, and a test checks it.
@@ -274,13 +275,10 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   so a known car can fill them (KNOWN-4). *v1, chosen in the lab.*
 - **JOB-60** A longer list never means more queries (`tests/test_query_counts.py`). *New.*
 
-## The first live board
+## The live board
 
-- **JOB-61** The home page is the first, plain live board, so a card can be found: every
-  open job card of this branch, newest first, with its number, car, plate, lead mechanic
-  and admitted date. A tap opens the card. An empty board says so, with the next step.
-  *New, for now. Its cards, chips, drawers and filters are built in Phase 6, from
-  `design/lab/live-board/`.*
+- **JOB-61** The home page is the live board, so a card can be found. Its rules are in
+  `docs/rules/live-board.md`. *New.*
 - **JOB-62** Owners and Office start a card from the New button on this page, and Floor
   from New on its tab bar (ROLE-26). *v1.*
 - **JOB-63** A job card's page lights the home tab, and Floor's new card lights its New
@@ -290,7 +288,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 - Parts, each with its own line in Job Performed and its job word: Parts on the job card
   (Phase 6). An amount on each job: Job amounts (Phase 6).
-- On hold, Ready, and Ready's undo: the live board and the Completed list (Phase 6).
+- Ready, and Ready's undo: the Completed list (Phase 6).
 - The Profile button: Car profiles (After). A button comes with its page (ROLE-32).
 - Suggestions as you type, and the concerns list: Phase 6. Photos: After. Warranty cards,
   v1's second kind of card: After. A fleet account on the card: Phase 6.
