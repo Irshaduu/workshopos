@@ -66,6 +66,19 @@ def test_a_page_on_the_base_layout_loads_the_shared_css_and_the_busy_button(clie
     assert "<title>A page | WorkshopOS</title>" in html
 
 
+def test_a_page_asks_early_for_the_heading_font(client):
+    # Asked for before the styles, so a heading rarely shows in the device's font first, and
+    # the browser keeps the file for the next page (ADR-0037).
+    html = client.get("/page/").content.decode()
+    preload = (
+        '<link rel="preload" href="/static/fonts/anek-malayalam/latin.woff2" as="font" '
+        'type="font/woff2" crossorigin>'
+    )
+
+    assert preload in html
+    assert html.index(preload) < html.index("/static/css/tokens.css")
+
+
 def test_a_page_says_it_is_indian_english(client):
     # A screen reader on a phone picks its voice from this.
     assert '<html lang="en-in">' in client.get("/page/").content.decode()

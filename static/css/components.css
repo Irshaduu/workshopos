@@ -9,7 +9,7 @@
   .card {
     padding: var(--space-4);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-card);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
   }
@@ -60,7 +60,7 @@
     gap: var(--space-2);
     min-height: var(--tap-min);
     padding: 0 var(--space-4);
-    border: 1px solid var(--color-border-control);
+    border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-md);
     background: var(--color-surface);
     color: var(--color-text);
@@ -121,14 +121,6 @@
     background: var(--color-warning-strong);
   }
 
-  /* v1's amber save, with dark words: the job card's Update and the bill's Settle bill. */
-  .btn--save,
-  .btn--save:hover {
-    border-color: var(--color-save);
-    background: var(--color-save);
-    color: var(--color-on-save);
-  }
-
   /* A small button for one row's action, like New code or Remove: it looks
      smaller, with smaller words, and an invisible band still gives a finger the
      full tap size (docs/DESIGN.md). The busy spinner uses ::before. */
@@ -146,8 +138,9 @@
   }
 
   /* An outline in the colour of what the action does, on the plain surface:
-     blue for a page's main action, red for one that takes something away. Quieter
-     than a filled button, for an action that repeats on many rows. */
+     ink with dark gold words for a page's main action, red for one that takes
+     something away. Quieter than a filled button, for an action that repeats on
+     many rows. */
   .btn--primary-outline {
     border-color: var(--color-primary);
     color: var(--color-primary-text);
@@ -259,11 +252,6 @@
     height: 0.45em;
     border-radius: 50%;
     background: currentColor;
-  }
-
-  .badge--info {
-    background: var(--color-primary-soft);
-    color: var(--color-primary-text);
   }
 
   .badge--success {
@@ -567,10 +555,11 @@
     color: var(--color-primary-text);
   }
 
+  /* Grey, not gold: gold marks where you are, never a message (ADR-0036). */
   .info-note {
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-md);
-    background: var(--color-primary-soft);
+    background: var(--color-neutral-soft);
     color: var(--color-text);
     font-size: var(--text-sm);
   }
@@ -585,15 +574,17 @@
     width: 100%;
     max-width: var(--dialog-max-width);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-card);
     background: var(--color-surface);
     box-shadow: var(--shadow-lg);
     color: var(--color-text);
   }
 
+  /* A question with no tone, like signing out, is grey and ink: gold is a mark, never a
+     message (ADR-0036). */
   .confirm {
-    --confirm-tint: var(--color-primary-soft);
-    --confirm-ink: var(--color-primary-text);
+    --confirm-tint: var(--color-neutral-soft);
+    --confirm-ink: var(--color-text);
     padding: var(--space-6);
     text-align: center;
   }
@@ -915,9 +906,9 @@
      saved and what to do next. The words carry the meaning; the colour and
      the icon only help. */
   .notice {
-    --notice-tint: var(--color-primary-soft);
-    --notice-edge: var(--color-primary-edge);
-    --notice-ink: var(--color-primary-text);
+    --notice-tint: var(--color-neutral-soft);
+    --notice-edge: var(--color-border-strong);
+    --notice-ink: var(--color-text);
     display: flex;
     align-items: center;
     gap: var(--space-3);

@@ -1,21 +1,21 @@
-/* The job card (docs/design/job-card.jpg): v1's job card. Chosen in the lab; every size is
-   now a token.
+/* The job card (docs/design/job-card.jpg): v1's job card in our look (ADR-0036): a white
+   head, white cards with soft grey boxes, and an empty box white with a red bar.
 
    Fixed to our rules, from v1: every box and button at least 44 pixels, status colours that
-   pass AA, a name for every box, no inline style. An empty box's hairline, a status box's
-   colour and the note's growing take no script. */
+   pass AA, a name for every box, no inline style. An empty box's mark, a status box's colour
+   and the note's growing take no script. */
 
 @layer page {
   /* A box that gets the keyboard focus is never left under the pinned head (WCAG 2.4.11). */
   :root {
-    scroll-padding-top: calc(var(--bar-h) + var(--job-head-clear));
+    scroll-padding-top: calc(var(--line-h) + var(--bar-h) + var(--job-head-clear));
   }
 
   /* ---------- The pinned head ---------- */
 
   .job-head {
     position: sticky;
-    top: var(--bar-h);
+    top: calc(var(--line-h) + var(--bar-h));
     z-index: 3;
     display: flex;
     flex-wrap: wrap;
@@ -27,8 +27,8 @@
     padding: var(--space-1) var(--space-4);
     overflow: hidden;
     border-radius: 0 0 var(--radius-md) var(--radius-md);
-    background: var(--color-primary-soft);
-    box-shadow: var(--shadow-sm);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
   }
 
   /* It hangs from the tab bar, unless a notice sits above it. */
@@ -106,8 +106,9 @@
     gap: var(--space-2);
   }
 
-  /* The number is never cut short (JOB-58). */
+  /* The number is never cut short (JOB-58). In the heading font, as the car and the plate. */
   .job-head__number {
+    font-family: var(--font-display);
     font-size: var(--text-sm);
     font-weight: var(--weight-bold);
     font-variant-numeric: tabular-nums;
@@ -135,8 +136,9 @@
     background: var(--color-primary-soft);
   }
 
-  /* Unsaved work (JOB-47): the head's tint is the signal that carries on a phone, and the
-     word comes from 576 pixels wide, so a name is never cut to fit it. */
+  /* Unsaved work (JOB-47): the white head turns soft amber with an amber line under it, the
+     signal that carries on a phone, and the word comes from 576 pixels wide, so a name is
+     never cut to fit it. */
   .job-head__unsaved {
     display: none;
     padding: 2px var(--space-2);
@@ -149,6 +151,9 @@
 
   .job-head.is-dirty {
     background: var(--color-warning-soft);
+    box-shadow:
+      inset 0 calc(-1 * var(--mark-width)) 0 var(--color-warning),
+      var(--shadow-card);
   }
 
   @media (min-width: 576px) {
@@ -161,11 +166,11 @@
      plate take the room: the dot and the name already say which car is being edited. */
   @media (max-width: 640px) {
     :root {
-      scroll-padding-top: var(--job-head-clear);
+      scroll-padding-top: calc(var(--line-h) + var(--job-head-clear));
     }
 
     .job-head {
-      top: 0;
+      top: var(--line-h);
     }
   }
 
@@ -246,9 +251,10 @@
   .job-card {
     margin-bottom: var(--space-6);
     overflow: hidden;
-    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
     background: var(--color-surface);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-card);
   }
 
   .job-sec-head {
@@ -259,7 +265,7 @@
     min-height: var(--tap-min);
     padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--color-border);
-    background: var(--color-surface-sunken);
+    background: var(--color-surface);
   }
 
   .job-sec-title {
@@ -275,16 +281,14 @@
     place-items: center;
     width: var(--job-tile-size);
     height: var(--job-tile-size);
-    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    background: var(--color-neutral-soft);
-    color: var(--color-text-muted);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-text);
   }
 
   .job-sec-name {
-    font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-snug);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-display);
   }
 
   .job-fold > summary {
@@ -407,13 +411,14 @@
     text-decoration: underline;
   }
 
-  /* What the plate found, under its box, only when it matters (KNOWN-9). */
+  /* What the plate found, under its box, only when it matters (KNOWN-9): plain information,
+     so ink, never gold (ADR-0036). */
   .job-known__line {
     display: flex;
     align-items: flex-start;
     gap: var(--space-1);
     margin: var(--space-1) 0 0;
-    color: var(--color-primary-text);
+    color: var(--color-text);
     font-size: var(--text-sm);
     font-weight: var(--weight-medium);
     line-height: var(--leading-tight);
@@ -471,7 +476,7 @@
     padding: 0 var(--space-3);
     border: 1px solid var(--color-border-control);
     border-radius: var(--radius-md);
-    background: var(--color-neutral-soft);
+    background: var(--color-field);
     color: var(--color-text);
     font-size: var(--text-base);
   }
@@ -482,13 +487,15 @@
     text-transform: uppercase;
   }
 
-  /* An empty box wears a red hairline until it is filled, in colour only, so nothing moves
-     (JOB-48). The mark is an empty placeholder, declared on the field in forms.py. A box
-     showing the last customer has words of its own, and no hairline (KNOWN-7). */
-  .job-input:enabled:placeholder-shown:not(.is-offered),
-  select.job-input:enabled:has(option[value=""]:checked) {
-    border-color: var(--color-danger);
+  /* An empty box is white with a red bar on its left until it is filled, in colour only, so
+     nothing moves (JOB-48); a whole red edge read as an error on every new card. The mark is
+     an empty placeholder, declared on the field in forms.py. A box showing the last customer
+     has words of its own, and no bar (KNOWN-7); a changed box and an error keep their own
+     edges. */
+  .job-input:enabled:placeholder-shown:not(.is-offered, .is-changed, [aria-invalid="true"]),
+  select.job-input:enabled:has(option[value=""]:checked):not(.is-changed, [aria-invalid="true"]) {
     background: var(--color-surface);
+    box-shadow: inset var(--mark-width) 0 0 var(--color-danger);
   }
 
   /* A changed box: an edge painted inside the box, so nothing moves (JOB-47). v1's amber is
@@ -761,11 +768,11 @@
     color: var(--color-text-on-strong);
   }
 
-  /* The open row's status stays grey until something is typed, so it never looks like a real
+  /* The open row's status stays plain until something is typed, so it never looks like a real
      concern waiting (JOB-35). */
   .job-row.is-open .job-status:has(option:checked) {
     border-color: var(--color-border-control);
-    background: var(--color-neutral-soft);
+    background: var(--color-surface);
     color: var(--color-text-muted);
   }
 

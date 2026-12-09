@@ -1,8 +1,9 @@
-/* The live board (docs/rules/live-board.md), as the UI lab chose it (docs/design/live-board.jpg):
-   v1's car card and its contents (_pit_card.html), fixed to our rules: 1, 2 or 3 columns, AA
-   contrast, "On hold" in words beside the red dot, status words for screen readers, and no
-   inline style. The menu and the drawer are <details>, so they work with no script; the ring's
-   arc is an SVG attribute, so the strict CSP holds. */
+/* The live board (docs/rules/live-board.md), in our look (ADR-0036, docs/design/live-board.jpg):
+   v1's contents in a calmer card. The car's colour tints the card, with a dot of it by the name;
+   the plate, the days and the mechanic share one line; the ring holds its count; On hold is a
+   badge with its words. One column on a phone, two from 700 pixels wide. The menu and the drawer
+   are <details>, so they work with no script; the ring's arc is an SVG attribute, so the strict
+   CSP holds. */
 
 @layer page {
   /* v1 shows no title; the page keeps one for screen readers. */
@@ -49,11 +50,12 @@
     gap: var(--space-1);
   }
 
+  /* A big number, in the heading font (ADR-0037). */
   .board-stat__n {
+    font-family: var(--font-display);
     font-size: var(--board-count-size);
-    font-weight: 800;
+    font-weight: var(--weight-bold);
     line-height: 1;
-    letter-spacing: var(--tracking-tight);
   }
 
   .board-stat__l {
@@ -64,16 +66,17 @@
     text-transform: uppercase;
   }
 
+  /* New, outlined in ink (his word, 2026-12-09). */
   .board-new {
     border-color: var(--color-primary);
-    color: var(--color-primary-text);
+    color: var(--color-text);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
 
-  /* One line on every device, scrolling sideways, never wrapping (v1). A chip cut off at the
-     edge shows there is more. The scroll bar is hidden on touch screens, and thin where a
-     mouse needs it. */
+  /* On a touch screen, one line that scrolls sideways, with no scroll bar: a chip cut off at
+     the edge shows there is more, and a finger swipes it. A mouse cannot swipe, so there the
+     chips wrap onto more lines and none hides (BOARD-18). */
   .board-chips {
     display: flex;
     flex-wrap: nowrap;
@@ -90,17 +93,8 @@
 
   @media (hover: hover) and (pointer: fine) {
     .board-chips {
-      scrollbar-width: thin;
-    }
-
-    .board-chips::-webkit-scrollbar {
-      display: block;
-      height: var(--board-scrollbar-height);
-    }
-
-    .board-chips::-webkit-scrollbar-thumb {
-      border-radius: var(--radius-pill);
-      background: var(--color-border);
+      flex-wrap: wrap;
+      padding-bottom: 0;
     }
   }
 
@@ -111,37 +105,32 @@
     gap: var(--space-2);
     min-height: var(--tap-min);
     padding: 0 var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-pill);
     background: var(--color-surface);
-    color: var(--color-text-muted);
+    color: var(--color-text);
     font-size: var(--text-sm);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.06em;
+    font-weight: var(--weight-semibold);
     text-decoration: none;
-    text-transform: uppercase;
     white-space: nowrap;
   }
 
   .board-chip__n {
     color: var(--color-text-muted);
-    font-weight: var(--weight-semibold);
   }
 
   .board-chip[aria-current="true"] {
-    border-color: var(--color-text);
-    background: var(--color-text);
+    border-color: var(--color-primary);
+    background: var(--color-primary);
     color: var(--color-text-on-strong);
   }
 
   .board-chip[aria-current="true"] .board-chip__n {
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-sm);
-    background: var(--color-on-strong-wash-lg);
-    color: var(--color-text-on-strong);
+    color: inherit;
   }
 
-  /* The cars nobody holds: the one chip with a colour, because it asks for a decision (v1). */
+  /* The cars nobody holds: the one chip with a colour, because it asks for a decision, and it
+     keeps its red when lit (v1). */
   .board-chip--alert:not([aria-current="true"]) {
     border-color: var(--color-danger-edge);
     color: var(--color-danger-text);
@@ -157,17 +146,14 @@
   }
 
   /* The two groups (BOARD-2): the cars that can be worked on first, then the cars on hold,
-     each under one line with its count. A line above On hold splits the two. */
+     each under its own heading with its count. A line above On hold splits the two. */
   .board-group {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     margin: 0 0 var(--space-3);
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-display);
   }
 
   .board-group--hold {
@@ -187,6 +173,12 @@
     text-align: center;
   }
 
+  .board-group__n {
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+  }
+
   /* In the place of the first group when every car shown is on hold (BOARD-7). */
   .board-all-held {
     margin: 0 0 var(--space-4);
@@ -194,23 +186,26 @@
     font-size: var(--text-sm);
   }
 
+  /* One column on a phone, two from 700 pixels wide (BOARD-29). */
   .board-grid {
     display: grid;
     gap: var(--space-4);
     align-items: start;
-    /* A card is 320 pixels wide or more, but never wider than the screen (WCAG 1.4.10: no
-       sideways scroll at 320 pixels). */
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--board-card-min-width)), 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Exactly as v1: a stripe in the car's colour, and the card washed with that colour at hex
-     alpha 14 (20 of 255, so 7.84%). A white car gets an off-white stripe with thin grey lines
-     and a light grey wash; a car with no colour recorded gets a hatched stripe. */
+  @media (min-width: 700px) {
+    .board-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* The card washed with the car's colour, as v1 did, at hex alpha 14 (20 of 255, so 7.84%). A
+     white car gets a light grey wash. */
   .board-card {
     position: relative;
-    padding-left: var(--board-stripe-width);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-card);
     background-color: var(--color-surface);
     background-image: linear-gradient(var(--shade), var(--shade));
     box-shadow: var(--shadow-card);
@@ -226,33 +221,8 @@
     z-index: 3;
   }
 
-  .board-card::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: var(--board-stripe-width);
-    border-radius: calc(var(--radius-lg) - 1px) 0 0 calc(var(--radius-lg) - 1px);
-    background: var(--paint);
-  }
-
   .board-card.paint-white {
     --shade: var(--paint-white-wash);
-  }
-
-  .board-card.paint-white::before {
-    box-shadow:
-      inset -1px 0 0 var(--paint-white-edge),
-      inset 1px 0 0 var(--paint-white-edge);
-  }
-
-  .board-card.paint-unset::before {
-    background: repeating-linear-gradient(
-      -45deg,
-      var(--paint-white-edge) 0 var(--hatch-stripe),
-      var(--paint-white) var(--hatch-stripe) var(--hatch-size)
-    );
   }
 
   /* v1, on the owners' word: no lift. Hover only where a mouse is (it never fires, or it
@@ -268,11 +238,14 @@
     transform: scale(0.995);
   }
 
+  /* One column, never wider than the card, so a long mechanic's name never pushes the menu out
+     over the next card. */
   .board-card__body {
     position: relative;
     display: grid;
-    gap: var(--space-2);
-    padding: var(--space-4) var(--space-4) var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--board-card-pad) var(--board-card-pad) var(--space-4);
   }
 
   .board-card__top {
@@ -291,9 +264,34 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
+    font-weight: var(--weight-display);
     line-height: 1.25;
-    letter-spacing: -0.015em;
+  }
+
+  /* The car's colour, as a dot by its name (BOARD-8). A white car's dot has an edge, and no
+     colour is hatched, as on the job card (JOB-21). */
+  .board-card__car::before {
+    content: "";
+    display: inline-block;
+    width: var(--board-paint-dot);
+    height: var(--board-paint-dot);
+    margin-right: var(--space-2);
+    border-radius: 50%;
+    background: var(--paint);
+    box-shadow: inset 0 0 0 1px var(--color-swatch-edge);
+    vertical-align: 0.05em;
+  }
+
+  .paint-white .board-card__car::before {
+    box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  }
+
+  .paint-unset .board-card__car::before {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--paint-unset) 0 var(--hatch-stripe),
+      var(--color-surface) var(--hatch-stripe) var(--hatch-size)
+    );
   }
 
   /* The whole card opens the job card, as in v1 (BOARD-8). */
@@ -317,35 +315,29 @@
     outline: var(--focus-width) solid var(--color-focus);
   }
 
-  /* The state dot at the end of the name: green while the car can be worked on, red with a
-     soft ring on hold (v1). On hold also says it in words, so the colour is never the only
-     sign. */
+  /* On hold, after the name: a red dot and its words in a soft red badge, so the colour is
+     never the only sign (BOARD-11). The group already says when a car can be worked on. */
+  .board-hold {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 2px var(--space-2) 2px var(--board-pill-pad);
+    border-radius: var(--radius-pill);
+    background: var(--color-danger-soft);
+    color: var(--color-danger-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+    vertical-align: 0.15em;
+    white-space: nowrap;
+  }
+
   .board-dot {
     display: inline-block;
     width: var(--board-dot-size);
     height: var(--board-dot-size);
     border-radius: 50%;
-    background: var(--color-success);
-    vertical-align: 0.22em;
-  }
-
-  .board-dot.is-hold {
     background: var(--color-danger);
-    box-shadow: 0 0 0 var(--board-halo-width) var(--color-danger-halo);
-    vertical-align: 0.1em;
-  }
-
-  .board-hold {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding-left: 2px;
-    color: var(--color-danger-text);
-    font-size: var(--text-xs);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    vertical-align: 0.15em;
-    white-space: nowrap;
   }
 
   /* The card's menu: Put On Hold, or Take Off Hold (BOARD-20). */
@@ -429,58 +421,53 @@
     gap: var(--space-3);
   }
 
+  /* The plate, the days and the mechanic on one line; why a car waits on its own line under
+     them. */
   .board-card__left {
-    display: grid;
+    display: flex;
     flex: 1;
-    gap: var(--space-1);
-    justify-items: start;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--board-line-gap) var(--space-3);
     min-width: 0;
+  }
+
+  .board-meta {
+    display: contents;
   }
 
   .board-plate {
     padding: 2px var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     background: var(--color-neutral-soft);
-    color: var(--color-neutral-text);
+    color: var(--color-text);
+    font-family: var(--font-display);
     font-size: var(--text-sm);
     font-weight: var(--weight-bold);
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     white-space: nowrap;
   }
 
-  /* Never wider than its column, so a long name gets its dots. */
-  .board-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-    max-width: 100%;
-  }
-
   .board-age {
-    padding: 1px var(--board-pill-pad);
-    border-radius: var(--radius-sm);
-    background: var(--color-neutral-soft);
-    color: var(--color-neutral-text);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
     white-space: nowrap;
   }
 
+  /* Never wider than the card, so a long name ends in dots on one line, beside its icon. */
   .board-mech {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
     min-width: 0;
-    color: var(--color-neutral-text);
+    max-width: 100%;
+    color: var(--color-text-muted);
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
   }
 
-  /* A long name ends in dots on one line, beside its icon. */
   .board-mech__name {
     min-width: 0;
     overflow: hidden;
@@ -488,13 +475,10 @@
     white-space: nowrap;
   }
 
-  .board-mech .icon {
-    color: var(--color-text-muted);
-  }
-
   /* Why a car on hold waits, and for how long (BOARD-11). */
   .board-why {
     display: flex;
+    flex-basis: 100%;
     align-items: flex-start;
     gap: var(--space-1);
     margin: 0;
@@ -510,19 +494,11 @@
     color: var(--color-danger-text);
   }
 
-  /* The ring (v1): a tinted disc, a thin track and a heavier arc. Blue while going, green when
-     done (BOARD-10). The arc's length is an SVG attribute (pathLength 100). */
+  /* The ring (v1): a tinted disc, a thin track and a heavier arc, with the count fixed out of
+     all inside it. Ink while going, green when every concern is fixed (BOARD-10). The arc's
+     length is an SVG attribute (pathLength 100). */
   .board-ring {
-    display: flex;
     flex-shrink: 0;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .board-ring__ratio {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
   }
 
   .board-ring__box {
@@ -569,15 +545,15 @@
     stroke: none;
   }
 
-  .board-ring__pct {
+  .board-ring__count {
     position: relative;
-    color: var(--color-primary-text);
+    color: var(--color-text);
     font-size: var(--board-ring-text);
-    font-weight: 800;
+    font-weight: var(--weight-bold);
     letter-spacing: -0.03em;
   }
 
-  .is-done .board-ring__pct {
+  .is-done .board-ring__count {
     color: var(--color-success-text);
   }
 
@@ -597,8 +573,8 @@
     justify-content: center;
     gap: var(--space-1);
     min-height: var(--tap-min);
-    border-top: 1px solid var(--color-line-faint);
-    border-radius: 0 0 calc(var(--radius-lg) - 1px) 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
@@ -652,7 +628,7 @@
     gap: var(--space-4);
     padding: var(--space-3) var(--space-4) var(--space-4);
     border-top: 1px solid var(--color-line-faint);
-    border-radius: 0 0 calc(var(--radius-lg) - 1px) 0;
+    border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
     background: var(--color-surface);
   }
 

@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="htmx-config" content='{"noSwap":[204,304,"40x","5xx"]}'>
   <title>{% block title %}{% endblock %} | WorkshopOS</title>
+  {% comment %}The heading font, asked for early so a heading rarely shows in another font first (ADR-0037).{% endcomment %}
+  <link rel="preload" href="{% static 'fonts/anek-malayalam/latin.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
   <link rel="stylesheet" href="{% static 'css/components.css' %}">

@@ -1,5 +1,5 @@
 """Safe defaults from the first app: sign-in, a strict CSP, one language, a small admin, and
-the htmx file as it was checked."""
+the files from outside as they were checked: htmx and the heading font."""
 
 import hashlib
 
@@ -30,6 +30,11 @@ ADMIN_MODELS = {
 #: npm registry, whose own checksums matched it on 2026-11-06. A new version changes this line
 #: in the same commit, so a file changed by anything else fails here.
 HTMX_SHA256 = "a0abb04f2f45a1f89d1d4844023245537e5e6014c87b144553e0607b4cc32130"
+
+#: The heading font kept in the repo (ADR-0037): Google Fonts' file of Anek Malayalam's English
+#: letters, weights 500 to 700. A new file changes this line in the same commit, so a file
+#: changed by anything else fails here.
+FONT_SHA256 = "c85ad831a67708182cd61eb83d50ae1a0f519c09eac9f93be4aaada5e50bd5d2"
 
 
 def test_a_page_needs_sign_in_unless_it_is_marked_public(client, settings):
@@ -66,3 +71,15 @@ def test_the_htmx_file_is_the_one_checked(settings):
     htmx = settings.BASE_DIR / "static" / "vendor" / "htmx" / "htmx.min.js"
 
     assert hashlib.sha256(htmx.read_bytes()).hexdigest() == HTMX_SHA256
+
+
+def test_the_heading_font_is_the_one_checked(settings):
+    font = settings.BASE_DIR / "static" / "fonts" / "anek-malayalam" / "latin.woff2"
+
+    assert hashlib.sha256(font.read_bytes()).hexdigest() == FONT_SHA256
+    # Its licence travels with it (SIL Open Font Licence 1.1).
+    assert (
+        (font.parent / "OFL.txt")
+        .read_text(encoding="utf-8-sig")
+        .startswith("Copyright 2021 The Anek Project Authors")
+    )

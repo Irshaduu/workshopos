@@ -1,16 +1,16 @@
 {% load i18n static %}
 {% comment %}
-One car on the live board (BOARD-8 to BOARD-15), as docs/design/live-board.jpg shows it: the stripe of
-its colour, its name, plate, days in and lead mechanic, the concerns ring, why it is on hold, its
-menu, and the View drawer. A tap anywhere on it opens its job card. Never the customer and never
-money (BOARD-12). Other's own colour, the only colour a car keeps of its own (PostgreSQL
-holds this), is painted by static/js/paint.js.
+One car on the live board (BOARD-8 to BOARD-15), as docs/design/live-board.jpg shows it: tinted
+with its colour, with a dot of it by its name; its plate, days in and lead mechanic, the concerns
+ring with its count, why it is on hold, its menu, and the View drawer. A tap anywhere on it opens
+its job card. Never the customer and never money (BOARD-12). Other's own colour, the only colour a
+car keeps of its own (PostgreSQL holds this), is painted by static/js/paint.js.
 {% endcomment %}
 {% with card=car.card %}
 <article class="board-card paint-{{ card.car.paint }}{% if car.done %} is-done{% elif not car.fixed %} is-zero{% endif %}"{% if card.car.colour_other %} data-paint="{{ card.car.colour_other }}"{% endif %}>
   <div class="board-card__body">
     <div class="board-card__top">
-      <h3 class="board-card__car"><a href="{% url 'jobs:edit' card.pk %}">{{ card.car.name }}</a>&nbsp;{% if card.is_on_hold %}<span class="board-hold"><span class="board-dot is-hold" aria-hidden="true"></span>{% translate "On hold" %}</span>{% else %}<span class="board-dot" aria-hidden="true"></span>{% endif %}</h3>
+      <h3 class="board-card__car"><a href="{% url 'jobs:edit' card.pk %}">{{ card.car.name }}</a>{% if card.is_on_hold %}&nbsp;<span class="board-hold"><span class="board-dot" aria-hidden="true"></span>{% translate "On hold" %}</span>{% endif %}</h3>
       {% if perms.jobs.hold_job_card %}
         <details class="board-menu">
           <summary aria-label="{% blocktranslate with car=card.car.name plate=card.plate %}Actions for {{ car }}, {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
@@ -36,10 +36,9 @@ holds this), is painted by static/js/paint.js.
       </div>
       {% if car.concerns_count %}
         <div class="board-ring" role="img" aria-label="{% blocktranslate with fixed=car.fixed count total=car.concerns_count %}{{ fixed }} of {{ total }} concern fixed{% plural %}{{ fixed }} of {{ total }} concerns fixed{% endblocktranslate %}">
-          <span class="board-ring__ratio num">{{ car.fixed }}/{{ car.concerns_count }}</span>
           <span class="board-ring__box">
             <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="{{ car.percent }} 100"></circle></svg>
-            <span class="board-ring__pct num">{{ car.percent }}%</span>
+            <span class="board-ring__count num">{{ car.fixed }}/{{ car.concerns_count }}</span>
           </span>
         </div>
       {% else %}
