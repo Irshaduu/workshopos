@@ -362,10 +362,7 @@ function startKnownPlate(form, holder, page) {
 }
 
 if (typeof document !== "undefined") {
-  // Other's own colour, on a saved card.
-  for (const element of document.querySelectorAll("[data-paint]")) {
-    element.style.setProperty("--paint", element.dataset.paint);
-  }
+  // Other's own colour on a saved card comes from static/js/paint.js.
   const form = document.getElementById("job-form");
   if (form) {
     startPage(form);

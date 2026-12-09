@@ -14,4 +14,6 @@ PERMISSIONS = {
     # Who the customer is, and the price of the work (ROLE-16, ROLE-17). It chooses the form.
     "save_customer_and_labour": {Role.OWNER, Role.OFFICE},
     "cancel_job_card": {Role.OWNER, Role.OFFICE},
+    # Put On Hold and Take Off Hold, from the live board (BOARD-23).
+    "hold_job_card": {Role.OWNER, Role.OFFICE, Role.FLOOR},
 }

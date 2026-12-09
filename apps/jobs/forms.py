@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.money import MoneyFormField
 from apps.core.text import tidy_name, tidy_spaces
-from apps.jobs.models import MILEAGE_MAX, ConcernStatus
+from apps.jobs.models import HOLD_NOTE_MAX_LENGTH, MILEAGE_MAX, ConcernStatus, HoldReason
 from apps.staff.models import StaffMember
 from apps.staff.selectors import may_lead
 from apps.vehicles.models import (
@@ -342,6 +342,32 @@ class CancelForm(forms.Form):
         error_messages={"required": _("Type why this job card is cancelled.")},
         widget=forms.TextInput(attrs={"class": "field__input", "autocomplete": "off"}),
     )
+
+
+class HoldForm(forms.Form):
+    """Why a car goes on hold (BOARD-19, BOARD-21). Put On Hold: Parts sends its reason from its
+    menu row and asks nothing. Put On Hold: Other sends its note from the card over the board,
+    where it must be typed."""
+
+    hold = forms.ChoiceField(choices=HoldReason.choices)
+    note = forms.CharField(
+        label=_("What does it wait for?"),
+        required=False,
+        max_length=HOLD_NOTE_MAX_LENGTH,
+        # The box is only on Other's card, so the browser asks for it too.
+        widget=forms.TextInput(
+            attrs={"class": "field__input", "autocomplete": "off", "required": True}
+        ),
+    )
+
+    def clean_note(self):
+        return tidy_spaces(self.cleaned_data["note"])
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("hold") == HoldReason.OTHER and not cleaned.get("note"):
+            self.add_error("note", _("Type what the car waits for."))
+        return cleaned
 
 
 @dataclass

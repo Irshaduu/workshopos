@@ -167,6 +167,26 @@
     --vin-bar-width: 7px;
     --vin-bar-height: 4px;
     --vin-part-gap: 5px;
+    /* The live board (v1): the head's short accent line and its big count, the chips' thin
+       scroll bar, a count's pill, the stripe of the car's colour, the menu's width, the
+       concerns ring and its figure, a row's words and its status mark with its tick, and
+       the small state dots with their soft ring. */
+    --board-accent-width: 3rem;
+    --board-count-size: 2.25rem;
+    --board-scrollbar-height: 0.375rem;
+    --board-pill-min-width: 1.5rem;
+    --board-pill-pad: 0.375rem;
+    --board-stripe-width: 0.625rem;
+    --board-card-min-width: 20rem;
+    --board-menu-min-width: 12.5rem;
+    --board-ring-size: 2.75rem;
+    --board-ring-text: 0.6875rem;
+    --board-row-text: 0.9375rem;
+    --board-mark-size: 1.25rem;
+    --board-tick-size: 0.75rem;
+    --board-dot-size: 0.375rem;
+    --board-pending-size: 0.5rem;
+    --board-halo-width: 3px;
 
     /* Car paint: v1's paint list and values, exactly (CAR_COLOR_HEX in v1).
        A car's own colour, not a tone. */

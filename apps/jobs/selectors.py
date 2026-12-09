@@ -1,9 +1,14 @@
 """Reads for jobs: rules that read data, never change it (ADR-0005)."""
 
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, replace
+from urllib.parse import urlencode
 
+from django.db.models import OuterRef, Prefetch, Subquery
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from apps.jobs.models import (
     Concern,
@@ -16,20 +21,191 @@ from apps.jobs.models import (
 )
 from apps.vehicles.selectors import car_with_plate
 
-#: What a job card's page and the live board's rows show, in one query.
+#: What a job card's page shows, in one query.
 CARD_LINKS = ("car__car_model__brand", "customer", "lead_mechanic")
 #: A car's visits, newest first: by the day it came in, then by the order cards were made.
 NEWEST_FIRST = ("-admitted_date", "-id")
+#: The most rows each section of a car's drawer shows; the rest are on its job card
+#: (BOARD-15).
+DRAWER_ROWS = 25
+#: The board's address names its chip so (BOARD-17), and the cars with no lead mechanic by
+#: this word (BOARD-16).
+CHIP = "mechanic"
+NO_MECHANIC = "none"
 
 
-def open_job_cards(workshop, branch):
-    """Every open job card of this branch, newest first (JOB-61)."""
+def floor(workshop, branch):
+    """Every open job card of this branch: the list of the floor. The live board reads it, and
+    the Live report will, so the two never disagree (R14).
+
+    Each card comes with its car, model, brand and lead mechanic, its concerns and jobs in the
+    order they were added (JOB-38), and `held_since`, the time of its newest On hold step. The
+    card changed last comes first (BOARD-3). Three queries, however many cars. Never the
+    customer: no board shows who the customer is (BOARD-12)."""
+    held_since = (
+        JobCardStep.objects.for_workshop(workshop)
+        .filter(job_card=OuterRef("pk"), kind=StepKind.ON_HOLD)
+        .order_by("-id")
+        .values("at")[:1]
+    )
     return (
         JobCard.objects.for_workshop(workshop)
         .for_branch(branch)
         .filter(status=JobCardStatus.OPEN)
-        .select_related(*CARD_LINKS)
-        .order_by("-id")
+        .select_related("car__car_model__brand", "lead_mechanic")
+        .annotate(held_since=Subquery(held_since))
+        .prefetch_related(
+            Prefetch("concerns", queryset=Concern.objects.for_workshop(workshop).order_by("id")),
+            Prefetch("job_lines", queryset=JobLine.objects.for_workshop(workshop).order_by("id")),
+        )
+        .order_by("-changed_at", "-id")
+    )
+
+
+def _chip_key(card):
+    """The chip a card is under: its lead mechanic's key, or No mechanic (BOARD-16)."""
+    return str(card.lead_mechanic_id) if card.lead_mechanic_id else NO_MECHANIC
+
+
+def _query(chip):
+    """The chip in the board's address; nothing for All (BOARD-17)."""
+    return f"?{urlencode({CHIP: chip})}" if chip else ""
+
+
+@dataclass(frozen=True)
+class Chip:
+    """One chip of the board's row (BOARD-16): its key, "" for All, its word, its count of
+    cars, and whether it is the one lit."""
+
+    key: str
+    name: str
+    count: int
+    lit: bool = False
+
+    @property
+    def no_mechanic(self):
+        return self.key == NO_MECHANIC
+
+    @property
+    def query(self):
+        return _query(self.key)
+
+
+@dataclass(frozen=True)
+class BoardCar:
+    """One car on the board, with what its card and its drawer show (BOARD-8 to BOARD-15)."""
+
+    card: JobCard
+    days_in: int
+    days_on_hold: int | None
+    fixed: int
+    concerns_count: int
+    concerns: list
+    jobs_count: int
+    jobs: list
+
+    @property
+    def percent(self):
+        """The share of concerns fixed, cut down and never rounded up, so 100 means every
+        one is fixed (BOARD-10)."""
+        return self.fixed * 100 // self.concerns_count if self.concerns_count else 0
+
+    @property
+    def done(self):
+        return self.concerns_count > 0 and self.fixed == self.concerns_count
+
+    @property
+    def more_concerns(self):
+        return self.concerns_count - len(self.concerns)
+
+    @property
+    def more_jobs(self):
+        return self.jobs_count - len(self.jobs)
+
+    @property
+    def why(self):
+        """Why the car waits, and for how long, like Parts, 8 days (BOARD-11)."""
+        reason = self.card.waits_for
+        if self.days_on_hold is None:
+            return reason
+        if self.days_on_hold == 0:
+            return _("%(reason)s, today") % {"reason": reason}
+        return ngettext(
+            "%(reason)s, %(days)d day", "%(reason)s, %(days)d days", self.days_on_hold
+        ) % {"reason": reason, "days": self.days_on_hold}
+
+
+@dataclass(frozen=True)
+class Board:
+    """The live board as one person asked for it (BOARD-1 to BOARD-18): the head's count, the
+    chips, and the cars of the lit chip in two groups."""
+
+    in_workshop: int
+    chips: list
+    lit: str
+    workable: list
+    on_hold: list
+
+    @property
+    def query(self):
+        """The lit chip in an address, so every action comes back to it (BOARD-17)."""
+        return _query(self.lit)
+
+
+def _board_car(card, today):
+    concerns = list(card.concerns.all())
+    jobs = list(card.job_lines.all())
+    return BoardCar(
+        card=card,
+        # Whole days in India time; a hold never pauses it (BOARD-9).
+        days_in=max((today - card.admitted_date).days, 0),
+        days_on_hold=(
+            (today - timezone.localdate(card.held_since)).days
+            if card.is_on_hold and card.held_since
+            else None
+        ),
+        fixed=sum(1 for concern in concerns if concern.status == ConcernStatus.FIXED),
+        concerns_count=len(concerns),
+        concerns=concerns[:DRAWER_ROWS],
+        jobs_count=len(jobs),
+        jobs=jobs[:DRAWER_ROWS],
+    )
+
+
+def _chips(cars):
+    """All first, then each mechanic who holds a car, by name whatever the capitals, then No
+    mechanic, only while a car has none (BOARD-16). A mechanic turned off who still holds a car
+    keeps theirs. The counts add up to All."""
+    counts = Counter(_chip_key(car.card) for car in cars)
+    names = {
+        _chip_key(car.card): car.card.lead_mechanic.name for car in cars if car.card.lead_mechanic
+    }
+    mechanics = sorted(names, key=lambda key: (names[key].casefold(), key))
+    chips = [Chip("", _("All"), len(cars))]
+    chips += [Chip(key, names[key], counts[key]) for key in mechanics]
+    if counts[NO_MECHANIC]:
+        chips.append(Chip(NO_MECHANIC, _("No mechanic"), counts[NO_MECHANIC]))
+    return chips
+
+
+def live_board_for(workshop, branch, chip=""):
+    """The live board (BOARD-1 to BOARD-18): every open card of the branch, the ones that can be
+    worked on first, each group in the order of its last change (BOARD-2, BOARD-3).
+
+    `chip` shows only that mechanic's cars, in the same groups and order. A chip that is no
+    longer there, like a mechanic whose last car left, shows All (BOARD-17). With no car there
+    is no chip at all (BOARD-18). It reads floor(), so its queries never grow (BOARD-30)."""
+    today = timezone.localdate()
+    cars = [_board_car(card, today) for card in floor(workshop, branch)]
+    chips = _chips(cars) if cars else []
+    lit = chip if chip in {other.key for other in chips[1:]} else ""
+    shown = [car for car in cars if not lit or _chip_key(car.card) == lit]
+    return Board(
+        in_workshop=len(cars),
+        chips=[replace(other, lit=other.key == lit) for other in chips],
+        lit=lit,
+        workable=[car for car in shown if car.card.can_be_worked_on],
+        on_hold=[car for car in shown if car.card.is_on_hold],
     )
 
 

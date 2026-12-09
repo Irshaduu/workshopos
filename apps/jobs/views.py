@@ -5,22 +5,26 @@ signing in brings them back with a GET (SIGN-38).
 """
 
 import uuid
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
 from apps.accounts.menu import on_the_tab_bar
-from apps.jobs.forms import CancelForm, CardForms
+from apps.jobs.forms import CancelForm, CardForms, HoldForm
 from apps.jobs.selectors import (
+    CHIP,
+    NO_MECHANIC,
     cancelled_step,
     job_card,
     known_car,
-    open_job_cards,
+    live_board_for,
     saved_job_card,
     settled_step,
 )
@@ -32,6 +36,8 @@ from apps.jobs.services import (
     change_job_card,
     make_job_card,
     not_open_words,
+    put_on_hold,
+    take_off_hold,
 )
 from apps.vehicles.models import plate_problem, tidy_plate
 
@@ -39,11 +45,92 @@ from apps.vehicles.models import plate_problem, tidy_plate
 @page("live_board", "jobs.see_live_board")
 @require_GET
 def live_board(request):
-    """The first, plain live board, so a card can be found (JOB-61). Its New shows unless the
-    tab bar already has one (JOB-62)."""
+    """The live board, the home page of every role (BOARD-1). Its address keeps the chip
+    (BOARD-17)."""
+    return _board_page(request, _asked_chip(request))
+
+
+@page("live_board", "jobs.hold_job_card")
+@require_http_methods(["GET", "POST"])
+def job_card_hold(request, key):
+    """Puts a car on hold (BOARD-20, BOARD-21). Parts holds it at once. Other needs its note,
+    typed on the card over the board, which a GET opens for this car, with no script too. Then
+    the board, with the same chip and a notice (BOARD-27)."""
+    card = job_card(request.workshop, request.branch, key)
+    chip = _asked_chip(request)
+    if request.method == "GET":
+        if not card.can_be_worked_on:
+            return _back_to_the_board(chip)
+        return _board_page(request, chip, hold_card=card)
+    form = HoldForm(request.POST)
+    if not form.is_valid():
+        return _board_page(request, chip, hold_card=card, hold_form=form)
+    try:
+        held, changed = put_on_hold(
+            request.workshop,
+            request.branch,
+            key,
+            request.user,
+            hold=form.cleaned_data["hold"],
+            note=form.cleaned_data["note"],
+        )
+    except ValidationError as refused:
+        messages.error(request, refused.messages[0])
+    else:
+        words = {"plate": held.plate, "why": held.waits_for}
+        if changed:
+            messages.success(request, _("%(plate)s put on hold: %(why)s.") % words)
+        else:
+            messages.warning(request, _("%(plate)s is already on hold: %(why)s.") % words)
+    return _back_to_the_board(chip)
+
+
+@page("live_board", "jobs.hold_job_card")
+@require_http_methods(["GET", "POST"])
+def job_card_off_hold(request, key):
+    """Takes a car off hold, asking nothing (BOARD-22). Then the board, with the same chip and a
+    notice (BOARD-27). A GET goes to the board."""
+    card = job_card(request.workshop, request.branch, key)
+    if request.method == "POST":
+        try:
+            card, changed = take_off_hold(request.workshop, request.branch, key, request.user)
+        except ValidationError as refused:
+            messages.error(request, refused.messages[0])
+        else:
+            words = {"plate": card.plate}
+            if changed:
+                messages.success(request, _("%(plate)s taken off hold.") % words)
+            else:
+                messages.warning(request, _("%(plate)s is already off hold.") % words)
+    return _back_to_the_board(_asked_chip(request))
+
+
+def _asked_chip(request):
+    """The chip the address asks for: a mechanic's key, No mechanic, or "" for All. Anything
+    else is All, so an address the page makes holds only a key it checked (BOARD-17)."""
+    asked = request.GET.get(CHIP, "")
+    if asked == NO_MECHANIC:
+        return asked
+    try:
+        return str(uuid.UUID(asked))
+    except ValueError:
+        return ""
+
+
+def _back_to_the_board(chip):
+    """The board, on the chip it was on (BOARD-17, BOARD-27)."""
+    address = reverse("jobs:live_board")
+    return redirect(f"{address}?{urlencode({CHIP: chip})}" if chip else address)
+
+
+def _board_page(request, chip, *, hold_card=None, hold_form=None):
+    """The board, with Put On Hold: Other's card open for a car when one is given (BOARD-21).
+    Its New shows unless the tab bar already has one (JOB-62)."""
     context = {
-        "cards": open_job_cards(request.workshop, request.branch),
+        "board": live_board_for(request.workshop, request.branch, chip),
         "new_on_the_bar": on_the_tab_bar(request, "jobs:new"),
+        "hold_card": hold_card,
+        "hold_form": hold_form or HoldForm(),
     }
     return render(request, "jobs/live_board.html", context)
 
@@ -143,7 +230,12 @@ def job_card_edit(request, key):
         except ValidationError as refused:
             forms.refuse(refused)
         else:
-            messages.success(request, _("%(plate)s updated.") % {"plate": saved.plate})
+            words = _("%(plate)s updated.") % {"plate": saved.plate}
+            # The card as read just before this save's lock says whether the save ended its
+            # hold. A hold changed by someone else in that moment can make the notice miss it.
+            if card.is_on_hold and not saved.is_on_hold:
+                words = _("%(plate)s updated. It is off hold now.") % {"plate": saved.plate}
+            messages.success(request, words)
             return _open(card)
     return _card_page(request, forms, card=card, answers=answers, **stopped)
 

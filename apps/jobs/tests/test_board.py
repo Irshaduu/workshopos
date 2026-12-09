@@ -1,0 +1,340 @@
+"""The live board's read (apps/jobs/selectors.py, docs/rules/live-board.md): floor(), the list of
+the floor, and live_board_for(). Its pages are in test_pages.py, and the hold's services in
+test_holds.py."""
+
+import uuid
+from datetime import datetime, time, timedelta
+
+import pytest
+from django.utils import timezone
+
+from apps.jobs.models import ConcernStatus, HoldReason, JobCardStatus, StepKind
+from apps.jobs.selectors import DRAWER_ROWS, NO_MECHANIC, floor, live_board_for
+from apps.jobs.services import cancel_job_card, put_on_hold, take_off_hold
+from apps.jobs.tests.cards import change, make
+from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
+from apps.staff.tests.factories import StaffMemberFactory
+from apps.workshops.tests.factories import BranchFactory
+
+pytestmark = pytest.mark.django_db
+
+
+def board(place, chip=""):
+    workshop, branch, _by = place
+    return live_board_for(workshop, branch, chip)
+
+
+def plates(cars):
+    return [car.card.plate for car in cars]
+
+
+def hold(place, card, reason=HoldReason.PARTS, note=""):
+    workshop, branch, by = place
+    put_on_hold(workshop, branch, card.pk, by, hold=reason, note=note)
+
+
+def mechanic(place, name):
+    workshop, branch, _by = place
+    return StaffMemberFactory(workshop=workshop, branch=branch, name=name)
+
+
+def on_hold_since(card, at):
+    """Moves the card's On hold step to this time, as if it was put on hold then."""
+    card.steps.filter(kind=StepKind.ON_HOLD).update(at=at)
+
+
+# What the board shows.
+
+
+def test_board_1_every_open_card_of_this_branch_and_no_other(place):
+    workshop, branch, by = place
+    here = make(place, plate="KL10AA1000")
+    gone = make(place, plate="KL10AA1001")
+    cancel_job_card(workshop, branch, gone.pk, by, "Customer left")
+    JobCardFactory(workshop=workshop, status=JobCardStatus.SETTLED)
+    JobCardFactory(workshop=workshop, branch=BranchFactory(workshop=workshop))
+    JobCardFactory()
+
+    shown = board(place)
+
+    assert plates(shown.workable) == [here.plate]
+    assert shown.on_hold == []
+    assert list(floor(workshop, branch)) == [here]
+
+
+def test_board_2_the_cars_that_can_be_worked_on_come_first_then_the_cars_on_hold(place):
+    make(place, plate="KL10AA1000")
+    held = make(place, plate="KL10AA1001")
+    hold(place, held)
+
+    shown = board(place)
+
+    assert plates(shown.workable) == ["KL10AA1000"]
+    assert plates(shown.on_hold) == ["KL10AA1001"]
+
+
+def test_board_3_in_each_group_the_card_changed_last_comes_first(place):
+    first = make(place, plate="KL10AA1000")
+    second = make(place, plate="KL10AA1001")
+    third = make(place, plate="KL10AA1002")
+    assert plates(board(place).workable) == ["KL10AA1002", "KL10AA1001", "KL10AA1000"]
+
+    change(place, first, changes={"note": "Customer waits"})
+    # A save that changed nothing moves nothing.
+    change(place, third)
+    assert plates(board(place).workable) == ["KL10AA1000", "KL10AA1002", "KL10AA1001"]
+
+    hold(place, second)
+    hold(place, first)
+    assert plates(board(place).on_hold) == ["KL10AA1000", "KL10AA1001"]
+
+    workshop, branch, by = place
+    take_off_hold(workshop, branch, second.pk, by)
+    assert plates(board(place).workable) == ["KL10AA1001", "KL10AA1002"]
+
+
+def test_board_4_the_whole_floor_is_one_page(place):
+    """v1 showed 45 cards to a page."""
+    workshop, branch, _by = place
+    JobCardFactory.create_batch(50, workshop=workshop, branch=branch)
+    held = JobCardFactory.create_batch(4, workshop=workshop, branch=branch, hold=HoldReason.PARTS)
+
+    shown = board(place)
+
+    assert (len(shown.workable), len(shown.on_hold), shown.in_workshop) == (50, 4, 54)
+    assert {car.card for car in shown.on_hold} == set(held)
+
+
+def test_board_5_in_workshop_counts_every_open_card_and_a_chip_never_narrows_it(place):
+    ajay = mechanic(place, "Ajay")
+    make(place, plate="KL10AA1000", lead_mechanic=ajay)
+    hold(place, make(place, plate="KL10AA1001"))
+
+    assert board(place).in_workshop == 2
+    assert board(place, str(ajay.pk)).in_workshop == 2
+
+
+def test_board_7_an_empty_board_has_no_car_and_no_chip(place):
+    shown = board(place)
+
+    assert (shown.in_workshop, shown.workable, shown.on_hold, shown.chips) == (0, [], [], [])
+
+
+# One car's card.
+
+
+@pytest.mark.parametrize("days", [0, 1, 8])
+def test_board_9_days_in_counts_whole_days_from_the_admitted_date(place, days):
+    make(place, admitted_date=timezone.localdate() - timedelta(days=days))
+
+    assert board(place).workable[0].days_in == days
+
+
+def test_board_9_a_hold_never_pauses_days_in(place):
+    card = make(place, admitted_date=timezone.localdate() - timedelta(days=6))
+    hold(place, card)
+    on_hold_since(card, timezone.now() - timedelta(days=4))
+
+    assert board(place).on_hold[0].days_in == 6
+
+
+def concerns(*statuses):
+    return [{"text": f"Typed concern {n}", "status": status} for n, status in enumerate(statuses)]
+
+
+def test_board_10_the_ring_counts_the_concerns_fixed_and_cuts_the_share_down(place):
+    make(place, concerns=concerns("fixed", "fixed", "pending"))
+
+    car = board(place).workable[0]
+
+    assert (car.fixed, car.concerns_count, car.percent, car.done) == (2, 3, 66, False)
+
+
+def test_board_10_a_hundred_percent_means_every_concern_is_fixed(place):
+    card = make(place, concerns=concerns("pending"))
+    for _ in range(199):
+        ConcernFactory(workshop=card.workshop, job_card=card, status=ConcernStatus.FIXED)
+
+    car = board(place).workable[0]
+    assert (car.fixed, car.percent, car.done) == (199, 99, False)
+
+    change(place, card, saved_concerns=[(card.concerns.first().pk, {"status": "fixed"})])
+
+    car = board(place).workable[0]
+    assert (car.fixed, car.percent, car.done) == (200, 100, True)
+
+
+def test_board_10_a_card_with_no_concern_has_no_ring(place):
+    make(place)
+
+    car = board(place).workable[0]
+
+    assert (car.concerns_count, car.percent, car.done) == (0, 0, False)
+
+
+@pytest.mark.parametrize(
+    ("days", "why"), [(0, "Parts, today"), (1, "Parts, 1 day"), (8, "Parts, 8 days")]
+)
+def test_board_11_a_car_on_hold_says_why_and_for_how_long(place, days, why):
+    card = make(place)
+    hold(place, card)
+    on_hold_since(card, timezone.now() - timedelta(days=days))
+
+    assert board(place).on_hold[0].why == why
+
+
+def test_board_11_other_says_its_note(place):
+    hold(place, make(place), HoldReason.OTHER, "Customer to approve the cost")
+
+    assert board(place).on_hold[0].why == "Customer to approve the cost, today"
+
+
+def test_board_11_the_days_are_counted_in_india_time(place):
+    """A minute after midnight in India is still yesterday in UTC: counted in UTC, it would
+    say 1 day."""
+    card = make(place)
+    hold(place, card)
+    on_hold_since(card, timezone.make_aware(datetime.combine(timezone.localdate(), time(0, 1))))
+
+    assert board(place).on_hold[0].why == "Parts, today"
+
+
+def test_board_11_it_counts_from_the_newest_hold(place):
+    workshop, branch, by = place
+    card = make(place)
+    hold(place, card)
+    on_hold_since(card, timezone.now() - timedelta(days=5))
+    take_off_hold(workshop, branch, card.pk, by)
+
+    hold(place, card)
+
+    assert board(place).on_hold[0].why == "Parts, today"
+
+
+# The drawer.
+
+
+def test_board_14_the_rows_keep_the_order_they_were_added_in(place):
+    make(
+        place,
+        concerns=concerns("fixed", "working", "pending"),
+        job_lines=[{"text": "Wheel alignment"}, {"text": "AC gas refill"}],
+    )
+
+    car = board(place).workable[0]
+
+    assert [concern.text for concern in car.concerns] == [
+        "Typed concern 0",
+        "Typed concern 1",
+        "Typed concern 2",
+    ]
+    assert [job.text for job in car.jobs] == ["Wheel alignment", "AC gas refill"]
+
+
+def test_board_15_a_drawer_section_shows_25_rows_and_keeps_the_true_count(place):
+    card = make(place)
+    for _ in range(DRAWER_ROWS + 5):
+        ConcernFactory(workshop=card.workshop, job_card=card)
+    for _ in range(DRAWER_ROWS):
+        JobLineFactory(workshop=card.workshop, job_card=card)
+
+    car = board(place).workable[0]
+
+    assert (len(car.concerns), car.concerns_count, car.more_concerns) == (25, 30, 5)
+    assert (len(car.jobs), car.jobs_count, car.more_jobs) == (25, 25, 0)
+
+
+# The chips.
+
+
+def chips_of(shown):
+    return [(chip.name, chip.count) for chip in shown.chips]
+
+
+def test_board_16_all_then_each_mechanic_by_name_whatever_the_capitals_then_no_mechanic(place):
+    biju, ajay, faisal = mechanic(place, "biju"), mechanic(place, "Ajay"), mechanic(place, "Faisal")
+    mechanic(place, "Zubair")
+    make(place, plate="KL10AA1000", lead_mechanic=biju)
+    make(place, plate="KL10AA1001", lead_mechanic=ajay)
+    make(place, plate="KL10AA1002", lead_mechanic=ajay)
+    hold(place, make(place, plate="KL10AA1003", lead_mechanic=faisal))
+    make(place, plate="KL10AA1004")
+
+    shown = board(place)
+
+    # Zubair holds no car, so has no chip; a car on hold counts.
+    assert chips_of(shown) == [
+        ("All", 5),
+        ("Ajay", 2),
+        ("biju", 1),
+        ("Faisal", 1),
+        ("No mechanic", 1),
+    ]
+    assert sum(chip.count for chip in shown.chips[1:]) == shown.chips[0].count
+
+
+def test_board_16_no_mechanic_only_while_a_card_has_none(place):
+    make(place, lead_mechanic=mechanic(place, "Ajay"))
+
+    assert chips_of(board(place)) == [("All", 1), ("Ajay", 1)]
+
+
+def test_board_16_a_mechanic_turned_off_who_holds_a_car_keeps_the_chip(place):
+    ajay = mechanic(place, "Ajay")
+    make(place, lead_mechanic=ajay)
+    ajay.is_active = False
+    ajay.save()
+
+    assert chips_of(board(place)) == [("All", 1), ("Ajay", 1)]
+
+
+def test_board_17_a_chip_shows_only_its_cars_in_the_same_groups_and_order(place):
+    ajay, biju = mechanic(place, "Ajay"), mechanic(place, "Biju")
+    held = make(place, plate="KL10AA1000", lead_mechanic=ajay)
+    make(place, plate="KL10AA1001", lead_mechanic=biju)
+    make(place, plate="KL10AA1002", lead_mechanic=ajay)
+    make(place, plate="KL10AA1003", lead_mechanic=ajay)
+    make(place, plate="KL10AA1004")
+    hold(place, held)
+
+    shown = board(place, str(ajay.pk))
+
+    assert plates(shown.workable) == ["KL10AA1003", "KL10AA1002"]
+    assert plates(shown.on_hold) == ["KL10AA1000"]
+    assert [chip.name for chip in shown.chips if chip.lit] == ["Ajay"]
+    assert shown.query == f"?mechanic={ajay.pk}"
+    assert plates(board(place, NO_MECHANIC).workable) == ["KL10AA1004"]
+
+
+@pytest.mark.parametrize("asked", ["", "gone", "nonsense", NO_MECHANIC])
+def test_board_17_a_chip_that_is_not_there_shows_all(place, asked):
+    ajay = mechanic(place, "Ajay")
+    make(place, plate="KL10AA1000", lead_mechanic=ajay)
+    make(place, plate="KL10AA1001", lead_mechanic=mechanic(place, "Biju"))
+    if asked == "gone":
+        asked = str(uuid.uuid7())
+
+    shown = board(place, asked)
+
+    assert shown.lit == ""
+    assert shown.query == ""
+    assert [chip.lit for chip in shown.chips] == [True, False, False]
+    assert len(shown.workable) == 2
+
+
+# Its queries.
+
+
+def test_board_30_three_queries_however_many_cars(place, django_assert_num_queries):
+    workshop, branch, _by = place
+    for number in range(4):
+        card = make(place, plate=f"KL10AA100{number}", lead_mechanic=mechanic(place, f"M{number}"))
+        ConcernFactory(workshop=workshop, job_card=card)
+        JobLineFactory(workshop=workshop, job_card=card)
+        if number % 2:
+            hold(place, card)
+
+    with django_assert_num_queries(3):
+        shown = live_board_for(workshop, branch)
+        assert [car.why for car in shown.on_hold] == ["Parts, today", "Parts, today"]
+        assert [chip.count for chip in shown.chips] == [4, 1, 1, 1, 1]

@@ -12,6 +12,7 @@ page (JOB-54). Parts come in their place in Phase 6.
 {% endblock %}
 {% block page_js %}
   {% if new_key %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
+  <script src="{% static 'js/paint.js' %}" type="module"></script>
   <script src="{% static 'jobs/job-card.js' %}" type="module"></script>
 {% endblock %}
 
