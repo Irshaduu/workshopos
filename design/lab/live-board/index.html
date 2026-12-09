@@ -30,19 +30,139 @@
       <button class="board-chip" type="button" aria-pressed="false">Ajay <span class="board-chip__n num">3</span></button>
       <button class="board-chip" type="button" aria-pressed="false">Biju <span class="board-chip__n num">2</span></button>
       <button class="board-chip" type="button" aria-pressed="false">Faisal <span class="board-chip__n num">2</span></button>
-      <button class="board-chip board-chip--alert" type="button" aria-pressed="false">Unassigned <span class="board-chip__n num">2</span></button>
+      <button class="board-chip board-chip--alert" type="button" aria-pressed="false">No mechanic <span class="board-chip__n num">2</span></button>
     </div>
+    <h2 class="board-group">Can be worked on <span class="board-group__n num">6</span></h2>
     <div class="board-grid">
+
+      <article class="board-card paint-unset is-zero">
+        <div class="board-card__body">
+          <div class="board-card__top">
+            <h3 class="board-card__car"><a href="#">Toyota Land Cruiser</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h3>
+            <details class="board-menu">
+              <summary aria-label="Actions for Toyota Land Cruiser"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
+              <div class="board-menu__list">
+                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Parts</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Other</button>
+              </div>
+            </details>
+          </div>
+          <div class="board-card__mid">
+            <div class="board-card__left">
+              <span class="board-plate">KL 00 AE 0005</span>
+              <div class="board-meta"><span class="board-age">New</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>No mechanic</span></div>
+            </div>
+            <div class="board-ring" role="img" aria-label="0 of 3 concerns fixed">
+              <span class="board-ring__ratio num">0/3</span>
+              <span class="board-ring__box">
+                <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="0 100"></circle></svg>
+                <span class="board-ring__pct num">0%</span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <details class="board-drawer">
+          <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
+          <div class="board-drawer__inner">
+            <section class="board-sec">
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">3</span></h3>
+              <ul class="board-list">
+              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Engine overheating<span class="board-sr">, not started</span></span></li>
+              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">AC smell<span class="board-sr">, not started</span></span></li>
+              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Service due<span class="board-sr">, not started</span></span></li>
+              </ul>
+            </section>
+          </div>
+        </details>
+      </article>
+
+      <article class="board-card paint-brown">
+        <div class="board-card__body">
+          <div class="board-card__top">
+            <h3 class="board-card__car"><a href="#">Land Rover Range Rover Sport</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h3>
+            <details class="board-menu">
+              <summary aria-label="Actions for Land Rover Range Rover Sport"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
+              <div class="board-menu__list">
+                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Parts</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Other</button>
+              </div>
+            </details>
+          </div>
+          <div class="board-card__mid">
+            <div class="board-card__left">
+              <span class="board-plate">KL 00 AJ 0009</span>
+              <div class="board-meta"><span class="board-age">New</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>No mechanic</span></div>
+            </div>
+            <span class="board-none">No concerns yet</span>
+          </div>
+        </div>
+        <details class="board-drawer">
+          <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
+          <div class="board-drawer__inner">
+            <p class="board-empty"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#inbox"></use></svg>No concerns, jobs or parts yet.</p>
+          </div>
+        </details>
+      </article>
+
+      <article class="board-card paint-red">
+        <div class="board-card__body">
+          <div class="board-card__top">
+            <h3 class="board-card__car"><a href="#">Porsche Cayenne</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h3>
+            <details class="board-menu">
+              <summary aria-label="Actions for Porsche Cayenne"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
+              <div class="board-menu__list">
+                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Parts</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Other</button>
+              </div>
+            </details>
+          </div>
+          <div class="board-card__mid">
+            <div class="board-card__left">
+              <span class="board-plate">KL 00 AD 0004</span>
+              <div class="board-meta"><span class="board-age">1d</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Ajay</span></div>
+            </div>
+            <div class="board-ring" role="img" aria-label="1 of 2 concerns fixed">
+              <span class="board-ring__ratio num">1/2</span>
+              <span class="board-ring__box">
+                <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="50 100"></circle></svg>
+                <span class="board-ring__pct num">50%</span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <details class="board-drawer">
+          <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
+          <div class="board-drawer__inner">
+            <section class="board-sec">
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">2</span></h3>
+              <ul class="board-list">
+              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Suspension noise<span class="board-sr">, fixed</span></span></li>
+              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Tyre wear uneven<span class="board-sr">, working</span></span></li>
+              </ul>
+            </section>
+            <section class="board-sec">
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#wrench"></use></svg>Job performed<span class="board-sec__n num">1</span></h3>
+              <ul class="board-list">
+              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Wheel alignment</span></li>
+              </ul>
+            </section>
+          </div>
+        </details>
+      </article>
 
       <article class="board-card paint-black">
         <div class="board-card__body">
           <div class="board-card__top">
-            <h2 class="board-card__car"><a href="#">BMW 520d</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h2>
+            <h3 class="board-card__car"><a href="#">BMW 520d</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h3>
             <details class="board-menu">
               <summary aria-label="Actions for BMW 520d"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
               <div class="board-menu__list">
                 <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
-                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Parts</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Other</button>
               </div>
             </details>
           </div>
@@ -96,69 +216,16 @@
         </details>
       </article>
 
-      <article class="board-card paint-white">
-        <div class="board-card__body">
-          <div class="board-card__top">
-            <h2 class="board-card__car"><a href="#">Audi Q7</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h2>
-            <details class="board-menu">
-              <summary aria-label="Actions for Audi Q7"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
-              <div class="board-menu__list">
-                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
-                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold</button>
-              </div>
-            </details>
-          </div>
-          <div class="board-card__mid">
-            <div class="board-card__left">
-              <span class="board-plate">KL 00 AB 0002</span>
-              <div class="board-meta"><span class="board-age">4d</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Biju</span></div>
-            </div>
-            <div class="board-ring" role="img" aria-label="1 of 3 concerns fixed">
-              <span class="board-ring__ratio num">1/3</span>
-              <span class="board-ring__box">
-                <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="33 100"></circle></svg>
-                <span class="board-ring__pct num">33%</span>
-              </span>
-            </div>
-          </div>
-        </div>
-        <details class="board-drawer">
-          <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
-          <div class="board-drawer__inner">
-            <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">3</span></h3>
-              <ul class="board-list">
-              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Brake pedal soft<span class="board-sr">, fixed</span></span></li>
-              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Front brakes worn<span class="board-sr">, working</span></span></li>
-              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Wiper blades<span class="board-sr">, not started</span></span></li>
-              </ul>
-            </section>
-            <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#wrench"></use></svg>Job performed<span class="board-sec__n num">1</span></h3>
-              <ul class="board-list">
-              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Brake fluid flush</span></li>
-              </ul>
-            </section>
-            <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#cog"></use></svg>Spare parts<span class="board-sec__n num">2</span></h3>
-              <ul class="board-list">
-              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Brake pads<span class="board-sr">, ordered</span></span><span class="board-item__sub">Shop: City Parts Centre</span></li>
-              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Wiper blades<span class="board-sr">, not ordered</span></span><span class="board-item__sub">Shop: Unassigned &bull; Qty: 2</span></li>
-              </ul>
-            </section>
-          </div>
-        </details>
-      </article>
-
       <article class="board-card paint-silver is-done">
         <div class="board-card__body">
           <div class="board-card__top">
-            <h2 class="board-card__car"><a href="#">Mercedes-Benz C 200</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h2>
+            <h3 class="board-card__car"><a href="#">Mercedes-Benz C 200</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h3>
             <details class="board-menu">
               <summary aria-label="Actions for Mercedes-Benz C 200"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
               <div class="board-menu__list">
                 <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
-                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Parts</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Other</button>
               </div>
             </details>
           </div>
@@ -212,28 +279,29 @@
         </details>
       </article>
 
-      <article class="board-card paint-red">
+      <article class="board-card paint-white">
         <div class="board-card__body">
           <div class="board-card__top">
-            <h2 class="board-card__car"><a href="#">Porsche Cayenne</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h2>
+            <h3 class="board-card__car"><a href="#">Audi Q7</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h3>
             <details class="board-menu">
-              <summary aria-label="Actions for Porsche Cayenne"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
+              <summary aria-label="Actions for Audi Q7"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
               <div class="board-menu__list">
                 <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
-                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Parts</button>
+                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold: Other</button>
               </div>
             </details>
           </div>
           <div class="board-card__mid">
             <div class="board-card__left">
-              <span class="board-plate">KL 00 AD 0004</span>
-              <div class="board-meta"><span class="board-age">1d</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Ajay</span></div>
+              <span class="board-plate">KL 00 AB 0002</span>
+              <div class="board-meta"><span class="board-age">4d</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Biju</span></div>
             </div>
-            <div class="board-ring" role="img" aria-label="1 of 2 concerns fixed">
-              <span class="board-ring__ratio num">1/2</span>
+            <div class="board-ring" role="img" aria-label="1 of 3 concerns fixed">
+              <span class="board-ring__ratio num">1/3</span>
               <span class="board-ring__box">
-                <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="50 100"></circle></svg>
-                <span class="board-ring__pct num">50%</span>
+                <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="33 100"></circle></svg>
+                <span class="board-ring__pct num">33%</span>
               </span>
             </div>
           </div>
@@ -242,41 +310,108 @@
           <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
           <div class="board-drawer__inner">
             <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">2</span></h3>
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">3</span></h3>
               <ul class="board-list">
-              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Suspension noise<span class="board-sr">, fixed</span></span></li>
-              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Tyre wear uneven<span class="board-sr">, working</span></span></li>
+              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Brake pedal soft<span class="board-sr">, fixed</span></span></li>
+              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Front brakes worn<span class="board-sr">, working</span></span></li>
+              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Wiper blades<span class="board-sr">, not started</span></span></li>
               </ul>
             </section>
             <section class="board-sec">
               <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#wrench"></use></svg>Job performed<span class="board-sec__n num">1</span></h3>
               <ul class="board-list">
-              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Wheel alignment</span></li>
+              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Brake fluid flush</span></li>
+              </ul>
+            </section>
+            <section class="board-sec">
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#cog"></use></svg>Spare parts<span class="board-sec__n num">2</span></h3>
+              <ul class="board-list">
+              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Brake pads<span class="board-sr">, ordered</span></span><span class="board-item__sub">Shop: City Parts Centre</span></li>
+              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Wiper blades<span class="board-sr">, not ordered</span></span><span class="board-item__sub">Shop: Unassigned &bull; Qty: 2</span></li>
               </ul>
             </section>
           </div>
         </details>
       </article>
 
-      <article class="board-card paint-unset is-zero">
+    </div>
+    <h2 class="board-group board-group--hold"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>On hold <span class="board-group__n num">3</span></h2>
+    <div class="board-grid">
+
+      <article class="board-card paint-dark-green">
         <div class="board-card__body">
           <div class="board-card__top">
-            <h2 class="board-card__car"><a href="#">Toyota Land Cruiser</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h2>
+            <h3 class="board-card__car"><a href="#">Mini Cooper</a>&nbsp;<span class="board-hold"><span class="board-dot is-hold" aria-hidden="true"></span>On hold</span></h3>
             <details class="board-menu">
-              <summary aria-label="Actions for Toyota Land Cruiser"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
+              <summary aria-label="Actions for Mini Cooper"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
               <div class="board-menu__list">
                 <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
-                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold</button>
+                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-play"></use></svg>Take Off Hold</button>
               </div>
             </details>
           </div>
           <div class="board-card__mid">
             <div class="board-card__left">
-              <span class="board-plate">KL 00 AE 0005</span>
-              <div class="board-meta"><span class="board-age">New</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Unassigned</span></div>
+              <span class="board-plate">KL 00 AG 0007</span>
+              <div class="board-meta"><span class="board-age">1d</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Faisal</span></div>
+              <p class="board-why"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Parts, today</p>
             </div>
-            <div class="board-ring" role="img" aria-label="0 of 3 concerns fixed">
-              <span class="board-ring__ratio num">0/3</span>
+            <div class="board-ring" role="img" aria-label="2 of 3 concerns fixed">
+              <span class="board-ring__ratio num">2/3</span>
+              <span class="board-ring__box">
+                <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="67 100"></circle></svg>
+                <span class="board-ring__pct num">67%</span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <details class="board-drawer">
+          <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
+          <div class="board-drawer__inner">
+            <section class="board-sec">
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">3</span></h3>
+              <ul class="board-list">
+              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Clutch heavy<span class="board-sr">, fixed</span></span></li>
+              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Headlight dim<span class="board-sr">, fixed</span></span></li>
+              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Service due<span class="board-sr">, working</span></span></li>
+              </ul>
+            </section>
+            <section class="board-sec">
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#wrench"></use></svg>Job performed<span class="board-sec__n num">1</span></h3>
+              <ul class="board-list">
+              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Clutch cable adjust</span></li>
+              </ul>
+            </section>
+            <section class="board-sec">
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#package"></use></svg>Products<span class="board-sec__n num">1</span></h3>
+              <ul class="board-list">
+              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Headlight bulb <span class="board-qty">(Qty: 2)</span></span></li>
+              </ul>
+            </section>
+          </div>
+        </details>
+      </article>
+
+      <article class="board-card paint-grey is-zero">
+        <div class="board-card__body">
+          <div class="board-card__top">
+            <h3 class="board-card__car"><a href="#">Volvo XC90</a>&nbsp;<span class="board-hold"><span class="board-dot is-hold" aria-hidden="true"></span>On hold</span></h3>
+            <details class="board-menu">
+              <summary aria-label="Actions for Volvo XC90"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
+              <div class="board-menu__list">
+                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
+                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-play"></use></svg>Take Off Hold</button>
+              </div>
+            </details>
+          </div>
+          <div class="board-card__mid">
+            <div class="board-card__left">
+              <span class="board-plate">KL 00 AH 0008</span>
+              <div class="board-meta"><span class="board-age">5d</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Ajay</span></div>
+              <p class="board-why"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Customer to approve the cost, 2 days</p>
+            </div>
+            <div class="board-ring" role="img" aria-label="0 of 2 concerns fixed">
+              <span class="board-ring__ratio num">0/2</span>
               <span class="board-ring__box">
                 <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="0 100"></circle></svg>
                 <span class="board-ring__pct num">0%</span>
@@ -288,11 +423,16 @@
           <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
           <div class="board-drawer__inner">
             <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">3</span></h3>
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">2</span></h3>
               <ul class="board-list">
-              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Engine overheating<span class="board-sr">, not started</span></span></li>
-              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">AC smell<span class="board-sr">, not started</span></span></li>
-              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Service due<span class="board-sr">, not started</span></span></li>
+              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Headlamp broken<span class="board-sr">, not started</span></span></li>
+              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Bumper scratch<span class="board-sr">, not started</span></span></li>
+              </ul>
+            </section>
+            <section class="board-sec">
+              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#cog"></use></svg>Spare parts<span class="board-sec__n num">1</span></h3>
+              <ul class="board-list">
+              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Headlamp unit<span class="board-sr">, ordered</span></span><span class="board-item__sub">Shop: City Parts Centre</span></li>
               </ul>
             </section>
           </div>
@@ -302,12 +442,12 @@
       <article class="board-card paint-dark-blue">
         <div class="board-card__body">
           <div class="board-card__top">
-            <h2 class="board-card__car"><a href="#">BMW X5</a>&nbsp;<span class="board-hold"><span class="board-dot is-hold" aria-hidden="true"></span>On hold</span></h2>
+            <h3 class="board-card__car"><a href="#">BMW X5</a>&nbsp;<span class="board-hold"><span class="board-dot is-hold" aria-hidden="true"></span>On hold</span></h3>
             <details class="board-menu">
               <summary aria-label="Actions for BMW X5"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
               <div class="board-menu__list">
                 <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
-                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-play"></use></svg>Mark Active</button>
+                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-play"></use></svg>Take Off Hold</button>
               </div>
             </details>
           </div>
@@ -315,6 +455,7 @@
             <div class="board-card__left">
               <span class="board-plate">KL 00 AF 0006</span>
               <div class="board-meta"><span class="board-age">6d</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Biju</span></div>
+              <p class="board-why"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Parts, 4 days</p>
             </div>
             <div class="board-ring" role="img" aria-label="2 of 4 concerns fixed">
               <span class="board-ring__ratio num">2/4</span>
@@ -360,136 +501,27 @@
         </details>
       </article>
 
-      <article class="board-card paint-dark-green">
-        <div class="board-card__body">
-          <div class="board-card__top">
-            <h2 class="board-card__car"><a href="#">Mini Cooper</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h2>
-            <details class="board-menu">
-              <summary aria-label="Actions for Mini Cooper"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
-              <div class="board-menu__list">
-                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
-                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold</button>
-              </div>
-            </details>
-          </div>
-          <div class="board-card__mid">
-            <div class="board-card__left">
-              <span class="board-plate">KL 00 AG 0007</span>
-              <div class="board-meta"><span class="board-age">1d</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Faisal</span></div>
-            </div>
-            <div class="board-ring" role="img" aria-label="2 of 3 concerns fixed">
-              <span class="board-ring__ratio num">2/3</span>
-              <span class="board-ring__box">
-                <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="67 100"></circle></svg>
-                <span class="board-ring__pct num">67%</span>
-              </span>
-            </div>
-          </div>
-        </div>
-        <details class="board-drawer">
-          <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
-          <div class="board-drawer__inner">
-            <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">3</span></h3>
-              <ul class="board-list">
-              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Clutch heavy<span class="board-sr">, fixed</span></span></li>
-              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Headlight dim<span class="board-sr">, fixed</span></span></li>
-              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Service due<span class="board-sr">, working</span></span></li>
-              </ul>
-            </section>
-            <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#wrench"></use></svg>Job performed<span class="board-sec__n num">1</span></h3>
-              <ul class="board-list">
-              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Clutch cable adjust</span></li>
-              </ul>
-            </section>
-            <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#package"></use></svg>Products<span class="board-sec__n num">1</span></h3>
-              <ul class="board-list">
-              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#check"></use></svg></span><span class="board-item__text">Headlight bulb <span class="board-qty">(Qty: 2)</span></span></li>
-              </ul>
-            </section>
-          </div>
-        </details>
-      </article>
-
-      <article class="board-card paint-grey is-zero">
-        <div class="board-card__body">
-          <div class="board-card__top">
-            <h2 class="board-card__car"><a href="#">Volvo XC90</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h2>
-            <details class="board-menu">
-              <summary aria-label="Actions for Volvo XC90"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
-              <div class="board-menu__list">
-                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
-                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold</button>
-              </div>
-            </details>
-          </div>
-          <div class="board-card__mid">
-            <div class="board-card__left">
-              <span class="board-plate">KL 00 AH 0008</span>
-              <div class="board-meta"><span class="board-age">5d</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Ajay</span></div>
-            </div>
-            <div class="board-ring" role="img" aria-label="0 of 2 concerns fixed">
-              <span class="board-ring__ratio num">0/2</span>
-              <span class="board-ring__box">
-                <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="0 100"></circle></svg>
-                <span class="board-ring__pct num">0%</span>
-              </span>
-            </div>
-          </div>
-        </div>
-        <details class="board-drawer">
-          <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
-          <div class="board-drawer__inner">
-            <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>Customer concerns<span class="board-sec__n num">2</span></h3>
-              <ul class="board-list">
-              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Headlamp broken<span class="board-sr">, not started</span></span></li>
-              <li class="board-item"><span class="board-st is-pending"></span><span class="board-item__text">Bumper scratch<span class="board-sr">, not started</span></span></li>
-              </ul>
-            </section>
-            <section class="board-sec">
-              <h3 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#cog"></use></svg>Spare parts<span class="board-sec__n num">1</span></h3>
-              <ul class="board-list">
-              <li class="board-item"><span class="board-st is-working"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#clock"></use></svg></span><span class="board-item__text">Headlamp unit<span class="board-sr">, ordered</span></span><span class="board-item__sub">Shop: City Parts Centre</span></li>
-              </ul>
-            </section>
-          </div>
-        </details>
-      </article>
-
-      <article class="board-card paint-brown">
-        <div class="board-card__body">
-          <div class="board-card__top">
-            <h2 class="board-card__car"><a href="#">Land Rover Range Rover Sport</a>&nbsp;<span class="board-dot" role="img" aria-label="Active"></span></h2>
-            <details class="board-menu">
-              <summary aria-label="Actions for Land Rover Range Rover Sport"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#ellipsis-vertical"></use></svg></summary>
-              <div class="board-menu__list">
-                <button class="board-menu__go" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Mark Completed</button>
-                <button class="board-menu__warn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg>Put On Hold</button>
-              </div>
-            </details>
-          </div>
-          <div class="board-card__mid">
-            <div class="board-card__left">
-              <span class="board-plate">KL 00 AJ 0009</span>
-              <div class="board-meta"><span class="board-age">New</span><span class="board-mech"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#user-cog"></use></svg>Unassigned</span></div>
-            </div>
-            <span class="board-none">Awaiting tasks</span>
-          </div>
-        </div>
-        <details class="board-drawer">
-          <summary><span class="board-view">View</span><span class="board-hide">Hide</span><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chevron-down"></use></svg></summary>
-          <div class="board-drawer__inner">
-            <p class="board-empty"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#inbox"></use></svg>No tasks or spare parts recorded yet.</p>
-          </div>
-        </details>
-      </article>
-
     </div>
   </section>
   <!-- BOARD END -->
+
+  <section class="lab-hold" aria-labelledby="h-hold">
+    <h2 class="lab-hold__title" id="h-hold">Put On Hold: Other</h2>
+    <p class="lab-intro">The card over the page, from a card's menu. Its note must be typed. Put On Hold: Parts asks nothing.</p>
+    <div class="confirm confirm--warning">
+      <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-pause"></use></svg></div>
+      <h3 class="confirm__title">Put on hold?</h3>
+      <p class="confirm__text">Volvo XC90, KL 00 AH 0008.</p>
+      <div class="field confirm__reason">
+        <label class="field__label" for="hold-note">What does it wait for?</label>
+        <input class="field__input" id="hold-note" maxlength="100" autocomplete="off" value="Customer to approve the cost">
+      </div>
+      <div class="confirm__actions">
+        <button class="btn" type="button">Cancel</button>
+        <button class="btn btn--warning" type="button">Put On Hold</button>
+      </div>
+    </div>
+  </section>
 
 
 </main>

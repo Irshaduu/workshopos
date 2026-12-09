@@ -45,6 +45,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Staff list | `staff_list`, the page `staff/` | Staff Registration, roster | The page of a branch's staff members, and the owners' place to add and change them |
 | Designation | `Designation`, `designation` | role, for a staff member | A staff member's job: Mechanic, Assistant Mechanic, Office Staff or General Helper. A member's Owner, Office or Floor is their role |
 | Lead mechanic | `lead_mechanic` | mechanic (staff), assigned mechanic | The staff member picked on a job card to do its work |
+| No mechanic | `NO_MECHANIC` | Unassigned, Not assigned | A job card with no lead mechanic, and its chip on the live board. Unassigned names spare parts that have no car |
 | Attendance | | register, roll call, muster | Each working day's marks for the staff members who are turned on, saved by Office or an owner. Floor never sees it. Not built yet |
 | Present, Half day, Absent | | P, H, A; leave, for one day | A staff member's mark for one working day. The page starts with everyone Present. Not built yet |
 | Not marked | | missing, pending | A past working day with no saved attendance. It is never counted as present. Not built yet |
@@ -61,6 +62,8 @@ the code (models, functions, files, URLs) and in the docs.
 | No charge | `JobCardStatus.NO_CHARGE` | free bill, zero bill; cancelled, for work done | A job card that ended with its work done and nothing to pay, because its bill came to 0, with the reason. It keeps its number and gets no bill number. Not built yet |
 | Charge next time | `charge_next_time` | pay later (a SaaS module), deferred charge, unbilled diagnostics, credit | A No charge visit marked to be charged at the car's next visit, with an amount if an owner named one. The car's next job card shows it as a note, and the Charge next time list keeps every one still waiting. Never a debt and never a discount. Not built yet |
 | Admitted date | `admitted_date` | check-in date | The day the car came in |
+| Days in | `days_in` | age, time in | How long a car has been in: whole days from its admitted date to today. New on its first day, then 1d, 2d |
+| Last change | `changed_at` | updated, modified, edited | When a job card last changed: it was made, a box, a concern or a job changed, or it went on hold or came off. The live board puts the card changed last first |
 | Car | `Car` | vehicle, except in the app's name `vehicles` | One car in a workshop, with its whole history |
 | Plate | `plate` | registration number, reg no | The letters and digits on a car's number plate. The box is called Plate Number |
 | Known plate | `known_plate`, `known_car()`, `KnownCar`, the page `job-cards/known-plate/` | autofill | A plate the workshop has seen. On a new job card it fills the car's boxes from its record. Asking the server about a plate is the lookup |
@@ -86,7 +89,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Suggested job amount | `suggested_job_amount()` | autofill, default price | What the same job came to on the last settled bill of a car of the same model, shown in grey in an empty amount box until Fill suggested amounts puts it in. Not built yet |
 | Job word | `JobWord` | verb, action, status (for a part's job) | The word after a part's name in Job Performed, like replaced in Engine oil replaced, picked in the part's What was done box. Each workshop keeps its own list, in Master lists. Not built yet |
 | No line needed | | skip, not applicable | The choice for a part that needs no line of its own, like grease, or a part another line covers. It prints nothing. Not built yet |
-| Step | `JobCardStep` | event, log | One change in a job card's life, with its time, like Car in or a concern Fixed |
+| Step | `JobCardStep` | event, log | One change in a job card's life, with its time, like Car in, On hold or a concern Fixed |
 | Move | `move` | transfer, reassign | Putting an open job card on another car, when it was made on the wrong one. It keeps its number and everything on it |
 | Question | `Question` | conflict, clash | What a save asks before it uses one car's record for another, with a button for each answer |
 | Bill | `Bill` | invoice, on a plain bill | What a customer pays for one job card: its jobs, the labour charge and the total; once settled, also its number, date, discount, net and payments |
@@ -110,9 +113,10 @@ the code (models, functions, files, URLs) and in the docs.
 | Change | `Change`, `keep_change()`, `kept_change()` | edit, edit log, log entry | One kept change to money: each figure before and after, who, when and why. Kept for good |
 | Edit window | `edit_window_hours`, `money_change_refusal()` | delete window, lock window | How long Office may change money after recording it: 24 hours at first. Each workshop's own setting |
 | Back-date limit | `back_date_days` | backdate floor | How many days back Office may date money: 3 at first. Each workshop's own setting |
-| Live board | `live_board` | dashboard, floor board | The home page: every car open in this branch |
-| On hold | | paused; waiting, as a state | An open job card whose work must wait, with its reason: Parts, or Other with a note. Its buttons are Put On Hold and Take Off Hold. Not built yet |
-| Can be worked on | | workable, active | An open job card that is not on hold, so its mechanic can work on it now. Not built yet |
+| Live board | `live_board` | dashboard, floor board | The home page: every car open in this branch, the ones that can be worked on first |
+| On hold | `JobCard.hold`, `HoldReason` | paused; waiting, as a state | An open job card whose work must wait, with its reason: Parts, or Other with a note. Its buttons are Put On Hold: Parts, Put On Hold: Other and Take Off Hold |
+| Off hold | `StepKind.OFF_HOLD` | back, resumed; Mark Active | The step when a car's hold ends: Take Off Hold, a concern started, or the card settled or cancelled |
+| Can be worked on | `can_be_worked_on` | workable, active | An open job card that is not on hold, so its mechanic can work on it now |
 | Free, for a mechanic | | idle, available | A mechanic none of whose cars can be worked on now, or one with no car. Not built yet |
 | Parts here | | parts arrived, ready to fit | A car on hold for parts that has some of them, like 2 parts here, 3 on the way. Not built yet |
 | Appointment | | booking, reservation | A day booked for a car to come in, with what the customer said. Never a job card: the car's job card is made when it comes. Not built yet |

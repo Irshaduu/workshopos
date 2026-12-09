@@ -262,7 +262,8 @@ the discount, and the bill is final.
   is billed again with a new one. With Pending and paid bills (Phase 6). Until then, an
   owner changes its payments. v1 put such a card back to unpaid with a payment of 0.
 - Ready, v1's Completed, and the question when a card is settled before it is Ready: with
-  the live board and the Completed list (Phase 6). Until then, settling ends an open card.
+  the Completed list (Phase 6). Until then, settling ends an open card, and its hold
+  (BOARD-26).
 - The letterhead, Print, the file's name, the UPI QR and WhatsApp: Printed bill (Phase 6),
   with the workshop's details kept as printed.
 - Parts on the bill, and what they leave not filled before settling: Parts on the job card
