@@ -134,8 +134,10 @@
     background: var(--color-danger-strong);
   }
 
-  /* The two groups (BOARD-2): the cars that can be worked on first, then the cars on hold,
-     each under its own heading with its count. A line above On hold splits the two. */
+  /* The two groups (BOARD-2): the cars that can be worked on first, with no line above them
+     on screen, then the cars on hold, under their own heading with its count and the pause
+     symbol of Put On Hold, in ink, because the colours are the cars' own. A line above On
+     hold splits the two. */
   .board-group {
     display: flex;
     align-items: center;

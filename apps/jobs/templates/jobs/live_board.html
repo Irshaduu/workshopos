@@ -2,11 +2,12 @@
 {% load i18n static %}
 {% comment %}
 The live board (docs/rules/live-board.md), as the UI lab chose it (docs/design/live-board.jpg):
-every open car of this branch, the ones that can be worked on first (BOARD-2), a chip for each
-mechanic, and the search in the head (BOARD-31), a plain form, so it works with no script. Each
-car is jobs/_board_card.html. One card over the page asks Put On Hold: Other's note: the board's
-script fills it for a car, and the hold page sends it open, so it works with no script too
-(BOARD-21). New shows here unless the tab bar already has it (JOB-62).
+every open car of this branch, the ones that can be worked on first, with no line above them
+(BOARD-2), a chip for each mechanic, and the search in the head (BOARD-31), a plain form, so it
+works with no script. Each car is jobs/_board_card.html. One card over the page asks Put On
+Hold: Other's note: the board's script fills it for a car, and the hold page sends it open, so
+it works with no script too (BOARD-21). New shows here unless the tab bar already has it
+(JOB-62).
 The search finds as the person types (BOARD-32): htmx asks for board_answer, the board under its
 head with the words of the status line, and puts them in place; the head stays.
 {% endcomment %}
@@ -91,7 +92,8 @@ line's words, which htmx puts into the line already on the page, so a screen rea
   {% elif board.in_workshop %}
     {% comment %}With a search, a group with no car found is left out, with no line in its place (BOARD-31).{% endcomment %}
     {% if board.workable or not board.search %}
-      <h2 class="board-group">{% translate "Can be worked on" %} <span class="board-group__n num">{{ board.workable|length }}</span></h2>
+      {% comment %}No line on screen above the cars that can be worked on, so the board starts with its cars, and the On hold line alone splits it. A screen reader still hears this group's heading (BOARD-2).{% endcomment %}
+      <h2 class="board-sr">{% translate "Can be worked on" %} <span class="num">{{ board.workable|length }}</span></h2>
       {% if board.workable %}
         <div class="board-grid">
           {% for car in board.workable %}{% include "jobs/_board_card.html" %}{% endfor %}
