@@ -6,7 +6,8 @@ Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 
 **Now:** Phase 6, the go-live modules: the live board is built, with a car on hold and its
 search; every built screen has our own look (ADR-0036); a laptop with a mouse has the
-sidebar; and the job card's head is one row. The Completed list is next.
+sidebar; the job card's head is one row; and a car whose work is done goes to the Completed
+list, where it waits for its bill. The job card's menu, with Mark Completed, is next.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -158,8 +159,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [x] The sidebar in place of the tab bar, on a laptop with a mouse
 - [~] The rest of the job card and the floor: live board, live report,
       completed list, with their steps in the history: on hold and back
-      (built with the live board), and ready; a delivered step only if the
-      client asks (v1 had none)
+      (built with the live board), and completed and back; a delivered step
+      only if the client asks (v1 had none)
 - [ ] The rule for rounding money, half up as in v1, with the first calculation
       that needs one, like a rate times a quantity (ADR-0029)
 - [ ] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
