@@ -276,7 +276,7 @@ reads it first.
 - **The new job card's page has a size limit** (`tests/e2e/test_speed.py`). A change that
   passes it makes the page lighter, or raises the limit and says why in its pull request.
 - **Every page is measured for accessibility** (`tests/e2e/test_accessibility.py`), in
-  Chrome's engine, as every role that may open it, at 320, 375, 768 and 1280 pixels wide.
+  Chrome's engine, as every role that may open it, at 320, 375, 768, 1,232 and 1,280 pixels wide.
   Too little contrast, a tap under 44 pixels or a sideways scroll fails it
   (`docs/DESIGN.md`, Accessibility). It finds a new page by itself. What shows only after a
   tap, like a card over the page, is still measured by hand.

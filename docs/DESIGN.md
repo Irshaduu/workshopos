@@ -198,10 +198,11 @@ The target is WCAG 2.2, level AA.
 - Reflow: no sideways page scroll at 320 pixels wide. A wide table
   scrolls inside its own box.
 - Checked in CI: every page, as every role that may open it, at 320, 375,
-  768 and 1280 pixels wide, in Chrome's engine
+  768, 1,232 and 1,280 pixels wide, in Chrome's engine
   (`tests/e2e/test_accessibility.py`): the contrast of text and of a
   field's edge, every tap 44 pixels where a finger lands (an invisible band
-  counts), and no sideways scroll.
+  counts), and no sideways scroll. From 1,232 pixels a mouse gets the
+  sidebar, so the page beside it is measured where it is narrowest.
 - Checked by hand: every lab page and every new screen at those widths,
   with the keyboard, and what shows only after a tap, like a card over the
   page. Not tried yet: a screen reader, and the real devices (in the

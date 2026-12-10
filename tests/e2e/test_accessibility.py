@@ -1,6 +1,7 @@
 """Every page, measured at a phone's, a tablet's and a laptop's width (docs/DESIGN.md,
 Accessibility): text and field edges with enough contrast, every tap at least 44 pixels,
-and no sideways scroll. The measures are tests/e2e/accessibility.js.
+and no sideways scroll. The measures are tests/e2e/accessibility.js. Chrome's engine here
+is a laptop with a mouse, so from 1,232 pixels wide it measures the sidebar too (ROLE-40).
 
 It finds the pages by itself, from the permission matrix: every page a visitor may open, as
 that visitor, with a record of their own workshop for a page with a key. A page that shows
@@ -30,8 +31,9 @@ MEASURES = Path(__file__).with_name("accessibility.js")
 #: test, so the page's own rules for scripts let it in (CONTRIBUTING.md).
 MEASURES_ADDRESS = "/accessibility-measures.js"
 
-#: A phone, a big phone, a tablet and the office laptop (docs/DESIGN.md, Accessibility).
-WIDTHS = (320, 375, 768, 1280)
+#: A phone, a big phone, a tablet, the narrowest window with the sidebar, where the page
+#: beside it is narrowest (ROLE-40), and the office laptop (docs/DESIGN.md, Accessibility).
+WIDTHS = (320, 375, 768, 1232, 1280)
 HEIGHT = 800
 
 
