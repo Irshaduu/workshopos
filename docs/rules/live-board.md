@@ -19,10 +19,13 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   of this branch; completed, settled and cancelled cards are not on it. Everyone sees the
   same board, with every car (ROLE-14). *v1: `home`. It replaces the first, plain board
   (JOB-61).*
-- **BOARD-2** The cars that can be worked on come first, under a line that says Can be
+- **BOARD-2** The cars that can be worked on come first, with no line above them on the
+  screen, so the board starts with its cars; a screen reader still hears a heading, Can be
   worked on, with their count. The cars on hold come after them, under a line that says On
-  hold, with theirs. A car can be worked on when its card is open and not on hold. *New: v1
-  showed every car in one list, and a car on hold only by a small red dot.*
+  hold, with theirs, so that line alone splits the board. A car can be worked on when its card
+  is open and not on hold. *New: v1 showed every car in one list, and a car on hold only by a
+  small red dot. Changed after the build: the first group's line came off the screen, because
+  it was one more line before the first car, and each car on hold already says so.*
 - **BOARD-3** In each group the card changed last comes first, so the few cars worked on
   today are on top, and a car where nothing happens sinks. A change is the card being made,
   a save that changed a box, a concern or a job, and a hold or its end. A save that changed

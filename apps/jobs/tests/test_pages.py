@@ -202,6 +202,22 @@ def test_board_7_every_car_on_hold_says_so_in_the_first_groups_place(client, off
     assert "board-group--hold" in html
 
 
+def test_board_2_only_a_screen_reader_hears_the_first_groups_line_and_on_hold_has_its_own(
+    client, office
+):
+    card_of(office)
+    card_of(office)
+    card_of(office, hold=HoldReason.PARTS)
+
+    html = client.get(HOME).text
+
+    assert '<h2 class="board-sr">Can be worked on <span class="num">2</span></h2>' in html
+    assert html.count('<h2 class="board-group') == 1
+    on_hold = re.search(r'<h2 class="board-group board-group--hold">.*?</h2>', html)[0]
+    assert "#circle-pause" in on_hold
+    assert '<span class="board-group__n num">1</span>' in on_hold
+
+
 def test_job_62_owners_and_office_start_a_card_from_the_board(client, office):
     card_of(office)
     html = client.get(HOME).text
