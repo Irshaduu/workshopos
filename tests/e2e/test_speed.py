@@ -1,5 +1,7 @@
 """The stand-in speed limit (docs/DESIGN.md, Measured, not guessed), on the new job card's
-page: the heaviest page, because htmx comes only to it (ADR-0031).
+page: of the pages whose size does not grow with the data, it loads the most script and
+style, htmx and its own (ADR-0031). The live board loads htmx too (BOARD-32), but its size
+grows with its cars.
 
 Its size is checked in CI. Its time on a slow phone is measured on the laptop at the end of
 each phase, and written in docs/DESIGN.md: CI's machines vary, so a time there means little.

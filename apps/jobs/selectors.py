@@ -144,7 +144,7 @@ class BoardCar:
 
 @dataclass(frozen=True)
 class Board:
-    """The live board as one person asked for it (BOARD-1 to BOARD-31): the count of its open
+    """The live board as one person asked for it (BOARD-1 to BOARD-32): the count of its open
     cards, the chips, the search as its box shows it, and the cars of the lit chip or of the
     search in two groups."""
 
@@ -165,6 +165,12 @@ class Board:
     def nothing_found(self):
         """A search that found no car on the board (BOARD-31)."""
         return bool(self.search) and not self.workable and not self.on_hold
+
+    @property
+    def found(self):
+        """How many cars the board shows: with a search, the cars it found, for the line a
+        screen reader hears (BOARD-32)."""
+        return len(self.workable) + len(self.on_hold)
 
 
 def _board_car(card, today):

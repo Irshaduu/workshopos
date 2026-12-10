@@ -383,10 +383,26 @@ SEARCH_MAX_LENGTH = (
 )
 
 
+def searches_as_it_is_typed():
+    """What makes the board's search box ask the server as the person types (BOARD-32,
+    ADR-0016): 300 ms after the last key, and only when the text changed; a newer ask stops an
+    older one; the answer goes in place of the board under its head, with the loading bar while
+    it comes. Enter still sends the box's form, which loads the page."""
+    return {
+        "hx-get": reverse("jobs:live_board"),
+        "hx-trigger": "input changed delay:300ms",
+        "hx-target": "#board-body",
+        "hx-swap": "innerHTML",
+        "hx-sync": "this:replace",
+        "hx-indicator": "#board-progress",
+    }
+
+
 class BoardSearchForm(forms.Form):
     """The board's search (BOARD-31), read from the page's address and never saved. Its box is
     the shared list search, which has no visible label: its icon and hint say what it is, and a
-    screen reader hears its name (docs/DESIGN.md, Accessibility)."""
+    screen reader hears its name (docs/DESIGN.md, Accessibility). It finds as the person types
+    (BOARD-32)."""
 
     search = forms.CharField(
         required=False,
@@ -402,6 +418,10 @@ class BoardSearchForm(forms.Form):
             }
         ),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["search"].widget.attrs.update(searches_as_it_is_typed())
 
 
 @dataclass

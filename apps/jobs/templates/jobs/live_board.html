@@ -7,6 +7,8 @@ mechanic, and the search in the head (BOARD-31), a plain form, so it works with 
 car is jobs/_board_card.html. One card over the page asks Put On Hold: Other's note: the board's
 script fills it for a car, and the hold page sends it open, so it works with no script too
 (BOARD-21). New shows here unless the tab bar already has it (JOB-62).
+The search finds as the person types (BOARD-32): htmx asks for board_answer, the board under its
+head with the words of the status line, and puts them in place; the head stays.
 {% endcomment %}
 {% block title %}{% translate "Live board" %}{% endblock %}
 
@@ -14,11 +16,20 @@ script fills it for a car, and the hold page sends it open, so it works with no 
   <link rel="stylesheet" href="{% static 'jobs/live-board.css' %}">
 {% endblock %}
 {% block page_js %}
+  {% if board.in_workshop %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
   <script src="{% static 'js/paint.js' %}" type="module"></script>
   <script src="{% static 'jobs/live-board.js' %}" type="module"></script>
 {% endblock %}
 
 {% block content %}
+{% comment %}How many cars the search found, the words a screen reader hears (BOARD-32).{% endcomment %}
+{% partialdef found %}{% if board.search %}{% if board.nothing_found %}{% translate "No car on the board matches" %}{% else %}{% blocktranslate count cars=board.found %}{{ cars }} car found{% plural %}{{ cars }} cars found{% endblocktranslate %}{% endif %}{% endif %}{% endpartialdef %}
+{% comment %}
+The answer to the search as it is typed (BOARD-32): the board under its head, and the status
+line's words, which htmx puts into the line already on the page, so a screen reader hears them.
+{% endcomment %}
+{% partialdef board_answer %}{% partial board_body %}
+<p id="board-found" hx-swap-oob="innerHTML">{% partial found %}</p>{% endpartialdef %}
 {% if perms.jobs.hold_job_card %}
   <dialog class="confirm confirm--warning board-hold-card" id="board-hold" aria-labelledby="board-hold-title"{% if hold_card %} open{% endif %}>
     <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg></div>
@@ -55,7 +66,12 @@ script fills it for a car, and the hold page sends it open, so it works with no 
       {% endif %}
     </div>
   {% endif %}
+  {% if board.in_workshop %}
+    <p class="board-sr" id="board-found" role="status">{% partial found %}</p>
+    <div class="progress progress--part" id="board-progress" aria-hidden="true"></div>
+  {% endif %}
 
+  <div id="board-body">{% partialdef board_body inline %}
   {% if board.chips %}
     <nav class="board-chips" aria-label="{% translate 'Filter by mechanic' %}">
       {% for chip in board.chips %}
@@ -101,5 +117,6 @@ script fills it for a car, and the hold page sends it open, so it works with no 
       {% endif %}
     </div>
   {% endif %}
+  {% endpartialdef %}</div>
 </section>
 {% endblock %}

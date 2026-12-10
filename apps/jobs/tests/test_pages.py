@@ -491,6 +491,100 @@ def test_board_31_a_search_longer_than_its_box_takes_is_no_search(client, office
     assert f'maxlength="{SEARCH_MAX_LENGTH}"' in search_box(html)
 
 
+# The search as it is typed (BOARD-32). Typing, the swap and Back need a browser:
+# tests/e2e/test_live_board.py.
+
+#: What htmx sends with an ask from inside the page.
+INSIDE = {"HX-Request": "true"}
+
+
+def test_board_32_the_box_asks_as_it_is_typed_and_htmx_comes_with_it(client, office):
+    # An empty board has no search (BOARD-31), so it needs no htmx.
+    assert "htmx.min.js" not in client.get(HOME).text
+    card_of(office)
+
+    html = client.get(HOME).text
+
+    box = search_box(html)
+    assert f'hx-get="{HOME}"' in box
+    assert 'hx-trigger="input changed delay:300ms"' in box
+    assert 'hx-target="#board-body"' in box
+    assert 'hx-swap="innerHTML"' in box
+    assert 'hx-sync="this:replace"' in box
+    assert 'hx-indicator="#board-progress"' in box
+    assert "/static/vendor/htmx/htmx.min.js" in html
+    assert '<div id="board-body">' in html
+    assert 'class="progress progress--part" id="board-progress" aria-hidden="true"' in html
+    # The box's own form still sends the search when Enter is pressed, with no script too.
+    assert SEARCH_FORM in html
+
+
+def test_board_32_an_ask_from_inside_the_page_gets_only_the_board_under_its_head(client, office):
+    card_of(office, plate="KL10AA1000", car__plate="KL10AA1000")
+    card_of(office, plate="KL20BB2000", car__plate="KL20BB2000")
+
+    response = client.get(HOME, {"search": " kl10  aa "}, headers=INSIDE)
+
+    html = response.text
+    assert "KL10AA1000" in html
+    assert "KL20BB2000" not in html
+    assert f'href="{HOME}" aria-current="true">All' in html
+    # Not the page, nor its head, New or the hold card: they stay as the page has them, and
+    # the box keeps what was typed.
+    assert "<html" not in html
+    assert 'role="search"' not in html
+    assert "board-new" not in html
+    assert 'id="board-hold"' not in html
+    # The address htmx shows, tidy as the board reads the search, with no new step for Back.
+    assert response["HX-Replace-Url"] == f"{HOME}?search=kl10+aa"
+
+
+def test_board_32_htmxs_ask_to_show_the_board_again_after_back_gets_the_whole_page(client, office):
+    card_of(office)
+
+    restore = {**INSIDE, "HX-History-Restore-Request": "true"}
+    html = client.get(HOME, {"search": "KL"}, headers=restore).text
+
+    assert "<html" in html
+    assert SEARCH_FORM in html
+
+
+def test_board_32_an_emptied_box_gets_the_whole_board_at_its_own_address(client, office):
+    card_of(office, plate="KL10AA1000", car__plate="KL10AA1000")
+    card_of(office, plate="KL20BB2000", car__plate="KL20BB2000")
+
+    response = client.get(HOME, {"search": ""}, headers=INSIDE)
+
+    assert "KL10AA1000" in response.text
+    assert "KL20BB2000" in response.text
+    assert response["HX-Replace-Url"] == HOME
+
+
+@pytest.mark.parametrize(
+    ("search", "words"),
+    [
+        ("KL10AA", "2 cars found"),
+        ("KL10AA1001", "1 car found"),
+        ("KL99", "No car on the board matches"),
+        ("", ""),
+    ],
+)
+def test_board_32_the_status_line_says_how_many_cars_the_search_found(
+    client, office, search, words
+):
+    card_of(office, plate="KL10AA1000", car__plate="KL10AA1000")
+    card_of(office, plate="KL10AA1001", car__plate="KL10AA1001", hold=HoldReason.PARTS)
+    card_of(office, plate="KL20BB2000", car__plate="KL20BB2000")
+
+    page = client.get(HOME, {"search": search}).text
+    answer = client.get(HOME, {"search": search}, headers=INSIDE).text
+
+    # In the page from the start, so a screen reader hears its words change; and in the
+    # answer, out of band, so htmx puts them into that same line.
+    assert f'<p class="board-sr" id="board-found" role="status">{words}</p>' in page
+    assert f'<p id="board-found" hx-swap-oob="innerHTML">{words}</p>' in answer
+
+
 def test_board_24_a_save_that_starts_a_concern_says_the_car_is_off_hold_now(client, office):
     card = card_of(office, hold=HoldReason.PARTS)
     concern = ConcernFactory(workshop=office.workshop, job_card=card, text="Oil leak")

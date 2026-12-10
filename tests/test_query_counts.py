@@ -171,22 +171,22 @@ WITH_ROWS = {
 }
 
 
-def queries_of(client, address):
+def queries_of(client, address, headers=None):
     """The SQL of one visit to this page, and the page."""
     with CaptureQueriesContext(connection) as queries:
-        response = client.get(address)
+        response = client.get(address, headers=headers)
     assert response.status_code == 200, f"{address} answered {response.status_code}."
     return [query["sql"] for query in queries.captured_queries], response.content
 
 
-def assert_same_queries(client, address, add_row):
+def assert_same_queries(client, address, add_row, headers=None):
     """The page makes the same number of queries with a few rows and with many."""
     for _ in range(FEW):
         add_row()
-    few, few_page = queries_of(client, address)
+    few, few_page = queries_of(client, address, headers)
     for _ in range(MANY - FEW):
         add_row()
-    many, many_page = queries_of(client, address)
+    many, many_page = queries_of(client, address, headers)
 
     # So a row added where the page never looks cannot pass for a good page.
     assert len(many_page) > len(few_page), f"The new rows never reached {address}."
@@ -224,6 +224,18 @@ def test_the_board_with_a_search_makes_no_more_queries(client):
     address = reverse("jobs:live_board") + "?search=kl00aa"
 
     assert_same_queries(client, address, board_cars(member))
+
+
+@pytest.mark.django_db
+def test_the_boards_answer_to_a_search_as_it_is_typed_makes_no_more_queries(client):
+    """The board under its head, which htmx asks for as the search is typed, reads the same
+    list of the floor (BOARD-30, BOARD-32)."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+
+    address = reverse("jobs:live_board") + "?search=kl00aa"
+
+    assert_same_queries(client, address, board_cars(member), headers={"HX-Request": "true"})
 
 
 # Planted pages, to prove the check catches what it must. They are public: they only

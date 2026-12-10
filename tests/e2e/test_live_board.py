@@ -1,16 +1,20 @@
 """The live board in a real browser (docs/rules/live-board.md): a car's menu and Put On Hold:
 Other's card over the board, with a script and with none (BOARD-20 to BOARD-22, BOARD-27);
-and the board at each width: its columns, its chips with a mouse and with a finger, and nothing
-outside a card (BOARD-8, BOARD-10, BOARD-18, BOARD-29)."""
+the board at each width: its columns, its chips with a mouse and with a finger, and nothing
+outside a card (BOARD-8, BOARD-10, BOARD-18, BOARD-29); and the search as it is typed
+(BOARD-32)."""
 
+import contextlib
 import re
 
 from django.urls import reverse
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect
 
 from apps.jobs.models import ConcernStatus
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory
 from apps.staff.tests.factories import StaffMemberFactory
+from apps.vehicles.models import Colour
 from apps.vehicles.tests.factories import CarBrandFactory, CarFactory, CarModelFactory
 
 NOTE = "Customer to approve the cost"
@@ -18,11 +22,11 @@ NOTE = "Customer to approve the cost"
 THE_BOARD = re.compile(r"^https?://[^/]+/$")
 
 
-def a_volvo(workshop):
+def a_volvo(workshop, **car):
     """An open job card for a Volvo XC90, KL00AH0008."""
     brand = CarBrandFactory(workshop=workshop, name="Volvo")
     model = CarModelFactory(workshop=workshop, brand=brand, name="XC90")
-    car = CarFactory(workshop=workshop, plate="KL00AH0008", car_model=model)
+    car = CarFactory(workshop=workshop, plate="KL00AH0008", car_model=model, **car)
     return JobCardFactory(workshop=workshop, car=car)
 
 
@@ -243,3 +247,109 @@ def test_board_29_one_column_on_a_phone_two_from_700_pixels_and_nothing_leaves_a
         # inside it (BOARD-10).
         assert page.evaluate(OUTSIDE) == [], width
         assert page.evaluate(RING) == {"text": "10/12", "inside": True}, width
+
+
+#: The board's address with the search for the Volvo, and nothing after it.
+VOLVO_FOUND = re.compile(r"^https?://[^/]+/\?search=xc90$")
+
+
+def test_board_32_the_search_finds_as_it_is_typed_with_no_page_load(
+    browser, browser_context_args, sign_in, owner, workshop
+):
+    """Typing finds the car in place: no page load, Back gets no new step, the box keeps the
+    cursor, and the status line says it. The new board under the head works as the old one
+    did: its car keeps its own colour, and its chip row its fade and wheel. An emptied box
+    brings the whole board back, and Enter still loads the page."""
+    a_busy_floor(workshop)
+    a_volvo(workshop, colour=Colour.OTHER, colour_other="#336699")
+    viewport = {"viewport": {"width": 768, "height": 720}}
+    context, page = a_board(browser, browser_context_args, sign_in, owner, **MOUSE, **viewport)
+    try:
+        cards = page.locator(".board-card")
+        every_car = cards.count()
+        line = page.locator("#board-found")
+        # Marks a page load would take away: a screen reader hears a line only while it stays.
+        page.evaluate("window.kept = true")
+        line.evaluate("line => { line.kept = true; }")
+        steps = page.evaluate("history.length")
+
+        box = page.get_by_role("searchbox", name="Search the board")
+        box.press_sequentially("xc90")
+
+        expect(cards).to_have_count(1)
+        expect(cards).to_contain_text("KL00AH0008")
+        expect(line).to_have_text("1 car found")
+        expect(page).to_have_url(VOLVO_FOUND)
+        assert page.evaluate("window.kept === true")
+        assert line.evaluate("line => line.kept === true")
+        assert page.evaluate("history.length") == steps
+        expect(box).to_be_focused()
+        expect(box).to_have_value("xc90")
+        assert cards.evaluate("card => card.style.getPropertyValue('--paint')") == "#336699"
+        expect(page.locator('.board-chips [aria-current="true"]')).to_have_text(re.compile("^All"))
+        row = page.locator(".board-chips")
+        expect(row).to_have_attribute("data-more", "end")
+        edges = row.bounding_box()
+        page.mouse.move(edges["x"] + edges["width"] / 2, edges["y"] + edges["height"] / 2)
+        page.mouse.wheel(0, 120)
+        expect(row).to_have_attribute("data-more", "both")
+
+        box.fill("")
+        expect(cards).to_have_count(every_car)
+        expect(page).to_have_url(THE_BOARD)
+        expect(line).to_have_text("")
+
+        box.fill("xc90")
+        with page.expect_navigation(url=VOLVO_FOUND):
+            box.press("Enter")
+        assert page.evaluate("window.kept === undefined")
+        expect(cards).to_have_count(1)
+    finally:
+        context.close()
+
+
+def test_board_32_a_slow_answer_shows_the_bar_and_a_newer_search_wins(
+    page, sign_in, office, workshop
+):
+    """The loading bar shows while an answer is held on its way, and a newer search stops the
+    older one: let go later, the older answer changes nothing."""
+    a_volvo(workshop)
+    # A car of the factory's, KL00AA and four digits.
+    JobCardFactory(workshop=workshop)
+    sign_in(page.context, office)
+    page.goto(reverse("jobs:live_board"))
+    held = []
+
+    def hold_the_first(route):
+        if route.request.headers.get("hx-request") == "true" and not held:
+            held.append(route)
+        else:
+            route.continue_()
+
+    answers = re.compile(r"/\?search=")
+    page.route(answers, hold_the_first)
+    bar = page.locator("#board-progress")
+    box = page.get_by_role("searchbox", name="Search the board")
+    cards = page.locator(".board-card")
+    try:
+        box.fill("kl00aa")
+        expect(bar).to_be_visible()
+
+        box.fill("xc90")
+        expect(cards).to_have_count(1)
+        expect(cards).to_contain_text("KL00AH0008")
+        expect(bar).to_be_hidden()
+
+        # Let go now, the older answer changes nothing: htmx stopped it.
+        with contextlib.suppress(PlaywrightError):
+            held[0].continue_()
+        page.wait_for_timeout(500)
+        expect(cards).to_have_count(1)
+        expect(cards).to_contain_text("KL00AH0008")
+    finally:
+        # Each held send goes or is dropped before the route goes: removing the route would let
+        # it go by itself.
+        for route in held:
+            with contextlib.suppress(PlaywrightError):
+                route.abort()
+        page.unroute(answers)
