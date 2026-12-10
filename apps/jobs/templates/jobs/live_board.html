@@ -2,8 +2,9 @@
 {% load i18n static %}
 {% comment %}
 The live board (docs/rules/live-board.md), as the UI lab chose it (docs/design/live-board.jpg):
-every open car of this branch, the ones that can be worked on first (BOARD-2), and a chip for
-each mechanic. Each car is jobs/_board_card.html. One card over the page asks Put On Hold: Other's note: the board's
+every open car of this branch, the ones that can be worked on first (BOARD-2), a chip for each
+mechanic, and the search in the head (BOARD-31), a plain form, so it works with no script. Each
+car is jobs/_board_card.html. One card over the page asks Put On Hold: Other's note: the board's
 script fills it for a car, and the hold page sends it open, so it works with no script too
 (BOARD-21). New shows here unless the tab bar already has it (JOB-62).
 {% endcomment %}
@@ -40,14 +41,20 @@ script fills it for a car, and the hold page sends it open, so it works with no 
 
 <section class="board" aria-labelledby="board-title">
   <h1 class="board-title" id="board-title">{% translate "Live board" %}</h1>
-  <div class="board-head">
-    <div class="board-stats">
-      <p class="board-stat"><span class="board-stat__n num">{{ board.in_workshop }}</span><span class="board-stat__l">{% translate "In workshop" %}</span></p>
+  {% if board.in_workshop or perms.jobs.save_job_card and not new_on_the_bar %}
+    <div class="board-head">
+      {% if board.in_workshop %}
+        <form class="search board-search" role="search" action="{% url 'jobs:live_board' %}">
+          <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+          {{ search_form.search }}
+          <a class="search__clear" href="{% url 'jobs:live_board' %}" aria-label="{% translate 'Clear the search' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+        </form>
+      {% endif %}
+      {% if perms.jobs.save_job_card and not new_on_the_bar %}
+        <a class="btn board-new" href="{% url 'jobs:new' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% translate "New" %}</a>
+      {% endif %}
     </div>
-    {% if perms.jobs.save_job_card and not new_on_the_bar %}
-      <a class="btn board-new" href="{% url 'jobs:new' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% translate "New" %}</a>
-    {% endif %}
-  </div>
+  {% endif %}
 
   {% if board.chips %}
     <nav class="board-chips" aria-label="{% translate 'Filter by mechanic' %}">
@@ -57,14 +64,24 @@ script fills it for a car, and the hold page sends it open, so it works with no 
     </nav>
   {% endif %}
 
-  {% if board.in_workshop %}
-    <h2 class="board-group">{% translate "Can be worked on" %} <span class="board-group__n num">{{ board.workable|length }}</span></h2>
-    {% if board.workable %}
-      <div class="board-grid">
-        {% for car in board.workable %}{% include "jobs/_board_card.html" %}{% endfor %}
-      </div>
-    {% else %}
-      <p class="board-all-held">{% translate "Every car is on hold." %}</p>
+  {% if board.nothing_found %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+      <p class="empty__title">{% translate "No car on the board matches" %}</p>
+      <p class="empty__text">{% translate "Check the plate, or search by the car's name." %}</p>
+      <a class="btn" href="{% url 'jobs:live_board' %}">{% translate "Clear the search" %}</a>
+    </div>
+  {% elif board.in_workshop %}
+    {% comment %}With a search, a group with no car found is left out, with no line in its place (BOARD-31).{% endcomment %}
+    {% if board.workable or not board.search %}
+      <h2 class="board-group">{% translate "Can be worked on" %} <span class="board-group__n num">{{ board.workable|length }}</span></h2>
+      {% if board.workable %}
+        <div class="board-grid">
+          {% for car in board.workable %}{% include "jobs/_board_card.html" %}{% endfor %}
+        </div>
+      {% else %}
+        <p class="board-all-held">{% translate "Every car is on hold." %}</p>
+      {% endif %}
     {% endif %}
     {% if board.on_hold %}
       <h2 class="board-group board-group--hold"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{% translate "On hold" %} <span class="board-group__n num">{{ board.on_hold|length }}</span></h2>

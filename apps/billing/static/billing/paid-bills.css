@@ -42,16 +42,11 @@
     background: var(--color-surface-sunken);
   }
 
-  /* The car and its plate in the heading font (ADR-0037); the plate in the dark gold, as in
-     the job card's head. */
-  .paid-row__car,
-  .paid-row__plate {
+  /* The car in the heading font (ADR-0037), and its plate as a pill, as on every page
+     (components.css). */
+  .paid-row__car {
     font-family: var(--font-display);
     font-weight: var(--weight-bold);
-  }
-
-  .paid-row__plate {
-    color: var(--color-primary-text);
   }
 
   .paid-row__number,

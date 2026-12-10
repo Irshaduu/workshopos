@@ -25,7 +25,7 @@ of 45 come with Pending and paid bills (Phase 6), from the lab.
       <li>
         <a class="paid-row" href="{% url 'billing:bill' row.bill.job_card_id %}">
           <span class="paid-row__car">{{ row.bill.brand }} {{ row.bill.car_model }}</span>
-          <span class="paid-row__plate">{{ row.bill.job_card.plate }}</span>
+          <span class="plate">{{ row.bill.job_card.plate }}</span>
           <span class="paid-row__number num">{{ row.bill.number }}</span>
           {% if row.bill.customer_name %}<span class="paid-row__customer">{{ row.bill.customer_name }}</span>{% endif %}
           <span class="paid-row__date">{{ row.bill.date }}</span>

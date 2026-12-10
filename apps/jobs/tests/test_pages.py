@@ -23,6 +23,7 @@ from apps.accounts.models import Role
 from apps.accounts.roles import PERMISSIONS
 from apps.accounts.tests.factories import MembershipFactory
 from apps.core.tests.postgresql import wait_for_a_lock
+from apps.jobs.forms import SEARCH_MAX_LENGTH
 from apps.jobs.models import (
     ConcernStatus,
     HoldReason,
@@ -121,13 +122,52 @@ def test_board_8_the_cars_name_is_a_real_link_to_its_job_card(client, office):
     assert f'<a href="{address("jobs:edit", card)}">{card.car.name}</a>' in html
 
 
-def test_board_5_the_head_counts_the_cars_in_the_workshop(client, office):
+def test_board_10_a_card_with_no_concern_has_an_empty_ring_with_0(client, office):
+    card_of(office)
+
+    html = client.get(HOME).text
+
+    assert (
+        '<div class="board-ring board-ring--none" role="img" aria-label="No concerns yet">' in html
+    )
+    assert '<span class="board-ring__count num">0</span>' in html
+    assert "board-ring__fg" not in html
+
+
+def test_board_10_a_card_with_concerns_has_its_ring_with_the_count(client, office):
+    card = card_of(office)
+    ConcernFactory(workshop=office.workshop, job_card=card, status=ConcernStatus.FIXED)
+    ConcernFactory(workshop=office.workshop, job_card=card)
+
+    html = client.get(HOME).text
+
+    assert '<div class="board-ring" role="img" aria-label="1 of 2 concerns fixed">' in html
+    assert '<span class="board-ring__count num">1/2</span>' in html
+    assert 'stroke-dasharray="50 100"' in html
+
+
+SEARCH_FORM = f'<form class="search board-search" role="search" action="{HOME}">'
+
+
+def search_box(html):
+    """The board's search box, as the page shows it."""
+    return re.search(r'<input type="search" name="search"[^>]*>', html)[0]
+
+
+def test_board_5_the_head_has_the_search_and_new_and_no_count(client, office):
     card_of(office)
     card_of(office, hold=HoldReason.PARTS)
 
     html = client.get(HOME).text
 
-    assert '<span class="board-stat__n num">2</span>' in html
+    head = html[html.index('class="board-head"') : html.index("board-chips")]
+    assert SEARCH_FORM in head
+    assert 'placeholder="Search plate or car"' in search_box(head)
+    assert 'aria-label="Search the board"' in search_box(head)
+    assert f'class="btn board-new" href="{NEW}"' in head
+    assert "In workshop" not in html
+    # The count is on the All chip.
+    assert '>All <span class="board-chip__n num">2</span>' in html
 
 
 def test_board_7_an_empty_board_says_so_with_the_next_step_and_has_no_chips(client, office):
@@ -136,6 +176,16 @@ def test_board_7_an_empty_board_says_so_with_the_next_step_and_has_no_chips(clie
     assert "No cars in the workshop" in html
     assert f'class="btn btn--primary" href="{NEW}"' in html
     assert "board-chips" not in html
+    # Nor a search, as there is no chip row (BOARD-31).
+    assert 'role="search"' not in html
+
+
+def test_board_7_31_floors_empty_board_has_no_head(client, floor):
+    """Floor's New is on its tab bar, and an empty board has no search."""
+    html = client.get(HOME).text
+
+    assert "No cars in the workshop" in html
+    assert "board-head" not in html
 
 
 def test_board_7_every_car_on_hold_says_so_in_the_first_groups_place(client, office):
@@ -161,6 +211,8 @@ def test_job_62_floor_starts_a_card_from_its_tab_bar(client, floor):
 
     assert 'class="tab" href="/job-cards/new/"' in html
     assert "board-new" not in html
+    # Its search takes the head's row (BOARD-5).
+    assert SEARCH_FORM in html
 
 
 def test_board_12_the_board_never_shows_the_customer_or_money(client, office):
@@ -359,6 +411,84 @@ def test_board_17_only_a_chip_the_page_checked_goes_into_the_address(client, off
     response = client.post(f"{address('jobs:hold', card)}?mechanic={asked}", {"hold": "parts"})
 
     assert response.url == back
+
+
+# The search (BOARD-31). Its rule is tested at the board's read (test_board.py).
+
+
+def test_board_31_the_board_shows_the_cars_found_and_the_box_keeps_the_search(client, office):
+    card_of(office, plate="KL10AA1000", car__plate="KL10AA1000")
+    card_of(office, plate="KL20BB2000", car__plate="KL20BB2000")
+
+    html = client.get(HOME, {"search": " kl10  aa "}).text
+
+    assert "KL10AA1000" in html
+    assert "KL20BB2000" not in html
+    assert 'value="kl10 aa"' in search_box(html)
+    assert f'<a class="search__clear" href="{HOME}" aria-label="Clear the search">' in html
+    # It lights All, and a chip's address ends it.
+    assert f'href="{HOME}" aria-current="true">All' in html
+    assert f'href="{HOME}?mechanic=none">No mechanic' in html
+
+
+def test_board_31_nothing_found_says_so_with_clear_the_search(client, office):
+    card_of(office)
+
+    html = client.get(HOME, {"search": "KL99"}).text
+
+    assert "No car on the board matches" in html
+    assert f'<a class="btn" href="{HOME}">Clear the search</a>' in html
+    assert "board-group" not in html
+    assert 'value="KL99"' in search_box(html)
+
+
+def test_board_31_a_group_with_no_car_found_is_left_out(client, office):
+    card_of(office, plate="KL10AA1000", car__plate="KL10AA1000")
+    card_of(office, plate="KL10AA1001", car__plate="KL10AA1001", hold=HoldReason.PARTS)
+
+    html = client.get(HOME, {"search": "KL10AA1001"}).text
+
+    assert "board-group--hold" in html
+    assert "Can be worked on" not in html
+    assert "Every car is on hold." not in html
+
+
+def test_board_31_27_the_board_comes_back_with_the_same_search_after_an_action(client, office):
+    card = card_of(office, plate="KL10AA1000", car__plate="KL10AA1000")
+    search = "?search=KL10+AA"
+
+    held = client.post(address("jobs:hold", card) + search, {"hold": "parts"})
+    taken_off = client.post(address("jobs:off_hold", card) + search)
+
+    assert held.url == taken_off.url == HOME + search
+    html = client.get(HOME + search).text
+    assert f'formaction="{address("jobs:hold", card)}{search}"' in html
+    assert f'href="{address("jobs:hold", card)}{search}" data-hold-other' in html
+    # Put On Hold: Other's card keeps it too, with no script.
+    page = client.get(address("jobs:hold", card) + search).text
+    assert f'action="{address("jobs:hold", card)}{search}"' in page
+    assert f'href="{HOME}{search}" data-hold-cancel' in page
+
+
+def test_board_31_with_a_chip_too_only_the_search_goes_into_the_address(client, office):
+    ajay = StaffMemberFactory(workshop=office.workshop, name="Ajay")
+    card = card_of(office, lead_mechanic=ajay)
+
+    response = client.post(
+        f"{address('jobs:hold', card)}?mechanic={ajay.pk}&search=KL", {"hold": "parts"}
+    )
+
+    assert response.url == f"{HOME}?search=KL"
+
+
+def test_board_31_a_search_longer_than_its_box_takes_is_no_search(client, office):
+    card_of(office)
+
+    html = client.get(HOME, {"search": "K" * (SEARCH_MAX_LENGTH + 1)}).text
+
+    assert "No car on the board matches" not in html
+    assert "value=" not in search_box(html)
+    assert f'maxlength="{SEARCH_MAX_LENGTH}"' in search_box(html)
 
 
 def test_board_24_a_save_that_starts_a_concern_says_the_car_is_off_hold_now(client, office):
@@ -586,7 +716,7 @@ def test_job_4_a_card_in_another_branch_is_named_with_no_link(client, office):
 # A saved card.
 
 
-def test_job_58_the_head_names_the_car_the_plate_and_the_number(client, office):
+def test_job_58_the_head_holds_the_car_the_plate_the_number_and_bill_in_order(client, office):
     card = card_of(
         office,
         number="JC-0007",
@@ -598,10 +728,16 @@ def test_job_58_the_head_names_the_car_the_plate_and_the_number(client, office):
 
     html = client.get(address("jobs:edit", card)).text
 
-    assert "Editing:" in html
-    assert '<span class="job-head__car">BMW 520d</span>' in html
-    assert '<span class="job-head__plate">KL10AA1000</span>' in html
-    assert '<span class="job-head__number">JC-0007</span>' in html
+    parts = [
+        '<span class="job-head__car">BMW 520d</span>',
+        '<span class="plate">KL10AA1000</span>',
+        '<span class="job-head__number">JC-0007</span>',
+        '<span class="job-head__unsaved">Unsaved</span>',
+        f'<a class="btn btn--small job-head__bill" href="{address("billing:bill", card)}">',
+    ]
+    assert [html.index(part) for part in parts] == sorted(html.index(part) for part in parts)
+    # The page already says it is the card being changed (v1 said Editing:).
+    assert "Editing" not in html
     assert "Update Job Card" in html
     assert "Save Job Card" not in html
 
@@ -1112,14 +1248,19 @@ def test_job_26_it_opens_for_a_name_a_number_or_a_note(client, office):
         )
 
 
-def test_job_21_the_rail_shows_the_colour_and_other_goes_to_the_script(client, office):
+def test_job_21_the_heads_dot_shows_the_colour_and_other_goes_to_the_script(client, office):
     red = card_of(office, car__colour=Colour.RED)
     other = card_of(office, car__colour=Colour.OTHER, car__colour_other="#7f1d1d")
     plain = card_of(office)
 
-    assert 'class="job-head paint-red"' in client.get(address("jobs:edit", red)).text
-    assert 'data-paint="#7f1d1d"' in client.get(address("jobs:edit", other)).text
-    assert 'class="job-head paint-unset"' in client.get(address("jobs:edit", plain)).text
+    red_html, other_html, plain_html = (
+        client.get(address("jobs:edit", card)).text for card in (red, other, plain)
+    )
+    assert '<span class="job-dot paint-red"></span>' in red_html
+    assert '<span class="job-dot paint-other" data-paint="#7f1d1d"></span>' in other_html
+    assert '<span class="job-dot paint-unset"></span>' in plain_html
+    # No rail: the head itself has no colour.
+    assert '<div class="job-head" id="job-head">' in red_html
 
 
 # Floor.

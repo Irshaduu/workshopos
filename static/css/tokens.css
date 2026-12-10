@@ -171,11 +171,12 @@
     --device-tile-size: 2rem;
     --device-about-min-width: 12rem;
     --logins-max-width: 45rem;
-    /* The job card (v1): its pinned head and the room to keep clear under it, a section's
-       tile, the colour swatch, a status box, the labour box and the main button. The colour
-       choices' box, a choice's patch, and the stripes of no colour. The VIN's meter: one
-       small bar per character, with a gap between a VIN's three parts. */
-    --job-head-min-height: 2.5rem;
+    /* The job card (v1): its head's Bill, lower than the head (JOB-58), and the room to keep
+       clear under the pinned head, a section's tile, the colour swatch, a status box, the
+       labour box and the main button. The colour choices' box, a choice's patch, and the
+       stripes of no colour. The VIN's meter: one small bar per character, with a gap between
+       a VIN's three parts. */
+    --job-head-bill-height: 2rem;
     --job-head-clear: 5rem;
     --job-dot-size: 0.75rem;
     --job-tile-size: 2.125rem;
@@ -192,12 +193,12 @@
     --vin-bar-width: 7px;
     --vin-bar-height: 4px;
     --vin-part-gap: 5px;
-    /* The live board: the head's short accent line and its big count, a count's pill, a
-       card's padding, the dot of the car's colour and the gap between the plate's line and
-       why the car waits, the menu's width, the concerns ring and its figure, a row's words
+    /* The live board: the search's widest, the soft fade at an edge of the chips, a count's
+       pill, a card's padding, the dot of the car's colour and the gap between the plate's line
+       and why the car waits, the menu's width, the concerns ring and its figure, a row's words
        and its status mark with its tick, and the small state dots with their soft ring. */
-    --board-accent-width: 3rem;
-    --board-count-size: 2.25rem;
+    --board-search-max-width: 30rem;
+    --board-chips-fade: 3rem;
     --board-pill-min-width: 1.5rem;
     --board-pill-pad: 0.375rem;
     --board-card-pad: 1.125rem;

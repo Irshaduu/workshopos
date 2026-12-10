@@ -17,66 +17,35 @@
     white-space: nowrap;
   }
 
+  /* The board's search and New on one row, over v1's line (BOARD-5, BOARD-31). The All chip
+     counts the cars, so the head needs no count. Floor's board has no New, so its search
+     takes the row. */
   .board-head {
-    position: relative;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-4);
     margin-bottom: var(--space-4);
     padding-bottom: var(--space-4);
     border-bottom: 2px solid var(--color-border);
   }
 
-  /* v1's short accent line, dark here: red means a problem in our colours. */
-  .board-head::after {
-    content: "";
-    position: absolute;
-    bottom: -2px;
-    left: 0;
-    width: var(--board-accent-width);
-    height: 2px;
-    background: var(--color-text);
+  .board-search {
+    max-width: var(--board-search-max-width);
   }
 
-  .board-stats {
-    display: flex;
-    gap: var(--space-6);
-  }
-
-  .board-stat {
-    display: grid;
-    gap: var(--space-1);
-  }
-
-  /* A big number, in the heading font (ADR-0037). */
-  .board-stat__n {
-    font-family: var(--font-display);
-    font-size: var(--board-count-size);
-    font-weight: var(--weight-bold);
-    line-height: 1;
-  }
-
-  .board-stat__l {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  /* New, outlined in ink (his word, 2026-12-09). */
+  /* New, outlined in ink (his word, 2026-12-09), always at the row's end. */
   .board-new {
+    flex: none;
+    margin-left: auto;
     border-color: var(--color-primary);
     color: var(--color-text);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
 
-  /* On a touch screen, one line that scrolls sideways, with no scroll bar: a chip cut off at
-     the edge shows there is more, and a finger swipes it. A mouse cannot swipe, so there the
-     chips wrap onto more lines and none hides (BOARD-18). */
+  /* One line on every screen, which scrolls sideways, with no scroll bar (BOARD-18): a finger
+     swipes it, and with a mouse the board's script lets the wheel move it. A soft fade at an
+     edge says chips are hidden there; the script says which edge. */
   .board-chips {
     display: flex;
     flex-wrap: nowrap;
@@ -91,11 +60,31 @@
     display: none;
   }
 
-  @media (hover: hover) and (pointer: fine) {
-    .board-chips {
-      flex-wrap: wrap;
-      padding-bottom: 0;
-    }
+  /* A mask needs a solid colour only for its shape: what shows is the chips' own colours. */
+  .board-chips[data-more="end"] {
+    mask-image: linear-gradient(
+      to right,
+      var(--color-text) calc(100% - var(--board-chips-fade)),
+      transparent
+    );
+  }
+
+  .board-chips[data-more="start"] {
+    mask-image: linear-gradient(
+      to left,
+      var(--color-text) calc(100% - var(--board-chips-fade)),
+      transparent
+    );
+  }
+
+  .board-chips[data-more="both"] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      var(--color-text) var(--board-chips-fade),
+      var(--color-text) calc(100% - var(--board-chips-fade)),
+      transparent
+    );
   }
 
   .board-chip {
@@ -436,19 +425,6 @@
     display: contents;
   }
 
-  .board-plate {
-    padding: 2px var(--space-2);
-    border-radius: var(--radius-pill);
-    background: var(--color-neutral-soft);
-    color: var(--color-text);
-    font-family: var(--font-display);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
   .board-age {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
@@ -557,12 +533,14 @@
     color: var(--color-success-text);
   }
 
-  /* A car with no concerns yet (v1). */
-  .board-none {
-    flex-shrink: 0;
+  /* A car with no concerns yet: an empty grey ring with 0, in the place of every ring, grey
+     because nothing is fixed or waiting yet (BOARD-10). A screen reader hears its words. */
+  .board-ring--none .board-ring__disc {
+    fill: var(--color-surface-sunken);
+  }
+
+  .board-ring--none .board-ring__count {
     color: var(--color-text-muted);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
   }
 
   /* The drawer: View, then Hide (v1), opening with a short fade so the eye sees where the

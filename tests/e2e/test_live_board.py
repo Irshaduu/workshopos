@@ -132,29 +132,71 @@ CHIPS = """() => {
   return { lines: tops.size, hidden: row.scrollWidth - row.clientWidth };
 }"""
 
+PAGE_SCROLL = "() => window.scrollY"
+MOUSE = {"is_mobile": False, "has_touch": False}
 
-def test_board_18_chips_wrap_with_a_mouse_and_scroll_sideways_for_a_finger(
+
+def test_board_18_with_a_mouse_the_chips_stay_on_one_line_and_the_wheel_moves_them(
+    browser, browser_context_args, sign_in, owner, workshop
+):
+    """The board's script marks which edge hides chips (data-more), so the test waits on that:
+    the page's strict CSP refuses wait_for_function, which builds its check from a string."""
+    a_busy_floor(workshop)
+
+    for width in (768, 1280):
+        viewport = {"viewport": {"width": width, "height": 720}}
+        context, page = a_board(browser, browser_context_args, sign_in, owner, **MOUSE, **viewport)
+        try:
+            # One line, with chips hidden past the right edge, and a fade there.
+            row = page.locator(".board-chips")
+            chips = page.evaluate(CHIPS)
+            assert chips["lines"] == 1, width
+            assert chips["hidden"] > 0, width
+            expect(row).to_have_attribute("data-more", "end")
+
+            # The wheel over the row moves the row, and the page stays.
+            box = row.bounding_box()
+            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            page.mouse.wheel(0, 120)
+            expect(row).to_have_attribute("data-more", "both")
+            page.mouse.wheel(0, chips["hidden"])
+            expect(row).to_have_attribute("data-more", "start")
+            assert page.evaluate(PAGE_SCROLL) == 0, width
+
+            # At the row's end, the wheel scrolls the page as usual.
+            page.mouse.wheel(0, 2000)
+            expect(page.locator(".board-head")).not_to_be_in_viewport()
+        finally:
+            context.close()
+
+
+LIT_CHIP_IN_VIEW = """() => {
+  const row = document.querySelector('.board-chips').getBoundingClientRect();
+  const lit = document.querySelector('.board-chips [aria-current="true"]').getBoundingClientRect();
+  return lit.left >= row.left - 1 && lit.right <= row.right + 1;
+}"""
+
+
+def test_board_18_with_a_finger_the_chips_stay_on_one_line_that_scrolls_sideways(
     browser, browser_context_args, sign_in, owner, workshop
 ):
     a_busy_floor(workshop)
-    mouse = {"viewport": {"width": 1280, "height": 720}, "is_mobile": False, "has_touch": False}
     finger = {"viewport": {"width": 375, "height": 812}, "is_mobile": True, "has_touch": True}
-
-    context, page = a_board(browser, browser_context_args, sign_in, owner, **mouse)
-    try:
-        # More lines, and not one chip hidden past the edge.
-        chips = page.evaluate(CHIPS)
-        assert chips["lines"] > 1
-        assert chips["hidden"] == 0
-    finally:
-        context.close()
 
     context, page = a_board(browser, browser_context_args, sign_in, owner, **finger)
     try:
-        # One line that scrolls sideways.
         chips = page.evaluate(CHIPS)
         assert chips["lines"] == 1
         assert chips["hidden"] > 0
+        row = page.locator(".board-chips")
+        expect(row).to_have_attribute("data-more", "end")
+
+        # The last chip, lit, is scrolled into view, and the fade moves to the start.
+        last = row.get_by_role("link").last
+        last.click()
+        expect(last).to_have_attribute("aria-current", "true")
+        expect(row).to_have_attribute("data-more", "start")
+        assert page.evaluate(LIT_CHIP_IN_VIEW)
     finally:
         context.close()
 

@@ -19,6 +19,7 @@ from apps.jobs.models import (
     JobLine,
     StepKind,
 )
+from apps.vehicles.models import tidy_plate
 from apps.vehicles.selectors import car_with_plate
 
 #: What a job card's page shows, in one query.
@@ -32,6 +33,8 @@ DRAWER_ROWS = 25
 #: this word (BOARD-16).
 CHIP = "mechanic"
 NO_MECHANIC = "none"
+#: The board's address names its search so (BOARD-31).
+SEARCH = "search"
 
 
 def floor(workshop, branch):
@@ -67,8 +70,11 @@ def _chip_key(card):
     return str(card.lead_mechanic_id) if card.lead_mechanic_id else NO_MECHANIC
 
 
-def _query(chip):
-    """The chip in the board's address; nothing for All (BOARD-17)."""
+def board_query(chip="", search=""):
+    """The chip or the search in the board's address, never both, because a search lights All
+    (BOARD-17, BOARD-31); nothing for the whole board."""
+    if search:
+        return f"?{urlencode({SEARCH: search})}"
     return f"?{urlencode({CHIP: chip})}" if chip else ""
 
 
@@ -88,7 +94,8 @@ class Chip:
 
     @property
     def query(self):
-        return _query(self.key)
+        """A chip's address never keeps the search: a chip ends it (BOARD-31)."""
+        return board_query(self.key)
 
 
 @dataclass(frozen=True)
@@ -137,19 +144,27 @@ class BoardCar:
 
 @dataclass(frozen=True)
 class Board:
-    """The live board as one person asked for it (BOARD-1 to BOARD-18): the head's count, the
-    chips, and the cars of the lit chip in two groups."""
+    """The live board as one person asked for it (BOARD-1 to BOARD-31): the count of its open
+    cards, the chips, the search as its box shows it, and the cars of the lit chip or of the
+    search in two groups."""
 
     in_workshop: int
     chips: list
     lit: str
+    search: str
     workable: list
     on_hold: list
 
     @property
     def query(self):
-        """The lit chip in an address, so every action comes back to it (BOARD-17)."""
-        return _query(self.lit)
+        """The lit chip or the search in an address, so every action comes back to it
+        (BOARD-17, BOARD-31)."""
+        return board_query(self.lit, self.search)
+
+    @property
+    def nothing_found(self):
+        """A search that found no car on the board (BOARD-31)."""
+        return bool(self.search) and not self.workable and not self.on_hold
 
 
 def _board_car(card, today):
@@ -188,22 +203,40 @@ def _chips(cars):
     return chips
 
 
-def live_board_for(workshop, branch, chip=""):
-    """The live board (BOARD-1 to BOARD-18): every open card of the branch, the ones that can be
+def _found(card, words):
+    """Whether every typed word is in the car's name or its plate, capitals or not, and a plate
+    with or without its spaces and dashes, as it is saved (BOARD-31, JOB-16). Only what the card
+    shows, never the customer (BOARD-12). `words` are each word as typed, in small letters, and
+    tidied as a plate."""
+    name = card.car.name.casefold()
+    return all(word in name or (as_plate and as_plate in card.plate) for word, as_plate in words)
+
+
+def live_board_for(workshop, branch, chip="", search=""):
+    """The live board (BOARD-1 to BOARD-31): every open card of the branch, the ones that can be
     worked on first, each group in the order of its last change (BOARD-2, BOARD-3).
 
     `chip` shows only that mechanic's cars, in the same groups and order. A chip that is no
-    longer there, like a mechanic whose last car left, shows All (BOARD-17). With no car there
-    is no chip at all (BOARD-18). It reads floor(), so its queries never grow (BOARD-30)."""
+    longer there, like a mechanic whose last car left, shows All (BOARD-17). `search` shows only
+    the cars it finds, from the whole board, so it lights All, and the chips still count every
+    car (BOARD-31). With no car there is no chip and no search (BOARD-18, BOARD-31). It reads
+    floor(), so its queries never grow (BOARD-30)."""
     today = timezone.localdate()
     cars = [_board_car(card, today) for card in floor(workshop, branch)]
     chips = _chips(cars) if cars else []
-    lit = chip if chip in {other.key for other in chips[1:]} else ""
-    shown = [car for car in cars if not lit or _chip_key(car.card) == lit]
+    typed = search.split() if cars else []
+    words = [(word.casefold(), tidy_plate(word)) for word in typed]
+    if words:
+        lit = ""
+        shown = [car for car in cars if _found(car.card, words)]
+    else:
+        lit = chip if chip in {other.key for other in chips[1:]} else ""
+        shown = [car for car in cars if not lit or _chip_key(car.card) == lit]
     return Board(
         in_workshop=len(cars),
         chips=[replace(other, lit=other.key == lit) for other in chips],
         lit=lit,
+        search=" ".join(typed),
         workable=[car for car in shown if car.card.can_be_worked_on],
         on_hold=[car for car in shown if car.card.is_on_hold],
     )

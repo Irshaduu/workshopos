@@ -40,23 +40,26 @@ The customer is in it only for a role whose form has the customer (KNOWN-8).
     {% endif %}
   </div>
 {% endif %}{% endpartialdef %}
-<div class="job-head paint-{{ form.paint }}{% if form.is_bound %} is-dirty{% endif %}" id="job-head"{% if form.own_colour %} data-paint="{{ form.own_colour }}"{% endif %}>
+{% comment %}
+The pinned head, in one row (JOB-58): the colour dot, the car, its plate and its number, then
+Bill at the right, with Unsaved before it while unsaved (JOB-47).
+{% endcomment %}
+<div class="job-head{% if form.is_bound %} is-dirty{% endif %}" id="job-head">
   <h1 class="job-head__id">
     {% if card %}
-      <span class="job-head__edit">{% translate "Editing:" %}</span>
       <span class="job-dot paint-{{ form.paint }}"{% if form.own_colour %} data-paint="{{ form.own_colour }}"{% endif %}></span>
       <span class="job-head__car">{{ card.car.name }}</span>
-      <span class="job-head__plate">{{ card.plate }}</span>
+      <span class="plate">{{ card.plate }}</span>
+      <span class="job-head__number">{{ card.number }}</span>
     {% else %}
       {% translate "New Job Card" %}
     {% endif %}
   </h1>
   <span class="job-head__end">
     <span class="job-head__unsaved">{% translate "Unsaved" %}</span>
-    {% if card %}<span class="job-head__number">{{ card.number }}</span>{% endif %}
     {% comment %}A cancelled card has no bill (SETTLE-4), and Floor never sees one (SETTLE-47).{% endcomment %}
     {% if card and not card.is_cancelled and perms.billing.see_bill %}
-      <a class="job-head__bill" href="{% url 'billing:bill' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Bill" %}</a>
+      <a class="btn btn--small job-head__bill" href="{% url 'billing:bill' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Bill" %}</a>
     {% endif %}
   </span>
 </div>

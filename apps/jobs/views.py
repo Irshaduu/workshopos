@@ -5,7 +5,6 @@ signing in brings them back with a GET (SIGN-38).
 """
 
 import uuid
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -17,10 +16,11 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
 from apps.accounts.menu import on_the_tab_bar
-from apps.jobs.forms import CancelForm, CardForms, HoldForm
+from apps.jobs.forms import BoardSearchForm, CancelForm, CardForms, HoldForm
 from apps.jobs.selectors import (
     CHIP,
     NO_MECHANIC,
+    board_query,
     cancelled_step,
     job_card,
     known_car,
@@ -45,9 +45,9 @@ from apps.vehicles.models import plate_problem, tidy_plate
 @page("live_board", "jobs.see_live_board")
 @require_GET
 def live_board(request):
-    """The live board, the home page of every role (BOARD-1). Its address keeps the chip
-    (BOARD-17)."""
-    return _board_page(request, _asked_chip(request))
+    """The live board, the home page of every role (BOARD-1). Its address keeps the chip or the
+    search (BOARD-17, BOARD-31)."""
+    return _board_page(request, *_asked(request))
 
 
 @page("live_board", "jobs.hold_job_card")
@@ -55,16 +55,16 @@ def live_board(request):
 def job_card_hold(request, key):
     """Puts a car on hold (BOARD-20, BOARD-21). Parts holds it at once. Other needs its note,
     typed on the card over the board, which a GET opens for this car, with no script too. Then
-    the board, with the same chip and a notice (BOARD-27)."""
+    the board, with the same chip or search and a notice (BOARD-27, BOARD-31)."""
     card = job_card(request.workshop, request.branch, key)
-    chip = _asked_chip(request)
+    asked = _asked(request)
     if request.method == "GET":
         if not card.can_be_worked_on:
-            return _back_to_the_board(chip)
-        return _board_page(request, chip, hold_card=card)
+            return _back_to_the_board(*asked)
+        return _board_page(request, *asked, hold_card=card)
     form = HoldForm(request.POST)
     if not form.is_valid():
-        return _board_page(request, chip, hold_card=card, hold_form=form)
+        return _board_page(request, *asked, hold_card=card, hold_form=form)
     try:
         held, changed = put_on_hold(
             request.workshop,
@@ -82,14 +82,14 @@ def job_card_hold(request, key):
             messages.success(request, _("%(plate)s put on hold: %(why)s.") % words)
         else:
             messages.warning(request, _("%(plate)s is already on hold: %(why)s.") % words)
-    return _back_to_the_board(chip)
+    return _back_to_the_board(*asked)
 
 
 @page("live_board", "jobs.hold_job_card")
 @require_http_methods(["GET", "POST"])
 def job_card_off_hold(request, key):
-    """Takes a car off hold, asking nothing (BOARD-22). Then the board, with the same chip and a
-    notice (BOARD-27). A GET goes to the board."""
+    """Takes a car off hold, asking nothing (BOARD-22). Then the board, with the same chip or
+    search and a notice (BOARD-27, BOARD-31). A GET goes to the board."""
     card = job_card(request.workshop, request.branch, key)
     if request.method == "POST":
         try:
@@ -102,7 +102,12 @@ def job_card_off_hold(request, key):
                 messages.success(request, _("%(plate)s taken off hold.") % words)
             else:
                 messages.warning(request, _("%(plate)s is already off hold.") % words)
-    return _back_to_the_board(_asked_chip(request))
+    return _back_to_the_board(*_asked(request))
+
+
+def _asked(request):
+    """The chip and the search the board's address asks for (BOARD-17, BOARD-31)."""
+    return _asked_chip(request), _asked_search(request)
 
 
 def _asked_chip(request):
@@ -117,17 +122,26 @@ def _asked_chip(request):
         return ""
 
 
-def _back_to_the_board(chip):
-    """The board, on the chip it was on (BOARD-17, BOARD-27)."""
-    address = reverse("jobs:live_board")
-    return redirect(f"{address}?{urlencode({CHIP: chip})}" if chip else address)
+def _asked_search(request):
+    """The search the address asks for, its spaces trimmed. One longer than its box takes is
+    no search (BOARD-31)."""
+    form = BoardSearchForm(request.GET)
+    return form.cleaned_data["search"] if form.is_valid() else ""
 
 
-def _board_page(request, chip, *, hold_card=None, hold_form=None):
+def _back_to_the_board(chip, search):
+    """The board, on the chip or the search it was on (BOARD-17, BOARD-27, BOARD-31)."""
+    return redirect(reverse("jobs:live_board") + board_query(chip, search))
+
+
+def _board_page(request, chip, search, *, hold_card=None, hold_form=None):
     """The board, with Put On Hold: Other's card open for a car when one is given (BOARD-21).
-    Its New shows unless the tab bar already has one (JOB-62)."""
+    Its New shows unless the tab bar already has one (JOB-62). Its search box shows the search
+    as the board read it (BOARD-31)."""
+    board = live_board_for(request.workshop, request.branch, chip, search)
     context = {
-        "board": live_board_for(request.workshop, request.branch, chip),
+        "board": board,
+        "search_form": BoardSearchForm(initial={"search": board.search}),
         "new_on_the_bar": on_the_tab_bar(request, "jobs:new"),
         "hold_card": hold_card,
         "hold_form": hold_form or HoldForm(),

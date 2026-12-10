@@ -161,6 +161,14 @@
     </div>
   </section>
 
+  <section class="lab-section" aria-labelledby="h-plate">
+    <h2 id="h-plate">Plate</h2>
+    <p class="lab-intro">A car's plate, a pill wherever it shows: the live board, the job card's head and Paid bills. It is never cut short.</p>
+    <div class="card">
+      <span class="plate">KL00AA0001</span>
+    </div>
+  </section>
+
   <section class="lab-section" aria-labelledby="h-pay">
     <h2 id="h-pay">Payment row</h2>
     <p class="lab-intro">One control for a spare shop, a supplies shop, a fleet account and owner withdrawals. The row scrolls sideways on a phone; it never wraps. Its note is behind the info button.</p>
@@ -331,22 +339,22 @@
 
   <section class="lab-section" aria-labelledby="h-search">
     <h2 id="h-search">List search</h2>
-    <p class="lab-intro">One search box for every list page, the same shape on all of them. The clear button shows once there is text.</p>
+    <p class="lab-intro">One search box for every list page, the same shape on all of them, with every other box's corners. The clear button shows once there is text; it is a link to the list with no search, so it works with no script.</p>
     <div class="card lab-stack">
       <div>
         <p class="lab-label">Empty</p>
         <form class="search" role="search">
           <svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#search"></use></svg>
-          <input class="search__input" type="search" name="q" aria-label="Search the list" placeholder="Search plate, car or customer" autocomplete="off">
-          <button class="search__clear" type="button" aria-label="Clear the search"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#x"></use></svg></button>
+          <input class="search__input" type="search" name="search" aria-label="Search the list" placeholder="Search plate, car or customer" autocomplete="off">
+          <a class="search__clear" href="#" aria-label="Clear the search"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#x"></use></svg></a>
         </form>
       </div>
       <div>
         <p class="lab-label">With text</p>
         <form class="search" role="search">
           <svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#search"></use></svg>
-          <input class="search__input" type="search" name="q" aria-label="Search the list" placeholder="Search plate, car or customer" autocomplete="off" value="KL 00">
-          <button class="search__clear" type="button" aria-label="Clear the search"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#x"></use></svg></button>
+          <input class="search__input" type="search" name="search" aria-label="Search the list" placeholder="Search plate, car or customer" autocomplete="off" value="KL 00">
+          <a class="search__clear" href="#" aria-label="Clear the search"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#x"></use></svg></a>
         </form>
       </div>
     </div>

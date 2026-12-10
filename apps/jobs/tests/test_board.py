@@ -19,9 +19,9 @@ from apps.workshops.tests.factories import BranchFactory
 pytestmark = pytest.mark.django_db
 
 
-def board(place, chip=""):
+def board(place, chip="", search=""):
     workshop, branch, _by = place
-    return live_board_for(workshop, branch, chip)
+    return live_board_for(workshop, branch, chip, search)
 
 
 def plates(cars):
@@ -105,13 +105,14 @@ def test_board_4_the_whole_floor_is_one_page(place):
     assert {car.card for car in shown.on_hold} == set(held)
 
 
-def test_board_5_in_workshop_counts_every_open_card_and_a_chip_never_narrows_it(place):
+def test_board_5_the_all_chip_counts_every_open_card_and_nothing_narrows_it(place):
+    """The head has no count of its own: the All chip has it (BOARD-16)."""
     ajay = mechanic(place, "Ajay")
     make(place, plate="KL10AA1000", lead_mechanic=ajay)
     hold(place, make(place, plate="KL10AA1001"))
 
-    assert board(place).in_workshop == 2
-    assert board(place, str(ajay.pk)).in_workshop == 2
+    for shown in (board(place), board(place, str(ajay.pk)), board(place, search="KL10AA1001")):
+        assert (shown.in_workshop, shown.chips[0].name, shown.chips[0].count) == (2, "All", 2)
 
 
 def test_board_7_an_empty_board_has_no_car_and_no_chip(place):
@@ -164,12 +165,13 @@ def test_board_10_a_hundred_percent_means_every_concern_is_fixed(place):
     assert (car.fixed, car.percent, car.done) == (200, 100, True)
 
 
-def test_board_10_a_card_with_no_concern_has_no_ring(place):
+def test_board_10_a_card_with_no_concern_has_nothing_fixed_and_is_not_done(place):
+    """Its ring is empty, with 0 (test_pages.py)."""
     make(place)
 
     car = board(place).workable[0]
 
-    assert (car.concerns_count, car.percent, car.done) == (0, 0, False)
+    assert (car.fixed, car.concerns_count, car.percent, car.done) == (0, 0, 0, False)
 
 
 @pytest.mark.parametrize(
@@ -322,6 +324,141 @@ def test_board_17_a_chip_that_is_not_there_shows_all(place, asked):
     assert len(shown.workable) == 2
 
 
+# The search.
+
+
+def three_cars(place):
+    make(place, plate="KL07BD1234", brand="BMW", car_model="520d")
+    make(place, plate="KL10AA1000", brand="Audi", car_model="Q7")
+    make(place, plate="KL01ZZ0200", brand="Mercedes-Benz", car_model="C 200")
+
+
+def found(place, search):
+    shown = board(place, search=search)
+    return sorted(plates(shown.workable + shown.on_hold))
+
+
+@pytest.mark.parametrize(
+    ("search", "cars"),
+    [
+        ("bd12", ["KL07BD1234"]),
+        ("Audi", ["KL10AA1000"]),
+        ("q7", ["KL10AA1000"]),
+        ("benz", ["KL01ZZ0200"]),
+        # In the name and in the plate of one car.
+        ("200", ["KL01ZZ0200"]),
+        ("KL", ["KL01ZZ0200", "KL07BD1234", "KL10AA1000"]),
+    ],
+)
+def test_board_31_a_word_of_the_plate_or_the_car_finds_it(place, search, cars):
+    three_cars(place)
+
+    assert found(place, search) == cars
+
+
+def test_board_31_every_word_must_be_found_in_any_order_capitals_or_not(place):
+    three_cars(place)
+
+    assert found(place, "520D bmw") == ["KL07BD1234"]
+    assert found(place, "bmw KL07") == ["KL07BD1234"]
+    # A word of another car finds nothing.
+    assert found(place, "bmw q7") == []
+
+
+@pytest.mark.parametrize(
+    "search", ["KL07BD1234", "kl 07 bd 1234", "KL-07-BD-1234", "kl07 bd-1234", "07bd"]
+)
+def test_board_31_a_plate_is_found_with_or_without_its_spaces_and_dashes(place, search):
+    three_cars(place)
+
+    assert found(place, search) == ["KL07BD1234"]
+
+
+def test_board_31_a_dash_alone_is_no_plate(place):
+    """Tidied as a plate it is nothing, and nothing is in every plate: it finds only a name
+    with a dash."""
+    three_cars(place)
+
+    assert found(place, "-") == ["KL01ZZ0200"]
+
+
+@pytest.mark.parametrize("search", ["Arun", "9000000001", "waits"])
+def test_board_31_it_never_finds_what_a_card_does_not_show(place, search):
+    make(
+        place,
+        plate="KL10AA1000",
+        customer_name="Arun Kumar",
+        contact_number="9000000001",
+        note="Customer waits",
+    )
+
+    assert board(place, search=search).nothing_found
+
+
+def test_board_31_it_looks_at_the_whole_board_lights_all_and_the_chips_count_every_car(place):
+    ajay, biju = mechanic(place, "Ajay"), mechanic(place, "Biju")
+    make(place, plate="KL10AA1000", lead_mechanic=ajay)
+    make(place, plate="KL10AA1001", lead_mechanic=biju)
+
+    # Asked with Ajay's chip too, as an address typed by hand could.
+    shown = board(place, str(ajay.pk), "KL10AA1001")
+
+    assert plates(shown.workable) == ["KL10AA1001"]
+    assert (shown.lit, [chip.lit for chip in shown.chips]) == ("", [True, False, False])
+    assert chips_of(shown) == [("All", 2), ("Ajay", 1), ("Biju", 1)]
+    # A chip ends the search: its address never keeps it.
+    assert [chip.query for chip in shown.chips] == [
+        "",
+        f"?mechanic={ajay.pk}",
+        f"?mechanic={biju.pk}",
+    ]
+
+
+def test_board_31_the_groups_show_only_the_cars_found_in_the_same_order(place):
+    make(place, plate="KL10AA1000")
+    make(place, plate="KL10AA1001")
+    hold(place, make(place, plate="KL10AA1002"))
+    make(place, plate="KL20BB2000")
+
+    shown = board(place, search="KL10")
+
+    assert plates(shown.workable) == ["KL10AA1001", "KL10AA1000"]
+    assert plates(shown.on_hold) == ["KL10AA1002"]
+
+
+def test_board_31_the_address_keeps_the_search_as_its_box_shows_it(place):
+    make(place, plate="KL10AA1000")
+
+    shown = board(place, search="  kl10   AA ")
+
+    assert (shown.search, shown.query) == ("kl10 AA", "?search=kl10+AA")
+    assert not shown.nothing_found
+
+
+def test_board_31_spaces_alone_are_no_search(place):
+    make(place, plate="KL10AA1000")
+
+    shown = board(place, search="   ")
+
+    assert (shown.search, shown.query, shown.nothing_found) == ("", "", False)
+    assert len(shown.workable) == 1
+
+
+def test_board_31_nothing_found_is_said_and_the_search_kept(place):
+    make(place, plate="KL10AA1000")
+
+    shown = board(place, search="KL99")
+
+    assert (shown.nothing_found, shown.workable, shown.on_hold) == (True, [], [])
+    assert shown.query == "?search=KL99"
+
+
+def test_board_31_with_no_open_card_there_is_no_search(place):
+    shown = board(place, search="KL10")
+
+    assert (shown.search, shown.query, shown.nothing_found) == ("", "", False)
+
+
 # Its queries.
 
 
@@ -338,3 +475,13 @@ def test_board_30_three_queries_however_many_cars(place, django_assert_num_queri
         shown = live_board_for(workshop, branch)
         assert [car.why for car in shown.on_hold] == ["Parts, today", "Parts, today"]
         assert [chip.count for chip in shown.chips] == [4, 1, 1, 1, 1]
+
+
+def test_board_30_a_search_adds_no_query(place, django_assert_num_queries):
+    """The car's name it reads comes with the floor's list."""
+    workshop, branch, _by = place
+    for number in range(4):
+        make(place, plate=f"KL10AA100{number}")
+
+    with django_assert_num_queries(3):
+        assert len(live_board_for(workshop, branch, search="bmw kl10").workable) == 4
