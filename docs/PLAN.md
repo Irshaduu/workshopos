@@ -4,9 +4,9 @@ What we build, in what order, and where we are.
 How we work: `CONTRIBUTING.md`. Structure: `docs/ARCHITECTURE.md`.
 Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 
-**Now:** Phase 6, the go-live modules: the live board is built, with a car on hold, and
-every built screen has our own look (ADR-0036). The sidebar on a laptop is next, then the
-Completed list.
+**Now:** Phase 6, the go-live modules: the live board is built, with a car on hold; every
+built screen has our own look (ADR-0036); and a laptop with a mouse has the sidebar. The
+live board's and the job card's polish is next, then the Completed list.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -155,7 +155,7 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 
 - [x] Our own look on every built screen, and its heading font (ADR-0036,
       ADR-0037)
-- [ ] The sidebar in place of the tab bar, on a laptop with a mouse
+- [x] The sidebar in place of the tab bar, on a laptop with a mouse
 - [~] The rest of the job card and the floor: live board, live report,
       completed list, with their steps in the history: on hold and back
       (built with the live board), and ready; a delivered step only if the

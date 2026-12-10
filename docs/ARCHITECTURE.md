@@ -242,9 +242,9 @@ How each workshop's data stays its own: ADR-0023.
   first needs a module off.
 - **Roles** (ADR-0026): fixed in the code. Every page's mark names its
   module and the permission it needs, and one check, `may_open()`
-  (`apps/accounts/selectors.py`), reads it for every page; the tab bar and
-  the menu ask the same check. A member's permissions come from each app's
-  `permissions.py`, through Django's own `has_perm`.
+  (`apps/accounts/selectors.py`), reads it for every page; the tab bar, the
+  menu and the sidebar ask the same check. A member's permissions come from
+  each app's `permissions.py`, through Django's own `has_perm`.
 - **Per-workshop settings** (ADR-0024): each lives beside the rule that
   uses it, in its app's settings model, one row per workshop. No saved row
   means the default in the code. A setting acts at the moment of an

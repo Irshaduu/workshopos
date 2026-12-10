@@ -28,9 +28,10 @@ headings, car names, plates and big numbers (ADR-0037).
   (the mechanic, photos, dates), always with the same icon. Never on
   every form label.
 - See them all, in every state: `design/lab/system/`.
-- The tab bar and the menu: `static/css/app.css`. Every page of the app
-  builds on `templates/app.html`, which brings them; the sign-in steps,
-  the sign-out card and the state pages do not (`docs/rules/roles.md`).
+- The tab bar, the menu and the sidebar: `static/css/app.css`. Every page
+  of the app builds on `templates/app.html`, which brings them; the
+  sign-in steps, the sign-out card and the state pages do not
+  (`docs/rules/roles.md`).
 
 ---
 
@@ -88,7 +89,9 @@ Every screen uses one frame: up to 1,200px wide, with 16px at each side on
 a phone and 40px from 768px wide, and 16px between boxes. A card has 18px
 corners, a card over the page too; a field, a button and a notice keep
 smaller ones; a chip and a plate are pills. A wide screen fills a laptop;
-it never gets its own width or spacing.
+it never gets its own width or spacing. On a laptop with a mouse, from
+1,232px wide, the frame sits beside the 240px sidebar, never under it
+(ROLE-40).
 
 ## Screen states
 
