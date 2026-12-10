@@ -113,16 +113,17 @@ car's record is used for another.
 
 ## Moving a job card
 
-- **KNOWN-14** On an open job card, a plate that names another car (KNOWN-1) asks "Move
-  this job card?", naming it. Move: the card is that car's now, with its number and
-  everything on it, and the plate typed is that car's plate from today. Nothing else from the
-  form goes on that car, except as KNOWN-16 says, and its boxes then show its own. An old
-  plate has one more answer: it is another car, so this card's car takes the plate, and
-  nothing changes on the other car. A plate another car has today has no such answer, because
-  a plate is on one car: fix the box instead. *New. It replaces JOB-15's refusal.*
-- **KNOWN-15** On an open job card, a plate that names no other car becomes its car's plate
-  with no question when the car has no other visit: a typing slip fixed. When it has, the save
-  asks whether the car got a new plate. A new plate: the car's plate changes from today, and
+- **KNOWN-14** On a job card that has not ended, open or completed (COMPLETED-4), a plate
+  that names another car (KNOWN-1) asks "Move this job card?", naming it. Move: the card is
+  that car's now, with its number and everything on it, and the plate typed is that car's
+  plate from today. Nothing else from the form goes on that car, except as KNOWN-16 says, and
+  its boxes then show its own. An old plate has one more answer: it is another car, so this
+  card's car takes the plate, and nothing changes on the other car. A plate another car has
+  today has no such answer, because a plate is on one car: fix the box instead. *New. It
+  replaces JOB-15's refusal.*
+- **KNOWN-15** On a job card that has not ended, a plate that names no other car becomes its
+  car's plate with no question when the car has no other visit: a typing slip fixed. When it
+  has, the save asks whether the car got a new plate. A new plate: the car's plate changes from today, and
   its earlier cards keep theirs. Another car: the card moves to a new car with this plate,
   and the first car keeps its plate and its visits. *v1, changed (JOB-15): v1's card held
   the plate as text.*

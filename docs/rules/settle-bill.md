@@ -30,9 +30,9 @@ the discount, and the bill is final.
   labour charge (JOB-31), and the total. Once settled, it also has its number, its date,
   the discount, the net and the payments. Parts join it with Parts on the job card
   (Phase 6). *v1: `build_invoice`.*
-- **SETTLE-2** While the job card is open, its bill is a preview: it says Preview, it has
-  no number, and it changes with the card. It becomes final when it is settled. *New
-  (ADR-0030).*
+- **SETTLE-2** While the job card has not ended, open or completed, its bill is a preview: it
+  says Preview, it has no number, and it changes with the card. It becomes final when it is
+  settled. *New (ADR-0030).*
 - **SETTLE-3** The total is worked out from the bill's rows each time it is read: the
   labour charge today, and the parts later. It is never typed, and never stored beside the
   rows. *v1, changed: v1 stored the total beside its rows and kept the two equal by hand.*
@@ -112,11 +112,12 @@ the discount, and the bill is final.
   and who settled it, so a back-dated bill keeps both its days and the edit window counts
   from the bill itself (CHANGE-10, CHANGE-17). *v1, changed: v1's bill printed the day the
   car came in.*
-- **SETTLE-23** Settling ends the job card: it becomes Settled, it leaves the live board,
-  and its car is free at once for a new job card (JOB-4). A Settled step is kept, with its
-  time, who settled it and the lead mechanic at that moment (JOB-39, JOB-40). *v1,
-  changed: v1 kept "paid" apart from "completed", and offered Complete and settle when they
-  disagreed.*
+- **SETTLE-23** Settling ends the job card, open or completed: it becomes Settled, it leaves
+  the live board or the Completed list, and its car is free at once for a new job card
+  (JOB-4). A card still open is completed first, in the same step (COMPLETED-13). A Settled
+  step is kept, with its time, who settled it and the lead mechanic at that moment (JOB-39,
+  JOB-40). *v1, changed: v1 kept "paid" apart from "completed", and offered Complete and
+  settle when they disagreed.*
 - **SETTLE-24** After settling, the bill page shows the settled bill, with a notice and
   its sound. *v1: "Billing updated".*
 
@@ -261,9 +262,6 @@ the discount, and the bill is final.
 - Cancelling a bill settled by mistake: it keeps its number, as GST asks, and the job card
   is billed again with a new one. With Pending and paid bills (Phase 6). Until then, an
   owner changes its payments. v1 put such a card back to unpaid with a payment of 0.
-- Ready, v1's Completed, and the question when a card is settled before it is Ready: with
-  the Completed list (Phase 6). Until then, settling ends an open card, and its hold
-  (BOARD-26).
 - The letterhead, Print, the file's name, the UPI QR and WhatsApp: Printed bill (Phase 6),
   with the workshop's details kept as printed.
 - Parts on the bill, and what they leave not filled before settling: Parts on the job card

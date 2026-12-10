@@ -20,14 +20,14 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   with Parts on the job card (Phase 6).*
 - **JOB-2** A job card belongs to one branch. A card of another workshop or another
   branch is never found: its pages answer "Not found" (ROLE-10). *New (ADR-0028).*
-- **JOB-3** A job card is Open, Settled (SETTLE-23) or Cancelled. An open card may be on
-  hold (BOARD-19). Ready comes with the Completed list (Phase 6). *New: v1 kept these as
-  separate flags.*
+- **JOB-3** A job card is Open, Completed (COMPLETED-1), Settled (SETTLE-23) or Cancelled.
+  An open card is on the floor, and may be on hold (BOARD-19). A settled or cancelled card
+  has ended. *New: v1 kept these as separate flags.*
 - **JOB-4** A car has one open job card at a time, across all the branches of its
   workshop, and PostgreSQL holds this. A second is refused, with no way around it.
   The refusal names the open card's number, with a link to it when it is in this
-  branch. A cancelled card does not count. *v1: `get_active_conflict`, "hard block,
-  no bypass"; ADR-0028.*
+  branch. Only an open card counts: a completed card does not (COMPLETED-2), nor one
+  that has ended. *v1: `get_active_conflict`, "hard block, no bypass"; ADR-0028.*
 
 ## The number
 
@@ -190,10 +190,10 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 ## History
 
 - **JOB-39** Every step of a card is a row with its time, one per change, saved in the
-  same transaction as the change: Car in when the card is made, and each change of a
-  concern's status, On hold and Off hold (BOARD-28). It cannot be filled in later. *New.
-  Ready and its undo come with the Completed list, part ordered and received with parts
-  (Phase 6).*
+  same transaction as the change: Car in when the card is made, each change of a
+  concern's status, On hold and Off hold (BOARD-28), and Completed and Completion undone
+  (COMPLETED-19). It cannot be filled in later. *New. Part ordered and received come with
+  parts (Phase 6).*
 - **JOB-40** A step also keeps who acted, by login, and the lead mechanic at that
   moment, because a shared Floor login says only Floor (ROLE-3). *New.*
 - **JOB-41** A concern's status and its newest step always agree, and a test checks it.
@@ -287,20 +287,21 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   `docs/rules/live-board.md`. *New.*
 - **JOB-62** Owners and Office start a card from the New button on this page, and Floor
   from New on its tab bar (ROLE-26). *v1.*
-- **JOB-63** A job card's page lights the home tab, and Floor's new card lights its New
-  tab (ROLE-28). *New: v1 lit no tab there.*
+- **JOB-63** A job card's page lights the home tab, Floor's new card lights its New tab,
+  and a completed card's page lights Completed, for a role that has that tab (ROLE-28,
+  COMPLETED-27). *New: v1 lit no tab there.*
 
 ## Left out for now
 
 - Parts, each with its own line in Job Performed and its job word: Parts on the job card
   (Phase 6). An amount on each job: Job amounts (Phase 6).
-- Ready, and Ready's undo: the Completed list (Phase 6).
 - The Profile button: Car profiles (After). A button comes with its page (ROLE-32).
 - Suggestions as you type, and the concerns list: Phase 6. Photos: After. Warranty cards,
   v1's second kind of card: After. A fleet account on the card: Phase 6.
 - Job card view, the read-only page: Phase 6.
-- v1's Job Cards list page, a search of every card: checked with the Completed list and the
-  bill lists (Phase 6). It is in no module today.
+- v1's Job Cards list page, a search of every card: in no module. Every card that has not
+  ended is on the live board or the Completed list, and every settled one on Paid bills. Only
+  cancelled cards are on no list: looked at again with Pending and paid bills (Phase 6).
 - The pinned round Save button: with parts (Phase 6), when the form is long enough to need
   it.
 - The light that runs around the button, the squash on a tap, and the flash on a new row:
