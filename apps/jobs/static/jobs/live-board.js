@@ -14,7 +14,69 @@ export function scrollToShow(chipStart, chipWidth, rowScroll, rowWidth) {
   return rowScroll;
 }
 
+// How far one line of a mouse wheel moves, for a wheel that counts in lines.
+const WHEEL_LINE = 16;
+
+// Where the wheel moves the chip row (BOARD-18), or null when the page scrolls as usual: a
+// sideways swipe (the row moves by itself), a row with nothing hidden, or a row already at its
+// end that way. `room` is how far the row can scroll; `width` is the row's own width, for a
+// wheel that counts in pages. All in pixels.
+export function wheelScroll(deltaX, deltaY, deltaMode, rowScroll, room, width) {
+  if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+    return null;
+  }
+  const step = deltaY * ([1, WHEEL_LINE, width][deltaMode] ?? 1);
+  const next = Math.min(room, Math.max(0, rowScroll + step));
+  return room <= 0 || next === rowScroll ? null : next;
+}
+
+// Which edges of the chip row hide chips (BOARD-18): "start", "end", "both", or "" for none.
+// A pixel is let off at each end, for a browser that scrolls to a part of a pixel.
+export function hiddenEdges(rowScroll, room) {
+  const start = rowScroll > 1;
+  const end = rowScroll < room - 1;
+  if (start && end) {
+    return "both";
+  }
+  return start ? "start" : end ? "end" : "";
+}
+
 // Everything below needs a browser.
+
+// The wheel moves the chip row while the pointer is over it, until its end (BOARD-18), and
+// data-more says which edge hides chips, for the fade (live-board.css). The chips can change
+// size after this script runs, as the page's styles arrive (Safari's engine may run it first)
+// and with the window, so the fade follows their sizes, not only the row's scroll.
+function moveChipsByWheel(row) {
+  const room = () => row.scrollWidth - row.clientWidth;
+  const showEdges = () => {
+    row.dataset.more = hiddenEdges(row.scrollLeft, room());
+  };
+  row.addEventListener(
+    "wheel",
+    (event) => {
+      const next = wheelScroll(
+        event.deltaX,
+        event.deltaY,
+        event.deltaMode,
+        row.scrollLeft,
+        room(),
+        row.clientWidth,
+      );
+      if (next !== null) {
+        event.preventDefault();
+        row.scrollLeft = next;
+      }
+    },
+    { passive: false },
+  );
+  row.addEventListener("scroll", showEdges, { passive: true });
+  const sizes = new ResizeObserver(showEdges);
+  for (const box of [row, ...row.children]) {
+    sizes.observe(box);
+  }
+  showEdges();
+}
 
 // Only the chip row scrolls, never the page, so a reload keeps its place.
 function showTheLitChip() {
@@ -73,7 +135,14 @@ function startBoard() {
     }
   });
 
+  // The lit chip first, so the fade starts from where the row is; and again once the page has
+  // loaded, in case its styles came after this script. A chip already in view never moves.
   showTheLitChip();
+  window.addEventListener("load", showTheLitChip, { once: true });
+  const chips = document.querySelector(".board-chips");
+  if (chips) {
+    moveChipsByWheel(chips);
+  }
 }
 
 if (typeof document !== "undefined") {

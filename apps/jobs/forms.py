@@ -26,6 +26,9 @@ from apps.staff.selectors import may_lead
 from apps.vehicles.models import (
     CHASSIS_CODE_MAX_LENGTH,
     OWN_COLOUR,
+    PLATE_MAX_LENGTH,
+    CarBrand,
+    CarModel,
     Colour,
     contact_number_problem,
     plate_problem,
@@ -368,6 +371,37 @@ class HoldForm(forms.Form):
         if cleaned.get("hold") == HoldReason.OTHER and not cleaned.get("note"):
             self.add_error("note", _("Type what the car waits for."))
         return cleaned
+
+
+#: The longest search the board's box takes: a car's whole name and its plate, with a space
+#: between each, is never longer (BOARD-31).
+SEARCH_MAX_LENGTH = (
+    CarBrand._meta.get_field("name").max_length
+    + CarModel._meta.get_field("name").max_length
+    + PLATE_MAX_LENGTH
+    + 2
+)
+
+
+class BoardSearchForm(forms.Form):
+    """The board's search (BOARD-31), read from the page's address and never saved. Its box is
+    the shared list search, which has no visible label: its icon and hint say what it is, and a
+    screen reader hears its name (docs/DESIGN.md, Accessibility)."""
+
+    search = forms.CharField(
+        required=False,
+        max_length=SEARCH_MAX_LENGTH,
+        widget=forms.SearchInput(
+            attrs={
+                "class": "search__input",
+                "placeholder": _("Search plate or car"),
+                "aria-label": _("Search the board"),
+                "autocomplete": "off",
+                "spellcheck": "false",
+                "enterkeyhint": "search",
+            }
+        ),
+    )
 
 
 @dataclass

@@ -65,8 +65,8 @@ function showVinMeter(box, meter) {
   meter.classList.toggle("is-over", count > VIN_LENGTH);
 }
 
-// A pick paints the head's rail, its dot and the swatch. A page has no inline style, so Other's
-// own colour is set from here (JOB-21).
+// A pick paints the head's dot and the swatch. A page has no inline style, so Other's own
+// colour is set from here (JOB-21).
 function paint(element, word, ownColour) {
   for (const name of Array.from(element.classList)) {
     if (name.startsWith("paint-")) {
@@ -140,9 +140,9 @@ function startPage(form) {
   const swatch = document.getElementById("job-swatch");
   const choices = document.getElementById("job-colours");
   const other = form.querySelector('input[name="colour_other"]');
-  const painted = () => [swatch, head, document.querySelector(".job-dot")].filter(Boolean);
+  const painted = () => [swatch, document.querySelector(".job-dot")].filter(Boolean);
 
-  // Paints the rail, the dot and the swatch, and tells a screen reader the colour's name.
+  // Paints the dot and the swatch, and tells a screen reader the colour's name.
   function repaint(word, own) {
     for (const element of painted()) {
       paint(element, word, own);

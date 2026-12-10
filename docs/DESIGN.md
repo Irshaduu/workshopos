@@ -14,7 +14,7 @@ headings, car names, plates and big numbers (ADR-0037).
   in its own file (`apps/billing/static/billing/bill.css`), because they belong to the
   bill's design, not to the screens (ADR-0032).
 - Components: `static/css/components.css`: card (with a status edge),
-  button, field, status badge, chip, back control, payment row,
+  button, field, status badge, chip, plate, back control, payment row,
   confirmation card, form card, list search, info button, and the screen
   states below. Each holds what v1's held, in our look (ADR-0036). A card
   over the page opens and closes with `static/js/dialog.js`.
@@ -51,7 +51,7 @@ polish, not decoration.
   it stays in the frame's two lines and in small marks, like the dot of the
   page you are on, and it is never a word: 2.44 to 1 on white. The dark
   gold, 5.36 to 1, is for links, the focus ring and small accents, like the
-  plate in the job card's head (ADR-0036).
+  words of a lit chip (ADR-0036).
 - **Motion only with a purpose:** CSS only, moving and fading only, and
   none when the device asks for less motion.
 - **Delight at key moments:** a friendly empty state, a clear success with

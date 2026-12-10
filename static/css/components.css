@@ -782,10 +782,29 @@
     }
   }
 
+  /* A car's plate (v1's board): a pill, as docs/DESIGN.md says, in the
+     heading font (ADR-0037), and never cut short. One look wherever a plate
+     shows: the live board, the job card's head, Paid bills. */
+  .plate {
+    flex: none;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-neutral-soft);
+    color: var(--color-text);
+    font-family: var(--font-display);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
   /* List search (v1's Completed): one search box for every list page, the
-     same shape on all of them. The search icon and the hint say what it
-     is; a screen reader hears its label. The clear button shows only when
-     there is text. */
+     same shape on all of them, with every other box's corners and no
+     shadow, so it stands apart from the chips, which are pills. The search
+     icon and the hint say what it is; a screen reader hears its label. The
+     clear button shows only when there is text. It is a link to the list
+     with no search, so it works with no script. */
   .search {
     position: relative;
     flex: 1;
@@ -807,9 +826,8 @@
     padding: 0 var(--tap-min) 0
       calc(var(--space-3) + var(--icon-size) + var(--space-2));
     border: 1px solid var(--color-border-control);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-md);
     background: var(--color-surface);
-    box-shadow: var(--shadow-sm);
     font-size: var(--text-base);
   }
 
@@ -832,7 +850,7 @@
     width: var(--tap-min);
     height: 100%;
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--color-text-muted);
     cursor: pointer;

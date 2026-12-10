@@ -27,23 +27,20 @@ car keeps of its own (PostgreSQL holds this), is painted by static/js/paint.js.
     </div>
     <div class="board-card__mid">
       <div class="board-card__left">
-        <span class="board-plate">{{ card.plate }}</span>
+        <span class="plate">{{ card.plate }}</span>
         <div class="board-meta">
           <span class="board-age">{% if car.days_in %}{% blocktranslate with days=car.days_in %}{{ days }}d{% endblocktranslate %}{% else %}{% translate "New" %}{% endif %}</span>
           <span class="board-mech"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user-cog"></use></svg><span class="board-mech__name">{% if card.lead_mechanic %}{{ card.lead_mechanic.name }}{% else %}{% translate "No mechanic" %}{% endif %}</span></span>
         </div>
         {% if card.is_on_hold %}<p class="board-why"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{{ car.why }}</p>{% endif %}
       </div>
-      {% if car.concerns_count %}
-        <div class="board-ring" role="img" aria-label="{% blocktranslate with fixed=car.fixed count total=car.concerns_count %}{{ fixed }} of {{ total }} concern fixed{% plural %}{{ fixed }} of {{ total }} concerns fixed{% endblocktranslate %}">
-          <span class="board-ring__box">
-            <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle><circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="{{ car.percent }} 100"></circle></svg>
-            <span class="board-ring__count num">{{ car.fixed }}/{{ car.concerns_count }}</span>
-          </span>
-        </div>
-      {% else %}
-        <span class="board-none">{% translate "No concerns yet" %}</span>
-      {% endif %}
+      {% comment %}A card with no concern has an empty grey ring with 0, so every ring is in the same place (BOARD-10).{% endcomment %}
+      <div class="board-ring{% if not car.concerns_count %} board-ring--none{% endif %}" role="img" aria-label="{% if car.concerns_count %}{% blocktranslate with fixed=car.fixed count total=car.concerns_count %}{{ fixed }} of {{ total }} concern fixed{% plural %}{{ fixed }} of {{ total }} concerns fixed{% endblocktranslate %}{% else %}{% translate 'No concerns yet' %}{% endif %}">
+        <span class="board-ring__box">
+          <svg class="board-ring__svg" viewBox="0 0 44 44" aria-hidden="true"><circle class="board-ring__disc" cx="22" cy="22" r="16"></circle><circle class="board-ring__bg" cx="22" cy="22" r="18"></circle>{% if car.concerns_count %}<circle class="board-ring__fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="{{ car.percent }} 100"></circle>{% endif %}</svg>
+          <span class="board-ring__count num">{% if car.concerns_count %}{{ car.fixed }}/{{ car.concerns_count }}{% else %}0{% endif %}</span>
+        </span>
+      </div>
     </div>
   </div>
   <details class="board-drawer">

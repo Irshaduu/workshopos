@@ -213,6 +213,19 @@ def test_a_longer_list_means_no_more_queries(client, name):
     assert_same_queries(client, address, add_row)
 
 
+@pytest.mark.django_db
+def test_the_board_with_a_search_makes_no_more_queries(client):
+    """A search reads the same list of the floor (BOARD-30, BOARD-31). Every car the rows
+    function adds has a plate of the factory's, KL00AA and four digits, so the search finds
+    them all."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+
+    address = reverse("jobs:live_board") + "?search=kl00aa"
+
+    assert_same_queries(client, address, board_cars(member))
+
+
 # Planted pages, to prove the check catches what it must. They are public: they only
 # test the check and show nothing private.
 

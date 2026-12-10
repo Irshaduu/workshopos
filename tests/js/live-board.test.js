@@ -2,13 +2,14 @@
 //
 //     node --test "tests/js/*.test.js"
 //
-// They test where the chip row scrolls to show the lit chip (BOARD-18). Put On Hold: Other's
-// card is tested in a browser (tests/e2e/test_live_board.py).
+// They test where the chip row scrolls to show the lit chip, where the mouse wheel moves it,
+// and which edge hides chips (BOARD-18). Put On Hold: Other's card, and the wheel on the real
+// row, are tested in a browser (tests/e2e/test_live_board.py).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { scrollToShow } from "../../apps/jobs/static/jobs/live-board.js";
+import { hiddenEdges, scrollToShow, wheelScroll } from "../../apps/jobs/static/jobs/live-board.js";
 
 // A row 300 pixels wide, and a chip 80 pixels wide.
 const ROW = 300;
@@ -33,4 +34,50 @@ test("board-18: a lit chip past the left edge scrolls back to its start", () => 
 test("board-18: a chip wider than the row, like a long name on a phone, shows its start", () => {
   assert.equal(scrollToShow(120, 400, 0, ROW), 120);
   assert.equal(scrollToShow(120, 400, 500, ROW), 120);
+});
+
+// A row that can scroll 500 pixels, 300 wide, and a wheel that counts in pixels (0), lines (1)
+// or pages (2).
+const ROOM = 500;
+const PIXELS = 0;
+const LINES = 1;
+const PAGES = 2;
+
+test("board-18: the wheel moves the row by its own step, down the wheel to the right", () => {
+  assert.equal(wheelScroll(0, 100, PIXELS, 0, ROOM, ROW), 100);
+  assert.equal(wheelScroll(0, -100, PIXELS, 300, ROOM, ROW), 200);
+  // A wheel that counts in lines moves 16 pixels a line, and one in pages a row's width.
+  assert.equal(wheelScroll(0, 3, LINES, 0, ROOM, ROW), 48);
+  assert.equal(wheelScroll(0, 1, PAGES, 0, ROOM, ROW), 300);
+});
+
+test("board-18: the wheel stops at the row's ends", () => {
+  assert.equal(wheelScroll(0, 100, PIXELS, 450, ROOM, ROW), 500);
+  assert.equal(wheelScroll(0, -100, PIXELS, 50, ROOM, ROW), 0);
+});
+
+test("board-18: at its end, the wheel scrolls the page as usual", () => {
+  assert.equal(wheelScroll(0, 100, PIXELS, 500, ROOM, ROW), null);
+  assert.equal(wheelScroll(0, -100, PIXELS, 0, ROOM, ROW), null);
+});
+
+test("board-18: a row with nothing hidden leaves the wheel to the page", () => {
+  assert.equal(wheelScroll(0, 100, PIXELS, 0, 0, ROW), null);
+});
+
+test("board-18: a sideways swipe moves the row by itself, so the wheel leaves it alone", () => {
+  assert.equal(wheelScroll(80, 20, PIXELS, 0, ROOM, ROW), null);
+  assert.equal(wheelScroll(-50, 50, PIXELS, 300, ROOM, ROW), null);
+});
+
+test("board-18: the fade shows at each edge that hides chips", () => {
+  assert.equal(hiddenEdges(0, ROOM), "end");
+  assert.equal(hiddenEdges(200, ROOM), "both");
+  assert.equal(hiddenEdges(500, ROOM), "start");
+  assert.equal(hiddenEdges(0, 0), "");
+});
+
+test("board-18: a part of a pixel left at an end hides nothing", () => {
+  assert.equal(hiddenEdges(0.5, ROOM), "end");
+  assert.equal(hiddenEdges(499.5, ROOM), "start");
 });
