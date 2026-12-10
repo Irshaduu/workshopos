@@ -17,10 +17,11 @@ the code (models, functions, files, URLs) and in the docs.
 | Permission | `has_perm()`, `perms`, `permissions.py` | ability, right | One thing a role may do, like see prices or settle a bill. Each app lists its own, with the roles that have each |
 | Module | `Module`, `modules.py` | feature | One part of the system, as listed in `docs/MODULES.md`, like Sign-in or Job card |
 | Page mark | `@page` | | The line above a page's view that names its module and the permission it needs |
-| Tab bar | `tab_bar` | nav bar, top bar | The row of tabs on every page of the app: at the top on a tablet and a laptop, at the bottom on a phone |
+| Tab bar | `tab_bar` | nav bar, top bar | The row of tabs on every page of the app: at the top on a tablet and a laptop, at the bottom on a phone. On a laptop with a mouse, the sidebar takes its place |
 | Tab | `tab` | pill | One place on the tab bar, like New or Inventory |
 | Role menu | `RoleMenu` | | One role's tabs and menu sections, written once in `apps/accounts/menu.py` |
-| Menu | `menu` | drawer, for the menu | The list of every other page, opened from the tab bar's Manage (Office, Owners) or Menu (Floor) |
+| Menu | `menu` | drawer, for the menu | The list of every other page, opened from the tab bar's Manage (Office, Owners) or Menu (Floor), and always open in the sidebar |
+| Sidebar | `sidebar` | side menu, side nav | On a laptop with a mouse, the tab bar and the menu as one column at the left of every page of the app |
 | What Office sees | | Office access, Office permissions | An owner's page of switches that hide a few facts from Office, like customer numbers. Not built yet |
 | Sign in | `sign_in`, the page `sign-in/` | log in, login (as a verb) | Start using the system: an owner types the email and the code sent to it; every other login types a device code made by an owner, in the same box |
 | Sign out | `sign_out`, the page `sign-out/` | log out, logout | End the session on this device |
