@@ -22,8 +22,13 @@ def sign_in_with(page, typed):
 
 
 def test_sign_3_40_role_33_an_owner_signs_in_with_the_emailed_code_and_out_through_the_menu(
-    page, owner, mailoutbox
+    page, owner, mailoutbox, browser_name
 ):
+    # The menu where there is one: Safari's engine is an iPhone, and Chrome's engine a
+    # laptop window under 1,232 pixels, which keeps the bar (ROLE-40). Its sidebar's Sign
+    # out: tests/e2e/test_sidebar.py.
+    if browser_name == "chromium":
+        page.set_viewport_size({"width": 1100, "height": 720})
     page.goto(reverse("jobs:live_board"))
     # Signed out, a page leads to the one sign-in page (SIGN-1).
     expect(page.get_by_role("heading", name="Sign in")).to_be_visible()

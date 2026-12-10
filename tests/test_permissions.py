@@ -44,6 +44,12 @@ NOT_PAGES = {
     "health": "the host's health check: public, and part of no module (ADR-0014)",
 }
 
+#: Addresses of the matrix that answer 200 but are not a page, and why. The tests that
+#: open every page, like the accessibility check, leave them out.
+NOT_A_PAGE = {
+    "jobs:known_plate": "a part of the job card's page, for the plate lookup (KNOWN-19)",
+}
+
 SIGNED_OUT = "signed out"
 OWNER = "owner"
 OFFICE = "office"
@@ -309,6 +315,11 @@ def visitor_account(visitor):
 def test_every_page_has_a_row_and_every_row_a_page():
     assert PAGES, "The walk found no page."
     assert sorted(MATRIX) == PAGES
+
+
+def test_what_is_not_a_page_names_real_addresses():
+    """A renamed address must not leave a stale line that hides nothing."""
+    assert set(NOT_A_PAGE) <= set(MATRIX)
 
 
 @pytest.mark.parametrize("name", PAGES)

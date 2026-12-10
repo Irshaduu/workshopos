@@ -1,4 +1,4 @@
-"""The tab bar and the menu, for templates/app.html (ROLE-23)."""
+"""The tab bar, the menu and the sidebar, for templates/app.html (ROLE-23)."""
 
 from django import template
 
@@ -15,3 +15,8 @@ def tab_bar(context):
 @register.inclusion_tag("components/menu.html", takes_context=True)
 def menu(context):
     return role_menus.menu(context["request"])
+
+
+@register.inclusion_tag("components/sidebar.html", takes_context=True)
+def sidebar(context):
+    return role_menus.sidebar(context["request"])

@@ -31,7 +31,8 @@
     box-shadow: var(--shadow-card);
   }
 
-  /* It hangs from the tab bar, unless a notice sits above it. */
+  /* It hangs from the tab bar, or from the gold lines beside the sidebar, unless a notice
+     sits above it. */
   .job-head:first-child {
     margin-top: calc(var(--space-6) * -1);
   }
