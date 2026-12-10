@@ -400,6 +400,17 @@
       </div>
 
       <div>
+        <p class="lab-label">A part of a page that changes, like a list's search as it is typed: the bar shows only when the answer takes more than 250 ms</p>
+        <div class="lab-frame lab-progress-frame">
+          <div class="progress progress--part" id="lab-progress-part"></div>
+        </div>
+        <div class="lab-row lab-gap-top">
+          <button class="btn" type="button" data-lab-ask="lab-progress-part" data-lab-for="150">A fast answer</button>
+          <button class="btn" type="button" data-lab-ask="lab-progress-part" data-lab-for="3000">A slow answer</button>
+        </div>
+      </div>
+
+      <div>
         <p class="lab-label">Loading rows, for a part of a page that loads after the page</p>
         <div class="card" aria-busy="true" aria-label="Loading job cards">
           <div class="lab-skeleton-row"><span class="skeleton lab-w-40"></span><span class="skeleton lab-w-20"></span></div>

@@ -896,8 +896,24 @@
     }
   }
 
+  /* For a part of a page that changes, like a list's search as it is
+     typed: in the page from the start and hidden. htmx marks it
+     (htmx-request) while an answer is on its way, and it shows only after
+     250 ms, as v1's bar waited, so a fast answer shows nothing. */
+  .progress--part {
+    visibility: hidden;
+    animation: none;
+  }
+
+  .progress--part.htmx-request {
+    visibility: visible;
+    transition: visibility 0s 250ms;
+    animation: progress-creep 10s cubic-bezier(0.1, 0.7, 0.3, 1) 250ms both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .progress {
+    .progress,
+    .progress--part.htmx-request {
       animation: none;
       transform: scaleX(0.35);
     }

@@ -46,7 +46,12 @@ from apps.vehicles.models import plate_problem, tidy_plate
 @require_GET
 def live_board(request):
     """The live board, the home page of every role (BOARD-1). Its address keeps the chip or the
-    search (BOARD-17, BOARD-31)."""
+    search (BOARD-17, BOARD-31). An ask from inside the page, the search as it is typed, gets
+    only the board under its head (BOARD-32). htmx's own ask to show a page again after Back
+    gets the whole page."""
+    asks_for_the_part = "HX-History-Restore-Request" not in request.headers
+    if request.headers.get("HX-Request") == "true" and asks_for_the_part:
+        return _board_answer(request, *_asked(request))
     return _board_page(request, *_asked(request))
 
 
@@ -132,6 +137,16 @@ def _asked_search(request):
 def _back_to_the_board(chip, search):
     """The board, on the chip or the search it was on (BOARD-17, BOARD-27, BOARD-31)."""
     return redirect(reverse("jobs:live_board") + board_query(chip, search))
+
+
+def _board_answer(request, chip, search):
+    """The board under its head and the words a screen reader hears, for the search as it is
+    typed. htmx puts them in place, and shows the board's address, tidy, with no new step for
+    Back (BOARD-32). The head, New and the hold card stay as the page has them."""
+    board = live_board_for(request.workshop, request.branch, chip, search)
+    response = render(request, "jobs/live_board.html#board_answer", {"board": board})
+    response["HX-Replace-Url"] = reverse("jobs:live_board") + board.query
+    return response
 
 
 def _board_page(request, chip, search, *, hold_card=None, hold_form=None):

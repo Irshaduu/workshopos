@@ -49,7 +49,8 @@ export function hiddenEdges(firstStart, lastEnd, rowStart, rowEnd) {
 // The wheel moves the chip row while the pointer is over it, until its end (BOARD-18), and
 // data-more says which edge hides chips, for the fade (live-board.css). The chips can change
 // size after this script runs, as the page's styles arrive (Safari's engine may run it first)
-// and with the window, so the fade follows their sizes, not only the row's scroll.
+// and with the window, so the fade follows their sizes, not only the row's scroll. It returns
+// what stops the size watcher, for a row the search takes away (BOARD-32).
 function moveChipsByWheel(row) {
   const room = () => row.scrollWidth - row.clientWidth;
   const showEdges = () => {
@@ -82,6 +83,7 @@ function moveChipsByWheel(row) {
     sizes.observe(box);
   }
   showEdges();
+  return () => sizes.disconnect();
 }
 
 // Only the chip row scrolls, never the page, so a reload keeps its place.
@@ -146,9 +148,17 @@ function startBoard() {
   showTheLitChip();
   window.addEventListener("load", showTheLitChip, { once: true });
   const chips = document.querySelector(".board-chips");
-  if (chips) {
-    moveChipsByWheel(chips);
-  }
+  let stopChips = chips ? moveChipsByWheel(chips) : () => {};
+
+  // The search as it is typed puts a new board under the head (BOARD-32). htmx 4 sends
+  // htmx:after:settle to the part that changed, this holder: its new chip row starts, with All
+  // lit and in view, and the old row's size watcher stops.
+  document.getElementById("board-body")?.addEventListener("htmx:after:settle", () => {
+    stopChips();
+    const row = document.querySelector(".board-chips");
+    stopChips = row ? moveChipsByWheel(row) : () => {};
+    showTheLitChip();
+  });
 }
 
 if (typeof document !== "undefined") {
