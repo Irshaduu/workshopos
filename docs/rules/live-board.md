@@ -29,12 +29,12 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   a car twice, or not at all, while people worked; the board has no pages (BOARD-4).*
 - **BOARD-4** The whole floor is one page. *v1, changed: v1 showed 45 cards to a page, and
   the groups and the chips need the whole floor.*
-- **BOARD-5** The head says In workshop: the count of every open card of the branch, on
-  hold or not. A chip never narrows it. New starts a card for a role whose tab bar has no
-  New (JOB-62). *v1. The count of cars completed today comes with the Completed list
-  (Phase 6).*
-- **BOARD-6** The board never reloads by itself. A reload, a chip, an action or Back brings
-  it fresh, because a signed-in page is never kept by the browser. *v1.*
+- **BOARD-5** The head has the board's search (BOARD-31), and New, which starts a card, for a
+  role whose tab bar has no New (JOB-62). The count of open cards is on the All chip
+  (BOARD-16). *v1, changed: v1's head said the count In workshop. The floor's figures, like
+  the cars completed today, are settled with the Live report (Phase 6).*
+- **BOARD-6** The board never reloads by itself. A reload, a chip, a search, an action or
+  Back brings it fresh, because a signed-in page is never kept by the browser. *v1.*
 - **BOARD-7** An empty board says so, with the next step: No cars in the workshop, and New
   job card. When every car is on hold, the place of the first group says so: Every car is on
   hold. *v1 for the first; new for the second.*
@@ -52,9 +52,10 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   because it counts the car's time in the workshop. *v1: `_age_label`.*
 - **BOARD-10** The ring shows inside it the concerns fixed out of all of them, like 3/5, and
   its arc shows the share fixed, cut down and never rounded up, so the ring closes only when
-  every concern is fixed. It is green then, and ink before. A card with no concern says No
-  concerns yet in its place. *v1, changed: v1 also showed the share as a percent, and said
-  "Awaiting tasks".*
+  every concern is fixed. It is green then, and ink before. A card with no concern shows an
+  empty grey ring with 0 in it, so every card has its ring in the same place, and a screen
+  reader hears No concerns yet. *v1, changed: v1 also showed the share as a percent, and said
+  "Awaiting tasks" where the 0 ring is.*
 - **BOARD-11** A car on hold says On hold in words, with its reason and how long: Parts, 8
   days, or the note of Other, like Customer to approve the cost, 2 days. How long counts
   whole days from the day it was put on hold, in India time: today, 1 day, 8 days. *New: v1
@@ -89,10 +90,24 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   action on the board. A chip that is no longer there, like a mechanic whose last car left,
   shows All, never an empty board. Exactly one chip is lit. *v1: `_resolve_mechanic`. v1,
   changed: v1 lost the chip after an action.*
-- **BOARD-18** On a touch screen the chips stay on one line, which scrolls sideways, and the
-  lit chip is scrolled into view. With a mouse they wrap onto more lines, so no chip hides
-  past the edge. With no open card there is no chip row. *v1, changed: v1 kept one line with
-  a mouse too, where a sideways scroll is hard to use.*
+- **BOARD-18** The chips stay on one line on every screen. It scrolls sideways, and the lit
+  chip is scrolled into view. With a mouse, the wheel moves the line while the pointer is over
+  it, until its end, and then the page scrolls as usual. A soft fade at an edge says chips are
+  hidden there. There is no scroll bar. With no open card there is no chip row. *v1, changed:
+  v1 kept one line, but a mouse wheel could not move it.*
+
+## The search
+
+- **BOARD-31** The search finds the board's cars by plate or car name. Every typed word must
+  be found in one of them, in any order, capitals or not, and a plate is found with or
+  without its spaces and dashes (JOB-16). It never finds what a card does not show, like the
+  customer (BOARD-12). It looks at the whole board and lights All, and a chip ends it. The
+  groups show only the cars it finds, and a group with none is left out, with no line in its
+  place; the chips still count every car. The page's address keeps the search, as it keeps a
+  chip (BOARD-17), so it stays after a reload, Back and every action on the board. Nothing
+  found says No car on the board matches, with Clear the search. With no open card there is
+  no search, as there is no chip row. *New: v1's board had no search. With 30 to 50 cars on
+  one page (BOARD-4), a plate is faster to type than to find.*
 
 ## On hold
 
@@ -142,11 +157,10 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 
 ## Left out for now
 
-- Mark Completed in the card's menu, the count of cars completed today in the head, and
-  Ready with its undo: the Completed list (Phase 6).
+- Mark Completed in the card's menu, and Ready with its undo: the Completed list (Phase 6).
 - Products and Spare parts in the drawer, and a shop's name under its part: Parts on the
   job card (Phase 6).
-- The mechanics free now, Parts here, and each mechanic's cars by state: the Live report
-  (Phase 6), which reads the same list of the floor as this board.
+- The count of cars completed today and the floor's other figures, the mechanics free now,
+  Parts here, and each mechanic's cars by state: the Live report (Phase 6), which reads the
+  same list of the floor as this board.
 - v1's Warranty group and chip: Warranty claims (After).
-- A search box on the board: v1 had none. Only if the staging trial shows a need.
