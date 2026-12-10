@@ -1,0 +1,6 @@
+{% load static %}
+{% comment %}
+One row of the menu or the sidebar: a tab or a menu row, with its icon and its word,
+and lit when it is the page you are on (ROLE-37, ROLE-41).
+{% endcomment %}
+<a class="menu-link" href="{{ link.address }}"{% if link.lit %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{{ link.icon }}"></use></svg>{{ link.word }}</a>

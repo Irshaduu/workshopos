@@ -1,8 +1,9 @@
 {% load i18n static %}
 {% comment %}
 The one tab bar (ROLE-23 to ROLE-31): at the top on a tablet and a laptop, at
-the bottom on a phone. Its tabs come from apps/accounts/menu.py, and only those
-whose page lets this person in. The last tab opens the menu.
+the bottom on a phone; on a laptop with a mouse the sidebar takes its place
+(ROLE-40). Its tabs come from apps/accounts/menu.py, and only those whose page
+lets this person in. The last tab opens the menu.
 {% endcomment %}
 <nav class="tab-bar" aria-label="{% translate 'Main' %}">
   <div class="tab-bar__inner">

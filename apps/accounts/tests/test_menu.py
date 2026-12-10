@@ -1,7 +1,10 @@
-"""The tab bar and the menu on every page of the app (apps/accounts/menu.py).
+"""The tab bar, the menu and the sidebar on every page of the app
+(apps/accounts/menu.py).
 
 Opening and closing the menu needs a browser: tests/e2e/test_sign_in.py does
-both, as an owner signs out.
+both, as an owner signs out. Which of the bar and the sidebar shows, and the
+sidebar's scroll, need one too: tests/e2e/test_sidebar.py. Every page's one lit
+tab and one lit row: tests/test_frame.py.
 """
 
 import re
@@ -113,6 +116,18 @@ def menu_of(response):
     html = response.text
     start = html.index('<dialog class="menu"')
     return html[start : html.index("</dialog>", start)]
+
+
+def sidebar_of(response):
+    # Its own end: it holds no other <nav>.
+    html = response.text
+    start = html.index('<nav class="sidebar"')
+    return html[start : html.index("</nav>", start)]
+
+
+def addresses(html, kind):
+    """The addresses of the links of this kind, like "tab", in their order."""
+    return re.findall(rf'<a class="{kind}" href="([^"]+)"', html)
 
 
 def test_role_5_every_role_has_its_tab_bar_and_menu():
@@ -279,46 +294,148 @@ def test_settle_47_floor_sees_no_door_to_paid_bills(client):
 
 
 @pytest.mark.django_db
-def test_role_23_every_page_of_the_app_has_one_bar_and_one_menu(client):
+def test_role_23_every_page_of_the_app_has_one_bar_one_menu_and_one_sidebar(client):
     html = signed_in(client, Role.FLOOR).get("/").text
 
     assert html.count('class="tab-bar"') == 1
     assert html.count('<dialog class="menu"') == 1
+    assert html.count('<nav class="sidebar"') == 1
     assert "css/app.css" in html
     assert "js/menu.js" in html
     assert "js/dialog.js" in html
     assert 'data-dialog-open="app-menu"' in html
 
 
-@pytest.mark.django_db
-def test_role_23_the_sign_in_steps_have_no_bar(client):
-    assert "tab-bar" not in client.get("/sign-in/").text
+def has_a_frame(html):
+    return "tab-bar" in html or "sidebar" in html or 'class="menu"' in html
 
 
 @pytest.mark.django_db
-def test_role_23_the_sign_out_card_has_no_bar(client):
+def test_role_23_the_sign_in_steps_have_no_bar_menu_or_sidebar(client):
+    assert not has_a_frame(client.get("/sign-in/").text)
+
+
+@pytest.mark.django_db
+def test_role_23_the_sign_out_card_has_no_bar_menu_or_sidebar(client):
     response = signed_in(client, Role.OFFICE).get("/sign-out/")
 
     assert "Sign out?" in response.text
-    assert "tab-bar" not in response.text
+    assert not has_a_frame(response.text)
 
 
 @pytest.mark.django_db
-def test_role_23_the_state_pages_have_no_bar(client):
-    assert "tab-bar" not in signed_in(client, Role.FLOOR).get("/no-such-page/").text
+def test_role_23_the_state_pages_have_no_bar_menu_or_sidebar(client):
+    assert not has_a_frame(signed_in(client, Role.FLOOR).get("/no-such-page/").text)
     client.force_login(UserFactory(is_staff=True))
-    assert "tab-bar" not in client.get("/").text
+    assert not has_a_frame(client.get("/").text)
 
 
 @pytest.mark.django_db
-def test_role_34_the_menus_head_shows_the_name_and_the_role(client):
+def test_role_39_the_sidebar_holds_who_is_signed_in_then_the_tabs_then_the_sections(client):
     member = MembershipFactory(role=Role.OFFICE, user__first_name="Anil")
     client.force_login(member.user)
 
-    html = menu_of(client.get("/"))
+    html = sidebar_of(client.get("/"))
 
-    assert '<span class="menu-account__name">Anil</span>' in html
-    assert '<span class="menu-account__role">Office account</span>' in html
+    assert 'aria-label="Main"' in html
+    name = html.index('<span class="menu-account__name">Anil</span>')
+    tabs = html.index('<ul class="menu-list sidebar__tabs">')
+    first_section = html.index('<h2 class="menu-label">')
+    assert name < tabs < first_section
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", list(Role))
+def test_role_39_the_sidebar_is_the_bars_tabs_then_the_menus_rows_for_every_role(client, role):
+    response = signed_in(client, role).get("/")
+
+    shown = addresses(sidebar_of(response), "menu-link")
+
+    assert shown == addresses(bar_of(response), "tab") + addresses(menu_of(response), "menu-link")
+
+
+@pytest.mark.django_db
+def test_role_39_the_sidebar_and_the_menu_agree_on_a_sample_app_too(client, sample_app):
+    for role in Role:
+        response = signed_in(client, role).get("/")
+        bar, rows = addresses(bar_of(response), "tab"), addresses(menu_of(response), "menu-link")
+
+        assert addresses(sidebar_of(response), "menu-link") == bar + rows
+        assert rows, role
+
+
+@pytest.mark.django_db
+def test_role_39_no_row_of_the_menu_or_the_sidebar_has_an_arrow_or_a_tile(client):
+    response = signed_in(client, Role.OWNER).get("/")
+
+    for html in (menu_of(response), sidebar_of(response)):
+        assert "chevron-right" not in html
+        assert "menu-link__tile" not in html
+
+
+@pytest.mark.django_db
+def test_role_39_the_sidebar_has_no_manage_or_close_button(client):
+    html = sidebar_of(signed_in(client, Role.OWNER).get("/"))
+
+    assert "data-dialog-open" not in html
+    assert "data-dialog-close" not in html
+    assert "Manage" not in html
+
+
+@pytest.mark.django_db
+def test_role_41_the_home_page_lights_the_home_row_only(client, sample_app):
+    html = sidebar_of(signed_in(client, Role.OWNER).get("/"))
+
+    assert '<a class="menu-link" href="/" aria-current="page">' in html
+    assert html.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_role_41_a_page_with_its_own_tab_lights_that_row_only(client, sample_app):
+    html = sidebar_of(signed_in(client, Role.OWNER).get("/money/"))
+
+    assert '<a class="menu-link" href="/money/" aria-current="page">' in html
+    assert html.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_role_41_a_page_from_the_menu_lights_its_own_row_and_no_tab(client, sample_app):
+    html = sidebar_of(signed_in(client, Role.OWNER).get("/stock/"))
+
+    assert '<a class="menu-link" href="/stock/" aria-current="page">' in html
+    assert html.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_role_41_floors_stock_page_lights_its_row_not_the_stock_tab(client, sample_app):
+    response = signed_in(client, Role.FLOOR).get("/stock/low/")
+
+    # The bar lights its Stock tab (ROLE-28); the sidebar holds the page's own row too.
+    assert '<a class="tab" href="/stock/" aria-current="page">' in bar_of(response)
+    html = sidebar_of(response)
+    assert '<a class="menu-link" href="/stock/low/" aria-current="page">' in html
+    assert '<a class="menu-link" href="/stock/">' in html
+    assert html.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_role_41_a_job_cards_page_lights_the_home_row_as_on_the_bar(client):
+    # Office has no New tab, so the page lights the home tab (JOB-63).
+    html = sidebar_of(signed_in(client, Role.OFFICE).get("/job-cards/new/"))
+
+    assert '<a class="menu-link" href="/" aria-current="page">' in html
+    assert html.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_role_34_the_menus_head_shows_the_name_and_the_role_and_the_sidebar_too(client):
+    member = MembershipFactory(role=Role.OFFICE, user__first_name="Anil")
+    client.force_login(member.user)
+    response = client.get("/")
+
+    for html in (menu_of(response), sidebar_of(response)):
+        assert '<span class="menu-account__name">Anil</span>' in html
+        assert '<span class="menu-account__role">Office account</span>' in html
 
 
 @pytest.mark.django_db
@@ -333,30 +450,36 @@ def test_role_34_a_login_with_no_name_shows_its_login_name_with_a_capital(client
 
 
 @pytest.mark.django_db
-def test_role_34_the_menu_has_the_sounds_switch_with_both_its_words(client):
-    html = menu_of(signed_in(client, Role.FLOOR).get("/"))
+def test_role_34_the_menu_and_the_sidebar_have_the_sounds_switch_with_both_its_words(client):
+    response = signed_in(client, Role.FLOOR).get("/")
 
-    assert 'role="switch"' in html
-    assert "Sounds on" in html
-    assert "Sounds off" in html
+    for html in (menu_of(response), sidebar_of(response)):
+        assert html.count('role="switch"') == 1
+        assert "data-menu-sounds" in html
+        assert "Sounds on" in html
+        assert "Sounds off" in html
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE])
-def test_role_35_a_page_of_the_app_has_one_link_to_sign_out(client, role):
-    html = signed_in(client, role).get("/").text
+def test_role_35_one_sign_out_in_the_menu_one_in_the_sidebar_and_none_elsewhere(client, role):
+    response = signed_in(client, role).get("/")
 
-    assert html.count('href="/sign-out/"') == 1
-    assert "Only an owner can sign this device out." not in html
+    # The menu and the sidebar never show on one screen together (ROLE-40).
+    assert menu_of(response).count('href="/sign-out/"') == 1
+    assert sidebar_of(response).count('href="/sign-out/"') == 1
+    assert response.text.count('href="/sign-out/"') == 2
+    assert "Only an owner can sign this device out." not in response.text
 
 
 @pytest.mark.django_db
-def test_sign_65_floors_menu_has_no_sign_out_and_says_who_can(client):
-    html = menu_of(signed_in(client, Role.FLOOR).get("/"))
+def test_sign_65_floors_menu_and_sidebar_have_no_sign_out_and_say_who_can(client):
+    response = signed_in(client, Role.FLOOR).get("/")
 
-    assert "/sign-out/" not in html
-    assert '<p class="menu-note">Only an owner can sign this device out.</p>' in html
-    assert "Sounds on" in html
+    assert "/sign-out/" not in response.text
+    for html in (menu_of(response), sidebar_of(response)):
+        assert '<p class="menu-note">Only an owner can sign this device out.</p>' in html
+        assert "Sounds on" in html
 
 
 @pytest.mark.django_db
@@ -374,7 +497,9 @@ def test_sign_62_other_roles_see_no_door_to_logins_and_devices(client, role):
 
 
 @pytest.mark.django_db
-def test_role_11_the_bar_and_the_menu_cost_no_query(client, sample_app, django_assert_num_queries):
+def test_role_11_the_bar_the_menu_and_the_sidebar_cost_no_query(
+    client, sample_app, django_assert_num_queries
+):
     client = signed_in(client, Role.OWNER)
 
     # The same 6 as a page with no bar (test_middleware.py): the session, the

@@ -1,0 +1,20 @@
+{% load i18n %}
+{% comment %}
+The sidebar (ROLE-39 to ROLE-42): on a laptop with a mouse, from 1,232 pixels wide,
+the tab bar and the menu as one column at the left of the page. Who is signed in at
+the top, then the tabs as rows, then the menu's sections, always open; the rows
+scroll on their own. It reads the same list as the bar and the menu
+(apps/accounts/menu.py), so it never offers another page. app.css shows the sidebar
+or the bar, never both; static/js/menu.js keeps its lit row in view.
+{% endcomment %}
+<nav class="sidebar" aria-label="{% translate 'Main' %}">
+  {% include "components/menu_account.html" %}
+  <div class="sidebar__body">
+    <ul class="menu-list sidebar__tabs">
+      {% for tab in tabs %}
+        <li>{% include "components/menu_link.html" with link=tab only %}</li>
+      {% endfor %}
+    </ul>
+    {% include "components/menu_sections.html" %}
+  </div>
+</nav>

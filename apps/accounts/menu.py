@@ -1,11 +1,13 @@
-"""Each role's tab bar and menu (ADR-0026, docs/rules/roles.md).
+"""Each role's tab bar and menu, and the sidebar that shows both on a laptop with a
+mouse (ADR-0026, docs/rules/roles.md).
 
 Written once, here, beside the roles. A tab or a menu row names its page by
 the page's address name: text, never an import, so accounts stays under the
 apps above it (ADR-0005). It shows only when that page's own mark lets this
 person in, through the same check as the page, so the screen never offers a
 door the page refuses (ROLE-12). A new page adds its line here in the same
-pull request; a page that is not built has no line (ROLE-32).
+pull request; a page that is not built has no line (ROLE-32). The sidebar
+reads these same lines, so it never needs its own (ROLE-23).
 """
 
 from dataclasses import dataclass
@@ -140,7 +142,7 @@ def tab_bar(request):
 
 def on_the_tab_bar(request, page):
     """Whether this person's tab bar already has this page, so another page need not offer
-    it too (ROLE-26)."""
+    it too (ROLE-26). The sidebar shows the same tabs."""
     return any(link.page == page for link in ROLE_MENUS[request.membership.role].tabs)
 
 
@@ -157,3 +159,15 @@ def menu(request):
         "menu_word": role_menu.menu_word,
         "sections": _sections(role_menu, request),
     }
+
+
+def sidebar(request):
+    """What the sidebar shows this person (ROLE-39): who is signed in and the menu's
+    sections, as the menu shows them, after the tabs, as the bar shows them. One row is
+    lit: the menu's lit row, or the bar's lit tab when the page has no row in the menu
+    (ROLE-41)."""
+    shown = menu(request)
+    tabs = tab_bar(request)["tabs"]
+    if any(row["lit"] for section in shown["sections"] for row in section["rows"]):
+        tabs = [{**tab, "lit": False} for tab in tabs]
+    return {**shown, "tabs": tabs}

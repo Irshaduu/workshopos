@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from django.urls import reverse
-from test_permissions import FLOOR, MATRIX, OFFICE, OWNER, SIGNED_OUT, address_of
+from test_permissions import FLOOR, MATRIX, NOT_A_PAGE, OFFICE, OWNER, SIGNED_OUT, address_of
 from test_query_counts import FEW, WITH_ROWS
 
 from apps.accounts.models import Role
@@ -33,11 +33,6 @@ MEASURES_ADDRESS = "/accessibility-measures.js"
 #: A phone, a big phone, a tablet and the office laptop (docs/DESIGN.md, Accessibility).
 WIDTHS = (320, 375, 768, 1280)
 HEIGHT = 800
-
-#: Addresses of the matrix that answer 200 but are not a page, and why.
-NOT_A_PAGE = {
-    "jobs:known_plate": "a part of the job card's page, for the plate lookup (KNOWN-19)",
-}
 
 
 def pages_for(visitor, member, workshop):
@@ -68,11 +63,6 @@ def account_of(visitor):
     if visitor == OWNER:
         return MembershipFactory(owner=True)
     return MembershipFactory(role=Role(visitor))
-
-
-def test_what_is_not_a_page_names_real_addresses():
-    """A renamed address must not leave a stale line that hides nothing."""
-    assert set(NOT_A_PAGE) <= set(MATRIX)
 
 
 @pytest.mark.only_browser("chromium")

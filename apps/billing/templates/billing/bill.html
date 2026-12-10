@@ -2,10 +2,10 @@
 {% load i18n static %}
 {% comment %}
 A job card's bill (docs/rules/settle-bill.md): v1's bill page, chosen in the lab. Its row of
-buttons sits under the app's tab bar (ROLE-23); the bill itself is _sheet.html, the one bill
-design for now (ADR-0032). Each box over the page is a dialog that static/js/dialog.js opens;
-the server says which one opens with the page. A preview has the settle box, and a settled
-bill the change box (SETTLE-38).
+buttons sits under the app's tab bar, or beside the sidebar (ROLE-23); the bill itself is
+_sheet.html, the one bill design for now (ADR-0032). Each box over the page is a dialog that
+static/js/dialog.js opens; the server says which one opens with the page. A preview has the
+settle box, and a settled bill the change box (SETTLE-38).
 {% endcomment %}
 {% block title %}{% if sheet.settled %}{{ sheet.bill.number }}{% else %}{% blocktranslate with number=card.number %}Bill of {{ number }}{% endblocktranslate %}{% endif %}{% endblock %}
 

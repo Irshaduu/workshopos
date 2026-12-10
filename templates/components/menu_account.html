@@ -1,0 +1,30 @@
+{% load i18n static %}
+{% comment %}
+Who is signed in (ROLE-34): the head of the menu and of the sidebar, from this one
+file. A tap on it opens Sounds and the app's one Sign out link, which leads to the
+confirmation card (SIGN-40). A login that may not sign out, like Floor's, gets a
+line instead, because nobody on the floor could sign back in alone (SIGN-65). The
+server sends both Sounds words, and app.css shows the one that matches the switch
+(static/js/menu.js).
+{% endcomment %}
+<details class="menu-account">
+  <summary class="menu-account__toggle">
+    <span class="menu-account__avatar" aria-hidden="true">{{ name|first|upper }}</span>
+    <span class="menu-account__who">
+      <span class="menu-account__name">{{ name }}</span>
+      <span class="menu-account__role">{% blocktranslate %}{{ role }} account{% endblocktranslate %}</span>
+    </span>
+    <svg class="icon menu-account__chevron" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg>
+  </summary>
+  <div class="menu-account__rows">
+    <button class="menu-row" type="button" role="switch" aria-checked="true" data-menu-sounds>
+      <span class="menu-sounds-on"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#volume-2"></use></svg>{% translate "Sounds on" %}</span>
+      <span class="menu-sounds-off"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#volume-x"></use></svg>{% translate "Sounds off" %}</span>
+    </button>
+    {% if may_sign_out %}
+      <a class="menu-row" href="{% url 'accounts:sign_out' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#log-out"></use></svg>{% translate "Sign out" %}</a>
+    {% else %}
+      <p class="menu-note">{% translate "Only an owner can sign this device out." %}</p>
+    {% endif %}
+  </div>
+</details>

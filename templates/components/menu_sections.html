@@ -1,0 +1,13 @@
+{% comment %}
+The menu's sections and their rows (ROLE-36): in the menu and in the sidebar, from
+this one file. Only the rows whose page lets this person in, from
+apps/accounts/menu.py. A thin line ends a group of rows that another group follows.
+{% endcomment %}
+{% for section in sections %}
+  <h2 class="menu-label">{{ section.word }}</h2>
+  <ul class="menu-list">
+    {% for row in section.rows %}
+      <li{% if row.ends_group %} class="menu-group-end"{% endif %}>{% include "components/menu_link.html" with link=row only %}</li>
+    {% endfor %}
+  </ul>
+{% endfor %}

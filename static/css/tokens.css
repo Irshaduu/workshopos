@@ -301,9 +301,11 @@
     --frame-gutter-wide: 2.5rem;
 
     /* The tab bar, from v1: 58 pixels tall on a laptop, 62 on a tablet and a
-       phone, where its tabs must clear the 44 minimum */
+       phone, where its tabs must clear the 44 minimum; none beside the
+       sidebar, which takes its place */
     --bar-height: 3.625rem;
     --bar-height-touch: 3.875rem;
+    --bar-height-sidebar: 0px;
     --bar-pill-radius: 1.125rem;
     --bar-tab-max-width: 6rem;
     --bar-capsule-width: 3.125rem;
@@ -314,13 +316,22 @@
     --bar-inset: env(safe-area-inset-bottom, 0px);
 
     /* The menu, from v1: its width keeps the longest name on one line at 320
-       pixels and stops a laptop getting a wall; a row is sized for a thumb */
+       pixels and stops a laptop getting a wall. Its head, who is signed in,
+       is as tall in the sidebar, and never reads the bar's height; a row's
+       words are 15 pixels, as on the live board's rows */
     --menu-width-min: 15rem;
     --menu-width-max: 21.25rem;
+    --menu-head-height: 4.5rem;
     --menu-avatar-size: 2.5rem;
-    --menu-row-height: 3.5rem;
-    --menu-tile-size: 2.375rem;
+    --menu-row-text: 0.9375rem;
     /* The gold dot of the page you are on */
     --menu-dot-size: 0.375rem;
+
+    /* The sidebar on a laptop with a mouse (ROLE-39): its width; the soft
+       shade where its rows are hidden as they scroll, and the white that
+       covers the shade at the list's own top and end */
+    --sidebar-width: 15rem;
+    --sidebar-shade: 0.625rem;
+    --sidebar-shade-cover: 2.5rem;
   }
 }

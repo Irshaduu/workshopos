@@ -1,7 +1,8 @@
 /*
- * What every page of the app sits in (docs/design/tab-bar.jpg): the frame's
- * two gold lines, the tab bar, the menu, and the page between them. v1's one
- * bar and its menu, in our look (ADR-0036). Needs tokens.css first.
+ * What every page of the app sits in (docs/design/tab-bar.jpg and sidebar.jpg):
+ * the frame's two gold lines, the tab bar, the menu, and the page beside them.
+ * v1's one bar and its menu, in our look (ADR-0036), and on a laptop with a
+ * mouse both as one sidebar (ROLE-39). Needs tokens.css first.
  */
 
 @layer components {
@@ -291,8 +292,9 @@
     }
   }
 
-  /* The head: who is signed in, as tall as the bar, white with a line under it. A tap
-     opens Sounds and Sign out under it (ROLE-34). */
+  /* The head: who is signed in, white with a line under it. A tap opens Sounds and Sign
+     out under it (ROLE-34). As tall as the sidebar's head, and never the bar's height, so
+     a menu left open while the window grows keeps its shape. */
   .menu__head {
     position: relative;
     flex: none;
@@ -303,8 +305,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    height: var(--bar-h);
-    padding: 0 calc(var(--tap-min) + var(--space-4)) 0 var(--space-4);
+    min-height: var(--menu-head-height);
+    padding: var(--space-3) calc(var(--tap-min) + var(--space-4)) var(--space-3) var(--space-4);
     color: var(--color-text);
     list-style: none;
     cursor: pointer;
@@ -314,8 +316,12 @@
     display: none;
   }
 
-  .menu-account__toggle:hover {
-    background: var(--color-primary-soft);
+  /* Grey under the pointer, as every row: soft gold only ever means the page you are on.
+     Only where there is a pointer: on a touch screen a hover sticks after the tap. */
+  @media (hover: hover) {
+    .menu-account__toggle:hover {
+      background: var(--color-surface-sunken);
+    }
   }
 
   .menu-account__toggle:focus-visible {
@@ -374,7 +380,7 @@
 
   .menu__close {
     position: absolute;
-    top: calc((var(--bar-h) - var(--tap-min)) / 2);
+    top: calc((var(--menu-head-height) - var(--tap-min)) / 2);
     right: var(--space-2);
     display: flex;
     align-items: center;
@@ -445,12 +451,12 @@
     flex: 1 1 auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: var(--space-1) var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-4);
   }
 
   /* A section's name: a small label in the device's font, though it is a heading. */
   .menu-label {
-    padding: var(--space-4) var(--space-2) var(--space-1);
+    padding: var(--space-3) var(--space-2) var(--space-1);
     color: var(--color-text-muted);
     font-family: var(--font-sans);
     font-size: var(--text-xs);
@@ -465,54 +471,47 @@
     list-style: none;
   }
 
-  /* A row for a thumb, with its icon on a plain tile (v1's shape). */
+  /* A row: its icon and its words, plain, with no tile and no arrow, as tall as a finger
+     needs, as an iPhone's own list rows (his word of 2026-12-10: the menu in the sidebar's
+     design). A long word wraps to a second line, never cut. Grey under the pointer. */
   .menu-link {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: var(--menu-row-height);
-    padding: var(--space-2);
+    min-height: var(--tap-min);
+    padding: 0 var(--space-3);
     border-radius: var(--radius-lg);
-    color: var(--color-text);
-    font-size: var(--text-base);
-    font-weight: var(--weight-semibold);
+    color: var(--color-text-muted);
+    font-size: var(--menu-row-text);
+    font-weight: var(--weight-medium);
     line-height: var(--leading-tight);
     text-decoration: none;
   }
 
-  .menu-link:hover,
-  .menu-link:focus-visible {
-    background: var(--color-surface-sunken);
+  /* The icon as big as beside the body's words. */
+  .menu-link > .icon {
+    flex: none;
+    font-size: var(--text-base);
   }
 
+  .menu-link:focus-visible:not([aria-current="page"]) {
+    background: var(--color-surface-sunken);
+    color: var(--color-text);
+  }
+
+  @media (hover: hover) {
+    .menu-link:hover:not([aria-current="page"]) {
+      background: var(--color-surface-sunken);
+      color: var(--color-text);
+    }
+  }
+
+  /* The page you are on: soft gold, with a gold dot at the row's end, so colour is never
+     alone (ROLE-37). */
   .menu-link[aria-current="page"] {
     background: var(--color-primary-soft);
-    color: var(--color-primary-text);
-    font-weight: var(--weight-bold);
-  }
-
-  /* Each row's icon on a soft gold tile, in the dark gold: small marks (ADR-0036). */
-  .menu-link__tile {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: var(--menu-tile-size);
-    height: var(--menu-tile-size);
-    border-radius: var(--radius-md);
-    background: var(--color-primary-soft);
-    color: var(--color-primary-text);
-  }
-
-  .menu-link__chevron {
-    margin-left: auto;
-    color: var(--color-border-strong);
-    font-size: var(--text-xs);
-  }
-
-  /* The page you are on has a gold dot in place of the arrow, so colour is never alone. */
-  .menu-link[aria-current="page"] .menu-link__chevron {
-    display: none;
+    color: var(--color-text);
+    font-weight: var(--weight-semibold);
   }
 
   .menu-link[aria-current="page"]::after {
@@ -537,6 +536,103 @@
     position: absolute;
     right: var(--space-2);
     bottom: calc(var(--space-3) / -2);
+    left: var(--space-2);
+    height: 1px;
+    background: var(--color-line-faint);
+  }
+
+  /* ---------- The sidebar ---------- */
+  /* On a laptop with a mouse, the bar and the menu as one column on the left (ROLE-39): who
+     is signed in, then the tabs as rows, then the menu's sections, always open, in the
+     menu's own parts. */
+
+  .sidebar {
+    display: none;
+  }
+
+  /* From 1,232 pixels wide with a mouse (ROLE-40): 992, where a page takes its laptop
+     layout, plus the sidebar, so the page beside it is never narrower than a 992-pixel
+     window without it. A floor tablet held sideways is as wide, so it asks for a mouse too.
+     The bar takes no height there, so the page's top, the scroll padding and the job card's
+     pinned head follow by themselves. Only on a screen: a page prints as before. */
+  @media screen and (min-width: 1232px) and (hover: hover) and (pointer: fine) {
+    :root {
+      --bar-h: var(--bar-height-sidebar);
+    }
+
+    body {
+      padding-left: var(--sidebar-width);
+    }
+
+    .tab-bar {
+      display: none;
+    }
+
+    /* The whole height of the window, under the frame's gold lines. */
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      width: var(--sidebar-width);
+      padding-top: var(--line-h);
+      border-right: 1px solid var(--color-border);
+      background: var(--color-surface);
+    }
+  }
+
+  /* Who is signed in stays at the top, with no close button beside it. */
+  .sidebar > .menu-account {
+    flex: none;
+  }
+
+  .sidebar .menu-account__toggle {
+    padding-right: var(--space-4);
+  }
+
+  /* The rows scroll on their own when they are taller than the window (ROLE-42). Their
+     scroll bar shows only while the pointer or the keyboard is in them, thin and quiet,
+     and a soft shade under the head, or at the bottom, says rows are hidden there (his word
+     of 2026-12-10). CSS only: the white covers move with the rows and the shades stay, so a
+     shade shows only where a row is hidden. The wheel, a touchpad and the keyboard scroll
+     as ever. */
+  .sidebar__body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2) var(--space-2) var(--space-4);
+    background:
+      linear-gradient(var(--color-surface) 30%, transparent) top / 100%
+        var(--sidebar-shade-cover) no-repeat local,
+      linear-gradient(transparent, var(--color-surface) 70%) bottom / 100%
+        var(--sidebar-shade-cover) no-repeat local,
+      radial-gradient(farthest-side at 50% 0, var(--color-border-strong), transparent) top /
+        100% var(--sidebar-shade) no-repeat scroll,
+      radial-gradient(farthest-side at 50% 100%, var(--color-border-strong), transparent)
+        bottom / 100% var(--sidebar-shade) no-repeat scroll,
+      var(--color-surface);
+    scrollbar-color: transparent transparent;
+    scrollbar-width: thin;
+  }
+
+  .sidebar__body:is(:hover, :focus-within) {
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+
+  /* The tabs: the first group, with a thin line under them when the menu's sections
+     follow. */
+  .sidebar__tabs {
+    position: relative;
+    margin-bottom: var(--space-1);
+    padding-bottom: var(--space-2);
+  }
+
+  .sidebar__tabs:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    right: var(--space-2);
+    bottom: 0;
     left: var(--space-2);
     height: 1px;
     background: var(--color-line-faint);
