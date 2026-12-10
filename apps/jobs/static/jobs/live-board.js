@@ -31,10 +31,13 @@ export function wheelScroll(deltaX, deltaY, deltaMode, rowScroll, room, width) {
 }
 
 // Which edges of the chip row hide chips (BOARD-18): "start", "end", "both", or "" for none.
-// A pixel is let off at each end, for a browser that scrolls to a part of a pixel.
-export function hiddenEdges(rowScroll, room) {
-  const start = rowScroll > 1;
-  const end = rowScroll < room - 1;
+// It reads where the first chip starts and the last one ends, against the row's own edges, as
+// they show: a browser rounds the row's scroll and its width to whole pixels, so those numbers
+// can say a pixel or two is hidden when nothing is. A pixel is let off at each edge. All four
+// are in pixels, along the page.
+export function hiddenEdges(firstStart, lastEnd, rowStart, rowEnd) {
+  const start = firstStart < rowStart - 1;
+  const end = lastEnd > rowEnd + 1;
   if (start && end) {
     return "both";
   }
@@ -50,7 +53,10 @@ export function hiddenEdges(rowScroll, room) {
 function moveChipsByWheel(row) {
   const room = () => row.scrollWidth - row.clientWidth;
   const showEdges = () => {
-    row.dataset.more = hiddenEdges(row.scrollLeft, room());
+    const edges = row.getBoundingClientRect();
+    const first = row.firstElementChild.getBoundingClientRect();
+    const last = row.lastElementChild.getBoundingClientRect();
+    row.dataset.more = hiddenEdges(first.left, last.right, edges.left, edges.right);
   };
   row.addEventListener(
     "wheel",

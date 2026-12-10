@@ -181,6 +181,11 @@ def test_board_18_with_a_finger_the_chips_stay_on_one_line_that_scrolls_sideways
     browser, browser_context_args, sign_in, owner, workshop
 ):
     a_busy_floor(workshop)
+    # A short name, last by its letters, so the chip fits a phone's row whatever the fonts:
+    # CI's Linux draws words wider than Windows does.
+    JobCardFactory(
+        workshop=workshop, lead_mechanic=StaffMemberFactory(workshop=workshop, name="Zubair")
+    )
     finger = {"viewport": {"width": 375, "height": 812}, "is_mobile": True, "has_touch": True}
 
     context, page = a_board(browser, browser_context_args, sign_in, owner, **finger)
@@ -193,6 +198,7 @@ def test_board_18_with_a_finger_the_chips_stay_on_one_line_that_scrolls_sideways
 
         # The last chip, lit, is scrolled into view, and the fade moves to the start.
         last = row.get_by_role("link").last
+        expect(last).to_have_text("Zubair 1")
         last.click()
         expect(last).to_have_attribute("aria-current", "true")
         expect(row).to_have_attribute("data-more", "start")

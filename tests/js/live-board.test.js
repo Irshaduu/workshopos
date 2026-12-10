@@ -70,14 +70,24 @@ test("board-18: a sideways swipe moves the row by itself, so the wheel leaves it
   assert.equal(wheelScroll(-50, 50, PIXELS, 300, ROOM, ROW), null);
 });
 
+// The row shows from 16 to 316 pixels across the page; the first chip starts, and the last
+// one ends, where the row's scroll has put them.
+const ROW_START = 16;
+const ROW_END = 316;
+
 test("board-18: the fade shows at each edge that hides chips", () => {
-  assert.equal(hiddenEdges(0, ROOM), "end");
-  assert.equal(hiddenEdges(200, ROOM), "both");
-  assert.equal(hiddenEdges(500, ROOM), "start");
-  assert.equal(hiddenEdges(0, 0), "");
+  assert.equal(hiddenEdges(16, 816, ROW_START, ROW_END), "end");
+  assert.equal(hiddenEdges(-184, 616, ROW_START, ROW_END), "both");
+  assert.equal(hiddenEdges(-484, 316, ROW_START, ROW_END), "start");
+  assert.equal(hiddenEdges(16, 250, ROW_START, ROW_END), "");
 });
 
-test("board-18: a part of a pixel left at an end hides nothing", () => {
-  assert.equal(hiddenEdges(0.5, ROOM), "end");
-  assert.equal(hiddenEdges(499.5, ROOM), "start");
+test("board-18: a pixel or less past an edge, from a rounded scroll, hides nothing", () => {
+  assert.equal(hiddenEdges(-484, 317, ROW_START, ROW_END), "start");
+  assert.equal(hiddenEdges(15.2, 816, ROW_START, ROW_END), "end");
+  assert.equal(hiddenEdges(15, 317, ROW_START, ROW_END), "");
+});
+
+test("board-18: two pixels past an edge are hidden chips", () => {
+  assert.equal(hiddenEdges(-484, 318, ROW_START, ROW_END), "both");
 });
