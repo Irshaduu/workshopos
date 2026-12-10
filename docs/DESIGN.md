@@ -22,6 +22,12 @@ headings, car names, plates and big numbers (ADR-0037).
   browser's top layer (a popover, or a card over the page), never as a box
   inside a scrolling table. A table can cut it off: v1's dates box worked in
   Chrome and was cut off on the iPhone.
+- A list search finds as the person types, 300 ms after the last key, as v1's
+  lists did. Only the list under the box changes, never the box. The address
+  follows the search with no new step for Back, and a newer search stops an
+  older one. A status line tells a screen reader how many were found. An
+  answer that fails changes nothing: the next key tries again. Enter loads the
+  list's page, and with no script it is the only way.
 - Icons: Lucide, only the ones we use, in `static/icons/icons.svg`
   (ADR-0018). An icon never carries meaning alone. Icons go on section
   titles, on buttons, and on the few things that appear on many screens
@@ -56,8 +62,9 @@ polish, not decoration.
   none when the device asks for less motion.
 - **Delight at key moments:** a friendly empty state, a clear success with
   its sound, loading shaped like the content.
-- **Measured, not guessed.** The new job card's page, the heaviest, has a
-  size limit that CI checks (`tests/e2e/test_speed.py`). Its time on a slow
+- **Measured, not guessed.** The new job card's page, the heaviest of the
+  pages whose size does not grow with the data, has a size limit that CI
+  checks (`tests/e2e/test_speed.py`). Its time on a slow
   phone, Chrome set to Lighthouse's Slow 4G with a CPU 4 times slower, is
   measured on the laptop at the end of each phase: 2.7 seconds, last
   measured on 2026-12-02. The staging trial (Phase 8) measures every go-live
@@ -115,7 +122,9 @@ it. A screen is not done until it handles every state that can happen on it.
 The components, in `static/css/components.css`:
 - Loading: the progress bar at the top (`.progress`) and the busy button
   (`aria-busy`, set by `static/js/busy.js`, so a form sends once); loading
-  rows (`.skeleton`) for a part of a page that loads after the page.
+  rows (`.skeleton`) for a part of a page that loads after the page. For a
+  part of a page that changes, the bar shows only after 250 ms
+  (`.progress--part`), so a fast answer shows none (v1's).
 - Empty and no search results: `.empty`.
 - Form errors, success, a failed save, session expired and offline on a
   save: the notice (`.notice`), with the field errors for a form. A page

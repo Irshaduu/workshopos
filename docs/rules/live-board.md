@@ -108,6 +108,11 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   found says No car on the board matches, with Clear the search. With no open card there is
   no search, as there is no chip row. *New: v1's board had no search. With 30 to 50 cars on
   one page (BOARD-4), a plate is faster to type than to find.*
+- **BOARD-32** The search finds as the person types, as every list search does
+  (`docs/DESIGN.md`): only the board under its head changes, so the box keeps what was typed,
+  and the address follows the search with no new step for Back. Enter still loads the page.
+  *v1, changed: v1's board had no search. Its lists searched as you typed, 300 ms after the
+  last key, but Back went back through each pause, and a screen reader heard nothing.*
 
 ## On hold
 
