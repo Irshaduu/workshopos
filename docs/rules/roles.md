@@ -113,10 +113,13 @@ checks its own line again, and its pages' marks follow it.
 
 ## The tab bar
 
-- **ROLE-23** Every page of the app has one tab bar and one menu. There is
-  never a second menu: a new page goes into the menu, in its section. The
-  sign-in steps, the sign-out card and the state pages (not allowed, not
-  found, server error) have neither. *v1.*
+- **ROLE-23** Every page of the app has one tab bar and one menu, and on a
+  laptop with a mouse one sidebar that shows both (ROLE-39). There is never
+  a second list of pages: all three read one list
+  (`apps/accounts/menu.py`), and a new page goes into the menu, in its
+  section. The sign-in steps, the sign-out card and the state pages (not
+  allowed, not found, server error) have none of them. *v1, changed: v1 had
+  no sidebar.*
 - **ROLE-24** Owners and Office have five tabs: the home tab, Completed,
   Live, Alerts (owners only) and Manage. Floor has four: the home tab,
   New, Inventory and Menu. *v1.*
@@ -129,13 +132,16 @@ checks its own line again, and its pages' marks follow it.
   its New is on the bar. *v1.*
 - **ROLE-27** On a phone, 640 pixels wide or less, the same bar sits at
   the bottom, floating, where a thumb reaches. On a tablet and a laptop it
-  sits at the top. *v1.*
+  sits at the top, unless the sidebar takes its place (ROLE-40). *v1.*
 - **ROLE-28** Exactly one tab is lit on every page: the page's own tab, or
   Manage (Menu for Floor) for a page reached from the menu. Floor's stock
-  pages light Inventory, not Menu. *v1: `ExactlyOneTabIsLitTests`.*
+  pages light Inventory, not Menu. In the sidebar, one row is lit
+  (ROLE-41). *v1: `ExactlyOneTabIsLitTests`.*
 - **ROLE-29** Every tab has its word. On a tablet and a laptop the bell
   shows only its icon, with its name for a screen reader; on a phone it
-  shows its word, Alerts. *v1.*
+  shows its word, Alerts. In the sidebar the bell is a row like the others,
+  with its word, Alerts, and its count at the row's end. *v1; the sidebar's
+  row is new, and built with the bell.*
 - **ROLE-30** The bell's count stops at 99+. *v1. Built with the bell
   (Phase 6).*
 - **ROLE-31** The bar has no Back button: each page has its own back
@@ -149,15 +155,17 @@ checks its own line again, and its pages' marks follow it.
 - **ROLE-33** Manage, or Menu for Floor, opens the menu from the right.
   On a phone it covers about 70 percent of the width, so the page still
   shows beside it. A tap beside it, its close button, or the Escape key
-  closes it. *v1.*
+  closes it. The sidebar has no Manage or Menu: the menu's parts are always
+  open in it (ROLE-39). *v1.*
 - **ROLE-34** The menu's head shows who is signed in: their name, and
   their role, like "Owner account". A login with no name of its own shows
   the part of its username after the dot, with a capital, like Floor. A tap
   on it opens Sounds on or off, for this device only, and Sign out; a role
   that may not sign out, like Floor, gets "Only an owner can sign this
   device out." instead (SIGN-65). *v1, changed (ADR-0027).*
-- **ROLE-35** Sign out in the menu opens the confirmation card (SIGN-40).
-  It is the app's one Sign out control. *v1: `LogoutConfirmationTests`.*
+- **ROLE-35** Sign out, under who is signed in, opens the confirmation card
+  (SIGN-40). It is the app's one Sign out control: in the menu, or in the
+  sidebar, never both on one screen. *v1: `LogoutConfirmationTests`.*
 - **ROLE-36** For Office and Owners the menu has these sections, in this
   order. A semicolon marks where a thin line splits a section into its
   smaller groups.
@@ -177,6 +185,30 @@ checks its own line again, and its pages' marks follow it.
 - **ROLE-38** The words of a page not built yet are settled in its own
   module's loop, in `docs/GLOSSARY.md` first. Until then the menu keeps
   v1's words. *New.*
+
+## The sidebar
+
+Built in Phase 6, after Slice 1.
+
+- **ROLE-39** On a laptop with a mouse, the tab bar and the menu are one
+  sidebar at the left of every page of the app, 240 pixels wide: who is
+  signed in at the top, as in the menu's head (ROLE-34), then the tabs as
+  rows, then the menu's sections (ROLE-36), always open. Every role gets it
+  there. *New: Office works on a laptop, and most of its pages are in the
+  menu. In the sidebar each is one click away, and the page you are on
+  always shows.*
+- **ROLE-40** The sidebar shows only with a mouse, from 1,232 pixels wide:
+  992, where the job card takes its laptop layout, plus the sidebar's 240.
+  A narrower window, a tablet and a phone keep the bar and the menu. It
+  asks for a mouse, not only a wide screen, because the floor tablet held
+  sideways is as wide as a laptop. *New.*
+- **ROLE-41** Exactly one row of the sidebar is lit: the menu's lit row
+  (ROLE-37), or the bar's lit tab when the page has no row in the menu
+  (ROLE-28). *New: in one list, one of Floor's stock pages would otherwise
+  light both its own row and Inventory.*
+- **ROLE-42** When the sidebar's rows are taller than the window, they
+  scroll on their own, under who is signed in, and a page opens with its lit
+  row in view. *New.*
 
 ## Left out from v1
 
