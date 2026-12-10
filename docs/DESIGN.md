@@ -63,7 +63,7 @@ polish, not decoration.
 - **Colour means status, never decoration.** Green is done or paid; an
   amount still owed is never green.
 - **Gold is a mark, never a status.** It is our ambers' colour family, so
-  it stays in the frame's two lines and in small marks, like the dot of the
+  it stays in the frame's one line and in small marks, like the dot of the
   page you are on, and it is never a word: 2.44 to 1 on white. The dark
   gold, 5.36 to 1, is for links, the focus ring and small accents, like the
   words of a lit chip (ADR-0036).

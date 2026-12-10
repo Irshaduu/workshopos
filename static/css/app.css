@@ -1,6 +1,6 @@
 /*
  * What every page of the app sits in (docs/design/tab-bar.jpg and sidebar.jpg):
- * the frame's two gold lines, the tab bar, the menu, and the page beside them.
+ * the frame's gold line, the tab bar, the menu, and the page beside them.
  * v1's one bar and its menu, in our look (ADR-0036), and on a laptop with a
  * mouse both as one sidebar (ROLE-39). Needs tokens.css first.
  */
@@ -24,15 +24,15 @@
     padding-top: calc(var(--line-h) + var(--bar-h));
   }
 
-  /* The frame's two thin gold lines across the top of every page, above the bar: drawn by
-     the page, so no template holds them. */
+  /* The frame's thin gold line across the top of every page, above the bar (ADR-0038): drawn
+     by the page, so no template holds it. */
   body::before {
     content: "";
     position: fixed;
     inset: 0 0 auto;
     z-index: 70;
     height: var(--line-h);
-    background: var(--gradient-gold-lines), var(--color-page);
+    background: var(--color-gold);
     pointer-events: none;
   }
 
@@ -57,7 +57,7 @@
   }
 
   /* ---------- The tab bar ---------- */
-  /* One bar on every device: white, under the gold lines, at the top of a tablet and a
+  /* One bar on every device: white, under the gold line, at the top of a tablet and a
      laptop; on a phone, the same bar floats at the bottom. */
 
   .tab-bar {
@@ -568,7 +568,7 @@
       display: none;
     }
 
-    /* The whole height of the window, under the frame's gold lines. */
+    /* The whole height of the window, under the frame's gold line. */
     .sidebar {
       position: fixed;
       inset: 0 auto 0 0;

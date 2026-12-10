@@ -1,6 +1,6 @@
 # 0036: Our own look: ink, warm white and gold; v1 sets what a screen holds, not how it looks
 
-**Status:** Accepted (2026-12-10)
+**Status:** Accepted (2026-12-10). Its two gold lines are one line with ADR-0038.
 
 ## Context
 

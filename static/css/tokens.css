@@ -272,16 +272,10 @@
     --color-on-strong-wash-sm: rgb(255 255 255 / 0.11);
     --color-on-strong-wash-md: rgb(255 255 255 / 0.16);
 
-    /* The frame (ADR-0036): two thin gold lines across the top of every
-       page, the white bar under them on a tablet and a laptop, the same bar
-       floating at the bottom of a phone, and the menu from the right. */
-    --line-h: 5px;
-    --gradient-gold-lines: linear-gradient(
-      var(--color-gold) 0 2px,
-      transparent 2px 3px,
-      var(--color-gold) 3px 4px,
-      transparent 4px
-    );
+    /* The frame (ADR-0036, ADR-0038): one thin gold line across the top of
+       every page, the white bar under it on a tablet and a laptop, the same
+       bar floating at the bottom of a phone, and the menu from the right. */
+    --line-h: 2px;
     --shadow-bar-float: 0 8px 28px rgb(15 23 42 / 0.14),
       0 2px 6px rgb(15 23 42 / 0.08);
     --shadow-menu: -12px 0 40px rgb(23 24 27 / 0.18);
