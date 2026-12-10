@@ -1,5 +1,7 @@
-"""A new job card, in a real browser (docs/rules/job-card.md, docs/rules/known-plate.md):
-the known plate's fill, and the form that is sent once."""
+"""A job card, in a real browser (docs/rules/job-card.md, docs/rules/known-plate.md): the known
+plate's fill, the form that is sent once, and the card's menu in its head (JOB-65): whole on the
+page, Cancel job card's card over it, Mark Completed sending what was typed (COMPLETED-12), and
+Enter, which only saves."""
 
 import re
 from urllib.parse import parse_qs
@@ -8,6 +10,7 @@ import pytest
 from django.urls import reverse
 from playwright.sync_api import expect
 
+from apps.jobs.models import JobCard
 from apps.jobs.tests.factories import JobCardFactory
 from apps.vehicles.models import Colour
 from apps.vehicles.tests.factories import (
@@ -200,3 +203,79 @@ def test_job_42_sign_14_a_second_tap_or_enter_while_saving_sends_nothing_more(
     # needed (SIGN-14, JOB-42). Then the one send saves the card, with its number.
     send_twice(page, page.get_by_role("button", name="Save Job Card"), "**/job-cards/new/*/")
     expect(page).to_have_title(re.compile(r"^JC-0001 "))
+
+
+# The card's menu (JOB-65, COMPLETED-12).
+
+#: The menu row a tap at this point of the page lands on, by its words, or None.
+ROW_HIT = """([x, y]) => document.elementFromPoint(x, y)?.closest(".card-menu__item")
+  ?.textContent.trim() ?? null"""
+
+
+def test_job_65_completed_12_the_menu_shows_whole_and_mark_completed_sends_what_was_typed(
+    page, sign_in, office, workshop
+):
+    card = JobCardFactory(workshop=workshop)
+    sign_in(page.context, office)
+    page.goto(reverse("jobs:edit", args=[card.pk]))
+    page.locator('[name="job_lines-0-text"]').fill("Brake pads replaced")
+    # The browser asks before leaving a page with something typed (JOB-47). Nothing here may
+    # leave it but Mark Completed, which sends what was typed.
+    asked_to_leave = []
+
+    def stay(dialog):
+        asked_to_leave.append(dialog.type)
+        dialog.dismiss()
+
+    page.on("dialog", stay)
+
+    # Each row shows whole, inside the screen, and a tap on it lands on it: the pinned head
+    # cuts nothing off, and nothing covers the menu.
+    menu = page.get_by_label(f"Actions for {card.car.name}, {card.plate}")
+    menu.click()
+    width = page.viewport_size["width"]
+    for role, name in [
+        ("button", "Mark Completed"),
+        ("link", "Bill"),
+        ("link", "Cancel job card"),
+    ]:
+        row = page.get_by_role(role, name=name, exact=True)
+        expect(row).to_be_visible()
+        box = row.bounding_box()
+        assert 0 <= box["x"] and box["x"] + box["width"] <= width, (name, box, width)
+        middle = [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2]
+        assert page.evaluate(ROW_HIT, middle) == name
+
+    # Cancel job card asks on a card over the page, with no trip to another page, so what was
+    # typed stays; Keep job card only closes it.
+    page.get_by_role("link", name="Cancel job card").click()
+    asked = page.get_by_role("dialog", name=f"Cancel {card.number}?")
+    expect(asked).to_be_visible()
+    expect(page.get_by_role("button", name="Mark Completed")).to_be_hidden()
+    asked.get_by_role("link", name="Keep job card").click()
+    expect(asked).to_be_hidden()
+    expect(page.locator('[name="job_lines-0-text"]')).to_have_value("Brake pads replaced")
+
+    # Mark Completed saves the typed line and completes the card, with no question about
+    # leaving the page, then the board.
+    menu.click()
+    page.get_by_role("button", name="Mark Completed").click()
+    expect(page.get_by_text(f"{card.plate} marked completed.")).to_be_visible()
+    assert page.url.endswith(reverse("jobs:live_board"))
+    assert asked_to_leave == []
+    card = JobCard.objects.get(pk=card.pk)
+    assert card.is_completed
+    assert card.job_lines.get().text == "Brake pads replaced"
+
+
+def test_completed_12_enter_in_a_box_only_saves_and_never_completes(page, sign_in, floor, workshop):
+    card = JobCardFactory(workshop=workshop, mileage=None)
+    sign_in(page.context, floor)
+    page.goto(reverse("jobs:edit", args=[card.pk]))
+
+    page.get_by_label("Mileage (Km)").fill("45000")
+    page.get_by_label("Mileage (Km)").press("Enter")
+
+    expect(page.get_by_text(f"{card.plate} updated.")).to_be_visible()
+    card = JobCard.objects.get(pk=card.pk)
+    assert (card.is_open, card.mileage) == (True, 45000)

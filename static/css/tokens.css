@@ -178,7 +178,6 @@
        labour box and the main button. The colour choices' box, a choice's patch, and the
        stripes of no colour. The VIN's meter: one small bar per character, with a gap between
        a VIN's three parts. */
-    --job-head-bill-height: 2rem;
     --job-head-clear: 5rem;
     --job-dot-size: 0.75rem;
     --job-tile-size: 2.125rem;

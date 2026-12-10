@@ -7,7 +7,7 @@ signing in brings them back with a GET (SIGN-38).
 import uuid
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -54,6 +54,9 @@ from apps.jobs.services import (
     undo_completion,
 )
 from apps.vehicles.models import plate_problem, tidy_plate
+
+#: What Mark Completed in the job card's menu sends with the card's form (COMPLETED-12).
+THEN_COMPLETED = "completed"
 
 
 @page("live_board", "jobs.see_live_board")
@@ -345,31 +348,40 @@ def job_card_create(request, key):
 @page("job_card", "jobs.save_job_card")
 @require_http_methods(["GET", "POST"])
 def job_card_edit(request, key):
-    """A job card: its page, and saving what this person changed (JOB-43, JOB-45)."""
+    """A job card: its page, and saving what this person changed (JOB-43, JOB-45). Mark
+    Completed in the card's menu sends this form too, so what was typed is saved first, in the
+    same step; then the board, with the notice (COMPLETED-12)."""
     card = job_card(request.workshop, request.branch, key)
     data = request.POST if request.method == "POST" and not card.has_ended else None
     forms = CardForms.of(request.user, request.workshop, request.branch, card=card, data=data)
     if request.method == "GET":
         return _card_page(request, forms, card=card)
+    completing = request.POST.get("then") == THEN_COMPLETED
+    if completing and not request.user.has_perm("jobs.mark_completed"):
+        raise PermissionDenied
     if card.has_ended:
         messages.error(request, not_open_words(card))
         return _open(card)
     answers = request.POST.getlist("answers")
     stopped = {}
     if forms.is_valid():
+        typed = {
+            "changes": forms.main.changes(),
+            "saved_concerns": forms.concerns.saved_changes(),
+            "new_concerns": forms.concerns.new_rows(),
+            "saved_lines": forms.job_lines.saved_changes(),
+            "new_lines": forms.job_lines.new_rows(),
+            "answers": answers,
+        }
         try:
-            saved = change_job_card(
-                request.workshop,
-                request.branch,
-                key,
-                request.user,
-                changes=forms.main.changes(),
-                saved_concerns=forms.concerns.saved_changes(),
-                new_concerns=forms.concerns.new_rows(),
-                saved_lines=forms.job_lines.saved_changes(),
-                new_lines=forms.job_lines.new_rows(),
-                answers=answers,
-            )
+            if completing:
+                saved, completed_now = mark_completed(
+                    request.workshop, request.branch, key, request.user, typed=typed
+                )
+            else:
+                saved = change_job_card(
+                    request.workshop, request.branch, key, request.user, **typed
+                )
         except Question as asked:
             stopped = {"question": asked}
         except CarHasOpenCard as refused:
@@ -380,6 +392,17 @@ def job_card_edit(request, key):
         except ValidationError as refused:
             forms.refuse(refused)
         else:
+            if completing:
+                if completed_now:
+                    messages.success(
+                        request, _("%(plate)s marked completed.") % {"plate": saved.plate}
+                    )
+                else:
+                    messages.warning(
+                        request,
+                        _("%(plate)s updated. It was already completed.") % {"plate": saved.plate},
+                    )
+                return redirect("jobs:live_board")
             words = _("%(plate)s updated.") % {"plate": saved.plate}
             # The card as read just before this save's lock says whether the save ended its
             # hold. A hold changed by someone else in that moment can make the notice miss it.
@@ -387,17 +410,18 @@ def job_card_edit(request, key):
                 words = _("%(plate)s updated. It is off hold now.") % {"plate": saved.plate}
             messages.success(request, words)
             return _open(card)
-    return _card_page(request, forms, card=card, answers=answers, **stopped)
+    return _card_page(request, forms, card=card, answers=answers, completing=completing, **stopped)
 
 
 @page("job_card", "jobs.cancel_job_card")
 @require_http_methods(["GET", "POST"])
 def job_card_cancel(request, key):
-    """Cancels a job card, after asking, with a reason (JOB-50)."""
+    """Cancels a job card, after asking, with a reason (JOB-50). A GET shows the job card with
+    that question open, so the menu's row works with no script."""
     card = job_card(request.workshop, request.branch, key)
     forms = CardForms.of(request.user, request.workshop, request.branch, card=card)
     if request.method == "GET":
-        return _card_page(request, forms, card=card)
+        return _card_page(request, forms, card=card, asking_to_cancel=True)
     if card.has_ended:
         return _open(card)
     cancel_form = CancelForm(request.POST)
@@ -416,6 +440,20 @@ def job_card_cancel(request, key):
 
 def _open(card):
     return redirect("jobs:edit", key=card.pk)
+
+
+def _card_menu(user, card):
+    """The rows of a job card's menu, each only for a role that may do it (JOB-65): Mark
+    Completed while the card is open, Bill unless it is cancelled, and Cancel job card while it
+    has not ended. None when no row is left, like Floor on a completed card, or a new card."""
+    if card is None:
+        return None
+    rows = {
+        "complete": card.is_open and user.has_perm("jobs.mark_completed"),
+        "bill": not card.is_cancelled and user.has_perm("billing.see_bill"),
+        "cancel": not card.has_ended and user.has_perm("jobs.cancel_job_card"),
+    }
+    return rows if any(rows.values()) else None
 
 
 def _made(request, card):
@@ -467,11 +505,14 @@ def _card_page(
     open_card_box=None,
     question=None,
     answers=(),
+    completing=False,
     cancel_form=None,
+    asking_to_cancel=False,
 ):
     """The one page of a job card, new, saved, refused, asking, cancelled or settled."""
     bound = forms.main.is_bound
     problems = forms.problems() if bound else []
+    menu = _card_menu(request.user, card)
     context = {
         "card": card,
         "new_key": new_key,
@@ -488,6 +529,17 @@ def _card_page(
         # The answers given come back only with the next question. A refused save forgets them,
         # so each can be given again, differently (KNOWN-13).
         "kept_answers": answers if question is not None else (),
+        # Mark Completed comes back with its question too, so the answer completes the card as
+        # asked. A refused box forgets it: it stopped both (COMPLETED-12).
+        "kept_then": THEN_COMPLETED if completing and question is not None else "",
+        "then_completed": THEN_COMPLETED,
+        # What can be done to the card, each row for a role that may do it (JOB-65).
+        "card_menu": menu,
+        # Enter in a box presses the form's first submit button, which a Mark Completed row or a
+        # question's answer would be. A plain one comes first, so Enter only saves (KNOWN-13,
+        # COMPLETED-12).
+        "enter_saves": question is not None or bool(menu and menu["complete"]),
+        "asking_to_cancel": asking_to_cancel,
         # A page that comes back keeps what the plate found (KNOWN-5, KNOWN-7, KNOWN-9).
         "known": _known_for(request, forms.main["plate"].value()) if new_key and bound else None,
         "open_card": open_card,

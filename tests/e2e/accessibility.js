@@ -199,6 +199,15 @@ function reaches(control, hit) {
   return [...(control.labels ?? [])].some((label) => label === hit || label.contains(hit));
 }
 
+/** A control hidden from everyone: from the eye by its size, a box of 1 pixel at most, from
+ * the keyboard by its tabindex, and from a screen reader by aria-hidden, like the job card's
+ * plain button that takes Enter (KNOWN-13, COMPLETED-12). Nobody taps it. A control that shows
+ * is still measured, whatever it is marked. */
+function hiddenFromEveryone(control) {
+  const box = control.getBoundingClientRect();
+  return box.width <= 1 && box.height <= 1 && control.matches("[aria-hidden='true'][tabindex='-1']");
+}
+
 /** Controls a finger cannot hit with a 44-pixel tap (our rule; WCAG 2.5.8 asks 24). While a
  * card is open over the page, only its own controls can be tapped: the rest is behind it. */
 function tapFindings() {
@@ -206,7 +215,7 @@ function tapFindings() {
   const controls = "a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex='0'], [role=button]";
   const reachable = document.querySelector("dialog:modal") ?? document;
   for (const control of reachable.querySelectorAll(controls)) {
-    if (!shown(control) || isDisabled(control)) continue;
+    if (!shown(control) || isDisabled(control) || hiddenFromEveryone(control)) continue;
     control.scrollIntoView({ block: "center", inline: "center" });
     const box = control.getBoundingClientRect();
     const middleX = box.left + box.width / 2;

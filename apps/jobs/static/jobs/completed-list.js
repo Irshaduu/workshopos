@@ -13,15 +13,10 @@ function askBeforeUndo(dialog, link) {
 }
 
 function startList() {
+  // A card sent open, for the undo address, opens again over the page in static/js/dialog.js.
   const dialog = document.getElementById("completed-undo");
   if (!dialog) {
     return;
-  }
-  // A card sent open shows with no script. With one, it opens again over the page, so the
-  // keyboard stays inside it.
-  if (dialog.open) {
-    dialog.close();
-    dialog.showModal();
   }
 
   document.addEventListener("click", (event) => {

@@ -653,12 +653,19 @@ def take_off_hold(workshop, branch, key, by):
     return card, True
 
 
-def mark_completed(workshop, branch, key, by):
+def mark_completed(workshop, branch, key, by, *, typed=None):
     """Marks a job card completed: its work is done, so it leaves the live board for the
     Completed list, and its car is free for a new card (COMPLETED-1, COMPLETED-2). It answers
     with the card, and whether it changed: a card already completed changes nothing
-    (COMPLETED-11). A card that has ended is refused in plain words."""
+    (COMPLETED-11). A card that has ended is refused in plain words.
+
+    From the job card's menu, `typed` holds what its form changed, as `change_job_card` takes
+    it. That is saved first, in the same transaction, so a last job line is never lost, and a
+    refused box or a question completes nothing (COMPLETED-12). A card completed in the
+    meantime still keeps what was typed (COMPLETED-4)."""
     with transaction.atomic():
+        if typed is not None:
+            change_job_card(workshop, branch, key, by, **typed)
         card = lock_job_card(workshop, branch, key)
         if card.has_ended:
             raise ValidationError(not_open_words(card))
