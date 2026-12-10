@@ -156,6 +156,8 @@
     --empty-icon-size: 2.5rem;
     --state-card-max-width: 31.25rem;
     --text-display: 5rem;
+    /* A card's three-dot menu: wide enough for its longest row on one line */
+    --card-menu-min-width: 12.5rem;
     /* The sign-in page (v1): its column, and its tall boxes and button,
        52 pixels, well past the 44 minimum */
     --signin-max-width: 26.25rem;
@@ -195,8 +197,9 @@
     --vin-part-gap: 5px;
     /* The live board: the search's widest, the soft fade at an edge of the chips, a count's
        pill, a card's padding, the dot of the car's colour and the gap between the plate's line
-       and why the car waits, the menu's width, the concerns ring and its figure, a row's words
-       and its status mark with its tick, and the small state dots with their soft ring. */
+       and why the car waits, the concerns ring and its figure, a row's words and its status
+       mark with its tick, and the small state dots with their soft ring. The Completed list's
+       cards share the search, the pill, the padding and the dot. */
     --board-search-max-width: 30rem;
     --board-chips-fade: 3rem;
     --board-pill-min-width: 1.5rem;
@@ -204,7 +207,6 @@
     --board-card-pad: 1.125rem;
     --board-paint-dot: 0.75rem;
     --board-line-gap: 0.375rem;
-    --board-menu-min-width: 12.5rem;
     --board-ring-size: 2.75rem;
     --board-ring-text: 0.6875rem;
     --board-row-text: 0.9375rem;

@@ -93,6 +93,15 @@ Bill at the right, with Unsaved before it while unsaved (JOB-47).
     <p>{{ card.cancel_reason }}</p>
     <p class="job-state__who">{% blocktranslate with who=cancelled.by.shown_name when=cancelled.at number=card.number %}{{ who }}, {{ when }}. The number {{ number }} stays with this card.{% endblocktranslate %}</p>
   </div>
+{% elif completed %}
+  {% comment %}Who marked it and when, and what comes next. It asks nothing: filling in what is left is the everyday work before the bill (COMPLETED-5).{% endcomment %}
+  <div class="card card--success job-state">
+    <h2 class="job-completed__title">
+      <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>
+      {% translate "Completed" %}
+    </h2>
+    <p class="job-state__who">{% blocktranslate with who=completed.by.shown_name when=completed.at %}{{ who }}, {{ when }}. It waits for its bill.{% endblocktranslate %}</p>
+  </div>
 {% endif %}
 
 <form id="job-form" method="post" autocomplete="off"{% if new_key %} action="{% url 'jobs:create' new_key %}"{% elif card %} action="{% url 'jobs:edit' card.pk %}"{% endif %}>

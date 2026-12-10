@@ -17,9 +17,11 @@ settle box, and a settled bill the change box (SETTLE-38).
 {% endblock %}
 
 {% block content %}
-{% comment %}A settled bill lives in Paid bills, and a preview on its job card (SETTLE-53). A role that may not open Paid bills is never offered it (ROLE-12).{% endcomment %}
+{% comment %}A settled bill lives in Paid bills, a completed card's on the Completed list (COMPLETED-27), and any other preview on its job card (SETTLE-53). A role that may not open a list is never offered it (ROLE-12).{% endcomment %}
 {% if sheet.settled and perms.billing.see_paid_bills %}
   <a class="back" href="{% url 'billing:paid_bills' %}">{% translate "Paid bills" %}</a>
+{% elif card.is_completed and perms.jobs.see_completed_list %}
+  <a class="back" href="{% url 'jobs:completed_list' %}">{% translate "Completed" %}</a>
 {% else %}
   <a class="back" href="{% url 'jobs:edit' card.pk %}">{{ card.number }}</a>
 {% endif %}

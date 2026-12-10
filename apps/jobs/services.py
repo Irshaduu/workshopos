@@ -370,12 +370,24 @@ def _add_job_lines(card, rows, saved_words):
 
 def _end_hold(card, by):
     """Ends the card's hold with its Off hold step: the one place a hold ends, for Take Off
-    Hold, a concern started, a settle and a cancel (BOARD-24, BOARD-26, BOARD-28). A card not
-    on hold changes nothing. The caller saves the card."""
+    Hold, a concern started, a completion, a settle and a cancel (BOARD-24, BOARD-26,
+    BOARD-28, COMPLETED-3). A card not on hold changes nothing. The caller saves the card."""
     if card.is_on_hold:
         card.hold = ""
         card.hold_note = ""
         _step(card, by, StepKind.OFF_HOLD)
+
+
+def _complete(card, by):
+    """Marks an open job card completed, with its Completed step: the one home of this rule,
+    for Mark Completed and for a settle of a card still open (COMPLETED-1, COMPLETED-13). It
+    checks nothing first (COMPLETED-9), and it ends a hold, with its Off hold step
+    (COMPLETED-3). The caller locked the card and checked it is open."""
+    _end_hold(card, by)
+    card.status = JobCardStatus.COMPLETED
+    card.changed_at = timezone.now()
+    card.save(update_fields=["status", *HOLD_FIELDS])
+    _step(card, by, StepKind.COMPLETED)
 
 
 def _refuse_a_second_open_card(workshop, car):
@@ -551,7 +563,8 @@ def change_job_card(
     """
     with transaction.atomic():
         card = lock_job_card(workshop, branch, key)
-        if not card.is_open:
+        # A completed card is saved like an open one, and keeps its state (COMPLETED-4).
+        if card.has_ended:
             raise ValidationError(not_open_words(card))
 
         left = None
@@ -591,15 +604,18 @@ def change_job_card(
 
 
 def not_open_words(card):
-    """Why a send to a card that has ended saved nothing (JOB-51, SETTLE-27)."""
+    """Why a send to a card that is not open saved nothing: it has ended (JOB-51, SETTLE-27),
+    or it is completed, so it is off the board (BOARD-25, COMPLETED-11)."""
     if card.is_settled:
         return _("This job card is settled, so nothing was saved.")
+    if card.is_completed:
+        return _("This job card is completed, so nothing was saved.")
     return _("This job card is cancelled, so nothing was saved.")
 
 
 def _open_card_to_hold(workshop, branch, key):
-    """The open job card with this key, locked. An ended card is refused in plain words
-    (BOARD-25)."""
+    """The open job card with this key, locked. A completed card, or one that has ended, is
+    refused in plain words (BOARD-25)."""
     card = lock_job_card(workshop, branch, key)
     if not card.is_open:
         raise ValidationError(not_open_words(card))
@@ -637,26 +653,70 @@ def take_off_hold(workshop, branch, key, by):
     return card, True
 
 
+def mark_completed(workshop, branch, key, by):
+    """Marks a job card completed: its work is done, so it leaves the live board for the
+    Completed list, and its car is free for a new card (COMPLETED-1, COMPLETED-2). It answers
+    with the card, and whether it changed: a card already completed changes nothing
+    (COMPLETED-11). A card that has ended is refused in plain words."""
+    with transaction.atomic():
+        card = lock_job_card(workshop, branch, key)
+        if card.has_ended:
+            raise ValidationError(not_open_words(card))
+        if card.is_completed:
+            return card, False
+        _complete(card, by)
+    return card, True
+
+
+def undo_completion(workshop, branch, key, by):
+    """Puts a completed job card back on the live board: open, not on hold, and on top of the
+    board, with its Completion undone step (COMPLETED-17, COMPLETED-19). While the car has
+    another open job card it is refused, naming that card, because a car has one open card at
+    a time (COMPLETED-16, JOB-4). It answers with the card, and whether it changed: a card
+    already open changes nothing, and one that has ended is refused (COMPLETED-18)."""
+    with transaction.atomic():
+        card = lock_job_card(workshop, branch, key)
+        if card.has_ended:
+            raise ValidationError(not_open_words(card))
+        if card.is_open:
+            return card, False
+        _refuse_a_second_open_card(workshop, card.car)
+        card.status = JobCardStatus.OPEN
+        card.changed_at = timezone.now()
+        try:
+            # Its own savepoint, so the refusal below can still ask the database.
+            with transaction.atomic():
+                card.save(update_fields=["status", "changed_at"])
+        except IntegrityError:
+            # The car had no open card when it was checked, then another send made one.
+            _refuse_a_second_open_card(workshop, card.car)
+            raise
+        _step(card, by, StepKind.COMPLETION_UNDONE)
+    return card, True
+
+
 def end_as_settled(card, by):
-    """Ends an open job card as Settled, with its step (SETTLE-23), and its hold (BOARD-26).
-    Billing calls it inside its own transaction, after it locked the card with
-    lock_job_card() and checked it is open."""
-    if not card.is_open:
-        raise ValueError(f"Only an open job card is settled, and {card.number} is {card.status}.")
+    """Ends a job card as Settled, with its step (SETTLE-23). A card still open is completed
+    first, in the same step, so every settled card has its Completed step (COMPLETED-13), and
+    its hold ends with it (BOARD-26). Billing calls it inside its own transaction, after it
+    locked the card with lock_job_card() and checked it has not ended."""
+    if card.has_ended:
+        raise ValueError(f"A job card that has ended is never settled, and {card.number} is.")
+    if card.is_open:
+        _complete(card, by)
     card.status = JobCardStatus.SETTLED
-    _end_hold(card, by)
     card.changed_at = timezone.now()
-    card.save(update_fields=["status", *HOLD_FIELDS])
+    card.save(update_fields=["status", "changed_at"])
     _step(card, by, StepKind.SETTLED)
 
 
 def cancel_job_card(workshop, branch, key, by, reason):
-    """Ends a job card with no bill: it keeps its number and everything on it, and its car is
-    free at once for a new card (JOB-49, JOB-51). It ends its hold too (BOARD-26). A repeat
-    changes nothing."""
+    """Ends a job card with no bill, open or completed: it keeps its number and everything on
+    it, and its car is free at once for a new card (JOB-49, JOB-51, COMPLETED-6). It ends its
+    hold too (BOARD-26). A repeat changes nothing."""
     with transaction.atomic():
         card = lock_job_card(workshop, branch, key)
-        if card.is_open:
+        if not card.has_ended:
             card.status = JobCardStatus.CANCELLED
             card.cancel_reason = tidy_spaces(reason)
             _end_hold(card, by)

@@ -383,26 +383,30 @@ SEARCH_MAX_LENGTH = (
 )
 
 
-def searches_as_it_is_typed():
-    """What makes the board's search box ask the server as the person types (BOARD-32,
+def searches_as_it_is_typed(page, part, progress):
+    """What makes a list's search box ask the server as the person types (docs/DESIGN.md,
     ADR-0016): 300 ms after the last key, and only when the text changed; a newer ask stops an
-    older one; the answer goes in place of the board under its head, with the loading bar while
-    it comes. Enter still sends the box's form, which loads the page."""
+    older one; the answer goes in place of the list under its head (`part`), with its loading
+    bar (`progress`) while it comes. Enter still sends the box's form, which loads the page."""
     return {
-        "hx-get": reverse("jobs:live_board"),
+        "hx-get": reverse(page),
         "hx-trigger": "input changed delay:300ms",
-        "hx-target": "#board-body",
+        "hx-target": f"#{part}",
         "hx-swap": "innerHTML",
         "hx-sync": "this:replace",
-        "hx-indicator": "#board-progress",
+        "hx-indicator": f"#{progress}",
     }
 
 
-class BoardSearchForm(forms.Form):
-    """The board's search (BOARD-31), read from the page's address and never saved. Its box is
-    the shared list search, which has no visible label: its icon and hint say what it is, and a
-    screen reader hears its name (docs/DESIGN.md, Accessibility). It finds as the person types
-    (BOARD-32)."""
+class ListSearchForm(forms.Form):
+    """A list's search, read from the page's address and never saved. Its box is the shared
+    list search, which has no visible label: its icon and hint say what it is, and a screen
+    reader hears its name (docs/DESIGN.md, Accessibility). It finds as the person types. Each
+    list names its page, the part of it the answer replaces, its loading bar, and the box's
+    hint and name."""
+
+    page = part = progress = ""
+    box_hint = box_name = ""
 
     search = forms.CharField(
         required=False,
@@ -410,8 +414,6 @@ class BoardSearchForm(forms.Form):
         widget=forms.SearchInput(
             attrs={
                 "class": "search__input",
-                "placeholder": _("Search plate or car"),
-                "aria-label": _("Search the board"),
                 "autocomplete": "off",
                 "spellcheck": "false",
                 "enterkeyhint": "search",
@@ -421,7 +423,30 @@ class BoardSearchForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["search"].widget.attrs.update(searches_as_it_is_typed())
+        self.fields["search"].widget.attrs.update(
+            {
+                "placeholder": self.box_hint,
+                "aria-label": self.box_name,
+                **searches_as_it_is_typed(self.page, self.part, self.progress),
+            }
+        )
+
+
+class BoardSearchForm(ListSearchForm):
+    """The board's search (BOARD-31), which finds as the person types (BOARD-32)."""
+
+    page, part, progress = "jobs:live_board", "board-body", "board-progress"
+    box_hint = _("Search plate or car")
+    box_name = _("Search the board")
+
+
+class CompletedSearchForm(ListSearchForm):
+    """The Completed list's search (COMPLETED-24), which finds as the person types
+    (COMPLETED-25)."""
+
+    page, part, progress = "jobs:completed_list", "completed-body", "completed-progress"
+    box_hint = _("Search plate, car or customer")
+    box_name = _("Search the completed cars")
 
 
 @dataclass
@@ -559,7 +584,7 @@ class CardForms:
 
     @classmethod
     def of(cls, user, workshop, branch, *, card=None, data=None):
-        locked = card is not None and not card.is_open
+        locked = card is not None and card.has_ended
         form_class = form_for(user)
         opening = initial_of(card) if card else initial_of_a_new_card()
         main = form_class(

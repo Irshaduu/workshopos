@@ -42,7 +42,7 @@ from apps.billing.services import (
     check_settle,
     settle_bill,
 )
-from apps.jobs.selectors import job_card, unfilled
+from apps.jobs.selectors import job_card, own_tab_of, unfilled
 from apps.jobs.services import not_open_words
 
 
@@ -84,7 +84,7 @@ def settle(request, key, new_key):
         return redirect("billing:bill", key=card.pk)
     if request.method == "GET":
         return _bill_or_card(request, card, new_key=new_key)
-    if not card.is_open:
+    if card.has_ended:
         return _ended(request, card)
 
     form = SettleForm(request.POST, workshop=request.workshop, user=request.user, job_card=card)
@@ -345,7 +345,14 @@ def _bill_page(
     """The one page of a bill: a preview with its settle box, or the settled bill with its
     change box, or the words that say why it has none."""
     sheet = bill_sheet(request.workshop, request.branch, card)
-    context = {"card": card, "sheet": sheet, "check": check, "change_check": change_check}
+    context = {
+        "card": card,
+        "sheet": sheet,
+        "check": check,
+        "change_check": change_check,
+        # A completed card's bill lights the Completed tab, as its job card does (JOB-63).
+        "own_tab": own_tab_of(card),
+    }
     if sheet.settled:
         context |= _change_parts(request, card, sheet.bill, change_form, change_problem)
         context["change_key"] = change_key or uuid.uuid7()
@@ -358,7 +365,7 @@ def _bill_page(
 
 def _settle_parts(request, card, sheet, new_key, form):
     """What a preview offers: its settle box, for the roles that settle."""
-    offered = card.is_open and request.user.has_perm("billing.settle_bill")
+    offered = not card.has_ended and request.user.has_perm("billing.settle_bill")
     # A bill of 0.00 is never settled, so it offers no box that could only be refused; the
     # page says why instead (SETTLE-18, ROLE-12).
     nothing = offered and nothing_to_settle(sheet.total)

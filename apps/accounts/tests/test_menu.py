@@ -235,7 +235,8 @@ def test_role_29_every_tab_has_its_word(client, sample_app):
 def test_role_31_the_bar_holds_only_its_tabs_and_the_menu_tab(client):
     bar = bar_of(signed_in(client, Role.OWNER).get("/"))
 
-    assert bar.count("<a ") == 1
+    # The owner's tabs built so far: the home tab and Completed (ROLE-24, COMPLETED-21).
+    assert bar.count("<a ") == 2
     assert bar.count("<button") == 1
 
 

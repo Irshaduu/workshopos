@@ -31,7 +31,7 @@ from apps.accounts.tests.factories import (
     signed_in_device,
 )
 from apps.billing.tests.factories import BillFactory
-from apps.jobs.models import HoldReason
+from apps.jobs.models import HoldReason, JobCardStatus
 from apps.jobs.tests.factories import JobCardFactory
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.workshops.models import Branch
@@ -127,6 +127,13 @@ MATRIX = {
     # the other goes to the board (SIGN-38).
     "jobs:hold": EVERY_ROLE_OPENS,
     "jobs:off_hold": EVERY_ROLE_GOES_HOME,
+    # Every role marks a car completed, from the board; a GET goes to the board (COMPLETED-7,
+    # COMPLETED-29).
+    "jobs:mark_completed": EVERY_ROLE_GOES_HOME,
+    # The Completed list and its undo are Office's and owners' (COMPLETED-14, COMPLETED-21). A
+    # GET of the undo address shows the list with its question open, for no script.
+    "jobs:completed_list": OFFICE_AND_OWNERS,
+    "jobs:undo_completion": OFFICE_AND_OWNERS,
     # Only Office and owners cancel (JOB-50).
     "jobs:cancel": {
         SIGNED_OUT: TO_SIGN_IN,
@@ -227,6 +234,8 @@ RECORD_PAGES = {
     "jobs:cancel": JobCardFactory,
     "jobs:hold": JobCardFactory,
     "jobs:off_hold": partial(JobCardFactory, hold=HoldReason.PARTS),
+    "jobs:mark_completed": JobCardFactory,
+    "jobs:undo_completion": partial(JobCardFactory, status=JobCardStatus.COMPLETED),
     "staff:edit": StaffMemberFactory,
     "staff:turn_off": StaffMemberFactory,
     "staff:turn_on": partial(StaffMemberFactory, is_active=False),

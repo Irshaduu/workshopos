@@ -13,4 +13,15 @@ urlpatterns = [
     path("job-cards/<uuid:key>/cancel/", views.job_card_cancel, name="cancel"),
     path("job-cards/<uuid:key>/hold/", views.job_card_hold, name="hold"),
     path("job-cards/<uuid:key>/off-hold/", views.job_card_off_hold, name="off_hold"),
+    path("completed/", views.completed_list, name="completed_list"),
+    path(
+        "job-cards/<uuid:key>/mark-completed/",
+        views.job_card_mark_completed,
+        name="mark_completed",
+    ),
+    path(
+        "job-cards/<uuid:key>/undo-completion/",
+        views.job_card_undo_completion,
+        name="undo_completion",
+    ),
 ]

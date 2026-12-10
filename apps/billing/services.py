@@ -67,8 +67,8 @@ class TotalChanged(ValidationError):
 
 
 class NotOpen(Exception):
-    """The job card was settled or cancelled before this send (SETTLE-25). It carries the
-    card, so the page can say who settled it and when."""
+    """The job card was settled or cancelled before this send (SETTLE-25): it has ended. It
+    carries the card, so the page can say who settled it and when."""
 
     def __init__(self, card):
         super().__init__(card.number)
@@ -146,7 +146,8 @@ def settle_bill(workshop, branch, card_key, bill_key, by, *, paid_on, payments, 
             if saved.job_card_id != card.pk:
                 raise Http404
             return saved
-        if not card.is_open:
+        # Open or completed: a card still open is completed with its settle (COMPLETED-13).
+        if card.has_ended:
             raise NotOpen(card)
         discount = check_settle(
             workshop,

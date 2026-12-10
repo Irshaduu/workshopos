@@ -16,15 +16,27 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
 from apps.accounts.menu import on_the_tab_bar
-from apps.jobs.forms import BoardSearchForm, CancelForm, CardForms, HoldForm
+from apps.jobs.forms import (
+    BoardSearchForm,
+    CancelForm,
+    CardForms,
+    CompletedSearchForm,
+    HoldForm,
+)
 from apps.jobs.selectors import (
     CHIP,
+    COMPLETED_LIST,
     NO_MECHANIC,
+    PAGE,
     board_query,
     cancelled_step,
+    completed_list_for,
+    completed_query,
+    completed_step,
     job_card,
     known_car,
     live_board_for,
+    own_tab_of,
     saved_job_card,
     settled_step,
 )
@@ -35,9 +47,11 @@ from apps.jobs.services import (
     cancel_job_card,
     change_job_card,
     make_job_card,
+    mark_completed,
     not_open_words,
     put_on_hold,
     take_off_hold,
+    undo_completion,
 )
 from apps.vehicles.models import plate_problem, tidy_plate
 
@@ -108,6 +122,113 @@ def job_card_off_hold(request, key):
             else:
                 messages.warning(request, _("%(plate)s is already off hold.") % words)
     return _back_to_the_board(*_asked(request))
+
+
+@page("completed_list", "jobs.mark_completed")
+@require_http_methods(["GET", "POST"])
+def job_card_mark_completed(request, key):
+    """Marks a car completed from the board card's menu, asking nothing (COMPLETED-8). Then the
+    board, with the same chip or search and a notice (COMPLETED-10). A GET goes to the board
+    (COMPLETED-29)."""
+    job_card(request.workshop, request.branch, key)
+    if request.method == "POST":
+        try:
+            card, changed = mark_completed(request.workshop, request.branch, key, request.user)
+        except ValidationError as refused:
+            messages.error(request, refused.messages[0])
+        else:
+            words = {"plate": card.plate}
+            if changed:
+                messages.success(request, _("%(plate)s marked completed.") % words)
+            else:
+                messages.warning(request, _("%(plate)s is already completed.") % words)
+    return _back_to_the_board(*_asked(request))
+
+
+@page("completed_list", "jobs.see_completed_list")
+@require_GET
+def completed_list(request):
+    """The Completed list (COMPLETED-20): the cars waiting for their bill. Its address keeps the
+    search and the page (COMPLETED-25). An ask from inside the page, the search as it is typed,
+    gets only the list under its head; htmx's own ask to show a page again after Back gets the
+    whole page."""
+    asks_for_the_part = "HX-History-Restore-Request" not in request.headers
+    if request.headers.get("HX-Request") == "true" and asks_for_the_part:
+        return _completed_answer(request, *_asked_list(request))
+    return _completed_page(request, *_asked_list(request))
+
+
+@page("completed_list", "jobs.undo_completion")
+@require_http_methods(["GET", "POST"])
+def job_card_undo_completion(request, key):
+    """Puts a completed car back on the live board, after asking (COMPLETED-15). A GET shows the
+    list with the question open for this car, so it works with no script (COMPLETED-29). A
+    refusal, for the car's other open card, shows in the question, naming that card
+    (COMPLETED-16). Then the list, with its search and page, and a notice (COMPLETED-17)."""
+    card = job_card(request.workshop, request.branch, key)
+    asked = _asked_list(request)
+    if request.method == "GET":
+        if not card.is_completed:
+            return _back_to_the_list(*asked)
+        return _completed_page(request, *asked, undo_card=card)
+    try:
+        undone, changed = undo_completion(request.workshop, request.branch, key, request.user)
+    except CarHasOpenCard as refused:
+        return _completed_page(request, *asked, undo_card=card, open_card=refused.card)
+    except ValidationError as refused:
+        messages.error(request, refused.messages[0])
+    else:
+        words = {"plate": undone.plate}
+        if changed:
+            messages.success(request, _("%(plate)s moved back to the workshop floor.") % words)
+        else:
+            messages.warning(request, _("%(plate)s is already on the live board.") % words)
+    return _back_to_the_list(*asked)
+
+
+def _asked_list(request):
+    """The search and the page the Completed list's address asks for (COMPLETED-25). A search
+    longer than its box takes is no search; the selector reads the page."""
+    form = CompletedSearchForm(request.GET)
+    search = form.cleaned_data["search"] if form.is_valid() else ""
+    return search, request.GET.get(PAGE, 1)
+
+
+def _back_to_the_list(search, page_number):
+    """The Completed list, on the search and the page it was on (COMPLETED-17, COMPLETED-25).
+    The list itself shows its last page when this one is gone."""
+    try:
+        number = max(int(page_number), 1)
+    except TypeError, ValueError:
+        number = 1
+    return redirect(reverse("jobs:completed_list") + completed_query(search, number))
+
+
+def _completed_answer(request, search, page_number):
+    """The list under its head and the words a screen reader hears, for the search as it is
+    typed. htmx puts them in place, and shows the list's address, tidy, with no new step for
+    Back (COMPLETED-25). The head and the question card stay as the page has them."""
+    listing = completed_list_for(request.workshop, request.branch, search, page_number)
+    response = render(request, "jobs/completed_list.html#list_answer", {"listing": listing})
+    response["HX-Replace-Url"] = reverse("jobs:completed_list") + listing.query
+    return response
+
+
+def _completed_page(request, search, page_number, *, undo_card=None, open_card=None):
+    """The Completed list, with Undo Completion's question open for a car when one is given
+    (COMPLETED-15), and, when it was refused, the car's other open card, with a link to it when
+    it is in this branch (COMPLETED-16, JOB-4)."""
+    listing = completed_list_for(request.workshop, request.branch, search, page_number)
+    context = {
+        "listing": listing,
+        "search_form": CompletedSearchForm(initial={"search": listing.search}),
+        "undo_card": undo_card,
+        "open_card": open_card,
+        "open_card_here": open_card is not None and open_card.branch_id == request.branch.pk,
+        # Undo Completion's address shows this list, so it lights the list's tab (JOB-63).
+        "own_tab": COMPLETED_LIST,
+    }
+    return render(request, "jobs/completed_list.html", context)
 
 
 def _asked(request):
@@ -226,11 +347,11 @@ def job_card_create(request, key):
 def job_card_edit(request, key):
     """A job card: its page, and saving what this person changed (JOB-43, JOB-45)."""
     card = job_card(request.workshop, request.branch, key)
-    data = request.POST if request.method == "POST" and card.is_open else None
+    data = request.POST if request.method == "POST" and not card.has_ended else None
     forms = CardForms.of(request.user, request.workshop, request.branch, card=card, data=data)
     if request.method == "GET":
         return _card_page(request, forms, card=card)
-    if not card.is_open:
+    if card.has_ended:
         messages.error(request, not_open_words(card))
         return _open(card)
     answers = request.POST.getlist("answers")
@@ -277,7 +398,7 @@ def job_card_cancel(request, key):
     forms = CardForms.of(request.user, request.workshop, request.branch, card=card)
     if request.method == "GET":
         return _card_page(request, forms, card=card)
-    if not card.is_open:
+    if card.has_ended:
         return _open(card)
     cancel_form = CancelForm(request.POST)
     if not cancel_form.is_valid():
@@ -382,6 +503,12 @@ def _card_page(
         "settled": settled_step(request.workshop, card)
         if card is not None and card.is_settled
         else None,
-        "locked": card is not None and not card.is_open,
+        # Who marked it completed and when; it asks nothing (COMPLETED-5).
+        "completed": completed_step(request.workshop, card)
+        if card is not None and card.is_completed
+        else None,
+        "locked": card is not None and card.has_ended,
+        # A completed card's page lights the Completed tab, for a role that has it (JOB-63).
+        "own_tab": own_tab_of(card) if card is not None else None,
     }
     return render(request, "jobs/job_card.html", context)

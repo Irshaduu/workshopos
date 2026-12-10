@@ -16,4 +16,10 @@ PERMISSIONS = {
     "cancel_job_card": {Role.OWNER, Role.OFFICE},
     # Put On Hold and Take Off Hold, from the live board (BOARD-23).
     "hold_job_card": {Role.OWNER, Role.OFFICE, Role.FLOOR},
+    # The mechanic is the one who knows the car is finished (COMPLETED-7).
+    "mark_completed": {Role.OWNER, Role.OFFICE, Role.FLOOR},
+    # An undo can put a second open card on the floor for one car (COMPLETED-14), and the
+    # list is Office's and owners' (COMPLETED-21).
+    "undo_completion": {Role.OWNER, Role.OFFICE},
+    "see_completed_list": {Role.OWNER, Role.OFFICE},
 }

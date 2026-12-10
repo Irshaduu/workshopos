@@ -1,0 +1,109 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+The Completed list (docs/rules/completed-list.md), as the UI lab chose it
+(docs/design/completed-list.jpg): every completed car of this branch, the cars waiting for their
+bill (COMPLETED-20), newest first, 45 to a page, each a card like the board's
+(jobs/_completed_card.html). Its head has v1's green tick, the count of cars on the list and the
+search, a plain form, so it works with no script (COMPLETED-23, COMPLETED-24).
+The search finds as the person types (COMPLETED-25): htmx asks for list_answer, the list under
+its head with the words of the status line, and puts them in place; the head stays.
+Undo Completion asks first, on the one card over the page (COMPLETED-15): the list's script fills
+it for the car whose menu row was tapped, and the undo page sends it open, so it works with no
+script too (COMPLETED-29). A refusal names the car's other open card in it (COMPLETED-16).
+{% endcomment %}
+{% block title %}{% translate "Completed" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'jobs/completed-list.css' %}">
+{% endblock %}
+{% block page_js %}
+  {% if listing.count %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
+  <script src="{% static 'js/paint.js' %}" type="module"></script>
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
+  <script src="{% static 'jobs/completed-list.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+{% comment %}How many cars the search found, the words a screen reader hears (COMPLETED-23).{% endcomment %}
+{% partialdef found %}{% if listing.search %}{% if listing.nothing_found %}{% translate "No completed car matches" %}{% else %}{% blocktranslate count cars=listing.found %}{{ cars }} car found{% plural %}{{ cars }} cars found{% endblocktranslate %}{% endif %}{% endif %}{% endpartialdef %}
+{% comment %}
+The answer to the search as it is typed (COMPLETED-25): the list under its head, and the status
+line's words, which htmx puts into the line already on the page, so a screen reader hears them.
+{% endcomment %}
+{% partialdef list_answer %}{% partial list_body %}
+<p id="completed-found" hx-swap-oob="innerHTML">{% partial found %}</p>{% endpartialdef %}
+{% if perms.jobs.undo_completion %}
+  <dialog class="confirm confirm--warning completed-undo-card" id="completed-undo" aria-labelledby="completed-undo-title"{% if undo_card %} open{% endif %}>
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw"></use></svg></div>
+    <h2 class="confirm__title" id="completed-undo-title">{% translate "Back onto the floor?" %}</h2>
+    <p class="confirm__text" data-undo-text>{% if undo_card %}{% blocktranslate with car=undo_card.car.name plate=undo_card.plate %}{{ car }}, {{ plate }} goes back on the live board, and leaves this list.{% endblocktranslate %}{% endif %}</p>
+    {% if open_card %}
+      <p class="completed-undo-card__refused" role="alert" data-undo-refused>
+        {% blocktranslate with number=open_card.number %}This car already has an open job card, {{ number }}, so this one stays completed.{% endblocktranslate %}
+        {% if open_card_here %}<a href="{% url 'jobs:edit' open_card.pk %}">{% blocktranslate with number=open_card.number %}Open {{ number }}{% endblocktranslate %}</a>{% endif %}
+      </p>
+    {% endif %}
+    <form method="post"{% if undo_card %} action="{% url 'jobs:undo_completion' undo_card.pk %}{{ listing.query }}"{% endif %}>
+      {% csrf_token %}
+      <div class="confirm__actions">
+        <a class="btn" href="{% url 'jobs:completed_list' %}{{ listing.query }}" data-undo-keep>{% translate "Keep completed" %}</a>
+        <button class="btn btn--warning" type="submit">{% translate "Move it back" %}</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
+
+<section class="completed" aria-labelledby="completed-title">
+  <div class="completed-head">
+    <h1 class="completed-title" id="completed-title"><svg class="icon completed-title__tick" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>{% translate "Completed" %} <span class="completed-title__n num">{{ listing.count }}</span></h1>
+    {% comment %}With no completed card there is no search, as on the board (COMPLETED-25).{% endcomment %}
+    {% if listing.count %}
+      <form class="search completed-search" role="search" action="{% url 'jobs:completed_list' %}">
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+        {{ search_form.search }}
+        <a class="search__clear" href="{% url 'jobs:completed_list' %}" aria-label="{% translate 'Clear the search' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+      </form>
+    {% endif %}
+  </div>
+  {% if listing.count %}
+    <p class="completed-sr" id="completed-found" role="status">{% partial found %}</p>
+    <div class="progress progress--part" id="completed-progress" aria-hidden="true"></div>
+  {% endif %}
+
+  <div id="completed-body">{% partialdef list_body inline %}
+  {% if listing.nothing_found %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+      <p class="empty__title">{% translate "No completed car matches" %}</p>
+      <p class="empty__text">{% translate "Check the plate, or search by the car's name or the customer." %}</p>
+      <a class="btn" href="{% url 'jobs:completed_list' %}">{% translate "Clear the search" %}</a>
+    </div>
+  {% elif listing.cards %}
+    <div class="completed-list">
+      <ul class="completed-grid">
+        {% for card in listing.cards %}<li>{% include "jobs/_completed_card.html" %}</li>{% endfor %}
+      </ul>
+    </div>
+    {% if listing.pages > 1 %}
+      <nav class="completed-pages" aria-label="{% translate 'Pages' %}">
+        {% if listing.previous_query is not None %}
+          <a class="btn completed-pages__prev" href="{% url 'jobs:completed_list' %}{{ listing.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
+        {% endif %}
+        <span class="completed-pages__where">{% blocktranslate with page=listing.page pages=listing.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
+        {% if listing.next_query is not None %}
+          <a class="btn completed-pages__next" href="{% url 'jobs:completed_list' %}{{ listing.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>
+      <p class="empty__title">{% translate "No cars waiting for their bill" %}</p>
+      <p class="empty__text">{% translate "When a car's work is done, Mark Completed on the live board puts it here." %}</p>
+      <a class="btn" href="{% url 'jobs:live_board' %}">{% translate "Live board" %}</a>
+    </div>
+  {% endif %}
+  {% endpartialdef %}</div>
+</section>
+{% endblock %}

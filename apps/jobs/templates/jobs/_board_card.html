@@ -11,15 +11,21 @@ car keeps of its own (PostgreSQL holds this), is painted by static/js/paint.js.
   <div class="board-card__body">
     <div class="board-card__top">
       <h3 class="board-card__car"><a href="{% url 'jobs:edit' card.pk %}">{{ card.car.name }}</a>{% if card.is_on_hold %}&nbsp;<span class="board-hold"><span class="board-dot" aria-hidden="true"></span>{% translate "On hold" %}</span>{% endif %}</h3>
-      {% if perms.jobs.hold_job_card %}
-        <details class="board-menu">
+      {% if perms.jobs.mark_completed or perms.jobs.hold_job_card %}
+        <details class="card-menu">
           <summary aria-label="{% blocktranslate with car=card.car.name plate=card.plate %}Actions for {{ car }}, {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
-          <div class="board-menu__list">
-            {% if card.is_on_hold %}
-              <button class="board-menu__item board-menu__go" type="submit" form="board-actions" formaction="{% url 'jobs:off_hold' card.pk %}{{ board.query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-play"></use></svg>{% translate "Take Off Hold" %}</button>
-            {% else %}
-              <button class="board-menu__item board-menu__warn" type="submit" form="board-actions" formaction="{% url 'jobs:hold' card.pk %}{{ board.query }}" name="hold" value="parts"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{% translate "Put On Hold: Parts" %}</button>
-              <a class="board-menu__item board-menu__warn" href="{% url 'jobs:hold' card.pk %}{{ board.query }}" data-hold-other data-car="{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}.{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{% translate "Put On Hold: Other" %}</a>
+          <div class="card-menu__list">
+            {% comment %}Mark Completed first, in green, asking nothing (COMPLETED-8).{% endcomment %}
+            {% if perms.jobs.mark_completed %}
+              <button class="card-menu__item card-menu__go" type="submit" form="board-actions" formaction="{% url 'jobs:mark_completed' card.pk %}{{ board.query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>{% translate "Mark Completed" %}</button>
+            {% endif %}
+            {% if perms.jobs.hold_job_card %}
+              {% if card.is_on_hold %}
+                <button class="card-menu__item card-menu__go" type="submit" form="board-actions" formaction="{% url 'jobs:off_hold' card.pk %}{{ board.query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-play"></use></svg>{% translate "Take Off Hold" %}</button>
+              {% else %}
+                <button class="card-menu__item card-menu__warn" type="submit" form="board-actions" formaction="{% url 'jobs:hold' card.pk %}{{ board.query }}" name="hold" value="parts"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{% translate "Put On Hold: Parts" %}</button>
+                <a class="card-menu__item card-menu__warn" href="{% url 'jobs:hold' card.pk %}{{ board.query }}" data-hold-other data-car="{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}.{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-pause"></use></svg>{% translate "Put On Hold: Other" %}</a>
+              {% endif %}
             {% endif %}
           </div>
         </details>

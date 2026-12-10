@@ -265,6 +265,7 @@ def test_board_24_a_concern_started_on_a_card_not_on_hold_adds_no_hold_step(plac
 
 
 def test_board_26_settling_a_card_on_hold_ends_its_hold_first(place):
+    """A card still open is completed by its settle, and its hold ends first (COMPLETED-13)."""
     card = make(place)
     hold(place, card)
 
@@ -272,9 +273,10 @@ def test_board_26_settling_a_card_on_hold_ends_its_hold_first(place):
 
     card = fresh(card)
     assert (card.is_settled, card.hold, card.hold_note) == (True, "", "")
-    assert [step.kind for step in card.steps.all()][-3:] == [
+    assert [step.kind for step in card.steps.all()][-4:] == [
         StepKind.ON_HOLD,
         StepKind.OFF_HOLD,
+        StepKind.COMPLETED,
         StepKind.SETTLED,
     ]
 

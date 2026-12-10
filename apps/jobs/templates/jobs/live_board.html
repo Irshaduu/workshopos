@@ -18,6 +18,7 @@ head with the words of the status line, and puts them in place; the head stays.
 {% block page_js %}
   {% if board.in_workshop %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
   <script src="{% static 'js/paint.js' %}" type="module"></script>
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
   <script src="{% static 'jobs/live-board.js' %}" type="module"></script>
 {% endblock %}
 
@@ -106,7 +107,7 @@ line's words, which htmx puts into the line already on the page, so a screen rea
       </div>
     {% endif %}
     {% comment %}The one form every menu row sends, each with its own address (formaction).{% endcomment %}
-    {% if perms.jobs.hold_job_card %}<form id="board-actions" method="post">{% csrf_token %}</form>{% endif %}
+    {% if perms.jobs.hold_job_card or perms.jobs.mark_completed %}<form id="board-actions" method="post">{% csrf_token %}</form>{% endif %}
   {% else %}
     <div class="empty">
       <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#car"></use></svg>

@@ -135,12 +135,6 @@ function startBoard() {
       event.preventDefault();
       dialog.close();
     }
-    // One menu open at a time, and a tap anywhere else closes it (v1).
-    for (const menu of document.querySelectorAll(".board-menu[open]")) {
-      if (!menu.contains(event.target)) {
-        menu.open = false;
-      }
-    }
   });
 
   // The lit chip first, so the fade starts from where the row is; and again once the page has
