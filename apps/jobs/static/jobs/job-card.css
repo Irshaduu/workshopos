@@ -14,7 +14,8 @@
   /* ---------- The pinned head ---------- */
 
   /* One row on every screen (JOB-58): the colour dot, the car, its plate and its number, then
-     Bill at the right. Only the car's name is cut short when the row is tight. */
+     the card's menu at the right (JOB-65). Only the car's name is cut short when the row is
+     tight, so the head clips nothing, and the menu hangs below it, over the page. */
   .job-head {
     position: sticky;
     top: calc(var(--line-h) + var(--bar-h));
@@ -26,7 +27,6 @@
     min-height: var(--tap-min);
     margin-bottom: var(--space-4);
     padding: 0 var(--space-2) 0 var(--space-4);
-    overflow: hidden;
     border-radius: 0 0 var(--radius-md) var(--radius-md);
     background: var(--color-surface);
     box-shadow: var(--shadow-card);
@@ -104,10 +104,10 @@
     gap: var(--space-2);
   }
 
-  /* v1's Invoice button, now Bill (SETTLE-5): a small button, lower than the head, whose
-     invisible band still gives a finger the full tap size (.btn--small). */
-  .job-head__bill {
-    min-height: var(--job-head-bill-height);
+  /* The card menu (components.css), its three dots at the head's end: the head is as tall as
+     one tap, so the menu's button needs none of the room a board card gives it. */
+  .job-head__menu {
+    margin: 0;
   }
 
   /* Unsaved work (JOB-47): the white head turns soft amber with an amber line under it, the
@@ -165,7 +165,8 @@
   }
 
   /* A name for screen readers: every box's section title says it on screen. */
-  /* The plain button that takes Enter on a page with a question (KNOWN-13). */
+  /* The plain button in the head that takes Enter, so Enter only saves (KNOWN-13,
+     COMPLETED-12). */
   .job-enter {
     padding: 0;
     border: 0;
@@ -780,12 +781,5 @@
     margin-bottom: var(--space-4);
     font-size: var(--text-xl);
     font-weight: var(--weight-bold);
-  }
-
-  /* Cancel: quiet, with the danger only in its words. */
-  .job-cancel {
-    width: 100%;
-    margin-bottom: var(--space-6);
-    color: var(--color-danger-text);
   }
 }

@@ -116,13 +116,8 @@ function askForTheNote(dialog, link) {
 }
 
 function startBoard() {
+  // A card sent open, for the hold address, opens again over the page in static/js/dialog.js.
   const dialog = document.getElementById("board-hold");
-  // A card sent open shows with no script. With one, it opens again over the page, so the
-  // keyboard stays inside it.
-  if (dialog?.open) {
-    dialog.close();
-    dialog.showModal();
-  }
 
   document.addEventListener("click", (event) => {
     const other = event.target.closest("[data-hold-other]");

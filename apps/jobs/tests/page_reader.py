@@ -4,6 +4,7 @@ So a page test sends what the page really holds, with its hidden opening values,
 that is missing from the page cannot be sent by accident.
 """
 
+import re
 from html.parser import HTMLParser
 
 
@@ -103,3 +104,24 @@ def what_the_page_sends(html, **typed):
 def notices_of(response):
     """The notices a page answered with, like "JC-0007 cancelled.", as words."""
     return [str(message) for message in response.wsgi_request._messages]
+
+
+def menu_rows(html, card):
+    """The words of a card's menu rows, in order, on the board, the Completed list or the job
+    card's head."""
+    start = html.index(f'aria-label="Actions for {card.car.name}, {card.plate}"')
+    menu = html[start : html.index("</details>", start)]
+    return re.findall(r"</svg>([^<]+)</(?:a|button)>", menu)
+
+
+def first_button_of(html, form_id="job-form"):
+    """The first submit button of a form in the page's order, the one a browser presses for
+    Enter in a box: one inside the form, or one anywhere that names the form."""
+    start = html.index(f'<form id="{form_id}"')
+    end = html.index("</form>", start)
+    for found in re.finditer(r"<button[^>]*>", html):
+        tag = found[0]
+        belongs = start < found.start() < end or f'form="{form_id}"' in tag
+        if belongs and 'type="button"' not in tag:
+            return tag
+    return None

@@ -260,6 +260,80 @@ def test_completed_11_a_mark_that_waits_for_a_settle_finds_the_card_ended(place)
     assert kinds(card).count(StepKind.COMPLETED) == 1
 
 
+# Mark Completed from the job card's menu: what was typed is saved first (COMPLETED-12).
+
+
+def complete_with(place, card, **typed):
+    workshop, branch, by = place
+    return mark_completed(workshop, branch, card.pk, by, typed={"changes": {}, **typed})
+
+
+def test_completed_12_what_was_typed_is_saved_and_the_card_completed_in_one_step(place):
+    card = make(place, concerns=[{"text": "Brake noise"}])
+    row = card.concerns.get()
+
+    done, changed = complete_with(
+        place,
+        card,
+        changes={"note": "Customer collects on Friday"},
+        saved_concerns=[(row.pk, {"status": ConcernStatus.FIXED})],
+        new_lines=[{"text": "Brake pads replaced"}],
+    )
+
+    card = fresh(card)
+    assert (changed, done, card.is_completed) == (True, card, True)
+    assert card.note == "Customer collects on Friday"
+    assert card.concerns.get().status == ConcernStatus.FIXED
+    assert card.job_lines.get().text == "Brake pads replaced"
+    assert kinds(card)[-1] == StepKind.COMPLETED
+
+
+def test_completed_12_a_refused_row_saves_nothing_and_completes_nothing(place):
+    card = make(place, concerns=[{"text": "Oil leak"}, {"text": "AC not cooling"}])
+    second = card.concerns.get(text="AC not cooling")
+
+    with pytest.raises(services.RowRefused):
+        complete_with(
+            place,
+            card,
+            saved_concerns=[(second.pk, {"text": "OIL LEAK"})],
+            new_lines=[{"text": "Oil seal replaced"}],
+        )
+
+    card = fresh(card)
+    assert card.is_open
+    assert not card.job_lines.exists()
+    assert StepKind.COMPLETED not in kinds(card)
+
+
+def test_completed_12_a_question_completes_nothing_until_it_is_answered(place):
+    card = make(place, plate="KL10AA1000")
+    other = make(place, plate="KL10AA2000")
+    cancel(place, other)
+
+    with pytest.raises(services.Question):
+        complete_with(place, card, changes={"plate": "KL10AA2000"})
+    assert fresh(card).is_open
+
+    complete_with(
+        place, card, changes={"plate": "KL10AA2000"}, answers=[said("move", "move", other.car)]
+    )
+    card = fresh(card)
+    assert (card.car, card.is_completed) == (other.car, True)
+
+
+def test_completed_12_a_card_completed_meanwhile_still_keeps_what_was_typed(place):
+    card = make(place)
+    complete(place, card)
+
+    done, changed = complete_with(place, card, changes={"note": "Wash it before delivery"})
+
+    card = fresh(card)
+    assert (changed, card.is_completed) == (False, True)
+    assert card.note == "Wash it before delivery"
+    assert kinds(card).count(StepKind.COMPLETED) == 1
+
+
 def test_completed_13_settling_a_card_still_open_completes_it_first(place):
     card = make(place)
 

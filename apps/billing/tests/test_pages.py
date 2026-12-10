@@ -92,7 +92,7 @@ def test_settle_9_the_bill_is_titled_bill(client, office):
     assert "INVOICE" not in sheet.upper()
 
 
-def test_settle_5_47_the_job_card_has_a_bill_button_for_office_and_none_for_floor(client, office):
+def test_settle_5_47_the_job_cards_menu_has_bill_for_office_and_none_for_floor(client, office):
     floor = MembershipFactory(role=Role.FLOOR, workshop=office.workshop)
     card = office.card()
     bill_link = f'href="{address("billing:bill", card)}"'

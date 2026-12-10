@@ -14,10 +14,17 @@ from django.utils import timezone
 from django.utils.formats import date_format
 
 from apps.accounts.models import Role
+from apps.accounts.roles import PERMISSIONS
 from apps.accounts.tests.factories import MembershipFactory
 from apps.jobs.models import JobCardStatus, StepKind
+from apps.jobs.services import mark_completed
 from apps.jobs.tests.factories import JobCardFactory, JobCardStepFactory
-from apps.jobs.tests.page_reader import notices_of
+from apps.jobs.tests.page_reader import (
+    first_button_of,
+    menu_rows,
+    notices_of,
+    what_the_page_sends,
+)
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.vehicles.tests.factories import CarFactory, CustomerFactory
 from apps.workshops.tests.factories import BranchFactory
@@ -57,13 +64,6 @@ def completed_card(member, at=None, **values):
         at=at or timezone.now(),
     )
     return card
-
-
-def menu_rows(html, card):
-    """The words of a card's menu rows, in order."""
-    start = html.index(f'aria-label="Actions for {card.car.name}, {card.plate}"')
-    menu = html[start : html.index("</details>", start)]
-    return re.findall(r"</svg>([^<]+)</(?:a|button)>", menu)
 
 
 def tab_lit(html):
@@ -126,6 +126,114 @@ def test_completed_11_a_card_that_has_ended_says_why(client, office):
     response = client.post(address("jobs:mark_completed", card))
 
     assert notices_of(response) == ["This job card is settled, so nothing was saved."]
+
+
+# Mark Completed in the job card's menu (COMPLETED-12).
+
+KEPT_THEN = '<input type="hidden" name="then" value="completed">'
+
+
+def completed_from_its_page(client, card, **typed):
+    """The job card's page sent as it came, with these boxes typed, by Mark Completed."""
+    edit = address("jobs:edit", card)
+    return client.post(edit, what_the_page_sends(client.get(edit).text, then="completed", **typed))
+
+
+def test_completed_12_mark_completed_on_the_job_card_saves_what_was_typed_then_the_board(
+    client, office
+):
+    card = JobCardFactory(workshop=office.workshop)
+
+    response = completed_from_its_page(client, card, **{"job_lines-0-text": "Brake pads replaced"})
+
+    assert response.status_code == 302
+    assert response.url == HOME
+    assert notices_of(response) == [f"{card.plate} marked completed."]
+    card.refresh_from_db()
+    assert card.is_completed
+    assert card.job_lines.get().text == "Brake pads replaced"
+
+
+def test_completed_12_a_wrong_box_stops_both_and_forgets_mark_completed(client, office):
+    card = JobCardFactory(workshop=office.workshop)
+
+    response = completed_from_its_page(
+        client, card, mileage="lots", **{"job_lines-0-text": "Brake pads replaced"}
+    )
+
+    assert response.status_code == 200
+    assert "Not saved" in response.text
+    assert KEPT_THEN not in response.text
+    card.refresh_from_db()
+    assert card.is_open
+    assert not card.job_lines.exists()
+
+
+def test_completed_12_a_question_keeps_mark_completed_so_its_answer_completes_the_card(
+    client, office
+):
+    other = CarFactory(workshop=office.workshop, plate="KL10AB2000")
+    card = JobCardFactory(workshop=office.workshop)
+
+    asked = completed_from_its_page(client, card, plate=other.plate)
+
+    assert asked.status_code == 200
+    assert "Move this job card?" in asked.text
+    assert KEPT_THEN in asked.text
+    card.refresh_from_db()
+    assert card.is_open
+    answer = what_the_page_sends(asked.text, answers=f"move:move:{other.pk}")
+    answered = client.post(address("jobs:edit", card), answer)
+
+    assert answered.url == HOME
+    assert notices_of(answered) == [f"{other.plate} marked completed."]
+    card.refresh_from_db()
+    assert (card.car, card.is_completed) == (other, True)
+
+
+def test_completed_12_a_card_completed_meanwhile_keeps_what_was_typed_and_says_so(client, office):
+    card = JobCardFactory(workshop=office.workshop)
+    edit = address("jobs:edit", card)
+    html = client.get(edit).text
+    mark_completed(office.workshop, card.branch, card.pk, office.user)
+
+    response = client.post(
+        edit, what_the_page_sends(html, then="completed", note="Wash it before delivery")
+    )
+
+    assert response.url == HOME
+    assert notices_of(response) == [f"{card.plate} updated. It was already completed."]
+    card.refresh_from_db()
+    assert (card.is_completed, card.note) == (True, "Wash it before delivery")
+    assert card.steps.filter(kind=StepKind.COMPLETED).count() == 1
+
+
+def test_completed_12_enter_in_a_box_only_saves(client, office):
+    html = client.get(address("jobs:edit", JobCardFactory(workshop=office.workshop))).text
+
+    # A browser's Enter presses the form's first submit button, here before the menu's Mark
+    # Completed, which names the form from the head. It must be a plain one.
+    first_button = first_button_of(html)
+    assert "name=" not in first_button
+    assert 'tabindex="-1"' in first_button
+
+
+def test_completed_12_a_role_that_may_not_mark_completed_has_no_row_and_its_send_is_refused(
+    client, office, monkeypatch
+):
+    # A planted role's list: Office may change job cards, and may not mark one completed.
+    monkeypatch.setitem(PERMISSIONS, "jobs.mark_completed", frozenset({Role.OWNER, Role.FLOOR}))
+    card = JobCardFactory(workshop=office.workshop)
+    edit = address("jobs:edit", card)
+    html = client.get(edit).text
+
+    response = client.post(edit, what_the_page_sends(html, then="completed", note="Typed"))
+
+    assert menu_rows(html, card) == ["Bill", "Cancel job card"]
+    assert response.status_code == 403
+    card.refresh_from_db()
+    assert card.is_open
+    assert card.note != "Typed"
 
 
 # The Completed list.

@@ -35,7 +35,12 @@ from apps.jobs.models import (
 from apps.jobs.services import end_as_settled, lock_job_card
 from apps.jobs.tests.cards import visit
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
-from apps.jobs.tests.page_reader import notices_of, what_the_page_sends
+from apps.jobs.tests.page_reader import (
+    first_button_of,
+    menu_rows,
+    notices_of,
+    what_the_page_sends,
+)
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.vehicles.models import Colour
 from apps.vehicles.tests.factories import CarFactory, CustomerFactory
@@ -810,7 +815,7 @@ def test_job_4_a_card_in_another_branch_is_named_with_no_link(client, office):
 # A saved card.
 
 
-def test_job_58_the_head_holds_the_car_the_plate_the_number_and_bill_in_order(client, office):
+def test_job_58_the_head_holds_the_car_the_plate_the_number_and_its_menu_in_order(client, office):
     card = card_of(
         office,
         number="JC-0007",
@@ -827,7 +832,7 @@ def test_job_58_the_head_holds_the_car_the_plate_the_number_and_bill_in_order(cl
         '<span class="plate">KL10AA1000</span>',
         '<span class="job-head__number">JC-0007</span>',
         '<span class="job-head__unsaved">Unsaved</span>',
-        f'<a class="btn btn--small job-head__bill" href="{address("billing:bill", card)}">',
+        '<details class="card-menu job-head__menu">',
     ]
     assert [html.index(part) for part in parts] == sorted(html.index(part) for part in parts)
     # The page already says it is the card being changed (v1 said Editing:).
@@ -1064,8 +1069,7 @@ def test_known_13_enter_saves_again_and_never_answers(client, office):
 
     html = send_new_card(client, plate=toyota.plate).text
 
-    form = html[html.index('<form id="job-form"') :]
-    first_button = re.search(r"<button[^>]*>", form)[0]
+    first_button = first_button_of(html)
     assert 'type="submit"' in first_button
     assert "name=" not in first_button
     assert 'tabindex="-1"' in first_button
@@ -1467,6 +1471,87 @@ def test_job_50_a_new_card_has_nothing_to_cancel(client, office):
     assert "Cancel job card" not in client.get(NEW).text
 
 
+def test_job_50_cancels_address_shows_the_card_with_its_question_open(client, office):
+    card = card_of(office, number="JC-0007")
+
+    html = client.get(address("jobs:cancel", card)).text
+
+    assert 'id="job-cancel-card" aria-labelledby="job-cancel-title" open' in html
+    assert "Cancel JC-0007?" in html
+    # Above the form, so with no script the open card shows near the top, not after every box.
+    assert html.index('id="job-cancel-card"') < html.index('<form id="job-form"')
+    # Keep job card goes back to the card with no script; dialog.js only closes it.
+    assert f'<a class="btn" href="{address("jobs:edit", card)}" data-dialog-close>' in html
+    card.refresh_from_db()
+    assert card.is_open
+
+
+def test_job_50_a_card_opened_from_its_menu_is_not_asked_yet(client, office):
+    html = client.get(address("jobs:edit", card_of(office))).text
+
+    assert 'aria-labelledby="job-cancel-title">' in html
+
+
+# The card's menu (JOB-65).
+
+
+def test_job_65_offices_menu_has_mark_completed_bill_then_cancel_after_a_line(client, office):
+    card = card_of(office)
+
+    html = client.get(address("jobs:edit", card)).text
+
+    assert menu_rows(html, card) == ["Mark Completed", "Bill", "Cancel job card"]
+    menu = html[html.index('<details class="card-menu job-head__menu">') :]
+    assert (
+        menu.index(">Bill<")
+        < menu.index('<hr class="card-menu__line">')
+        < menu.index("Cancel job card")
+    )
+    assert 'class="card-menu__item card-menu__go" type="submit" form="job-form"' in menu
+    assert f'href="{address("jobs:cancel", card)}" data-dialog-open="job-cancel-card"' in menu
+
+
+def test_job_65_floors_menu_has_only_mark_completed(client, floor):
+    card = card_of(floor)
+
+    html = client.get(address("jobs:edit", card)).text
+
+    assert menu_rows(html, card) == ["Mark Completed"]
+    assert "card-menu__line" not in html
+
+
+@pytest.mark.parametrize(
+    ("status", "rows"),
+    [
+        (JobCardStatus.COMPLETED, ["Bill", "Cancel job card"]),
+        (JobCardStatus.SETTLED, ["Bill"]),
+    ],
+)
+def test_job_65_a_completed_or_settled_cards_menu_for_office(client, office, status, rows):
+    card = card_of(office, status=status)
+
+    html = client.get(address("jobs:edit", card)).text
+
+    assert menu_rows(html, card) == rows
+    # Undo Completion stays on the Completed list (COMPLETED-15).
+    assert "Undo Completion" not in html
+
+
+@pytest.mark.parametrize("status", [JobCardStatus.COMPLETED, JobCardStatus.SETTLED])
+def test_job_65_floor_with_nothing_to_do_on_a_card_gets_no_menu(client, floor, status):
+    html = client.get(address("jobs:edit", card_of(floor, status=status))).text
+
+    assert "card-menu" not in html
+
+
+def test_job_65_a_cancelled_card_and_a_new_card_have_no_menu(client, office):
+    card = card_of(office)
+    client.post(address("jobs:cancel", card), {"reason": "Customer left"})
+
+    assert "card-menu" not in client.get(address("jobs:edit", card)).text
+    assert "card-menu" not in client.get(NEW).text
+
+
 def test_job_50_a_reason_must_be_typed_and_the_card_opens_again(client, office):
     card = card_of(office)
 
@@ -1474,7 +1559,7 @@ def test_job_50_a_reason_must_be_typed_and_the_card_opens_again(client, office):
 
     assert response.status_code == 200
     assert "Type why this job card is cancelled." in response.text
-    assert 'id="job-cancel-card" aria-labelledby="job-cancel-title" data-open-now' in response.text
+    assert 'id="job-cancel-card" aria-labelledby="job-cancel-title" open' in response.text
     card.refresh_from_db()
     assert card.is_open
 

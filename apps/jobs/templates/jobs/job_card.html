@@ -14,6 +14,7 @@ page (JOB-54). Parts come in their place in Phase 6.
   {% if new_key %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
   <script src="{% static 'js/paint.js' %}" type="module"></script>
   <script src="{% static 'jobs/job-card.js' %}" type="module"></script>
+  {% if card_menu %}<script src="{% static 'js/card-menu.js' %}" type="module"></script>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -42,9 +43,13 @@ The customer is in it only for a role whose form has the customer (KNOWN-8).
 {% endif %}{% endpartialdef %}
 {% comment %}
 The pinned head, in one row (JOB-58): the colour dot, the car, its plate and its number, then
-Bill at the right, with Unsaved before it while unsaved (JOB-47).
+the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
 {% endcomment %}
 <div class="job-head{% if form.is_bound %} is-dirty{% endif %}" id="job-head">
+  {% if enter_saves %}
+    {% comment %}Enter in a box presses the form's first submit button, and Mark Completed in the menu below, or a question's answer, would be it. This plain one comes first, so Enter only saves (KNOWN-13, COMPLETED-12). It is hidden by its size, not by display, because a browser may skip a button that has no box on the page.{% endcomment %}
+    <button class="job-enter" type="submit" form="job-form" tabindex="-1" aria-hidden="true"></button>
+  {% endif %}
   <h1 class="job-head__id">
     {% if card %}
       <span class="job-dot paint-{{ form.paint }}"{% if form.own_colour %} data-paint="{{ form.own_colour }}"{% endif %}></span>
@@ -57,9 +62,28 @@ Bill at the right, with Unsaved before it while unsaved (JOB-47).
   </h1>
   <span class="job-head__end">
     <span class="job-head__unsaved">{% translate "Unsaved" %}</span>
-    {% comment %}A cancelled card has no bill (SETTLE-4), and Floor never sees one (SETTLE-47).{% endcomment %}
-    {% if card and not card.is_cancelled and perms.billing.see_bill %}
-      <a class="btn btn--small job-head__bill" href="{% url 'billing:bill' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Bill" %}</a>
+    {% if card_menu %}
+      {% comment %}
+      What can be done to the card (JOB-65). Mark Completed sends the card's form, so what was
+      typed is saved first (COMPLETED-12). A cancelled card has no bill (SETTLE-4), and Floor never
+      sees one (SETTLE-47). Cancel job card's row opens its card over the page; with no script,
+      its address sends the page with that card open (JOB-50).
+      {% endcomment %}
+      <details class="card-menu job-head__menu">
+        <summary aria-label="{% blocktranslate with car=card.car.name plate=card.plate %}Actions for {{ car }}, {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+        <div class="card-menu__list">
+          {% if card_menu.complete %}
+            <button class="card-menu__item card-menu__go" type="submit" form="job-form" name="then" value="{{ then_completed }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>{% translate "Mark Completed" %}</button>
+          {% endif %}
+          {% if card_menu.bill %}
+            <a class="card-menu__item" href="{% url 'billing:bill' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Bill" %}</a>
+          {% endif %}
+          {% if card_menu.cancel %}
+            {% if card_menu.complete or card_menu.bill %}<hr class="card-menu__line">{% endif %}
+            <a class="card-menu__item card-menu__danger" href="{% url 'jobs:cancel' card.pk %}" data-dialog-open="job-cancel-card"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg>{% translate "Cancel job card" %}</a>
+          {% endif %}
+        </div>
+      </details>
     {% endif %}
   </span>
 </div>
@@ -104,14 +128,34 @@ Bill at the right, with Unsaved before it while unsaved (JOB-47).
   </div>
 {% endif %}
 
+{% if card_menu.cancel %}
+  {% comment %}Sent open when its address asked, or its reason was refused: it shows with no script, here above the form, and static/js/dialog.js opens it again over the page.{% endcomment %}
+  <dialog class="confirm confirm--danger" id="job-cancel-card" aria-labelledby="job-cancel-title"{% if asking_to_cancel or cancel_form.is_bound %} open{% endif %}>
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg></div>
+    <h2 class="confirm__title" id="job-cancel-title">{% blocktranslate with number=card.number %}Cancel {{ number }}?{% endblocktranslate %}</h2>
+    <p class="confirm__text">{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}. The card and its number stay, with the reason. It cannot be brought back.{% endblocktranslate %}</p>
+    <form action="{% url 'jobs:cancel' card.pk %}" method="post">
+      {% csrf_token %}
+      <div class="field confirm__reason">
+        <label class="field__label" for="{{ cancel_form.reason.id_for_label }}">{{ cancel_form.reason.label }}</label>
+        {{ cancel_form.reason }}
+        {% if cancel_form.reason.errors %}<p class="field__error" id="{{ cancel_form.reason.auto_id }}_error">{{ cancel_form.reason.errors.0 }}</p>{% endif %}
+      </div>
+      <div class="confirm__actions">
+        <a class="btn" href="{% url 'jobs:edit' card.pk %}" data-dialog-close>{% translate "Keep job card" %}</a>
+        <button class="btn btn--danger" type="submit">{% translate "Cancel job card" %}</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
+
 <form id="job-form" method="post" autocomplete="off"{% if new_key %} action="{% url 'jobs:create' new_key %}"{% elif card %} action="{% url 'jobs:edit' card.pk %}"{% endif %}>
   {% csrf_token %}
   <fieldset class="job-form"{% if locked %} disabled{% endif %}>
     <legend class="job-legend">{% translate "Job card boxes" %}</legend>
     {% for answer in kept_answers %}<input type="hidden" name="answers" value="{{ answer }}">{% endfor %}
+    {% if kept_then %}<input type="hidden" name="then" value="{{ kept_then }}">{% endif %}
     {% if question %}
-      {% comment %}Enter in a box presses a form's first submit button. This plain one comes first, so Enter saves again and never answers the question (KNOWN-13). It is hidden by its size, not by display, because a browser may skip a button that has no box on the page.{% endcomment %}
-      <button class="job-enter" type="submit" tabindex="-1" aria-hidden="true"></button>
       {% include "jobs/_question.html" %}
     {% endif %}
 
@@ -259,27 +303,4 @@ Bill at the right, with Unsaved before it while unsaved (JOB-47).
   </fieldset>
 </form>
 
-{% if card and not locked and perms.jobs.cancel_job_card %}
-  <button class="btn job-cancel" type="button" data-dialog-open="job-cancel-card">
-    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg>
-    {% translate "Cancel job card" %}
-  </button>
-  <dialog class="confirm confirm--danger" id="job-cancel-card" aria-labelledby="job-cancel-title"{% if cancel_form.is_bound %} data-open-now{% endif %}>
-    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg></div>
-    <h2 class="confirm__title" id="job-cancel-title">{% blocktranslate with number=card.number %}Cancel {{ number }}?{% endblocktranslate %}</h2>
-    <p class="confirm__text">{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}. The card and its number stay, with the reason. It cannot be brought back.{% endblocktranslate %}</p>
-    <form action="{% url 'jobs:cancel' card.pk %}" method="post">
-      {% csrf_token %}
-      <div class="field confirm__reason">
-        <label class="field__label" for="{{ cancel_form.reason.id_for_label }}">{{ cancel_form.reason.label }}</label>
-        {{ cancel_form.reason }}
-        {% if cancel_form.reason.errors %}<p class="field__error" id="{{ cancel_form.reason.auto_id }}_error">{{ cancel_form.reason.errors.0 }}</p>{% endif %}
-      </div>
-      <div class="confirm__actions">
-        <button class="btn" type="button" data-dialog-close>{% translate "Keep job card" %}</button>
-        <button class="btn btn--danger" type="submit">{% translate "Cancel job card" %}</button>
-      </div>
-    </form>
-  </dialog>
-{% endif %}
 {% endblock %}

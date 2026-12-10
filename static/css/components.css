@@ -865,11 +865,12 @@
   }
 
   /* Card menu (v1's three dots): a card's actions behind its three-dot button, on the live
-     board and the Completed list. A <details>, so it works with no script, and
-     static/js/card-menu.js keeps one open at a time, as v1 did. A row is a button that sends,
-     or a link. Its colour says what it does: green for done or go on, amber for a wait or an
-     undo, ink for the rest, because gold is never an action (ADR-0036). A page lifts the card
-     whose menu is open above the cards after it. */
+     board, the Completed list and the job card's head. A <details>, so it works with no
+     script, and static/js/card-menu.js keeps one open at a time, as v1 did. A row is a button
+     that sends, or a link. Its colour says what it does: green for done or go on, amber for a
+     wait or an undo, red after a thin line for one that ends a card, ink for the rest, because
+     gold is never an action (ADR-0036). A page lifts the card whose menu is open above the
+     cards after it. */
   .card-menu {
     position: relative;
     z-index: 1;
@@ -941,6 +942,17 @@
 
   .card-menu__warn {
     color: var(--color-warning-text);
+  }
+
+  .card-menu__danger {
+    color: var(--color-danger-text);
+  }
+
+  /* The thin line before a row that ends a card. */
+  .card-menu__line {
+    margin: var(--space-1) 0;
+    border: 0;
+    border-top: 1px solid var(--color-border);
   }
 
   /* Screen states (docs/DESIGN.md), each designed once. */

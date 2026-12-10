@@ -3,6 +3,12 @@
 // it and Escape closes it. A button with data-dialog-close inside it closes it, and so
 // does a tap on the shaded page beside it. A dialog sent with data-open-now opens when
 // the page does, like a refused form's card. It only shows: the server decides.
+//
+// An opener or a closer may be a link instead, for a page that works with no script: the
+// link's address sends the page with the card open, or closed. With a script, the card
+// opens or closes in place, and a card menu's row closes its menu (docs/DESIGN.md). A card
+// sent open shows with no script; with one, it opens again over the page, so the keyboard
+// stays inside it.
 
 // Whether a click on the dialog itself landed outside its box, on the shaded page. A
 // click on the box's own padding has the dialog as its target too, and must not close
@@ -20,9 +26,15 @@ function onTheShade(dialog, event) {
 document.addEventListener("click", (event) => {
   const opener = event.target.closest("[data-dialog-open]");
   if (opener) {
+    event.preventDefault();
+    const menu = opener.closest(".card-menu");
+    if (menu) {
+      menu.open = false;
+    }
     document.getElementById(opener.dataset.dialogOpen).showModal();
   }
   if (event.target.closest("[data-dialog-close]")) {
+    event.preventDefault();
     event.target.closest("dialog").close();
   }
   if (event.target.matches("dialog") && onTheShade(event.target, event)) {
@@ -30,4 +42,8 @@ document.addEventListener("click", (event) => {
   }
 });
 
+for (const dialog of document.querySelectorAll("dialog[open]")) {
+  dialog.close();
+  dialog.showModal();
+}
 document.querySelector("dialog[data-open-now]")?.showModal();
