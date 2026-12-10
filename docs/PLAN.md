@@ -6,8 +6,9 @@ Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 
 **Now:** Phase 6, the go-live modules: the live board is built, with a car on hold and its
 search; every built screen has our own look (ADR-0036); a laptop with a mouse has the
-sidebar; the job card's head is one row; and a car whose work is done goes to the Completed
-list, where it waits for its bill. The job card's menu, with Mark Completed, is next.
+sidebar; the job card's head is one row, with its menu; and a car whose work is done goes to
+the Completed list, from the board or from its job card, where it waits for its bill. The Live
+report is next.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
