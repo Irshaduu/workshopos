@@ -58,13 +58,18 @@ the code (models, functions, files, URLs) and in the docs.
 | Job card | `JobCard` | bill, before it is settled | One visit of one car to one branch |
 | Job card number | `JobCard.number`, `NumberCounter` | job number, serial | A job card's own number, like JC-0027, given when the card is made |
 | Bill number | `Bill.number`, `BillCounter` | invoice number, on a plain bill | A bill's own number, like INV-26-27-0045, given when the bill is final. Old Excel bills keep their JB numbers |
-| Open | `JobCardStatus.OPEN` | active, live | A job card that has not ended. A car has one at a time |
+| Open | `JobCardStatus.OPEN` | active, live | A job card on the floor: its work is not done yet. A car has one at a time |
+| Completed | `JobCardStatus.COMPLETED`, `StepKind.COMPLETED` | Ready, for this state; done, finished, handed over | A job card whose work is done: off the live board, waiting for its bill on the Completed list. It has not ended, so it can still be changed, settled or cancelled. Its step is Completed |
+| Mark Completed | `mark_completed()`, the page `job-cards/<key>/mark-completed/` | Complete, Done, Hand over | What says a car's work is done, so its job card becomes Completed. Every role has it, in the board card's menu and in the job card's |
+| Undo Completion | `undo_completion()`, `StepKind.COMPLETION_UNDONE`, the page `job-cards/<key>/undo-completion/` | Reopen, Mark Active | What puts a completed job card back on the live board, open again. Office and owners only. Its step is Completion undone |
+| Completed list | `completed_list`, `completed_list_for()`, the page `completed/` | completed vehicles, delivered list | The list of a branch's completed job cards, the cars waiting for their bill, newest first; a tap opens the job card, and its menu has the bill |
 | Cancelled | `JobCardStatus.CANCELLED`, `cancel()` | deleted, trashed | A job card that ended with no bill. It keeps its number and everything on it |
+| Ended | `has_ended` | closed, finished | A job card that is Settled or Cancelled. It is locked, and it never comes back on the floor |
 | No charge | `JobCardStatus.NO_CHARGE` | free bill, zero bill; cancelled, for work done | A job card that ended with its work done and nothing to pay, because its bill came to 0, with the reason. It keeps its number and gets no bill number. Not built yet |
 | Charge next time | `charge_next_time` | pay later (a SaaS module), deferred charge, unbilled diagnostics, credit | A No charge visit marked to be charged at the car's next visit, with an amount if an owner named one. The car's next job card shows it as a note, and the Charge next time list keeps every one still waiting. Never a debt and never a discount. Not built yet |
 | Admitted date | `admitted_date` | check-in date | The day the car came in |
 | Days in | `days_in` | age, time in | How long a car has been in: whole days from its admitted date to today. New on its first day, then 1d, 2d |
-| Last change | `changed_at` | updated, modified, edited | When a job card last changed: it was made, a box, a concern or a job changed, or it went on hold or came off. The live board puts the card changed last first |
+| Last change | `changed_at` | updated, modified, edited | When a job card last changed: it was made, a box, a concern or a job changed, it went on hold or came off, or it was completed or came back. The live board puts the card changed last first |
 | Car | `Car` | vehicle, except in the app's name `vehicles` | One car in a workshop, with its whole history |
 | Plate | `plate` | registration number, reg no | The letters and digits on a car's number plate. The box is called Plate Number |
 | Known plate | `known_plate`, `known_car()`, `KnownCar`, the page `job-cards/known-plate/` | autofill | A plate the workshop has seen. On a new job card it fills the car's boxes from its record. Asking the server about a plate is the lookup |
@@ -91,12 +96,12 @@ the code (models, functions, files, URLs) and in the docs.
 | Job word | `JobWord` | verb, action, status (for a part's job) | The word after a part's name in Job Performed, like replaced in Engine oil replaced, picked in the part's What was done box. Each workshop keeps its own list, in Master lists. Not built yet |
 | No line needed | | skip, not applicable | The choice for a part that needs no line of its own, like grease, or a part another line covers. It prints nothing. Not built yet |
 | Step | `JobCardStep` | event, log | One change in a job card's life, with its time, like Car in, On hold or a concern Fixed |
-| Move | `move` | transfer, reassign | Putting an open job card on another car, when it was made on the wrong one. It keeps its number and everything on it |
+| Move | `move` | transfer, reassign | Putting a job card that has not ended on another car, when it was made on the wrong one. It keeps its number and everything on it |
 | Question | `Question` | conflict, clash | What a save asks before it uses one car's record for another, with a button for each answer |
 | Bill | `Bill` | invoice, on a plain bill | What a customer pays for one job card: its jobs, the labour charge and the total; once settled, also its number, date, discount, net and payments |
 | Preview | | draft, estimate, pro forma | A bill while its job card is open. It has no number, and it changes with the card |
 | Settle | `settle_bill()` | close, finalise, mark paid | Record what the customer paid, by method. The rest of the bill is the discount, and the bill is final |
-| Settled | `JobCardStatus.SETTLED`; a bill's `settled_at` and `settled_by` | paid, closed | A job card whose bill is settled. It is locked, and off the live board. The bill keeps when it was settled and by whom |
+| Settled | `JobCardStatus.SETTLED`; a bill's `settled_at` and `settled_by` | paid, closed | A job card whose bill is settled. It is locked, and off the live board and the Completed list. The bill keeps when it was settled and by whom |
 | Not filled | `unfilled()`, `Unfilled` | preflight, gaps, checklist | What is still empty on a job card. Shown before it is settled, and later on the live report |
 | Bill sheet | `bill_sheet()`, `Sheet`, `_sheet.html` | invoice sheet | Everything a bill shows, worked out once, and the bill as it prints |
 | Check | `Check` | confirm, review | What the settle box answers first when a settle has a discount: the total, each payment, the discount and the net, before anything is saved. A change of a settled bill's payments that leaves a discount answers with one too, showing what each figure was |
@@ -116,7 +121,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Back-date limit | `back_date_days` | backdate floor | How many days back Office may date money: 3 at first. Each workshop's own setting |
 | Live board | `live_board` | dashboard, floor board | The home page: every car open in this branch, the ones that can be worked on first |
 | On hold | `JobCard.hold`, `HoldReason` | paused; waiting, as a state | An open job card whose work must wait, with its reason: Parts, or Other with a note. Its buttons are Put On Hold: Parts, Put On Hold: Other and Take Off Hold |
-| Off hold | `StepKind.OFF_HOLD` | back, resumed; Mark Active | The step when a car's hold ends: Take Off Hold, a concern started, or the card settled or cancelled |
+| Off hold | `StepKind.OFF_HOLD` | back, resumed; Mark Active | The step when a car's hold ends: Take Off Hold, a concern started, or the card completed, settled or cancelled |
 | Can be worked on | `can_be_worked_on` | workable, active | An open job card that is not on hold, so its mechanic can work on it now |
 | Free, for a mechanic | | idle, available | A mechanic none of whose cars can be worked on now, or one with no car. Not built yet |
 | Parts here | | parts arrived, ready to fit | A car on hold for parts that has some of them, like 2 parts here, 3 on the way. Not built yet |

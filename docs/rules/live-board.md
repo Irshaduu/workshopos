@@ -16,8 +16,9 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 ## What the board shows
 
 - **BOARD-1** The live board is the home page of every role. It shows every open job card
-  of this branch; settled and cancelled cards are not on it. Everyone sees the same board,
-  with every car (ROLE-14). *v1: `home`. It replaces the first, plain board (JOB-61).*
+  of this branch; completed, settled and cancelled cards are not on it. Everyone sees the
+  same board, with every car (ROLE-14). *v1: `home`. It replaces the first, plain board
+  (JOB-61).*
 - **BOARD-2** The cars that can be worked on come first, under a line that says Can be
   worked on, with their count. The cars on hold come after them, under a line that says On
   hold, with theirs. A car can be worked on when its card is open and not on hold. *New: v1
@@ -119,9 +120,10 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 - **BOARD-19** A car on hold waits for something, with its reason: Parts, or Other with a
   note. *New: v1 kept no reason.*
 - **BOARD-20** The card's menu has Put On Hold: Parts and Put On Hold: Other, or Take Off
-  Hold when the car is on hold. Putting on hold and taking off are separate actions, never
-  one button that flips. *v1, changed: v1's one button flipped the state, so a board left
-  open could take off hold a car that someone meant to hold. v1 said Mark Active.*
+  Hold when the car is on hold, after Mark Completed, its first row (COMPLETED-8). Putting
+  on hold and taking off are separate actions, never one button that flips. *v1, changed:
+  v1's one button flipped the state, so a board left open could take off hold a car that
+  someone meant to hold. v1 said Mark Active.*
 - **BOARD-21** Put On Hold: Parts holds the car at once and asks nothing, because most cars
   wait for parts and the menu is used all day. Put On Hold: Other asks for a note, on a card
   over the page, up to 100 characters, which must be typed. Its buttons are Cancel and Put
@@ -135,11 +137,11 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   small job is often done while a part is on the way. A part that arrives never takes a car
   off hold: owners or Office decide when its work starts. *New (the client's request).*
 - **BOARD-25** A send that finds the car already on hold, or already off hold, changes
-  nothing and says so, like "KL00AA0001 is already on hold: Parts." A card that has ended
-  cannot go on hold or come off it. *v1, changed: v1 flipped it again.*
-- **BOARD-26** Settling or cancelling a card on hold ends its hold too, so an ended card is
-  never on hold, and PostgreSQL holds this. *v1, changed: v1 never cleared it, so its reports
-  counted settled cars as on hold.*
+  nothing and says so, like "KL00AA0001 is already on hold: Parts." A completed card, or one
+  that has ended, cannot go on hold or come off it. *v1, changed: v1 flipped it again.*
+- **BOARD-26** Completing, settling or cancelling a card on hold ends its hold too, so only
+  an open card is ever on hold, and PostgreSQL holds this. *v1, changed: v1 never cleared
+  it, so its reports counted completed and settled cars as on hold.*
 - **BOARD-27** After Put On Hold or Take Off Hold, the board comes back with the same chip,
   with a notice and its sound: "KL00AA0001 put on hold: Parts." or "KL00AA0001 taken off
   hold." *v1: `toggle_hold`'s words. v1 lost the chip.*
@@ -148,9 +150,9 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 
 - **BOARD-28** Putting a car on hold and taking it off are steps of its card (JOB-39,
   JOB-40): On hold, which keeps its reason and note as they were, and Off hold. A hold ended
-  by a concern, a settle or a cancel keeps an Off hold step too. A card's hold and its newest
-  hold step always agree, and a test checks it. *New: v1 kept a flag with no time, no reason
-  and no history.*
+  by a concern, a completion, a settle or a cancel keeps an Off hold step too. A card's hold
+  and its newest hold step always agree, and a test checks it. *New: v1 kept a flag with no
+  time, no reason and no history.*
 
 ## The screen
 
@@ -162,7 +164,6 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 
 ## Left out for now
 
-- Mark Completed in the card's menu, and Ready with its undo: the Completed list (Phase 6).
 - Products and Spare parts in the drawer, and a shop's name under its part: Parts on the
   job card (Phase 6).
 - The count of cars completed today and the floor's other figures, the mechanics free now,

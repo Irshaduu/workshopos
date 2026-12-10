@@ -232,7 +232,7 @@ How each workshop's data stays its own: ADR-0023.
   with the first alert.
 - **History:** record when things happen. Status changes that matter store
   their time (part ordered and received, work started and fixed, car in,
-  ready and delivered), and kilometres are a number at every visit.
+  completed and delivered), and kilometres are a number at every visit.
   Estimates, reports and the AI assistant are built on this history, which
   cannot be filled in later.
 - **Module switches:** each workshop has its modules on or off (ADR-0011).
