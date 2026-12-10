@@ -15,9 +15,14 @@ headings, car names, plates and big numbers (ADR-0037).
   bill's design, not to the screens (ADR-0032).
 - Components: `static/css/components.css`: card (with a status edge),
   button, field, status badge, chip, plate, back control, payment row,
-  confirmation card, form card, list search, info button, and the screen
-  states below. Each holds what v1's held, in our look (ADR-0036). A card
-  over the page opens and closes with `static/js/dialog.js`.
+  confirmation card, form card, list search, card menu, info button, and the
+  screen states below. Each holds what v1's held, in our look (ADR-0036). A
+  card over the page opens and closes with `static/js/dialog.js`.
+- A card menu, a car's actions behind its three dots on the live board and the
+  Completed list, is a `<details>`, so it works with no script, and
+  `static/js/card-menu.js` keeps one open at a time. A row's colour says what
+  it does: green for done or go on, amber for a wait or an undo, ink for the
+  rest.
 - A pop-up, like a part's dates box or a list of suggestions, opens in the
   browser's top layer (a popover, or a card over the page), never as a box
   inside a scrolling table. A table can cut it off: v1's dates box worked in
@@ -27,7 +32,9 @@ headings, car names, plates and big numbers (ADR-0037).
   follows the search with no new step for Back, and a newer search stops an
   older one. A status line tells a screen reader how many were found. An
   answer that fails changes nothing: the next key tries again. Enter loads the
-  list's page, and with no script it is the only way.
+  list's page, and with no script it is the only way. Every list's box is
+  `ListSearchForm` (`apps/jobs/forms.py`), which names its page and the part
+  its answer replaces.
 - Icons: Lucide, only the ones we use, in `static/icons/icons.svg`
   (ADR-0018). An icon never carries meaning alone. Icons go on section
   titles, on buttons, and on the few things that appear on many screens
