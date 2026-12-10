@@ -104,9 +104,10 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-21** The colour is optional: v1's 14 colours, or Other, where the browser's own
   colour box picks any colour, or Not set. Other left at the box's starting grey is
   refused, because nobody chose it. A swatch opens the choices, each with its name
-  in words, because a tablet has no tooltip. The head's rail and dot show the colour. A white car's rail has an
-  edge. A car with no colour has a hatched rail, because plain grey would say the car
-  is grey. *v1: `CAR_COLOR_CHOICES`, `_car_color_picker.html`.*
+  in words, because a tablet has no tooltip. The head's dot shows the colour. A white car's
+  dot shows by its thin edge, and a car with no colour has a hatched dot, because plain grey
+  would say the car is grey. *v1: `CAR_COLOR_CHOICES`, `_car_color_picker.html`. v1,
+  changed: v1's head also had a rail of the colour down its side.*
 
 ## This visit
 
@@ -270,9 +271,11 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-57** The page is v1's job card, in its order: Car Details, the customer section,
   Customer Concerns, Job Performed with the labour charge, then the button. Parts come
   in their place in Phase 6. *v1, chosen in the lab (`docs/design/`).*
-- **JOB-58** The head stays pinned while the page scrolls. It says New Job Card, or
-  Editing with the colour dot, the car, the plate and the number. A long car name is cut
-  short, and the plate and the number never are. *v1, changed: v1's head did not show the
+- **JOB-58** The head stays pinned while the page scrolls, in one row. It says New Job Card,
+  or the car with its colour dot, its plate and its number, and Bill (SETTLE-5) is at its
+  right, with Unsaved before it while unsaved (JOB-47). Under 576 pixels the number hides, as
+  the word Unsaved does, so the car's name keeps room. A long car name is cut short, and the
+  plate and the number never are. *v1, changed: v1's head said Editing and did not show the
   number.*
 - **JOB-59** The plate comes first, before the brand and the model, as on v1's Old Bills,
   so a known car can fill them (KNOWN-4). *v1, chosen in the lab.*
