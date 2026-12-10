@@ -53,6 +53,11 @@ def _home(role):
     return Link("jobs:live_board", role.label, "house", under="/job-cards/")
 
 
+#: The cars waiting for their bill, for owners and Office (ROLE-24, COMPLETED-21), with v1's
+#: tick in a circle. A completed card's pages light it too (JOB-63).
+COMPLETED = Link("jobs:completed_list", _("Completed"), "circle-check")
+
+
 #: The menu of Owner and Office, one shape as in v1 (ROLE-36). A row shows only to
 #: the roles its page lets in, and a section with no row does not show.
 OFFICE_SECTIONS = (
@@ -75,10 +80,10 @@ OFFICE_SECTIONS = (
 #: Every role's own tab bar and menu. A new role names its own here.
 ROLE_MENUS = {
     Role.OWNER: RoleMenu(
-        tabs=(_home(Role.OWNER),), menu_word=_("Manage"), sections=OFFICE_SECTIONS
+        tabs=(_home(Role.OWNER), COMPLETED), menu_word=_("Manage"), sections=OFFICE_SECTIONS
     ),
     Role.OFFICE: RoleMenu(
-        tabs=(_home(Role.OFFICE),), menu_word=_("Manage"), sections=OFFICE_SECTIONS
+        tabs=(_home(Role.OFFICE), COMPLETED), menu_word=_("Manage"), sections=OFFICE_SECTIONS
     ),
     # Floor makes most job cards, so its New is on the bar (ROLE-26).
     Role.FLOOR: RoleMenu(
@@ -87,15 +92,21 @@ ROLE_MENUS = {
 }
 
 
-def _shown(links, request):
+def _shown(links, request, own_tab=None):
     """The links whose page lets this person in, each with its address and whether
     it is lit: the page open now, or a page under it. The home page's address, "/",
-    is under nothing but itself."""
+    is under nothing but itself. A page that names its own tab lights that tab, and
+    nothing else, like a completed card's pages (JOB-63)."""
     found = []
     for link in links:
         address = reverse(link.page)
         if may_open(request.user, resolve(address).func):
-            lit = request.path == address or (address != "/" and request.path.startswith(address))
+            if own_tab:
+                lit = link.page == own_tab
+            else:
+                lit = request.path == address or (
+                    address != "/" and request.path.startswith(address)
+                )
             found.append(
                 {
                     "address": address,
@@ -108,12 +119,12 @@ def _shown(links, request):
     return found
 
 
-def _sections(role_menu, request):
+def _sections(role_menu, request, own_tab=None):
     """The menu's sections for this person, with no empty one. A row ends its group
     when another group follows it in the section."""
     sections = []
     for section in role_menu.sections:
-        groups = [_shown(group, request) for group in section.groups]
+        groups = [_shown(group, request, own_tab) for group in section.groups]
         groups = [group for group in groups if group]
         if groups:
             for group in groups[:-1]:
@@ -123,11 +134,12 @@ def _sections(role_menu, request):
     return sections
 
 
-def tab_bar(request):
+def tab_bar(request, own_tab=None):
     """What the tab bar shows this person. One tab is lit: the page's own, or the
-    menu button for a page reached from the menu (ROLE-28)."""
+    menu button for a page reached from the menu (ROLE-28). `own_tab` is the tab a
+    page names as its own (JOB-63); a role that has no such tab lights its usual one."""
     role_menu = ROLE_MENUS[request.membership.role]
-    tabs = _shown(role_menu.tabs, request)
+    tabs = _shown(role_menu.tabs, request, own_tab)
     tab_lit = any(tab["lit"] for tab in tabs)
     if not tab_lit:
         for tab in tabs:
@@ -135,7 +147,7 @@ def tab_bar(request):
                 tab["lit"] = tab_lit = True
                 break
     row_lit = any(
-        row["lit"] for section in _sections(role_menu, request) for row in section["rows"]
+        row["lit"] for section in _sections(role_menu, request, own_tab) for row in section["rows"]
     )
     return {"tabs": tabs, "menu_word": role_menu.menu_word, "menu_lit": row_lit and not tab_lit}
 
@@ -146,10 +158,10 @@ def on_the_tab_bar(request, page):
     return any(link.page == page for link in ROLE_MENUS[request.membership.role].tabs)
 
 
-def menu(request):
+def menu(request, own_tab=None):
     """What the menu shows this person: who is signed in, Sign out when their role may
     sign out (ROLE-34, SIGN-65), and their rows (ROLE-36). Its rows light the page open
-    now (ROLE-37)."""
+    now (ROLE-37), and none on a page that names its own tab (JOB-63)."""
     role_menu = ROLE_MENUS[request.membership.role]
     return {
         "name": request.user.shown_name(),
@@ -157,17 +169,17 @@ def menu(request):
         # The same permission the sign-out page asks (ROLE-12).
         "may_sign_out": request.user.has_perm("accounts.sign_out"),
         "menu_word": role_menu.menu_word,
-        "sections": _sections(role_menu, request),
+        "sections": _sections(role_menu, request, own_tab),
     }
 
 
-def sidebar(request):
+def sidebar(request, own_tab=None):
     """What the sidebar shows this person (ROLE-39): who is signed in and the menu's
     sections, as the menu shows them, after the tabs, as the bar shows them. One row is
     lit: the menu's lit row, or the bar's lit tab when the page has no row in the menu
     (ROLE-41)."""
-    shown = menu(request)
-    tabs = tab_bar(request)["tabs"]
+    shown = menu(request, own_tab)
+    tabs = tab_bar(request, own_tab)["tabs"]
     if any(row["lit"] for section in shown["sections"] for row in section["rows"]):
         tabs = [{**tab, "lit": False} for tab in tabs]
     return {**shown, "tabs": tabs}

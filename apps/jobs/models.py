@@ -53,12 +53,20 @@ class NumberCounter(BranchModel):
 
 
 class JobCardStatus(models.TextChoices):
-    """A job card's state (JOB-3). Settled ends it with its bill (SETTLE-23). An open card may
-    be on hold (BOARD-19). Ready comes with the Completed list (Phase 6)."""
+    """A job card's state (JOB-3). An open card is on the floor, and may be on hold (BOARD-19).
+    A completed card's work is done: it waits for its bill on the Completed list
+    (COMPLETED-1). Settled ends it with its bill (SETTLE-23), and Cancelled with none (JOB-49).
+    """
 
     OPEN = "open", _("Open")
+    COMPLETED = "completed", _("Completed")
     CANCELLED = "cancelled", _("Cancelled")
     SETTLED = "settled", _("Settled")
+
+    @classmethod
+    def ended(cls):
+        """The states that end a card: it is locked, and never back on the floor."""
+        return [cls.SETTLED, cls.CANCELLED]
 
 
 #: The longest note of a hold for another reason (BOARD-21).
@@ -178,7 +186,7 @@ class JobCard(BranchModel):
             ),
             models.CheckConstraint(
                 condition=(
-                    Q(status__in=[JobCardStatus.OPEN, JobCardStatus.SETTLED], cancel_reason="")
+                    (~Q(status=JobCardStatus.CANCELLED) & Q(cancel_reason=""))
                     | Q(status=JobCardStatus.CANCELLED, cancel_reason__regex=r"\S")
                 ),
                 name="jobs_jobcard_cancelled_has_a_reason",
@@ -187,7 +195,8 @@ class JobCard(BranchModel):
                 condition=Q(hold="") | Q(hold__in=HoldReason.values),
                 name="jobs_jobcard_hold_known",
             ),
-            # An ended card is never on hold (BOARD-26).
+            # Only an open card is ever on hold: a completed or ended one never is (BOARD-26,
+            # COMPLETED-3).
             models.CheckConstraint(
                 condition=Q(hold="") | Q(status=JobCardStatus.OPEN),
                 name="jobs_jobcard_on_hold_only_when_open",
@@ -202,7 +211,18 @@ class JobCard(BranchModel):
 
     @property
     def is_open(self):
+        """On the floor: its work is not done yet (JOB-3). A car has one at a time (JOB-4)."""
         return self.status == JobCardStatus.OPEN
+
+    @property
+    def is_completed(self):
+        """Its work is done, and it waits for its bill (COMPLETED-1)."""
+        return self.status == JobCardStatus.COMPLETED
+
+    @property
+    def has_ended(self):
+        """Settled or cancelled: locked, and never back on the floor (JOB-3)."""
+        return self.status in JobCardStatus.ended()
 
     @property
     def is_settled(self):
@@ -300,8 +320,8 @@ class JobLine(WorkshopModel):
 
 
 class StepKind(models.TextChoices):
-    """The steps a job card has today (JOB-39). Ready and its undo come with the Completed
-    list, and part ordered and received with parts (Phase 6)."""
+    """The steps a job card has today (JOB-39). Part ordered and received come with parts
+    (Phase 6)."""
 
     CAR_IN = "car_in", _("Car in")
     CONCERN_PENDING = "concern_pending", _("Concern pending")
@@ -309,6 +329,8 @@ class StepKind(models.TextChoices):
     CONCERN_FIXED = "concern_fixed", _("Concern fixed")
     ON_HOLD = "on_hold", _("On hold")
     OFF_HOLD = "off_hold", _("Off hold")
+    COMPLETED = "completed", _("Completed")
+    COMPLETION_UNDONE = "completion_undone", _("Completion undone")
     CANCELLED = "cancelled", _("Cancelled")
     SETTLED = "settled", _("Settled")
 

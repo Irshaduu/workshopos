@@ -4,7 +4,8 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from urllib.parse import urlencode
 
-from django.db.models import OuterRef, Prefetch, Subquery
+from django.core.paginator import Paginator
+from django.db.models import F, OuterRef, Prefetch, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -33,8 +34,12 @@ DRAWER_ROWS = 25
 #: this word (BOARD-16).
 CHIP = "mechanic"
 NO_MECHANIC = "none"
-#: The board's address names its search so (BOARD-31).
+#: The board's address names its search so (BOARD-31), and so does the Completed list's
+#: (COMPLETED-25), which names its page too.
 SEARCH = "search"
+PAGE = "page"
+#: The Completed list's cards to a page (COMPLETED-22).
+COMPLETED_PAGE_SIZE = 45
 
 
 def floor(workshop, branch):
@@ -248,6 +253,111 @@ def live_board_for(workshop, branch, chip="", search=""):
     )
 
 
+def completed_query(search="", page=1):
+    """The Completed list's address keeps its search and its page (COMPLETED-25); nothing for
+    its first page with no search."""
+    asked = {}
+    if search:
+        asked[SEARCH] = search
+    if page > 1:
+        asked[PAGE] = page
+    return f"?{urlencode(asked)}" if asked else ""
+
+
+@dataclass(frozen=True)
+class CompletedList:
+    """The Completed list as one person asked for it (COMPLETED-20 to COMPLETED-28): the count
+    of cars on the list, the search as its box shows it, how many cards the search found, and
+    one page of the cards, each with `completed_at`, the moment of its newest Completed step."""
+
+    count: int
+    search: str
+    found: int
+    cards: list
+    page: int
+    pages: int
+
+    @property
+    def nothing_found(self):
+        """A search that found no completed card (COMPLETED-28)."""
+        return bool(self.search) and not self.found
+
+    @property
+    def query(self):
+        """This page with this search, so every action comes back to it (COMPLETED-25)."""
+        return completed_query(self.search, self.page)
+
+    @property
+    def previous_query(self):
+        return completed_query(self.search, self.page - 1) if self.page > 1 else None
+
+    @property
+    def next_query(self):
+        return completed_query(self.search, self.page + 1) if self.page < self.pages else None
+
+
+def _found_completed(words):
+    """Every typed word found in the card's plate, its job card number, its customer's name,
+    or its car's brand, model, chassis code or VIN, capitals or not; a plate with or without
+    its spaces and dashes, as it is saved (COMPLETED-24, JOB-16)."""
+    found = Q()
+    for word in words:
+        one = (
+            Q(number__icontains=word)
+            | Q(customer__name__icontains=word)
+            | Q(car__car_model__brand__name__icontains=word)
+            | Q(car__car_model__name__icontains=word)
+            | Q(car__chassis_code__icontains=word)
+            | Q(car__vin__icontains=word)
+        )
+        if as_plate := tidy_plate(word):
+            one |= Q(plate__contains=as_plate)
+        found &= one
+    return found
+
+
+def completed_list_for(workshop, branch, search="", page=1):
+    """The Completed list (COMPLETED-20): every completed job card of this branch, the cars
+    waiting for their bill, the newest completed first, by the moment of its newest Completed
+    step and then the newest card (COMPLETED-22), 45 to a page. A page that is not a number
+    is the first, and one past the end is the last.
+
+    `search` shows only the cards it finds (COMPLETED-24); the count stays the list's
+    (COMPLETED-23). Three queries at most, however many cards (COMPLETED-31)."""
+    completed_at = (
+        JobCardStep.objects.for_workshop(workshop)
+        .filter(job_card=OuterRef("pk"), kind=StepKind.COMPLETED)
+        .order_by("-id")
+        .values("at")[:1]
+    )
+    cards = (
+        JobCard.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(status=JobCardStatus.COMPLETED)
+    )
+    typed = search.split()
+    shown = cards.filter(_found_completed(typed)) if typed else cards
+    shown = (
+        shown.select_related("car__car_model__brand", "customer")
+        .annotate(completed_at=Subquery(completed_at))
+        .order_by(F("completed_at").desc(nulls_last=True), "-id")
+    )
+    try:
+        page = max(int(page), 1)
+    except TypeError, ValueError:
+        page = 1
+    one_page = Paginator(shown, COMPLETED_PAGE_SIZE).get_page(page)
+    found = one_page.paginator.count
+    return CompletedList(
+        count=cards.count() if typed else found,
+        search=" ".join(typed),
+        found=found,
+        cards=list(one_page.object_list),
+        page=one_page.number,
+        pages=one_page.paginator.num_pages,
+    )
+
+
 def job_card(workshop, branch, key):
     """The job card with this key. Any other record answers "not found" (JOB-2)."""
     return get_object_or_404(
@@ -276,6 +386,22 @@ def cancelled_step(workshop, card):
 def settled_step(workshop, card):
     """Who settled this card's bill, and when (SETTLE-23, SETTLE-36)."""
     return _step_of(workshop, card, StepKind.SETTLED)
+
+
+def completed_step(workshop, card):
+    """Who marked this card completed, and when (COMPLETED-5)."""
+    return _step_of(workshop, card, StepKind.COMPLETED)
+
+
+#: The Completed list's page: the tab its pages light, and a completed card's (JOB-63).
+COMPLETED_LIST = "jobs:completed_list"
+
+
+def own_tab_of(card):
+    """The tab a job card's pages light when it is not the home tab: Completed, for a completed
+    card's job card and bill, so one tap goes back to the list (COMPLETED-27, JOB-63). A role
+    with no such tab lights its home tab."""
+    return COMPLETED_LIST if card.is_completed else None
 
 
 def _step_of(workshop, card, kind):

@@ -1,0 +1,31 @@
+{% load i18n static %}
+{% comment %}
+One completed car on the Completed list (COMPLETED-26), as docs/design/completed-list.jpg shows
+it: tinted with its colour, with a dot of it by its name, as on the board; its plate and job card
+number; the customer's name when there is one, and the day it was completed. A tap anywhere on
+it opens its job card, and its menu has Bill, then Undo Completion (COMPLETED-27). Other's own
+colour is painted by static/js/paint.js.
+{% endcomment %}
+<article class="completed-card paint-{{ card.car.paint }}"{% if card.car.colour_other %} data-paint="{{ card.car.colour_other }}"{% endif %}>
+  <div class="completed-card__top">
+    <h2 class="completed-card__car"><a href="{% url 'jobs:edit' card.pk %}">{{ card.car.name }}</a></h2>
+    {% if perms.billing.see_bill or perms.jobs.undo_completion %}
+      <details class="card-menu">
+        <summary aria-label="{% blocktranslate with car=card.car.name plate=card.plate %}Actions for {{ car }}, {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+        <div class="card-menu__list">
+          {% if perms.billing.see_bill %}
+            <a class="card-menu__item" href="{% url 'billing:bill' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Bill" %}</a>
+          {% endif %}
+          {% if perms.jobs.undo_completion %}
+            <a class="card-menu__item card-menu__warn" href="{% url 'jobs:undo_completion' card.pk %}{{ listing.query }}" data-undo data-undo-words="{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }} goes back on the live board, and leaves this list.{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw"></use></svg>{% translate "Undo Completion" %}</a>
+          {% endif %}
+        </div>
+      </details>
+    {% endif %}
+  </div>
+  <div class="completed-card__ids"><span class="plate">{{ card.plate }}</span><span class="completed-card__number num">{{ card.number }}</span></div>
+  <p class="completed-card__meta">
+    {% if card.customer.name %}<span class="completed-card__who"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user"></use></svg><span class="completed-card__name">{{ card.customer.name }}</span></span>{% endif %}
+    <span class="completed-card__when"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg><span class="completed-sr">{% translate "Completed on" %} </span>{{ card.completed_at|date }}</span>
+  </p>
+</article>

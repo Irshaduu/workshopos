@@ -77,8 +77,8 @@ def saved_bill(workshop, branch, key):
 
 
 def bill_of(workshop, branch, card):
-    """The job card's bill; None while the card is open (SETTLE-2). Only settling makes a
-    bill, so a card that is not settled asks nothing."""
+    """The job card's bill; None while the card is open or completed (SETTLE-2). Only settling
+    makes a bill, so a card that is not settled asks nothing."""
     if not card.is_settled:
         return None
     return (

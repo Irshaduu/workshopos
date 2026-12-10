@@ -192,7 +192,8 @@
   }
 
   .job-cancelled__title,
-  .job-settled__title {
+  .job-settled__title,
+  .job-completed__title {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -202,8 +203,9 @@
     letter-spacing: normal;
   }
 
-  /* Green says paid (docs/DESIGN.md). */
-  .job-settled__title {
+  /* Green says done or paid (docs/DESIGN.md). */
+  .job-settled__title,
+  .job-completed__title {
     color: var(--color-success-text);
   }
 

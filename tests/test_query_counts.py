@@ -22,7 +22,7 @@ from test_permissions import PAGES
 
 from apps.accounts.tests.factories import DeviceCodeFactory, MembershipFactory, signed_in_device
 from apps.billing.tests.factories import BillFactory, PaymentFactory
-from apps.jobs.models import HoldReason, StepKind
+from apps.jobs.models import HoldReason, JobCardStatus, StepKind
 from apps.jobs.tests.factories import (
     ConcernFactory,
     JobCardFactory,
@@ -30,6 +30,7 @@ from apps.jobs.tests.factories import (
     JobLineFactory,
 )
 from apps.staff.tests.factories import StaffMemberFactory
+from apps.vehicles.tests.factories import CustomerFactory
 from apps.workshops.models import Branch
 from apps.workshops.tests.factories import BranchFactory
 
@@ -58,8 +59,9 @@ NO_ROWS = {
     "jobs:create",
     # It shows the job card's page, through the same selector as jobs:edit.
     "jobs:cancel",
-    # It answers a GET by going to the board. Its send goes there too.
+    # These two answer a GET by going to the board. Their sends go there too.
     "jobs:off_hold",
+    "jobs:mark_completed",
     # What one plate names: one car, never a list (KNOWN-4).
     "jobs:known_plate",
     # It shows the bill page, through the same selector as billing:bill.
@@ -103,6 +105,33 @@ def hold_page_rows(member):
     """The hold page shows the board, with Put On Hold: Other's card open for one car."""
     card = JobCardFactory(workshop=member.workshop)
     return reverse("jobs:hold", kwargs={"key": card.pk}), board_cars(member)
+
+
+def completed_cars(member):
+    """What adds one car to the Completed list, with all a card brings there: its car's model
+    and brand, a customer, and its Completed step (COMPLETED-31)."""
+    workshop = member.workshop
+
+    def add_car():
+        card = JobCardFactory(
+            workshop=workshop,
+            status=JobCardStatus.COMPLETED,
+            customer=CustomerFactory(workshop=workshop),
+        )
+        JobCardStepFactory(workshop=workshop, job_card=card, kind=StepKind.COMPLETED)
+
+    return add_car
+
+
+def completed_list_rows(member):
+    return reverse("jobs:completed_list"), completed_cars(member)
+
+
+def undo_page_rows(member):
+    """The undo page shows the Completed list, with Undo Completion's question open for one car
+    (COMPLETED-29)."""
+    card = JobCardFactory(workshop=member.workshop, status=JobCardStatus.COMPLETED)
+    return reverse("jobs:undo_completion", kwargs={"key": card.pk}), completed_cars(member)
 
 
 def logins_rows(member):
@@ -164,6 +193,8 @@ WITH_ROWS = {
     "staff:list": staff_list_rows,
     "jobs:live_board": live_board_rows,
     "jobs:hold": hold_page_rows,
+    "jobs:completed_list": completed_list_rows,
+    "jobs:undo_completion": undo_page_rows,
     "jobs:edit": card_rows("jobs:edit"),
     "billing:bill": card_rows("billing:bill"),
     "billing:paid_bills": paid_bills_rows,
@@ -236,6 +267,30 @@ def test_the_boards_answer_to_a_search_as_it_is_typed_makes_no_more_queries(clie
     address = reverse("jobs:live_board") + "?search=kl00aa"
 
     assert_same_queries(client, address, board_cars(member), headers={"HX-Request": "true"})
+
+
+@pytest.mark.django_db
+def test_the_completed_list_with_a_search_makes_no_more_queries(client):
+    """A search reads the same list (COMPLETED-24, COMPLETED-31). Every car the rows function
+    adds has a plate of the factory's, KL00AA and four digits, so the search finds them all."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+
+    address = reverse("jobs:completed_list") + "?search=kl00aa"
+
+    assert_same_queries(client, address, completed_cars(member))
+
+
+@pytest.mark.django_db
+def test_the_completed_lists_answer_to_a_search_as_it_is_typed_makes_no_more_queries(client):
+    """The list under its head, which htmx asks for as the search is typed (COMPLETED-25,
+    COMPLETED-31)."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+
+    address = reverse("jobs:completed_list") + "?search=kl00aa"
+
+    assert_same_queries(client, address, completed_cars(member), headers={"HX-Request": "true"})
 
 
 # Planted pages, to prove the check catches what it must. They are public: they only
