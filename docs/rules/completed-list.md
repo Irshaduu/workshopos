@@ -57,11 +57,13 @@ code: `apps/jobs/`.
 - **COMPLETED-11** A send that finds the card already completed changes nothing and says so:
   "KL00AA0001 is already completed." A card that has ended cannot be marked completed, and
   the notice says why. *v1, changed: v1 said "marked completed" again.*
-- **COMPLETED-12** The job card's page has Mark Completed too, in its menu (JOB-58). It saves
+- **COMPLETED-12** The job card's page has Mark Completed too, in its menu (JOB-65). It saves
   what was typed first, in the same step, so a last job line is never lost. A wrong box stops
-  both: nothing is saved and the card is not completed. Then the board, with the notice.
-  *New: v1 marked a card completed only from the board, and from Complete & settle. Built
-  with the job card's menu, the second part of this module.*
+  both: nothing is saved and the card is not completed. When the save first asks which car it
+  is (KNOWN-13), the answer saves the card and completes it, as asked. Then the board, with the
+  notice. A card that someone else completed in the meantime keeps what was typed, and the
+  notice says so: "KL00AA0001 updated. It was already completed." *New: v1 marked a card
+  completed only from the board, and from Complete & settle.*
 - **COMPLETED-13** Settling a card that is still open completes it too, in the same step: it
   keeps a Completed step, then its Settled step (SETTLE-23). Nothing more shows on the
   screen, because a customer at the counter never waits (SETTLE-12). *v1: Complete & settle,
@@ -153,8 +155,6 @@ code: `apps/jobs/`.
 
 ## Left out for now
 
-- Mark Completed in the job card's menu (COMPLETED-12): the second part of this module, with
-  the menu itself (JOB-58).
 - The count of cars completed today: the Live report (Phase 6), from the Completed steps.
 - A Delivered step, apart from Completed: only if the client asks (`docs/PLAN.md`).
 - v1's period filter, Today first: a list of the cars waiting for their bill needs none. The

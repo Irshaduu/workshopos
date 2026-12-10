@@ -18,11 +18,13 @@ headings, car names, plates and big numbers (ADR-0037).
   confirmation card, form card, list search, card menu, info button, and the
   screen states below. Each holds what v1's held, in our look (ADR-0036). A
   card over the page opens and closes with `static/js/dialog.js`.
-- A card menu, a car's actions behind its three dots on the live board and the
-  Completed list, is a `<details>`, so it works with no script, and
-  `static/js/card-menu.js` keeps one open at a time. A row's colour says what
-  it does: green for done or go on, amber for a wait or an undo, ink for the
-  rest.
+- A card menu, a car's actions behind its three dots on the live board, the
+  Completed list and the job card's head, is a `<details>`, so it works with no
+  script, and `static/js/card-menu.js` keeps one open at a time. A row's colour
+  says what it does: green for done or go on, amber for a wait or an undo, red
+  after a thin line for one that ends a card, ink for the rest. A row that asks
+  first is a link to a page that sends its card open, so it works with no
+  script too.
 - A pop-up, like a part's dates box or a list of suggestions, opens in the
   browser's top layer (a popover, or a card over the page), never as a box
   inside a scrolling table. A table can cut it off: v1's dates box worked in

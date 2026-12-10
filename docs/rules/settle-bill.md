@@ -36,13 +36,13 @@ the discount, and the bill is final.
 - **SETTLE-3** The total is worked out from the bill's rows each time it is read: the
   labour charge today, and the parts later. It is never typed, and never stored beside the
   rows. *v1, changed: v1 stored the total beside its rows and kept the two equal by hand.*
-- **SETTLE-4** A cancelled job card has no bill, so its page has no Bill button. *New
+- **SETTLE-4** A cancelled job card has no bill, so its menu has no Bill (JOB-65). *New
   (JOB-49).*
 
 ## The bill page
 
-- **SETTLE-5** A job card's page has a Bill button for the roles that see bills
-  (SETTLE-47). It opens the bill page. *v1: the Invoice button.*
+- **SETTLE-5** A job card's menu has Bill for the roles that see bills (SETTLE-47, JOB-65).
+  It opens the bill page. *v1: the Invoice button, in the job card's head.*
 - **SETTLE-6** The bill page is v1's: a bar with the back control, the bill's state
   (Preview or Settled), a link to the job card and Settle bill; under it, the bill as it
   prints: its title, date and number; the customer's name; the car's brand, model and

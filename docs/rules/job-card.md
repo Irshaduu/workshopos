@@ -236,10 +236,12 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   and it keeps its number and everything on it. *v1, changed: v1 deleted
   a card with no parts, no labour and no payment, and kept a copy in its Deletion
   History.*
-- **JOB-50** Only Office and owners cancel. The button asks first, on a card over the
-  page, with a reason that must be typed, up to 255 characters. Its two buttons say Keep
-  job card and Cancel job card. *v1: `jobcard_delete`, `office_required`. v1's reason was
-  optional; here it tells the owners why a car ended with no money.*
+- **JOB-50** Only Office and owners cancel, from the job card's menu (JOB-65). It asks
+  first, on a card over the page, with a reason that must be typed, up to 255 characters.
+  Its two buttons say Keep job card and Cancel job card. A GET on Cancel's address shows the
+  job card with that question open, so it works with no script. *v1: `jobcard_delete`,
+  `office_required`. v1's reason was optional; here it tells the owners why a car ended with
+  no money. v1, changed: v1's Delete was a button at the end of the form.*
 - **JOB-51** A cancelled card frees its car at once for a new card. Its page says
   Cancelled, with the reason, who and when. Every box is locked and looks it, and a send
   is refused. It cannot be brought back: if a card was cancelled by mistake, a new card
@@ -272,14 +274,23 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   Customer Concerns, Job Performed with the labour charge, then the button. Parts come
   in their place in Phase 6. *v1, chosen in the lab (`docs/design/`).*
 - **JOB-58** The head stays pinned while the page scrolls, in one row. It says New Job Card,
-  or the car with its colour dot, its plate and its number, and Bill (SETTLE-5) is at its
-  right, with Unsaved before it while unsaved (JOB-47). Under 576 pixels the number hides, as
-  the word Unsaved does, so the car's name keeps room. A long car name is cut short, and the
-  plate and the number never are. *v1, changed: v1's head said Editing and did not show the
-  number.*
+  or the car with its colour dot, its plate and its number, and the card's menu (JOB-65) is
+  at its right, with Unsaved before it while unsaved (JOB-47). Under 576 pixels the number
+  hides, as the word Unsaved does, so the car's name keeps room. A long car name is cut short,
+  and the plate and the number never are. *v1, changed: v1's head said Editing, did not show
+  the number, and had the Invoice button where the menu is.*
 - **JOB-59** The plate comes first, before the brand and the model, as on v1's Old Bills,
   so a known car can fill them (KNOWN-4). *v1, chosen in the lab.*
 - **JOB-60** A longer list never means more queries (`tests/test_query_counts.py`). *New.*
+- **JOB-65** The job card's menu, behind the three dots in its head, holds what can be done to
+  the card, each row only for a role that may do it: Mark Completed first, in green, while the
+  card is open (COMPLETED-12); Bill, unless the card is cancelled (SETTLE-4, SETTLE-5); and
+  Cancel job card last, in red, after a thin line, while the card has not ended (JOB-50). So
+  Floor's menu has only Mark Completed, and a settled card's only Bill. A role with nothing to
+  do on a card, like Floor on a completed card, gets no menu, and neither does a new card.
+  Undo Completion stays on the Completed list (COMPLETED-15). *New: v1 had the Invoice button
+  in the head and Delete at the end of the form. In a menu, whoever adds the last job marks
+  the car completed there, with no trip back to the board.*
 
 ## The live board
 
