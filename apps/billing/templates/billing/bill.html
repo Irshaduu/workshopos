@@ -10,6 +10,7 @@ settle box, and a settled bill the change box (SETTLE-38).
 {% block title %}{% if sheet.settled %}{{ sheet.bill.number }}{% else %}{% blocktranslate with number=card.number %}Bill of {{ number }}{% endblocktranslate %}{% endif %}{% endblock %}
 
 {% block page_css %}
+  <link rel="stylesheet" href="{% static 'billing/sheet.css' %}">
   <link rel="stylesheet" href="{% static 'billing/bill.css' %}">
 {% endblock %}
 {% block page_js %}
@@ -35,6 +36,12 @@ settle box, and a settled bill the change box (SETTLE-38).
   {% endif %}
   <span class="bill-bar__spacer"></span>
   <a class="btn" href="{% url 'jobs:edit' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Job card" %}</a>
+  {% comment %}How the bill leaves, for a preview and a settled bill alike (PRINT-10). PDF opens the server's PDF in a new tab: a laptop prints it there (PRINT-7). Share sends that file itself, named as PRINT-4 says: bill.js shows it in PDF's place only on a touch screen that can share a file (PRINT-8). WhatsApp opens the customer's own chat, for owners, and only for a mobile number (PRINT-9).{% endcomment %}
+  <a class="btn" href="{% url 'billing:bill_pdf' card.pk %}" target="_blank" data-pdf-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "PDF" %}</a>
+  <button class="btn" type="button" data-share-pdf="{% url 'billing:bill_pdf' card.pk %}" data-share-name="{{ pdf_name }}" hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#share-2"></use></svg>{% translate "Share" %}</button>
+  {% if whatsapp_url %}
+    <a class="btn" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#message-circle"></use></svg>{% translate "WhatsApp" %}</a>
+  {% endif %}
   {% if form %}
     <button class="btn btn--primary" type="button" data-dialog-open="{% if unfilled %}settle-unfilled{% else %}settle-box{% endif %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg>{% translate "Settle bill" %}</button>
   {% endif %}

@@ -14,4 +14,7 @@ PERMISSIONS = {
     # (ROLE-20).
     "see_paid_bills": {Role.OWNER, Role.OFFICE},
     "see_every_paid_bill": {Role.OWNER},
+    # The bill page's WhatsApp button, which opens the customer's own chat: owners only, the
+    # owners' own choice in v1 (PRINT-9). Office still sends the bill with Share.
+    "open_whatsapp_chat": {Role.OWNER},
 }

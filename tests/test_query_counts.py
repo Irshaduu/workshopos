@@ -211,6 +211,7 @@ WITH_ROWS = {
     "jobs:undo_completion": undo_page_rows,
     "jobs:edit": card_rows("jobs:edit", whole=True),
     "billing:bill": card_rows("billing:bill"),
+    "billing:bill_pdf": card_rows("billing:bill_pdf"),
     "billing:paid_bills": paid_bills_rows,
     "billing:change_payments": settled_bill_rows,
 }

@@ -68,8 +68,9 @@ def test_settle_2_6_an_open_cards_bill_is_a_preview_with_its_jobs_and_total(clie
 
     html = client.get(address("billing:bill", card)).text
 
+    # The page says Preview; its paper never does (PRINT-13).
     assert ">Preview<" in html
-    assert "PREVIEW" in html
+    assert "PREVIEW" not in sheet_of(html).upper()
     assert "JOB CARD: JC-0027" in html
     assert "Clutch plate replaced" in html
     assert "43,000.00" in html

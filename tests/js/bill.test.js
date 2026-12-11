@@ -8,7 +8,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { chipWords, scaleFor } from "../../apps/billing/static/billing/bill.js";
+import {
+  afterShareFails,
+  chipWords,
+  offersShare,
+  scaleFor,
+} from "../../apps/billing/static/billing/bill.js";
 
 // The words the page sends, as Django gives them (billing/bill.html).
 const WORDS = {
@@ -54,4 +59,23 @@ test("an empty or broken box asks for a day, and is not amber", () => {
       backDated: false,
     });
   }
+});
+
+// Share (PRINT-8): the page's own fetch and share are checked in a browser.
+test("Share takes PDF's place only on a touch screen whose browser can share a file", () => {
+  const phone = { share() {}, canShare() {} };
+  assert.equal(offersShare(phone, true), true);
+  // A laptop keeps PDF, which is how it prints the bill (PRINT-7).
+  assert.equal(offersShare(phone, false), false);
+  // A browser that shares only text cannot share the file.
+  assert.equal(offersShare({ share() {} }, true), false);
+  assert.equal(offersShare({}, true), false);
+  assert.equal(offersShare(undefined, true), false);
+});
+
+test("a share the person closed changes nothing; any other failure opens the PDF", () => {
+  assert.equal(afterShareFails({ name: "AbortError" }), "nothing");
+  assert.equal(afterShareFails({ name: "NotAllowedError" }), "open-pdf");
+  assert.equal(afterShareFails(new TypeError("no file")), "open-pdf");
+  assert.equal(afterShareFails(undefined), "open-pdf");
 });

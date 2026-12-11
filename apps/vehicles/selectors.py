@@ -31,3 +31,27 @@ def car_with_plate(workshop, plate, *, besides=None):
 def car_with_vin(workshop, vin, *, besides=None):
     """The car other than `besides` that has this tidied VIN; None when no car has."""
     return _car_with(workshop, "vin", vin, besides)
+
+
+#: A customer's own chat on WhatsApp, opened empty (PRINT-9).
+WHATSAPP_CHAT = "https://wa.me/91{digits}"
+
+
+def whatsapp_chat_url(number):
+    """The address that opens this customer's own WhatsApp chat, empty; "" when the number
+    cannot honestly be read as an Indian mobile (PRINT-9, v1's whatsapp_chat_url).
+
+    Every character but a digit is dropped. Then 12 digits starting 91 lose the 91, and 11
+    starting 0 lose the 0, and what is left must be 10 digits starting 6, 7, 8 or 9, as every
+    Indian mobile does and a landline does not. Anything else opens no chat, never a guess: a
+    wrong guess would send a customer's bill to a stranger. Here, beside the customer, so the
+    car's page can use it too (Car profiles).
+    """
+    digits = "".join(char for char in str(number or "") if char in "0123456789")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if len(digits) != 10 or digits[0] not in "6789":
+        return ""
+    return WHATSAPP_CHAT.format(digits=digits)
