@@ -72,6 +72,8 @@ OFFICE_SECTIONS = (
             (
                 Link("staff:list", _("Staff list"), "users"),
                 Link("accounts:logins_and_devices", _("Logins and devices"), "monitor-smartphone"),
+                # What every bill of the branch prints about it (PROFILE-1).
+                Link("billing:workshop_profile", _("Workshop profile"), "store"),
             ),
         ),
     ),

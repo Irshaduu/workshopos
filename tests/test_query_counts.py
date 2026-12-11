@@ -66,6 +66,11 @@ NO_ROWS = {
     "jobs:known_plate",
     # It shows the bill page, through the same selector as billing:bill.
     "billing:settle",
+    # One letterhead, the newest, never a list of its versions (PROFILE-16). Its saving
+    # address answers a GET by going to it, and its logo is one picture (PROFILE-17).
+    "billing:workshop_profile",
+    "billing:workshop_profile_save",
+    "billing:logo",
 }
 
 

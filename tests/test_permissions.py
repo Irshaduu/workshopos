@@ -36,7 +36,7 @@ from apps.jobs.tests.factories import JobCardFactory
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.workshops.models import Branch
 from apps.workshops.modules import MODULES
-from apps.workshops.tests.factories import BranchFactory, WorkshopFactory
+from apps.workshops.tests.factories import BranchFactory, LetterheadFactory, WorkshopFactory
 
 #: Addresses that are not pages of the app, and why.
 NOT_PAGES = {
@@ -49,6 +49,7 @@ NOT_PAGES = {
 NOT_A_PAGE = {
     "jobs:known_plate": "a part of the job card's page, for the plate lookup (KNOWN-19)",
     "billing:bill_pdf": "the bill's PDF, a file and not a page (PRINT-1)",
+    "billing:logo": "a letterhead's logo, a picture and not a page (PROFILE-17)",
 }
 
 SIGNED_OUT = "signed out"
@@ -66,6 +67,7 @@ TO_HOME = "/"
 TO_STAFF_LIST = "/staff/"
 TO_NEW_JOB_CARD = "/job-cards/new/"
 TO_LOGINS = "/logins/"
+TO_PROFILE = "/profile/"
 
 #: A page's answer when only owners may in, and a GET goes on to this page.
 ONLY_OWNERS_GO_TO_STAFF_LIST = {
@@ -155,6 +157,26 @@ MATRIX = {
     # Office and owners change a settled bill's payments; past the edit window the page
     # refuses Office in words, not by role (SETTLE-38, CHANGE-12). A GET shows the bill page.
     "billing:change_payments": OFFICE_AND_OWNERS,
+    # Only owners open the Workshop profile and save it; a GET of the saving address goes to
+    # the page (PROFILE-1, SIGN-38). The logo's picture is for whoever sees a bill too
+    # (PROFILE-17).
+    "billing:workshop_profile": {
+        SIGNED_OUT: TO_SIGN_IN,
+        OWNER: 200,
+        OFFICE: 403,
+        FLOOR: 403,
+        STAFF: 403,
+        SUPERUSER: 403,
+    },
+    "billing:workshop_profile_save": {
+        SIGNED_OUT: TO_SIGN_IN,
+        OWNER: TO_PROFILE,
+        OFFICE: 403,
+        FLOOR: 403,
+        STAFF: 403,
+        SUPERUSER: 403,
+    },
+    "billing:logo": OFFICE_AND_OWNERS,
     # The sign-in steps: public; a signed-in person goes home (SIGN-12), and a
     # later step opened first goes back to step 1 (SIGN-26).
     "accounts:sign_in": {
@@ -234,6 +256,10 @@ RECORD_PAGES = {
     "billing:settle": JobCardFactory,
     # A settled card, with its bill.
     "billing:change_payments": lambda **more: BillFactory(**more).job_card,
+    # A letterhead with a logo, whose picture the address gives.
+    "billing:logo": partial(
+        LetterheadFactory, logo=b"\x89PNG", logo_kind="png", logo_width=1, logo_height=1
+    ),
     "jobs:edit": JobCardFactory,
     "jobs:cancel": JobCardFactory,
     "jobs:hold": JobCardFactory,
@@ -255,7 +281,7 @@ WORKSHOP_WIDE_PAGES = {
 }
 
 #: Each page whose key is a new record's, not yet saved (ADR-0022).
-NEW_KEY_PAGES = {"staff:new", "jobs:create"}
+NEW_KEY_PAGES = {"staff:new", "jobs:create", "billing:workshop_profile_save"}
 
 #: Each page with a record's key and a new record's key too: the new key's name.
 SECOND_NEW_KEY = {

@@ -1,0 +1,132 @@
+/* The Workshop profile (docs/design/workshop-profile.jpg, docs/rules/workshop-profile.md):
+   an owner's page of what the branch prints about itself. Chosen in the lab; every size is a
+   token. The letterhead it shows is sheet.css's, at its printed size (PROFILE-16). */
+
+@layer page {
+  /* The title, with its info button beside it. */
+  .profile-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .profile-head + .info-note {
+    margin-top: var(--space-1);
+  }
+
+  /* A phone: what it prints first, then the form. */
+  .profile-layout {
+    display: grid;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  .profile-form {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .profile-card,
+  .profile-preview {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .profile-card__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+    letter-spacing: normal;
+  }
+
+  .profile-note {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* The browser's own file box, which names the file chosen, with its button in our look. */
+  .profile-file {
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+    font-size: var(--text-sm);
+  }
+
+  .profile-file::file-selector-button {
+    min-height: calc(var(--tap-min) - var(--space-2) - 2px);
+    margin-right: var(--space-3);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-sunken);
+    color: var(--color-text);
+    font: inherit;
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+  }
+
+  .profile-address {
+    min-height: calc(var(--tap-min) * 2);
+    padding-block: var(--space-2);
+    line-height: var(--leading-normal);
+    resize: vertical;
+  }
+
+  /* The whole row is the tick's label, so a finger anywhere on it ticks the box, and the
+     row reaches past the tick on its left (docs/DESIGN.md, Accessibility). */
+  .profile-check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--tap-min);
+    margin-inline: calc(var(--space-3) * -1);
+    padding-inline: var(--space-3);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+  }
+
+  .profile-check input {
+    width: var(--icon-size);
+    height: var(--icon-size);
+    accent-color: var(--color-primary);
+  }
+
+  .profile-save {
+    width: 100%;
+  }
+
+  /* The letterhead on white, at its printed size, in the bill's type (sheet.css). */
+  .profile-paper {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    overflow-wrap: anywhere;
+  }
+
+  .profile-paper .sheet-foot {
+    margin-top: 0;
+    text-align: left;
+  }
+
+  /* A laptop: the form, with what it prints beside it, kept in sight while scrolling. */
+  @media (min-width: 1024px) {
+    .profile-layout {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      align-items: start;
+    }
+
+    .profile-preview {
+      position: sticky;
+      top: var(--space-4);
+      order: 2;
+    }
+
+    .profile-save {
+      width: auto;
+      justify-self: start;
+    }
+  }
+}

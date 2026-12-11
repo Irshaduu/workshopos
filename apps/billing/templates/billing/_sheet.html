@@ -3,13 +3,14 @@
 The bill as it prints: v1's sheet (_invoice_sheet.html), the one bill design for now. It only
 shows what bill_sheet() worked out (apps/billing/selectors.py), so a second design later
 shows the same figures (ADR-0032). The bill page shows it, and the server's PDF is made from
-it (PRINT-2). The letterhead comes with the Workshop profile (PRINT-17); until then it is the
-workshop's name. The paper never says Preview: the bill page's bar does (PRINT-13). The Part
-name table is v1's, and parts fill it in Phase 6.
+it (PRINT-2). The letterhead and the foot are the branch's, in force when the bill was settled
+(PRINT-17 to PRINT-19); `logo_src` is the logo's address, the page's or the PDF's. The paper
+never says Preview: the bill page's bar does (PRINT-13). The Part name table is v1's, and
+parts fill it in Phase 6.
 {% endcomment %}
 <article class="sheet" aria-label="{% translate 'The bill as it prints' %}">
   <header class="sheet-head">
-    <p class="sheet-brand">{{ request.workshop.name }}</p>
+    {% include "billing/_letterhead.html" with letterhead=sheet.letterhead %}
     <div class="sheet-doc">
       <p class="sheet-title">{% translate "BILL" %}</p>
       <p class="sheet-meta"><span>{% translate "DATE:" %} {{ sheet.date|date:"j-M-Y" }}</span>{% if sheet.settled %}<span>{% translate "#:" context "bill number" %} {{ sheet.bill.number }}</span>{% endif %}</p>
@@ -99,4 +100,6 @@ name table is v1's, and parts fill it in Phase 6.
   {% if sheet.settled %}
     <p class="sheet-payments"><span class="sheet-payments__label">{% translate "PAYMENTS" %}</span><span>{% for payment in sheet.payments %}{{ payment.get_method_display }} &#8377; {{ payment.amount|floatformat:"2g" }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></p>
   {% endif %}
+
+  {% include "billing/_letterhead_foot.html" with letterhead=sheet.letterhead %}
 </article>

@@ -60,11 +60,17 @@
     padding: 12mm;
     background: var(--color-surface);
     box-shadow: var(--shadow-md);
+    transform-origin: top left;
+  }
+
+  /* The bill's type: on the sheet, and around the letterhead the Workshop profile shows
+     (PROFILE-16). */
+  .sheet,
+  .sheet-type {
     color: var(--color-bill-text);
     font-family: var(--font-bill);
     font-size: 10pt;
     line-height: 1.15;
-    transform-origin: top left;
   }
 
   .sheet-head {
@@ -74,12 +80,47 @@
     gap: 8mm;
   }
 
-  /* Until the Workshop profile brings the logo and the address (PRINT-17), the letterhead is the
-     workshop's name. */
+  /* ---------- The letterhead (PRINT-17, PRINT-18): billing/_letterhead.html ---------- */
   .sheet-brand {
+    min-width: 0;
+  }
+
+  /* At most 56 mm wide and 20 mm tall, in the logo's own shape: its width and height come
+     from the picture (PRINT-18). */
+  .sheet-logo {
+    width: auto;
+    height: auto;
+    max-width: 56mm;
+    max-height: 20mm;
+  }
+
+  /* No logo: the workshop's name in its place (PRINT-17). */
+  .sheet-name {
     color: var(--color-bill-ink);
     font-size: 20pt;
     font-weight: var(--weight-bold);
+  }
+
+  /* v1's lines under the logo: 10 points, 4.05 mm apart, 5 mm below it. */
+  .sheet-address {
+    margin-top: 5mm;
+    line-height: 4.05mm;
+  }
+
+  .sheet-name + .sheet-address {
+    margin-top: 2mm;
+  }
+
+  .sheet-address span,
+  .sheet-foot span {
+    display: block;
+  }
+
+  /* v1's foot: once, centred, under everything (billing/_letterhead_foot.html). */
+  .sheet-foot {
+    margin-top: 8.1mm;
+    line-height: 4.6mm;
+    text-align: center;
   }
 
   .sheet-doc {
@@ -342,8 +383,10 @@
       break-after: avoid;
     }
 
-    /* How it was paid follows the total, never alone at the top of a page. */
-    .sheet-payments {
+    /* How it was paid follows the total, never alone at the top of a page, and the foot
+       prints once, whole, after it. */
+    .sheet-payments,
+    .sheet-foot {
       break-inside: avoid;
       break-before: avoid;
     }

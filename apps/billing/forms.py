@@ -1,6 +1,6 @@
-"""The settle box and the change box (docs/rules/settle-bill.md). A form checks what was
-typed, box by box; the rules that need the bill, like never above its total, are the
-service's (check_settle, check_change)."""
+"""The settle box and the change box (docs/rules/settle-bill.md), and the Workshop profile
+(docs/rules/workshop-profile.md). A form checks what was typed, box by box; the rules that
+need the bill, like never above its total, are the service's (check_settle, check_change)."""
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -11,6 +11,18 @@ from apps.audit.selectors import earliest_money_date
 from apps.billing.models import PaymentMethod
 from apps.billing.selectors import BOXES, bill_figures, financial_year_days, financial_year_of
 from apps.core.money import MoneyFormField
+from apps.core.text import tidy_name, tidy_spaces
+from apps.workshops.logo import logo_from_file
+from apps.workshops.models import (
+    CONTACT_NAME_MAX_LENGTH,
+    CONTACT_PHONE_NEEDED,
+    EMAIL_MAX_LENGTH,
+    PHONE_MAX_LENGTH,
+    address_problem,
+    phone_problem,
+    tidy_address,
+)
+from apps.workshops.services import TYPED_BOXES
 
 
 class SettleForm(forms.Form):
@@ -119,3 +131,159 @@ class ChangePaymentsForm(SettleForm):
             except ValidationError:
                 return None
         return found
+
+
+#: What a refused save says under the file box, when it held a logo that was fine: a browser
+#: never keeps a chosen file, so the box comes back empty (PROFILE-12).
+CHOOSE_AGAIN = _("The page came back without your new logo. Choose it again.")
+
+
+class WorkshopProfileForm(forms.Form):
+    """The Workshop profile's boxes (PROFILE-3). Each typed box keeps the value the page opened
+    with, in a hidden opening value, so changes() gives only what this person changed, and two
+    owners saving at once never undo each other (PROFILE-14, ADR-0030). The logo and Remove the
+    logo are actions: they have no opening value."""
+
+    logo = forms.FileField(
+        label=_("New logo"),
+        required=False,
+        help_text=_(
+            "A PNG or JPEG, at least 300 pixels wide. It prints in place of the workshop's "
+            "name, so choose one that shows the name."
+        ),
+        # The browser's own file box, which names the file chosen. Its accept list only helps
+        # the picker: Pillow decides (PROFILE-8).
+        widget=forms.FileInput(
+            attrs={"class": "field__input profile-file", "accept": "image/png,image/jpeg"}
+        ),
+    )
+    remove_logo = forms.BooleanField(label=_("Remove the logo"), required=False)
+    # No length here beyond a guard: a browser sends each line break as two characters, and
+    # the address is judged line by line once tidied (PROFILE-3, PROFILE-4).
+    address = forms.CharField(
+        label=_("Address"),
+        required=False,
+        max_length=500,
+        help_text=_("Up to 3 lines, as they print."),
+        widget=forms.Textarea(attrs={"class": "field__input profile-address", "rows": 3}),
+    )
+    phone = forms.CharField(
+        label=_("Phone"),
+        required=False,
+        max_length=PHONE_MAX_LENGTH,
+        help_text=_("As it prints, like +91 90000 00001."),
+        widget=forms.TextInput(
+            attrs={"class": "field__input", "inputmode": "tel", "autocomplete": "off"}
+        ),
+    )
+    email = forms.EmailField(
+        label=_("Email"),
+        required=False,
+        max_length=EMAIL_MAX_LENGTH,
+        widget=forms.EmailInput(
+            attrs={"class": "field__input", "autocomplete": "off", "spellcheck": "false"}
+        ),
+    )
+    contact_name = forms.CharField(
+        label=_("Name"),
+        required=False,
+        max_length=CONTACT_NAME_MAX_LENGTH,
+        widget=forms.TextInput(
+            attrs={
+                "class": "field__input",
+                "autocomplete": "off",
+                "autocapitalize": "words",
+                "spellcheck": "false",
+            }
+        ),
+    )
+    contact_phone = forms.CharField(
+        label=_("Phone"),
+        required=False,
+        max_length=PHONE_MAX_LENGTH,
+        widget=forms.TextInput(
+            attrs={"class": "field__input", "inputmode": "tel", "autocomplete": "off"}
+        ),
+    )
+
+    def __init__(self, *args, letterhead=None, **kwargs):
+        """`letterhead` is the newest version, whose boxes the page opens with."""
+        super().__init__(*args, **kwargs)
+        self.has_logo = letterhead is not None and letterhead.has_logo
+        for box in TYPED_BOXES:
+            self.fields[box].initial = getattr(letterhead, box) if letterhead else ""
+            self.fields[box].show_hidden_initial = True
+
+    def clean_logo(self):
+        """The logo as it would be kept, from the file chosen; None when none was."""
+        chosen = self.cleaned_data["logo"]
+        return logo_from_file(chosen) if chosen else None
+
+    def clean_address(self):
+        address = tidy_address(self.cleaned_data["address"])
+        if problem := address_problem(address):
+            raise ValidationError(problem)
+        return address
+
+    def clean_phone(self):
+        return _phone(self.cleaned_data["phone"])
+
+    def clean_contact_phone(self):
+        return _phone(self.cleaned_data["contact_phone"])
+
+    def clean_contact_name(self):
+        return tidy_name(self.cleaned_data["contact_name"])
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("logo") and cleaned.get("remove_logo"):
+            self.add_error("remove_logo", _("Choose a new logo or remove the logo, not both."))
+        if (
+            cleaned.get("contact_name")
+            and "contact_phone" in cleaned
+            and not cleaned["contact_phone"]
+        ):
+            self.add_error("contact_phone", CONTACT_PHONE_NEEDED)
+        return cleaned
+
+    def changes(self):
+        """The typed boxes this person changed since the page opened (PROFILE-14). Each box is
+        compared with its opening value as both would be kept, tidied: a browser may send a
+        box's line breaks one way and its opening value another, and a box changed only by its
+        spaces is no change, so neither is ever laid over another owner's newer save."""
+        found = {}
+        for box in TYPED_BOXES:
+            if box not in self.changed_data:
+                continue
+            opening = (
+                self.fields[box]
+                .hidden_widget()
+                .value_from_datadict(self.data, self.files, self.add_initial_prefix(box))
+            )
+            if TIDY[box](opening or "") != self.cleaned_data[box]:
+                found[box] = self.cleaned_data[box]
+        return found
+
+    def ask_for_the_logo_again(self):
+        """After a refused save, the file box comes back empty: when it held a logo that was
+        fine, its error says to choose it again (PROFILE-12)."""
+        if self.cleaned_data.get("logo") and not self.has_error("logo"):
+            self.add_error("logo", CHOOSE_AGAIN)
+
+
+#: How each typed box is kept, so an opening value compares as the box does.
+TIDY = {
+    "address": tidy_address,
+    "phone": tidy_spaces,
+    "email": str.strip,
+    "contact_name": tidy_name,
+    "contact_phone": tidy_spaces,
+}
+
+
+def _phone(typed):
+    """A phone as it prints, tidied, or its problem raised (PROFILE-5)."""
+    phone = tidy_spaces(typed)
+    if problem := phone_problem(phone):
+        raise ValidationError(problem)
+    return phone

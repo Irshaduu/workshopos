@@ -13,6 +13,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.http import content_disposition_header
@@ -22,9 +23,9 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.accounts.decorators import page
 from apps.audit.selectors import kept_change
 from apps.billing import services
-from apps.billing.forms import ChangePaymentsForm, SettleForm
+from apps.billing.forms import ChangePaymentsForm, SettleForm, WorkshopProfileForm
 from apps.billing.models import PaymentMethod
-from apps.billing.pdf import render_bill_pdf
+from apps.billing.pdf import LOGO_ADDRESS, render_bill_pdf
 from apps.billing.selectors import (
     OFFICE_PAID_BILLS_DAYS,
     bill_of,
@@ -48,6 +49,9 @@ from apps.billing.services import (
 from apps.jobs.selectors import job_card, own_tab_of, unfilled
 from apps.jobs.services import not_open_words
 from apps.vehicles.selectors import whatsapp_chat_url
+from apps.workshops.models import LOGO_CONTENT_TYPES
+from apps.workshops.selectors import letterhead_at, logo_of, saved_letterhead
+from apps.workshops.services import save_letterhead
 
 
 @page("pending_and_paid_bills", "billing.see_paid_bills")
@@ -82,10 +86,96 @@ def bill_pdf(request, key):
         raise Http404
     sheet = bill_sheet(request.workshop, request.branch, card)
     name = file_name(sheet, card)
-    pdf = render_bill_pdf(request, {"card": card, "sheet": sheet, "file_name": name})
+    context = {"card": card, "sheet": sheet, "file_name": name, "logo_src": ""}
+    logo = None
+    if sheet.letterhead is not None and sheet.letterhead.has_logo:
+        logo = logo_of(request.workshop, request.branch, sheet.letterhead.pk)
+        context["logo_src"] = LOGO_ADDRESS
+    pdf = render_bill_pdf(request, context, logo)
     response = HttpResponse(pdf, content_type="application/pdf")
     response["Content-Disposition"] = content_disposition_header(False, f"{name}.pdf")
     return response
+
+
+@page("workshop_profile", "billing.see_workshop_profile")
+@require_GET
+def workshop_profile(request):
+    """The Workshop profile: the branch's letterhead as it prints, and its boxes, with the next
+    version's key in the form's address (PROFILE-15, PROFILE-16). It has no back control: the
+    menu opens it, as the Staff list."""
+    letterhead = letterhead_at(request.workshop, request.branch)
+    form = WorkshopProfileForm(letterhead=letterhead)
+    return _profile_page(request, uuid.uuid7(), form, letterhead)
+
+
+@page("workshop_profile", "billing.save_workshop_profile")
+@require_http_methods(["GET", "POST"])
+def workshop_profile_save(request, key):
+    """Keeps a new version of the branch's letterhead, once, with what this person changed
+    (PROFILE-13 to PROFILE-15). A GET goes to the page, so a session that ended during a save
+    is no dead end (SIGN-38)."""
+    if request.method == "GET":
+        return redirect("billing:workshop_profile")
+    # First, so a double tap shows the save made the first time (PROFILE-15).
+    if saved_letterhead(request.workshop, request.branch, key) is not None:
+        return _profile_saved(request)
+    letterhead = letterhead_at(request.workshop, request.branch)
+    form = WorkshopProfileForm(request.POST, request.FILES, letterhead=letterhead)
+    if form.is_valid():
+        try:
+            saved = save_letterhead(
+                request.workshop,
+                request.branch,
+                key,
+                changes=form.changes(),
+                logo=form.cleaned_data["logo"],
+                remove_logo=form.cleaned_data["remove_logo"],
+            )
+        except ValidationError as refused:
+            # Another owner's save, made after this page opened, left a pair that cannot
+            # print with this one, like a contact's name with no phone (PROFILE-7).
+            form.add_error(None, refused)
+        else:
+            if saved is None:
+                messages.info(request, _("Nothing changed, so nothing was saved."))
+                return redirect("billing:workshop_profile")
+            return _profile_saved(request)
+    form.ask_for_the_logo_again()
+    return _profile_page(request, key, form, letterhead)
+
+
+@page("workshop_profile", "billing.see_logo")
+@require_GET
+def logo(request, key):
+    """One version's logo, as its picture, for the bill page and the Workshop profile. Only a
+    version of this workshop and branch is found (PROFILE-17)."""
+    found = logo_of(request.workshop, request.branch, key)
+    if found is None:
+        raise Http404
+    data, kind = found
+    return HttpResponse(data, content_type=LOGO_CONTENT_TYPES[kind])
+
+
+def _profile_saved(request):
+    messages.success(request, _("Workshop profile saved."))
+    return redirect("billing:workshop_profile")
+
+
+def _profile_page(request, key, form, letterhead):
+    context = {
+        "key": key,
+        "form": form,
+        "letterhead": letterhead,
+        "logo_src": logo_address(letterhead),
+    }
+    return render(request, "billing/workshop_profile.html", context)
+
+
+def logo_address(letterhead):
+    """The address of a letterhead's logo picture on a page; nothing when it has none."""
+    if letterhead is None or not letterhead.has_logo:
+        return ""
+    return reverse("billing:logo", args=[letterhead.pk])
 
 
 @page("settle_bill", "billing.settle_bill")
@@ -380,6 +470,7 @@ def _bill_page(
         # The PDF's name, for Share's file, which an iPhone saves under it (PRINT-4, PRINT-8).
         "pdf_name": f"{file_name(sheet, card)}.pdf",
         "whatsapp_url": _whatsapp_of(request, card),
+        "logo_src": logo_address(sheet.letterhead),
     }
     if sheet.settled:
         context |= _change_parts(request, card, sheet.bill, change_form, change_problem)

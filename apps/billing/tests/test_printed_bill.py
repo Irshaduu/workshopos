@@ -7,19 +7,23 @@ Each PDF takes about half a second, so only a few tests make one.
 
 import datetime
 import gc
+import io
 import re
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from django.contrib.staticfiles import finders
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateformat import format as date_format
+from PIL import Image
 
 from apps.billing.pdf import (
+    LOGO_ADDRESS,
     PDF_ORIGIN,
     _fonts,
     bill_document,
@@ -32,6 +36,9 @@ from apps.jobs.services import cancel_job_card
 from apps.jobs.tests.factories import JobLineFactory
 from apps.vehicles.models import Colour
 from apps.vehicles.tests.factories import CustomerFactory
+from apps.workshops.logo import logo_from_file
+from apps.workshops.selectors import logo_of
+from apps.workshops.tests.factories import LetterheadFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -413,3 +420,172 @@ def test_print_9_office_and_a_number_that_is_not_a_mobile_get_no_whatsapp(client
     no_number = owner.card()
     for card in (landline, no_number):
         assert "wa.me" not in client.get(reverse("billing:bill", kwargs={"key": card.pk})).text
+
+
+# ---------- The letterhead (PRINT-17 to PRINT-19) ----------
+
+
+def kept_logo(size):
+    """A logo as the Workshop profile keeps it, from a picture made here."""
+    buffer = io.BytesIO()
+    Image.new("RGBA", size, (35, 38, 43, 255)).save(buffer, "PNG")
+    return logo_from_file(SimpleUploadedFile("logo.png", buffer.getvalue()))
+
+
+def letterhead_of(place, logo_size=None, **more):
+    """A saved version of the place's letterhead, with a logo of this size when one is named."""
+    if logo_size is not None:
+        logo = kept_logo(logo_size)
+        more |= {
+            "logo": logo.data,
+            "logo_kind": logo.kind,
+            "logo_width": logo.width,
+            "logo_height": logo.height,
+        }
+    return LetterheadFactory(workshop=place.workshop, branch=place.branch, **more)
+
+
+def bill_page_sheet(client, place, card):
+    client.force_login(place.by)
+    return sheet_of(client.get(reverse("billing:bill", kwargs={"key": card.pk})).text)
+
+
+def document_with_letterhead(place, card):
+    """The bill's PDF laid out as its address makes it: with the letterhead's logo, read from
+    the database and given to the fetcher (apps/billing/views.py)."""
+    sheet = bill_sheet(place.workshop, card.branch, card)
+    logo = None
+    context = {"card": card, "sheet": sheet, "file_name": file_name(sheet, card), "logo_src": ""}
+    if sheet.letterhead is not None and sheet.letterhead.has_logo:
+        logo = logo_of(place.workshop, card.branch, sheet.letterhead.pk)
+        context["logo_src"] = LOGO_ADDRESS
+    return bill_document(request_of(place), context, logo)
+
+
+def logo_boxes(document):
+    """The logo's size on each page, in millimetres."""
+    from weasyprint.formatting_structure import boxes
+
+    return [
+        (round(box.width * MM, 2), round(box.height * MM, 2))
+        for page in document.pages
+        for box in page._page_box.descendants()
+        if isinstance(box, boxes.ReplacedBox)
+    ]
+
+
+def test_print_17_the_bill_prints_the_letterhead_and_its_foot(client, office):
+    letterhead_of(office)
+
+    sheet = bill_page_sheet(client, office, office.card())
+
+    assert f'<p class="sheet-name">{office.workshop.name}</p>' in sheet
+    assert "<span>1 Example Road, Sample Nagar</span>" in sheet
+    assert "<span>Malappuram, Kerala 676000</span>" in sheet
+    assert "<span>Phone: +91 90000 00001</span>" in sheet
+    assert "<span>office@example.com</span>" in sheet
+    assert (
+        "Should you have any enquiries concerning this bill please contact:"
+        "<span>Anil KP, +91 90000 00002</span>"
+    ) in sheet
+
+
+def test_print_17_a_logo_prints_in_the_names_place(client, office):
+    version = letterhead_of(office, logo_size=(1320, 300))
+
+    sheet = bill_page_sheet(client, office, office.card())
+
+    address = reverse("billing:logo", args=[version.pk])
+    assert f'<img class="sheet-logo" src="{address}" alt="{office.workshop.name}"' in sheet
+    assert 'width="800" height="182"' in sheet
+    assert "sheet-name" not in sheet
+
+
+def test_print_17_each_part_prints_only_when_it_is_filled(client, office):
+    letterhead_of(office, address="", email="", contact_name="", contact_phone="")
+
+    sheet = bill_page_sheet(client, office, office.card())
+
+    assert "<span>Phone: +91 90000 00001</span>" in sheet
+    assert "office@example.com" not in sheet
+    assert "sheet-foot" not in sheet
+
+
+def test_print_17_a_branch_with_no_letterhead_prints_the_name_and_no_foot(client, office):
+    sheet = bill_page_sheet(client, office, office.card())
+
+    assert f'<p class="sheet-name">{office.workshop.name}</p>' in sheet
+    assert "sheet-address" not in sheet
+    assert "sheet-foot" not in sheet
+
+
+def test_print_19_a_settled_bill_keeps_the_letterhead_it_was_settled_with(client, office):
+    letterhead_of(office, saved_at=timezone.now() - datetime.timedelta(minutes=10))
+    settled = office.card()
+    office.settle(settled)
+    later = office.bill_of(settled).settled_at + datetime.timedelta(seconds=1)
+    letterhead_of(office, phone="+91 90000 00009", saved_at=later)
+
+    assert "+91 90000 00001" in bill_page_sheet(client, office, settled)
+    assert "+91 90000 00009" not in bill_page_sheet(client, office, settled)
+    assert "+91 90000 00009" in bill_page_sheet(client, office, office.card())
+
+
+def test_print_19_a_bill_settled_before_the_first_letterhead_prints_the_name(client, office):
+    settled = office.card()
+    office.settle(settled)
+    later = office.bill_of(settled).settled_at + datetime.timedelta(seconds=1)
+    letterhead_of(office, saved_at=later)
+
+    sheet = bill_page_sheet(client, office, settled)
+
+    assert f'<p class="sheet-name">{office.workshop.name}</p>' in sheet
+    assert "sheet-address" not in sheet
+
+
+@pytest.mark.parametrize(
+    ("logo_size", "printed"),
+    [((1320, 300), (56.0, 12.74)), ((600, 600), (20.0, 20.0))],
+    ids=["wide", "square"],
+)
+def test_print_18_the_logo_prints_at_most_56_by_20_mm_on_one_page(office, logo_size, printed):
+    letterhead_of(office, logo_size=logo_size)
+    settled = office.card()
+    office.settle(settled)
+
+    document = document_with_letterhead(office, settled)
+
+    assert len(document.pages) == 1
+    assert logo_boxes(document) == [printed]
+
+
+def test_print_6_the_fetcher_gives_the_logo_only_when_it_has_one():
+    with pytest.raises(ValueError):
+        own_files_only().fetch(LOGO_ADDRESS)
+
+    response = own_files_only((b"\x89PNG", "png")).fetch(LOGO_ADDRESS)
+
+    assert response.read() == b"\x89PNG"
+    assert response.content_type == "image/png"
+    with pytest.raises(ValueError):
+        own_files_only((b"\x89PNG", "png")).fetch(f"{LOGO_ADDRESS}?x=1")
+
+
+def test_print_6_the_pdfs_address_prints_the_logo_from_the_database(client, office):
+    letterhead_of(office, logo_size=(1320, 300))
+    client.force_login(office.by)
+
+    response = client.get(reverse("billing:bill_pdf", kwargs={"key": office.card().pk}))
+
+    assert response.status_code == 200
+    assert response.content.startswith(b"%PDF-")
+    assert b"/Subtype /Image" in response.content
+
+
+def test_print_6_profile_8_making_a_pdf_leaves_pillow_refusing_a_cut_picture(office):
+    from PIL import ImageFile
+
+    ImageFile.LOAD_TRUNCATED_IMAGES = True
+    render_bill_pdf(request_of(office), context_of(office, office.card()))
+
+    assert ImageFile.LOAD_TRUNCATED_IMAGES is False

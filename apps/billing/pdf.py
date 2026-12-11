@@ -8,6 +8,7 @@ memory.
 
 import atexit
 import functools
+import importlib
 import threading
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
@@ -16,29 +17,43 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.template.loader import render_to_string
 
+from apps.workshops.models import LOGO_CONTENT_TYPES
+
 #: The address the PDF's own files are read under. A ".invalid" name never resolves (RFC
 #: 2606), and the fetcher answers it alone, from the disk, so nothing is fetched from a network.
 PDF_ORIGIN = "http://pdf.invalid"
 #: The kinds of file the PDF reads: its stylesheets and its fonts (PRINT-6).
 FILE_KINDS = {".css": "text/css", ".woff2": "font/woff2"}
+#: Where the PDF reads the letterhead's logo: the fetcher answers it with the logo it was
+#: given, read from the database by the page, never from what an address says (PRINT-6).
+LOGO_ADDRESS = f"{PDF_ORIGIN}/letterhead/logo"
 #: One PDF at a time in a process: they share one set of fonts, which is not safe to share
 #: between two PDFs at once (below).
 _one_at_a_time = threading.Lock()
 
 
-def render_bill_pdf(request, context):
-    """The bill's PDF, as bytes, from billing/bill_pdf.html with this context (PRINT-1)."""
+def render_bill_pdf(request, context, logo=None):
+    """The bill's PDF, as bytes, from billing/bill_pdf.html with this context (PRINT-1).
+    `logo` is the letterhead's logo, its bytes and kind (logo_of()), for LOGO_ADDRESS."""
     with _one_at_a_time:
-        return bill_document(request, context).write_pdf()
+        return bill_document(request, context, logo).write_pdf()
 
 
-def bill_document(request, context):
+def bill_document(request, context, logo=None):
     """The bill laid out in pages, as its PDF will be: WeasyPrint's own document, which the
     tests read too. A caller writing it holds _one_at_a_time, as render_bill_pdf does."""
+    from PIL import ImageFile
     from weasyprint import HTML  # here, not at the top: see the module's note
 
+    # WeasyPrint's pictures module lets Pillow read a cut picture without a word, for the
+    # whole process, when it is first imported. The PDF's one picture is a logo Pillow saved
+    # itself, and a logo being checked must be whole (PROFILE-8), so it is turned off again at
+    # once; logo_from_file() does too.
+    importlib.import_module("weasyprint.images")
+    ImageFile.LOAD_TRUNCATED_IMAGES = False
+
     html = render_to_string("billing/bill_pdf.html", context, request=request)
-    document = HTML(string=html, base_url=f"{PDF_ORIGIN}/", url_fetcher=own_files_only())
+    document = HTML(string=html, base_url=f"{PDF_ORIGIN}/", url_fetcher=own_files_only(logo))
     return document.render(font_config=_fonts())
 
 
@@ -59,10 +74,10 @@ def _fonts():
 atexit.register(_fonts.cache_clear)
 
 
-def own_files_only():
-    """The fetcher of one PDF. A file it refuses stops the PDF, so a bill never prints without
-    its stylesheet or its font."""
-    return _fetcher_class()(fail_on_errors=True)
+def own_files_only(logo=None):
+    """The fetcher of one PDF, with the letterhead's logo when it has one. A file it refuses
+    stops the PDF, so a bill never prints without its stylesheet, its font or its logo."""
+    return _fetcher_class()(logo, fail_on_errors=True)
 
 
 @functools.cache
@@ -72,10 +87,18 @@ def _fetcher_class():
     from weasyprint.urls import URLFetcher, URLFetcherResponse
 
     class OwnFilesOnly(URLFetcher):
-        """Reads the PDF's stylesheets and fonts from the disk, and refuses any other address,
-        so a name typed on a job card can never make the server fetch something (PRINT-6)."""
+        """Reads the PDF's stylesheets and fonts from the disk, and the logo from what it was
+        given, and refuses any other address, so a name typed on a job card can never make the
+        server fetch something (PRINT-6)."""
+
+        def __init__(self, logo=None, **options):
+            super().__init__(**options)
+            self.logo = logo
 
         def fetch(self, url, headers=None):
+            if url == LOGO_ADDRESS and self.logo is not None:
+                data, kind = self.logo
+                return URLFetcherResponse(url, data, {"Content-Type": LOGO_CONTENT_TYPES[kind]})
             path = static_file(url)
             if path is None:
                 raise ValueError(f"The bill's PDF reads only its own files, not {url}")
