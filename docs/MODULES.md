@@ -29,7 +29,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 | System guide and map | A tour of every section | to decide | After |
 | Dark mode | A dark look for use at night, chosen per person; only if the client asks | `core` | After |
 | **Workshop and branches** (new in v2) | The business and its locations (ADR-0006) | `workshops` | Go-live |
-| **Workshop profile** (new in v2) | An owner's page of what the workshop prints about itself: its logo, and each branch's address, phone, email and the contact the bill's foot names, used by every printed document. Each save is kept, so a settled bill prints the letterhead it was settled with. The logo is kept in the database. The GSTIN comes with GST invoicing | `workshops` | Go-live |
+| **Workshop profile** (new in v2) | An owner's page of what each branch prints about itself, its letterhead: the logo, the address, phone and email, and the contact the bill's foot names, used by every printed document. Each save is kept, so a settled bill prints the letterhead it was settled with. The logo is kept in the database. The GSTIN comes with GST invoicing | `workshops`, `billing` | Go-live |
 | **Workshop settings** (new in v2) | Discount limit, edit window, back-date limit, markup, each beside the rule that uses it (ADR-0024). A settings screen only if the owners want one | each app | Go-live |
 | **Workshop status** (new in v2) | Active or suspended. A suspended workshop's pages are blocked, except signing out | `workshops` | Go-live |
 | **Create a workshop** (new in v2) | One service creates a workshop, its first branch and its owner | `accounts` | Go-live |

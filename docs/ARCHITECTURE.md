@@ -53,7 +53,7 @@ workshopos/
 | App | Holds |
 |---|---|
 | `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, money, dates, template helpers. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
-| `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, profile, status, the module list and switches (ADR-0011) |
+| `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, each branch's letterhead with its logo (ADR-0040), status, the module list and switches (ADR-0011) |
 | `accounts` | users, memberships, roles, platform staff, login security, devices (each browser's session, ADR-0027) |
 | `audit` | change history: deleted, edited, back-dated |
 | `notifications` | the bell, push alerts, email |
@@ -63,7 +63,7 @@ workshopos/
 | `staff` | the staff list, salary, advances |
 | `suppliers` | spare shops, Supplies Shops, purchases, payments, discounts, opening balances |
 | `jobs` | job cards, concerns, work done, parts used, warranty, estimates, known plate |
-| `billing` | invoices, settling, pay later, GST, old bills, printed documents |
+| `billing` | invoices, settling, pay later, GST, old bills, printed documents, and the Workshop profile's page (ADR-0040) |
 | `finance` | cashbook, rent, owner withdrawals |
 | `reports` | profit, cash tracking, deep analysis, dashboard; read-only |
 | `assistant` | the AI assistant: tools over read-only selectors (ADR-0008); read-only |
@@ -71,6 +71,10 @@ workshopos/
 
 An app is created with its first real code: a model, a page or a shared
 tool (ADR-0021). No empty apps.
+
+An owner's page about the workshop itself, like the Workshop profile, lives in
+the app that uses what it saves. `workshops` holds no page: every page needs
+`accounts`, a floor above it (ADR-0040).
 
 ## Layers: who may import whom
 

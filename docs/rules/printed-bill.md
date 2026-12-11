@@ -98,19 +98,27 @@ customer opens on a phone, and it must look the same on every phone.
 
 ## The letterhead
 
-- **PRINT-17** The letterhead is the workshop's own: its logo at the top left, and under it
-  the branch's address, phone and email. The bill's foot names who to call about it: "Should
-  you have any enquiries concerning this bill please contact:", then the contact's name and
-  phone. All of it comes from the Workshop profile, which an owner fills in (`docs/MODULES.md`).
-  A branch with no letterhead yet prints the workshop's name in its place, and no foot. *v1,
-  changed: v1 typed the client's details into four templates. Here they are each workshop's
-  own, because the repository is public and other workshops will join (his decision,
-  2026-12-12). Built with the Workshop profile, the second pull request of Printed bill.*
-- **PRINT-18** The logo prints 56 mm wide, and its height follows the logo's own shape, so it
-  is never stretched. *v1: the owners once saw a 15% stretch.*
-- **PRINT-19** A settled bill prints the letterhead that was in force when it was settled: a
-  later change to the profile never changes it. A preview prints the letterhead as it is now.
-  *New (`docs/PLAN.md`): a settled bill is a record of its day.*
+- **PRINT-17** The letterhead is the branch's own, from the Workshop profile, which an owner
+  fills in (`docs/rules/workshop-profile.md`): the logo at the top left, or the workshop's name
+  when there is no logo, and under it the address, the phone and the email, each when it is
+  filled. The bill's foot names who to call about it, when the contact's phone is filled:
+  "Should you have any enquiries concerning this bill please contact:", then the contact's
+  name and phone. A branch with no letterhead yet prints the workshop's name, and no foot.
+  *v1, changed: v1 typed the client's details into four templates, and the workshop's name was
+  only inside its logo. Here they are each workshop's own, because the repository is public and
+  other workshops will join (his decision, 2026-12-12).*
+- **PRINT-18** The logo prints at most 56 mm wide and at most 20 mm tall, in its own shape, so
+  it is never stretched, and a square or tall logo never pushes the bill onto a second page. A
+  wide logo, like v1's, prints 56 mm wide. *v1, changed: v1 printed every logo 56 mm wide,
+  with its height from the file; the owners once saw a 15% stretch. 20 mm keeps the
+  letterhead about as tall as the bill's title block: measured on 2026-12-12, a square logo
+  with five lines under it still leaves a settled bill on one page, in the PDF and in Chrome's
+  print.*
+- **PRINT-19** A settled bill prints the letterhead that was in force when it was settled: the
+  newest version saved before the moment it was settled (PROFILE-13). A later change to the
+  profile never changes it. A bill settled before its branch had a letterhead prints the
+  workshop's name. A preview prints the newest version. *New (`docs/PLAN.md`): a settled bill
+  is a record of its day.*
 
 ## A long bill
 

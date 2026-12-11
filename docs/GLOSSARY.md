@@ -11,8 +11,10 @@ the code (models, functions, files, URLs) and in the docs.
 |---|---|---|---|
 | Workshop | `Workshop` | | The business that uses the system, with all its branches |
 | Branch | `Branch` | | One place where a workshop works. A workshop has one or more |
-| Workshop profile | the page `profile/` | settings, company details | An owner's page of what the workshop prints about itself: its logo, and each branch's address, phone, email and contact. Not built yet |
-| Letterhead | `Letterhead` | header, brand mark | The top of a printed paper, the workshop's logo with the branch's address, phone and email, and the contact in a bill's foot. A settled bill keeps the one in force when it was settled. Not built yet |
+| Workshop profile | `workshop_profile`, the page `profile/` | settings, company details | An owner's page of what a branch prints about itself: its letterhead |
+| Letterhead | `Letterhead`, `letterhead_at()` | header, brand mark | What a branch prints at the top of its papers, the logo or the workshop's name with the address, phone and email, and the contact in a bill's foot. Each save of the Workshop profile keeps a new version, and a settled bill prints the one in force when it was settled |
+| Logo | `Letterhead.logo` | brand mark, emblem | The workshop's own picture at the top left of a letterhead, a PNG or a JPEG |
+| Contact (on a bill) | `contact_name`, `contact_phone` | | The person a bill's foot names for questions about it, with their phone |
 | Workshop-wide | `WORKSHOP_WIDE_MODELS` | | A record that belongs to the whole workshop, not to one branch, like a customer or a car |
 | Membership | `Membership` | | An account's place in a workshop, with its role |
 | Role | `Role` | group; Admin, for an owner | A member's part in the workshop: Owner, Office or Floor. What each role may do is its permissions |
