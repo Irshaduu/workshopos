@@ -67,8 +67,7 @@ the discount, and the bill is final.
   mechanic, jobs listed with a labour charge of 0, and each concern not marked Fixed. A
   card with nothing to list goes straight to the settle box. *v1: `settlement.py`. The VIN
   is new: once it is saved, Known plate fills it at the car's next visit. Phase 6 adds a
-  part still waiting for its job word (Parts on the job card) and a part priced 0
-  (SETTLE-55).*
+  part priced 0 (SETTLE-55).*
 - **SETTLE-11** Each thing not filled is one short phrase, like "no mileage", and a concern
   is named by its own words, like "AC not cooling: not fixed". The head says how many things
   are not filled. *v1: `MISSING`, `NOT_FIXED`, `count`.*
@@ -184,8 +183,8 @@ the discount, and the bill is final.
   records, like a name fixed on another card, the car's next visit, a renamed brand
   (Master lists, Phase 6) or a customer's request to delete their data, never changes a
   settled bill. The plate and the mileage are already the visit's own (JOB-13, JOB-22).
-  *New. Parts (Phase 6) add each part's name and job word to the copy,
-  so a renamed category or job word never changes a settled bill.*
+  *New. Parts (Phase 6) add each part's name to the copy, so a renamed category never
+  changes a settled bill.*
 - **SETTLE-35** A preview reads the records as they are now. A settled bill reads only its
   copy. *New.*
 
