@@ -44,7 +44,8 @@ the discount, and the bill is final.
 - **SETTLE-5** A job card's menu has Bill for the roles that see bills (SETTLE-47, JOB-65).
   It opens the bill page. *v1: the Invoice button, in the job card's head.*
 - **SETTLE-6** The bill page is v1's: a bar with the back control, the bill's state
-  (Preview or Settled), a link to the job card and Settle bill; under it, the bill as it
+  (Preview or Settled), Settle bill, and a menu behind three dots with the job card and Change
+  payments (his idea, 2026-12-12); under it, the bill as it
   prints: its title, date and number; the customer's name; the car's brand, model and
   plate, and the mileage; Job Performed with the labour charge as its one subtotal; and the
   total. *v1: `invoice_template.html`, through the lab.* The letterhead, the PDF, its name,

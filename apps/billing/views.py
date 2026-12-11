@@ -169,7 +169,9 @@ def change_payments(request, key, change_key):
             return _changed(request, settled, card)
         return redirect("billing:bill", key=card.pk)
     if request.method == "GET":
-        return _bill_page(request, card, change_key=change_key)
+        # The menu's Change payments row links here, so with no script the page comes with
+        # its box open (docs/DESIGN.md, a card menu's row that asks first).
+        return _bill_page(request, card, change_key=change_key, change_open=True)
 
     form = ChangePaymentsForm(
         request.POST, workshop=request.workshop, user=request.user, job_card=card, bill=settled
@@ -362,15 +364,17 @@ def _bill_page(
     change_form=None,
     change_check=None,
     change_problem="",
+    change_open=False,
 ):
     """The one page of a bill: a preview with its settle box, or the settled bill with its
-    change box, or the words that say why it has none."""
+    change box, or the words that say why it has none. change_open sends the change box open."""
     sheet = bill_sheet(request.workshop, request.branch, card)
     context = {
         "card": card,
         "sheet": sheet,
         "check": check,
         "change_check": change_check,
+        "change_open": change_open,
         # A completed card's bill lights the Completed tab, as its job card does (JOB-63).
         "own_tab": own_tab_of(card),
         # The PDF's name, for Share's file, which an iPhone saves under it (PRINT-4, PRINT-8).

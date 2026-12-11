@@ -34,10 +34,19 @@ export function offersShare(nav, touch) {
   );
 }
 
-// What a share that did not finish leaves (PRINT-8): nothing when the person closed the share
-// sheet, and in any other case the PDF itself, so the bill can still leave.
+// What a share that did not finish does (PRINT-8): nothing when the person closed the share
+// sheet; in any other case the page says so, and Share stays for another try. It never opens
+// the PDF in the page's place: in an app installed on an iPhone, a PDF opened in the app has
+// no way back (WebKit bug 290847).
 export function afterShareFails(error) {
-  return error?.name === "AbortError" ? "nothing" : "open-pdf";
+  return error?.name === "AbortError" ? "nothing" : "say-so";
+}
+
+// Whether a PDF opened here would leave no way back (PRINT-26): an app installed on an
+// iPhone, which Safari marks with navigator.standalone. A PDF, or a download, opened there
+// fills the app and has no Back; Share's Save to Files does the same job safely.
+export function trapsPdf(nav) {
+  return nav?.standalone === true;
 }
 
 if (typeof document !== "undefined") {
@@ -103,36 +112,70 @@ if (typeof document !== "undefined") {
     });
   }
 
-  // Share (PRINT-8). The PDF is fetched when the page opens, so the file is ready at the tap:
-  // an iPhone forgets a tap that waits for the network. It goes alone, with no text beside it,
+  // Share (PRINT-8). It shows at once, busy, in PDF's place, so the bar never changes under a
+  // finger, and the PDF is fetched as the page opens, so the file is ready at the tap: an
+  // iPhone forgets a tap that waits for the network. It goes alone, with no text beside it,
   // because Safari drops a file shared with text (WebKit bug 244408). The server named it.
   const share = document.querySelector("[data-share-pdf]");
   const pdfLink = document.querySelector("[data-pdf-link]");
-  if (share && pdfLink && offersShare(navigator, matchMedia("(pointer: coarse)").matches)) {
+  const openRow = document.querySelector("[data-open-pdf]");
+  const failed = document.querySelector("[data-share-failed]");
+  const trapped = trapsPdf(navigator);
+
+  // In an app installed on an iPhone, nothing opens the PDF itself (PRINT-26).
+  if (trapped) {
+    for (const way of [pdfLink, ...document.querySelectorAll("[data-pdf-row]")]) {
+      if (way) {
+        way.hidden = true;
+      }
+    }
+  }
+
+  // Share could not be made ready: PDF comes back, with Open PDF out of the menu, except where
+  // a PDF has no way back.
+  const noShare = () => {
+    share.hidden = true;
+    share.removeAttribute("aria-busy");
+    if (pdfLink && !trapped) {
+      pdfLink.hidden = false;
+    }
+    if (openRow) {
+      openRow.hidden = true;
+    }
+  };
+
+  if (share && offersShare(navigator, matchMedia("(pointer: coarse)").matches)) {
+    share.hidden = false;
+    share.setAttribute("aria-busy", "true");
+    if (pdfLink) {
+      pdfLink.hidden = true;
+    }
+    if (openRow && !trapped) {
+      openRow.hidden = false;
+    }
     fetch(share.dataset.sharePdf, { credentials: "same-origin" })
       .then((answer) =>
         answer.ok && answer.headers.get("Content-Type") === "application/pdf" ? answer.blob() : null,
       )
       .then((blob) => {
-        if (!blob) {
+        const file = blob && new File([blob], share.dataset.shareName, { type: "application/pdf" });
+        if (!file || !navigator.canShare({ files: [file] })) {
+          noShare();
           return;
         }
-        const file = new File([blob], share.dataset.shareName, { type: "application/pdf" });
-        if (!navigator.canShare({ files: [file] })) {
-          return;
-        }
-        share.hidden = false;
-        pdfLink.hidden = true;
+        share.removeAttribute("aria-busy");
         share.addEventListener("click", () => {
+          if (failed) {
+            failed.textContent = "";
+          }
           navigator.share({ files: [file] }).catch((error) => {
-            if (afterShareFails(error) === "open-pdf") {
-              window.location.assign(share.dataset.sharePdf);
+            if (failed && afterShareFails(error) === "say-so") {
+              failed.textContent = failed.dataset.shareFailed;
             }
           });
         });
       })
-      .catch(() => {
-        // No network, or no PDF: the PDF link stays, and opens the bill.
-      });
+      // No network, or no PDF.
+      .catch(noShare);
   }
 }

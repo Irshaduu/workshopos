@@ -13,6 +13,7 @@ import {
   chipWords,
   offersShare,
   scaleFor,
+  trapsPdf,
 } from "../../apps/billing/static/billing/bill.js";
 
 // The words the page sends, as Django gives them (billing/bill.html).
@@ -73,9 +74,19 @@ test("Share takes PDF's place only on a touch screen whose browser can share a f
   assert.equal(offersShare(undefined, true), false);
 });
 
-test("a share the person closed changes nothing; any other failure opens the PDF", () => {
+test("a share the person closed changes nothing; any other failure is said on the page", () => {
   assert.equal(afterShareFails({ name: "AbortError" }), "nothing");
-  assert.equal(afterShareFails({ name: "NotAllowedError" }), "open-pdf");
-  assert.equal(afterShareFails(new TypeError("no file")), "open-pdf");
-  assert.equal(afterShareFails(undefined), "open-pdf");
+  // Never the PDF in the page's place: an app installed on an iPhone has no way back from it.
+  assert.equal(afterShareFails({ name: "NotAllowedError" }), "say-so");
+  assert.equal(afterShareFails(new TypeError("no file")), "say-so");
+  assert.equal(afterShareFails(undefined), "say-so");
+});
+
+test("only an app installed on an iPhone is where a PDF would have no way back", () => {
+  // Safari sets navigator.standalone to true in an app started from the Home Screen (PRINT-26).
+  assert.equal(trapsPdf({ standalone: true }), true);
+  assert.equal(trapsPdf({ standalone: false }), false);
+  // Every other browser has no such property: Android's installed app handles a PDF well.
+  assert.equal(trapsPdf({}), false);
+  assert.equal(trapsPdf(undefined), false);
 });

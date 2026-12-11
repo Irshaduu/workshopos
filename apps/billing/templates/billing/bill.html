@@ -15,6 +15,7 @@ settle box, and a settled bill the change box (SETTLE-38).
 {% endblock %}
 {% block page_js %}
   <script src="{% static 'billing/bill.js' %}" type="module"></script>
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
 {% endblock %}
 
 {% block content %}
@@ -35,20 +36,32 @@ settle box, and a settled bill the change box (SETTLE-38).
     <span class="badge badge--warning">{% translate "Preview" %}</span>
   {% endif %}
   <span class="bill-bar__spacer"></span>
-  <a class="btn" href="{% url 'jobs:edit' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Job card" %}</a>
-  {% comment %}How the bill leaves, for a preview and a settled bill alike (PRINT-10). PDF opens the server's PDF in a new tab: a laptop prints it there (PRINT-7). Share sends that file itself, named as PRINT-4 says: bill.js shows it in PDF's place only on a touch screen that can share a file (PRINT-8). WhatsApp opens the customer's own chat, for owners, and only for a mobile number (PRINT-9).{% endcomment %}
-  <a class="btn" href="{% url 'billing:bill_pdf' card.pk %}" target="_blank" data-pdf-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "PDF" %}</a>
-  <button class="btn" type="button" data-share-pdf="{% url 'billing:bill_pdf' card.pk %}" data-share-name="{{ pdf_name }}" hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#share-2"></use></svg>{% translate "Share" %}</button>
-  {% if whatsapp_url %}
-    <a class="btn" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#message-circle"></use></svg>{% translate "WhatsApp" %}</a>
-  {% endif %}
-  {% if form %}
-    <button class="btn btn--primary" type="button" data-dialog-open="{% if unfilled %}settle-unfilled{% else %}settle-box{% endif %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg>{% translate "Settle bill" %}</button>
-  {% endif %}
-  {% if change_form %}
-    <button class="btn btn--primary" type="button" data-dialog-open="change-box"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wallet"></use></svg>{% translate "Change payments" %}</button>
-  {% endif %}
+  {% comment %}What is done with the bill most, as buttons in one group: on a phone the group has the rows under the bill's state, its buttons sharing a row while their words fit (bill.css). How the bill leaves, for a preview and a settled bill alike (PRINT-10): PDF opens the server's PDF in a new tab, where a laptop prints it (PRINT-7); Share sends that file itself, named as PRINT-4 says, and bill.js shows it in PDF's place on a touch screen that can share a file, busy until the file is ready (PRINT-8); WhatsApp opens the customer's own chat, for owners, and only for a mobile number (PRINT-9). Settle bill stays a button: at the counter it is the main thing to do.{% endcomment %}
+  <div class="bill-bar__actions">
+    <a class="btn" href="{% url 'billing:bill_pdf' card.pk %}" target="_blank" data-pdf-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "PDF" %}</a>
+    <button class="btn" type="button" data-share-pdf="{% url 'billing:bill_pdf' card.pk %}" data-share-name="{{ pdf_name }}" hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#share-2"></use></svg>{% translate "Share" %}</button>
+    {% if whatsapp_url %}
+      <a class="btn" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#message-circle"></use></svg>{% translate "WhatsApp" %}</a>
+    {% endif %}
+    {% if form %}
+      <button class="btn btn--primary" type="button" data-dialog-open="{% if unfilled %}settle-unfilled{% else %}settle-box{% endif %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg>{% translate "Settle bill" %}</button>
+    {% endif %}
+  </div>
+  {% comment %}The bill's menu behind three dots, the card menu of the board and the job card's head (his idea, 2026-12-12): what is done less. Open PDF shows only where Share has taken PDF's place (PRINT-7); Download PDF saves the file (PRINT-26). In an app installed on an iPhone, bill.js takes away PDF, Open PDF and Download PDF, because a PDF opened there has no way back (PRINT-26). Change payments, for who may change the bill now, opens its box over the page; with no script, its address sends the page with the box open (SETTLE-38).{% endcomment %}
+  <details class="card-menu bill-bar__menu">
+    <summary aria-label="{% blocktranslate with plate=card.plate %}More for the bill of {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+    <div class="card-menu__list">
+      <a class="card-menu__item" href="{% url 'jobs:edit' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Job card" %}</a>
+      <a class="card-menu__item" href="{% url 'billing:bill_pdf' card.pk %}" target="_blank" data-pdf-row data-open-pdf hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "Open PDF" %}</a>
+      <a class="card-menu__item" href="{% url 'billing:bill_pdf' card.pk %}" download="{{ pdf_name }}" data-pdf-row><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#download"></use></svg>{% translate "Download PDF" %}</a>
+      {% if change_form %}
+        <a class="card-menu__item" href="{% url 'billing:change_payments' card.pk change_key %}" data-dialog-open="change-box"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wallet"></use></svg>{% translate "Change payments" %}</a>
+      {% endif %}
+    </div>
+  </details>
 </div>
+{% comment %}A share that failed says so here, and Share stays for another try: it never opens the PDF in its place (PRINT-8). Empty, and so unseen, until then; a screen reader hears the words.{% endcomment %}
+<p class="bill-share-failed" role="status" data-share-failed="{% translate 'This phone could not share the bill. Please try again.' %}"></p>
 {% if nothing_to_bill %}
   {% comment %}A bill of 0.00 is never settled, so it offers no button that could only be refused (SETTLE-18, ROLE-12).{% endcomment %}
   <p class="bill-who">{{ nothing_to_bill }}</p>
@@ -107,7 +120,7 @@ settle box, and a settled bill the change box (SETTLE-38).
 
 {% if change_form %}
   {% comment %}Change payments: the settle box as the bill was saved, and why. Its boxes keep what they held when it opened (SETTLE-39, SETTLE-52), and it sends the total it showed (SETTLE-26).{% endcomment %}
-  <dialog class="form-dialog bill-settle" id="change-box" aria-labelledby="change-title"{% if change_form.is_bound and not change_check or change_problem %} data-open-now{% endif %}>
+  <dialog class="form-dialog bill-settle" id="change-box" aria-labelledby="change-title"{% if change_open or change_form.is_bound and not change_check or change_problem %} data-open-now{% endif %}>
     <div class="form-dialog__head">
       <h2 class="form-dialog__title" id="change-title">{% translate "Change payments" %}</h2>
       <button class="form-dialog__close" type="button" data-dialog-close aria-label="{% translate 'Close' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></button>

@@ -50,12 +50,16 @@ customer opens on a phone, and it must look the same on every phone.
 ## On the bill page
 
 - **PRINT-7** PDF opens the bill's PDF in a new tab. On a laptop it is how the bill is
-  printed: the browser's PDF viewer prints it at its true size. *v1, changed: v1's Print /
-  Save PDF printed the page itself.*
+  printed: the browser's PDF viewer prints it at its true size. Where Share takes its place,
+  on a phone, the bill's menu has Open PDF for the same. *v1, changed: v1's Print / Save PDF
+  printed the page itself.*
 - **PRINT-8** Share sends the PDF itself, as a file named as PRINT-4 says, to WhatsApp or any
   app the device offers, with no text beside it. It shows only where the browser can share a
-  file, and the file is ready before the tap, because an iPhone forgets a tap that waits.
-  *New.*
+  file, and the file is ready before the tap, because an iPhone forgets a tap that waits. It
+  shows at once, busy until the file is ready, so the bar never changes under a finger. A
+  share that fails, other than one the person closes, says so on the page and keeps Share for
+  another try. It never opens the PDF in the page's place, because in an app installed on an
+  iPhone a PDF opened inside the app has no way back (WebKit bug 290847). *New.*
 - **PRINT-9** WhatsApp opens the customer's own chat, empty: the person sends the PDF there.
   It shows to owners only, and only when the job card's customer number is an Indian mobile:
   10 digits starting 6, 7, 8 or 9, alone, after a 0 or after 91, with spaces, dashes and a +
@@ -65,6 +69,11 @@ customer opens on a phone, and it must look the same on every phone.
 - **PRINT-10** PDF, Share and WhatsApp are there for a preview and for a settled bill alike,
   because the workshop sends the bill before the customer pays. *v1: `invoice_view` has no
   paid check.*
+- **PRINT-26** Download PDF, in the bill's menu, saves the bill's PDF to the device, named as
+  PRINT-4 says: on Android in Downloads, on an iPhone in Files. In an app installed on an
+  iPhone, neither Download PDF, Open PDF nor PDF is offered, because a PDF or a download opened
+  there fills the app with no way back; Share's own Save to Files does the same there. *New
+  (his question, 2026-12-12).*
 - **PRINT-11** Printing the bill page itself, like with Ctrl+P, prints only the sheet: never
   the bar, the notices, the menu or the tab bar. *v1: `.no-print`.*
 
@@ -138,6 +147,9 @@ Built with Parts on the job card (Phase 6).
 
 - The UPI QR: after go-live, only if the owners ask (his decision, 2026-12-12). It needs one
   more library, and a choice about the amount, because the discount is agreed at payment.
+- The installed app (Phone, tablet and laptop, Go-live): PRINT-8 and PRINT-26 already keep an
+  iPhone there to Share. Tried on the owners' iPhones in the staging trial, once the app
+  installs.
 - Sending the PDF straight to the customer, with no one choosing the chat: WhatsApp messages
   (After).
 - Every bill of a car in one PDF: with Car profiles (After), from the same sheet.
