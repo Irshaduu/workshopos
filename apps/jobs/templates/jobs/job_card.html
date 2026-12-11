@@ -189,14 +189,14 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
         <div class="job-span-2">
           <div class="job-label-row job-label-row--start">
             <label class="job-label" id="job-vin-word" for="{{ form.vin.id_for_label }}">{{ form.vin.label }}</label>
-            {% if not locked %}
-              {% comment %}Copy, right after the VIN's name (JOB-66). It ships hidden, and the page's script shows it where the browser has a clipboard; while the box is empty it keeps its place, unseen, so its row never changes as a VIN is typed. Its two words share one place, so its width never changes.{% endcomment %}
-              <button class="job-copy" id="job-vin-copy" type="button" aria-describedby="job-vin-word" hidden><span class="job-copy__words"><span class="job-copy__word">{% translate "Copy" %}</span><span class="job-copy__done">{% translate "Copied" %}</span></span></button>
-            {% endif %}
             <span class="job-vin-meter" data-vin-meter aria-hidden="true">
               <span class="job-vin-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
               <span class="job-vin-count"></span>
             </span>
+            {% if not locked %}
+              {% comment %}Copy, at the far end of the VIN's name row, after the meter (JOB-66). It ships hidden, and the page's script shows it where the browser has a clipboard; while the box is empty it keeps its place, unseen, so its row never changes as a VIN is typed. Its two words share one place, so its width never changes.{% endcomment %}
+              <button class="job-copy" id="job-vin-copy" type="button" aria-describedby="job-vin-word" hidden><span class="job-copy__words"><span class="job-copy__word">{% translate "Copy" %}</span><span class="job-copy__done">{% translate "Copied" %}</span></span></button>
+            {% endif %}
           </div>
           {{ form.vin }}
           {% include "jobs/_box_error.html" with field=form.vin %}

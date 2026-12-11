@@ -101,8 +101,10 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-20** A VIN belongs to one car in a workshop, by PostgreSQL. A VIN saved on
   another car asks first (KNOWN-11), and one on a car with an open job card is refused next
   to the box, naming that card (KNOWN-12). *New.*
-- **JOB-66** Copy sits right after the VIN's name, for every role, while its box holds
-  something, so a VIN is pasted whole into a parts catalogue or a message to a shop. It copies
+- **JOB-66** Copy sits at the far end of the VIN's name row, after its meter, for every role,
+  while its box holds something, so a VIN is pasted whole into a parts catalogue or a message
+  to a shop. That far edge is safe, unlike v1's (KNOWN-7): the VIN box is the last of its row
+  at every width, so no box sits beyond it. It copies
   what the box holds with the spaces and dashes taken out, in capitals, so a VIN typed in
   groups copies as its 17 characters, as it will be saved. Then it says Copied for a moment,
   and a screen reader hears that the VIN was copied. It needs a script and the browser's

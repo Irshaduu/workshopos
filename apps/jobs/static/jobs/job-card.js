@@ -73,12 +73,12 @@ function showVinMeter(box, meter) {
   meter.classList.toggle("is-over", count > VIN_LENGTH);
 }
 
-// Copy, right after the VIN's name, puts the VIN on the clipboard as it will be saved
-// (JOB-66). It shows only while the box holds something, where the browser has a clipboard;
-// a locked card has none. While the box is empty it keeps its place, unseen, so the row never
-// changes as a VIN is typed: on a narrow phone it takes the meter's room on that line. It
-// gives back what shows or hides it, for each change of the box, which also ends Copied: the
-// box may no longer hold what was copied.
+// Copy, at the far end of the VIN's name row, puts the VIN on the clipboard as it will be
+// saved (JOB-66). It shows only while the box holds something, where the browser has a
+// clipboard; a locked card has none. While the box is empty it keeps its place, unseen, so the
+// row never changes as a VIN is typed: on a narrow phone it needs a line of its own. It gives
+// back what shows or hides it, for each change of the box, which also ends Copied: the box may
+// no longer hold what was copied.
 function startCopy(box, button) {
   if (!button || !navigator.clipboard?.writeText) {
     return () => {};

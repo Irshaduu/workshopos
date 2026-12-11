@@ -357,8 +357,8 @@
     margin-bottom: 0;
   }
 
-  /* An action in a box's name row, Use last visit or Copy, sits right after the name, not at
-     the far edge, where v1 found it read as the next box's (KNOWN-7, JOB-66). */
+  /* Use last visit sits right after the name, not at the far edge, where v1 found it read as
+     the next box's (KNOWN-7). The VIN's row starts with its name and its meter. */
   .job-label-row--start {
     justify-content: flex-start;
   }
@@ -388,6 +388,13 @@
   .job-use-last:hover,
   .job-copy:hover {
     text-decoration: underline;
+  }
+
+  /* Copy keeps the far edge of the VIN's name row, above the end of its box. Unlike v1's far
+     edge (KNOWN-7), no box sits beyond it: the VIN box is the last of its row at every width,
+     alone on a phone (JOB-66). */
+  .job-copy {
+    margin-left: auto;
   }
 
   /* Copy's two words share one place, so it keeps the longer one's width, and nothing beside it
@@ -557,12 +564,11 @@
 
   /* The VIN's meter: one small bar per character, turning green as each is typed, and a
      quiet count that turns green at 17 and red past it (JOB-19). The small gaps follow a
-     VIN's own three parts. It keeps the far edge of the VIN's name row, after Copy. */
+     VIN's own three parts. It sits right after the VIN's name, so it reads with it. */
   .job-vin-meter {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    margin-left: auto;
   }
 
   .job-vin-bars {
