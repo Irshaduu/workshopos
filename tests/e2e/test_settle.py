@@ -17,9 +17,11 @@ def test_settle_10_20_25_a_bill_settles_through_its_check_and_a_second_send_send
     sign_in(page.context, office)
     page.goto(reverse("billing:bill", args=[card.pk]))
 
-    # Settle bill first says what is not filled, and never stops the settle (SETTLE-10).
+    # Settle bill first says what is not filled, and never stops the settle (SETTLE-10):
+    # the car has no VIN and the card no mileage.
     page.get_by_role("button", name="Settle bill").click()
     before = page.get_by_role("dialog", name="Before you settle")
+    expect(before).to_contain_text("no VIN")
     expect(before).to_contain_text("no mileage")
     before.get_by_role("button", name="Continue").click()
 

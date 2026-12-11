@@ -64,7 +64,7 @@ settle box, and a settled bill the change box (SETTLE-38).
       <ul class="bill-unfilled__list">
         {% for thing in unfilled %}
           <li class="bill-unfilled__item">
-            <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% if thing.kind == 'mileage' %}gauge{% elif thing.kind == 'mechanic' %}user-cog{% elif thing.kind == 'labour' %}wrench{% else %}circle-alert{% endif %}"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% if thing.kind == 'vin' %}car{% elif thing.kind == 'mileage' %}gauge{% elif thing.kind == 'mechanic' %}user-cog{% elif thing.kind == 'labour' %}wrench{% else %}circle-alert{% endif %}"></use></svg>
             {% if thing.name %}<span class="bill-unfilled__name">{{ thing.name }}</span>{% endif %}
             <span class="bill-unfilled__what">{{ thing.missing }}</span>
           </li>

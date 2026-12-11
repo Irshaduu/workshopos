@@ -16,10 +16,14 @@ from apps.staff.tests.factories import StaffMemberFactory
 
 pytestmark = pytest.mark.django_db
 
+VIN = "WBA8E9C50GK123456"
+
 
 def filled_card(place, **values):
-    """A card with everything filled: a mileage, a lead mechanic, a job and its charge."""
+    """A card with everything filled: its car's VIN, a mileage, a lead mechanic, a job and
+    its charge."""
     workshop, branch, _by = place
+    values.setdefault("car__vin", VIN)
     values.setdefault("mileage", 45230)
     values.setdefault("lead_mechanic", StaffMemberFactory(workshop=workshop))
     values.setdefault("labour", Decimal("1000"))
@@ -44,9 +48,10 @@ def test_settle_10_a_filled_card_has_nothing_to_say(place):
 
 
 def test_settle_10_11_each_empty_box_of_the_card_is_one_short_phrase(place):
-    card = filled_card(place, mileage=None, lead_mechanic=None, labour=Decimal("0"))
+    card = filled_card(place, car__vin="", mileage=None, lead_mechanic=None, labour=Decimal("0"))
 
     assert not_filled(place, card) == [
+        ("vin", "no VIN", ""),
         ("mileage", "no mileage", ""),
         ("mechanic", "no lead mechanic", ""),
         ("labour", "no labour charge", ""),
@@ -58,10 +63,22 @@ def test_settle_10_a_labour_charge_of_0_with_no_job_is_not_asked_for(place):
     card = JobCardFactory(
         workshop=workshop,
         branch=branch,
+        car__vin=VIN,
         mileage=1,
         lead_mechanic=StaffMemberFactory(workshop=workshop),
         labour=Decimal("0"),
     )
+
+    assert not_filled(place, card) == []
+
+
+def test_settle_10_a_car_with_no_vin_is_listed_until_its_vin_is_saved(place):
+    card = filled_card(place, car__vin="")
+    assert not_filled(place, card) == [("vin", "no VIN", "")]
+
+    card.car.vin = VIN
+    card.car.save()
+    card.refresh_from_db()
 
     assert not_filled(place, card) == []
 

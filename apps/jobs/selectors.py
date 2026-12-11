@@ -427,13 +427,15 @@ class Unfilled:
 
 def unfilled(workshop, card):
     """What is still not filled on this job card, in the order someone would fix it
-    (SETTLE-10 to SETTLE-13): its own boxes, then each concern not marked Fixed. The settle
-    box reads this one list, and the live report will too (Phase 6), so the two never
-    disagree.
+    (SETTLE-10 to SETTLE-13): its car's VIN, its own boxes, then each concern not marked
+    Fixed. Only the settle box reads it: no list of settled bills with gaps is kept.
 
-    A labour charge of 0 is asked for only when jobs are listed: a card with no jobs is a
-    parts-only bill, where 0 is right (v1)."""
+    The VIN is the car's, so once it is saved, Known plate fills it at the car's next
+    visit. A labour charge of 0 is asked for only when jobs are listed: a card with no jobs
+    is a parts-only bill, where 0 is right (v1)."""
     found = []
+    if not card.car.vin:
+        found.append(Unfilled("vin", _("no VIN")))
     if card.mileage is None:
         found.append(Unfilled("mileage", _("no mileage")))
     if card.lead_mechanic_id is None:
