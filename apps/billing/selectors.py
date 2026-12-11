@@ -17,6 +17,7 @@ from django.utils.translation import gettext_lazy
 from apps.audit.selectors import money_change_refusal
 from apps.billing.models import Bill, Payment, PaymentMethod
 from apps.jobs.models import JobLine
+from apps.workshops.selectors import letterhead_at
 
 #: How many rows each table of the bill is padded to, so its foot sits at the same height
 #: on every bill (v1's MIN_JOB_ROWS and MIN_PART_ROWS). A longer list is never cut.
@@ -171,6 +172,9 @@ class Sheet:
     bill: object
     #: The date it prints: a settled bill's date paid, a preview's today (PRINT-13).
     date: datetime.date
+    #: The branch's letterhead in force when the bill was settled, or the newest for a preview;
+    #: None before the branch had one (PRINT-17, PRINT-19).
+    letterhead: object
     customer_name: str
     brand: str
     car_model: str
@@ -211,6 +215,7 @@ def bill_sheet(workshop, branch, card):
     return Sheet(
         bill=bill,
         date=timezone.localdate() if bill is None else bill.date,
+        letterhead=letterhead_at(workshop, branch, None if bill is None else bill.settled_at),
         customer_name=customer_name,
         brand=brand,
         car_model=car_model,

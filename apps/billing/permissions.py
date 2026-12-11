@@ -17,4 +17,10 @@ PERMISSIONS = {
     # The bill page's WhatsApp button, which opens the customer's own chat: owners only, the
     # owners' own choice in v1 (PRINT-9). Office still sends the bill with Share.
     "open_whatsapp_chat": {Role.OWNER},
+    # The Workshop profile, an owner's page (PROFILE-1). Showing it and saving it are two
+    # permissions, so a read-only role added later can never save (ROLE-5).
+    "see_workshop_profile": {Role.OWNER},
+    "save_workshop_profile": {Role.OWNER},
+    # The logo's picture, on the bill page and on the Workshop profile (PROFILE-17).
+    "see_logo": {Role.OWNER, Role.OFFICE},
 }

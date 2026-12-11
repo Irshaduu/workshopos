@@ -1,0 +1,8 @@
+{% load i18n %}
+{% comment %}
+The bill's foot: who to call about it, only when the letterhead names a contact's phone
+(PRINT-17). The bill sheet and the Workshop profile's "How it prints" both show it (PRINT-2).
+{% endcomment %}
+{% if letterhead.contact_phone %}
+  <p class="sheet-foot">{% translate "Should you have any enquiries concerning this bill please contact:" %}<span>{% if letterhead.contact_name %}{{ letterhead.contact_name }}, {% endif %}{{ letterhead.contact_phone }}</span></p>
+{% endif %}

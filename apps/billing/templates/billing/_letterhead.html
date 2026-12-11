@@ -1,0 +1,22 @@
+{% load i18n %}
+{% comment %}
+The letterhead as it prints (PRINT-17, PRINT-18): the logo at the top left, or the workshop's
+name when there is none, then the address, the phone and the email, each when it is filled.
+The bill sheet and the Workshop profile's "How it prints" both show it, so the page shows what
+prints (PRINT-2, PROFILE-16). `letterhead` is the version in force (PRINT-19), or None before
+the first; `logo_src` is the address of its logo, on a page or in the PDF.
+{% endcomment %}
+<div class="sheet-brand">
+  {% if letterhead.has_logo and logo_src %}
+    <img class="sheet-logo" src="{{ logo_src }}" alt="{{ request.workshop.name }}" width="{{ letterhead.logo_width }}" height="{{ letterhead.logo_height }}">
+  {% else %}
+    <p class="sheet-name">{{ request.workshop.name }}</p>
+  {% endif %}
+  {% if letterhead.has_lines %}
+    <p class="sheet-address">
+      {% for line in letterhead.address_lines %}<span>{{ line }}</span>{% endfor %}
+      {% if letterhead.phone %}<span>{% translate "Phone:" %} {{ letterhead.phone }}</span>{% endif %}
+      {% if letterhead.email %}<span>{{ letterhead.email }}</span>{% endif %}
+    </p>
+  {% endif %}
+</div>

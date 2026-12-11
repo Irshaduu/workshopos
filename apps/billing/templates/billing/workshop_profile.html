@@ -1,0 +1,87 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+The Workshop profile (docs/rules/workshop-profile.md): an owner's page of what the branch
+prints about itself. "How it prints" shows the letterhead from the bill's own templates
+(PROFILE-16): first on a phone, beside the form on a laptop (workshop-profile.css). The form's
+address holds the next version's key (PROFILE-15). It has no back control: the menu opens it.
+{% endcomment %}
+{% block title %}{% translate "Workshop profile" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'billing/sheet.css' %}">
+  <link rel="stylesheet" href="{% static 'billing/workshop-profile.css' %}">
+{% endblock %}
+{% block page_js %}
+  <script src="{% static 'js/info.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+<div class="profile-head">
+  <h1>{% translate "Workshop profile" %}</h1>
+  <button class="info" type="button" aria-label="{% translate 'How this page works' %}" aria-expanded="false" aria-controls="profile-note">
+    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>
+  </button>
+</div>
+<p class="info-note" id="profile-note" hidden>{% translate "What every bill of this branch prints about it. Each save is kept, so a settled bill always prints the letterhead it was settled with." %}</p>
+
+<div class="profile-layout">
+  <section class="card profile-preview" aria-labelledby="profile-preview-title">
+    <h2 class="profile-card__title" id="profile-preview-title">
+      <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>
+      {% translate "How it prints" %}
+    </h2>
+    <div class="profile-paper sheet-type">
+      {% include "billing/_letterhead.html" %}
+      {% include "billing/_letterhead_foot.html" %}
+    </div>
+    {% if not letterhead %}
+      <p class="profile-note">{% translate "No letterhead yet, so bills print the workshop's name." %}</p>
+    {% endif %}
+  </section>
+
+  <form class="profile-form" action="{% url 'billing:workshop_profile_save' key %}" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}
+      <p class="notice notice--danger" role="alert">{{ error }}</p>
+    {% endfor %}
+
+    <section class="card profile-card" aria-labelledby="profile-logo-title">
+      <h2 class="profile-card__title" id="profile-logo-title">
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#image"></use></svg>
+        {% translate "Logo" %}
+      </h2>
+      {% include "billing/_profile_field.html" with field=form.logo %}
+      {% comment %}Its error shows even without the tick: another owner may have removed the logo since this page opened.{% endcomment %}
+      {% if form.has_logo or form.remove_logo.errors %}
+        <div class="field">
+          {% if form.has_logo %}<label class="profile-check" for="{{ form.remove_logo.auto_id }}">{{ form.remove_logo }} {{ form.remove_logo.label }}</label>{% endif %}
+          {% if form.remove_logo.errors %}<p class="field__error" id="{{ form.remove_logo.auto_id }}_error">{{ form.remove_logo.errors.0 }}</p>{% endif %}
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="card profile-card" aria-labelledby="profile-branch-title">
+      <h2 class="profile-card__title" id="profile-branch-title">
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#building"></use></svg>
+        {% translate "Address and phone" %}
+      </h2>
+      {% include "billing/_profile_field.html" with field=form.address %}
+      {% include "billing/_profile_field.html" with field=form.phone %}
+      {% include "billing/_profile_field.html" with field=form.email %}
+    </section>
+
+    <section class="card profile-card" aria-labelledby="profile-contact-title">
+      <h2 class="profile-card__title" id="profile-contact-title">
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#phone"></use></svg>
+        {% translate "Who customers call" %}
+      </h2>
+      <p class="profile-note">{% translate "The bill's foot names them, under \"Should you have any enquiries concerning this bill please contact:\"." %}</p>
+      {% include "billing/_profile_field.html" with field=form.contact_name %}
+      {% include "billing/_profile_field.html" with field=form.contact_phone %}
+    </section>
+
+    <button class="btn btn--primary profile-save" type="submit">{% translate "Save" %}</button>
+  </form>
+</div>
+{% endblock %}
