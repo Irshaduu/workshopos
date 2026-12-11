@@ -36,7 +36,7 @@ workshopos/
 ├── apps/              all Django apps (below)
 ├── config/            settings (base, local, test, production), urls, wsgi, health check
 ├── templates/         base layouts (base.html, app.html), shared components, state pages
-├── static/            design system CSS (ADR-0017), icons (ADR-0018), fonts (ADR-0037), shared JS modules, vendor/htmx (ADR-0016)
+├── static/            design system CSS (ADR-0017), icons (ADR-0018), fonts (ADR-0037, ADR-0039), shared JS modules, vendor/htmx (ADR-0016)
 ├── locale/            translations (Malayalam later, ADR-0015); the folder comes with the first one
 ├── tests/             project-wide tests (settings, safe defaults, layers, keys, tenancy, queries, query counts, money); js/ JavaScript unit tests (ADR-0020); e2e/ browser tests (Playwright, ADR-0033)
 ├── design/lab/        UI lab prototypes, never imported by the app

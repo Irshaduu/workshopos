@@ -29,7 +29,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 | System guide and map | A tour of every section | to decide | After |
 | Dark mode | A dark look for use at night, chosen per person; only if the client asks | `core` | After |
 | **Workshop and branches** (new in v2) | The business and its locations (ADR-0006) | `workshops` | Go-live |
-| **Workshop profile** (new in v2) | Name, logo, each branch's address and phone, UPI QR, used by every printed document. The GSTIN comes with GST invoicing | `workshops` | Go-live |
+| **Workshop profile** (new in v2) | An owner's page of what the workshop prints about itself: its logo, and each branch's address, phone, email and the contact the bill's foot names, used by every printed document. Each save is kept, so a settled bill prints the letterhead it was settled with. The logo is kept in the database. The GSTIN comes with GST invoicing | `workshops` | Go-live |
 | **Workshop settings** (new in v2) | Discount limit, edit window, back-date limit, markup, each beside the rule that uses it (ADR-0024). A settings screen only if the owners want one | each app | Go-live |
 | **Workshop status** (new in v2) | Active or suspended. A suspended workshop's pages are blocked, except signing out | `workshops` | Go-live |
 | **Create a workshop** (new in v2) | One service creates a workshop, its first branch and its owner | `accounts` | Go-live |
@@ -66,11 +66,12 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 
 | Module | What it does | App | When |
 |---|---|---|---|
-| Printed bill | A4 on the workshop's letterhead; PDF named after the car; WhatsApp button; a shelf product prints by its category, like Engine oil, never by its brand | `billing` | Go-live |
+| Printed bill | The server makes one A4 PDF, the same on every phone and laptop, on the workshop's letterhead and named after the car (ADR-0039); Share sends it from a phone, and WhatsApp opens the customer's chat; a shelf product prints by its category, like Engine oil, never by its brand | `billing` | Go-live |
 | Settle bill | Settles only when every price is filled, where 0 typed on purpose counts; first shows anything else still unfilled, like no VIN or no mileage; takes what was paid by method, and the rest is the discount, shown before saving; gives the bill its number from the branch's own series; its payments are changed later with a reason, by Office within the edit window and by owners any time, and every change is kept | `billing` | Go-live |
 | **No charge** (new in v2) | A visit whose bill comes to 0 ends as No charge, with its reason, in place of Settle: a free scan, or a job that takes no customer payment (own car, demo car, free redo). It keeps its job card number and gets no bill number, and the owners are told of each. It may be marked Charge next time, with an amount if an owner names one. The car's next job card then shows a note, Add to this card or Don't charge, and the Charge next time list keeps every one still waiting, oldest first, for follow-up. Never a debt and never a discount: a person always types the labour | `jobs`, `billing` | Go-live |
 | Pending and paid bills | Who still owes, and every bill paid, by date | `billing` | Go-live |
 | Discount audit | Every bill settled for less, largest first | `billing` | Go-live |
+| **UPI QR** (new in v2) | A QR on printed papers that a customer scans to pay by UPI, only if the owners ask. It holds no amount, because the discount is agreed at payment | `billing` | After |
 | Cashbook | Money in and out by the day it moved; asks before a double count | `finance` | Go-live |
 | Pay later | For a customer who pays part of a bill later. At each payment the rest of that bill is either still owed or the discount, and the person decides; what is still owed shows in Pending bills. A payment for several bills, like a company's for its cars, is typed bill by bill, by hand, and never split by the system, so each bargain stays on its own bill; the customer's bills still owed are listed with their total, so the figures are in view. Each later payment keeps its own date, so it needs an ADR first (ADR-0032). The bill already keeps its discount as its own amount. It replaces v1's Fleet accounts: a company is a customer with many cars | `billing` | After |
 

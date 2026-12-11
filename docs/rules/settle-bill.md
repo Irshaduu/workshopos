@@ -30,9 +30,9 @@ the discount, and the bill is final.
   labour charge (JOB-31), and the total. Once settled, it also has its number, its date,
   the discount, the net and the payments. Parts join it with Parts on the job card
   (Phase 6). *v1: `build_invoice`.*
-- **SETTLE-2** While the job card has not ended, open or completed, its bill is a preview: it
-  says Preview, it has no number, and it changes with the card. It becomes final when it is
-  settled. *New (ADR-0030).*
+- **SETTLE-2** While the job card has not ended, open or completed, its bill is a preview: its
+  page says Preview, it has no number, and it changes with the card. It becomes final when it
+  is settled. Its paper never says Preview (PRINT-13). *New (ADR-0030).*
 - **SETTLE-3** The total is worked out from the bill's rows each time it is read: the
   labour charge today, and the parts later. It is never typed, and never stored beside the
   rows. *v1, changed: v1 stored the total beside its rows and kept the two equal by hand.*
@@ -47,8 +47,8 @@ the discount, and the bill is final.
   (Preview or Settled), a link to the job card and Settle bill; under it, the bill as it
   prints: its title, date and number; the customer's name; the car's brand, model and
   plate, and the mileage; Job Performed with the labour charge as its one subtotal; and the
-  total. *v1: `invoice_template.html`, through the lab.* The letterhead, Print, the file's
-  name and WhatsApp come with Printed bill (Phase 6).
+  total. *v1: `invoice_template.html`, through the lab.* The letterhead, the PDF, its name,
+  Share and WhatsApp: `docs/rules/printed-bill.md`.
 - **SETTLE-7** A settled bill also shows the discount, labelled Discount, and the net,
   labelled Net. Its amount is never labelled Paid. A bill settled with no discount shows
   no discount line. Under them, the bill shows how it was paid, method by method. *v1,
@@ -277,8 +277,6 @@ the discount, and the bill is final.
 - Cancelling a bill settled by mistake: it keeps its number, as GST asks, and the job card
   is billed again with a new one. With Pending and paid bills (Phase 6). Until then, an
   owner changes its payments. v1 put such a card back to unpaid with a payment of 0.
-- The letterhead, Print, the file's name, the UPI QR and WhatsApp: Printed bill (Phase 6),
-  with the workshop's details kept as printed.
 - Parts on the bill, and what they leave not filled before settling: Parts on the job card
   (Phase 6).
 - The alerts for a large discount, a changed bill and a back-dated payment: with the bell

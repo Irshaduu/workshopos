@@ -167,10 +167,11 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       that needs one, like a rate times a quantity (ADR-0029)
 - [ ] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
       bills of SETTLE-53), discount audit
-  - the workshop profile on the printed bill: its name and logo, the
-    branch's address and phone, the UPI QR, with the file storage decision
-    (`docs/ARCHITECTURE.md`, open decision 5); an old bill keeps the
-    details it was printed with
+  - the printed bill as one PDF made by the server, the same on every
+    device (ADR-0039)
+  - the workshop profile on the printed bill, from an owner's page: its
+    logo, and the branch's address, phone, email and contact, the logo kept
+    in the database; a settled bill keeps the letterhead it was settled with
   - one period filter for every page that filters by date, from the first
     one
   - internal jobs (own car, demo car, free redo) and free visits take no
@@ -218,7 +219,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [ ] Decide (ADR): static files with hashed names and compressed pages,
       and how both are served (v1: WhiteNoise and GZipMiddleware, because
       Railway's proxy did not compress); JS imports rewritten too
-      (`support_js_module_import_aggregation`)
+      (`support_js_module_import_aggregation`); the bill PDF's fetcher reads
+      the hashed names too (ADR-0039)
 - [ ] The production mailer: a web service, not SMTP (v1: Railway blocks
       SMTP below its Pro plan, so v1 used Resend); the shared settings have
       none. Owners sign in with an emailed code (ADR-0025), so the sending
@@ -227,7 +229,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [ ] Deploy configuration in the repo; migrations run before traffic moves
 - [ ] Safe-migration rules written down, before the first real data
 - [ ] Decide (ADR): one Dockerfile as the deploy recipe, built in CI and used
-      by the host; no Docker needed on the laptop (ADR-0019)
+      by the host; no Docker needed on the laptop (ADR-0019); it installs Pango
+      for the bill PDF, and no Ghostscript (ADR-0039)
 - [ ] `main` goes to staging automatically; a release tag goes to production, on every server
 - [ ] Error tracking (Sentry) and an uptime monitor
 - [ ] Logs never contain customer data
