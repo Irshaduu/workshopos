@@ -11,10 +11,11 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.http import content_disposition_header
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -23,12 +24,14 @@ from apps.audit.selectors import kept_change
 from apps.billing import services
 from apps.billing.forms import ChangePaymentsForm, SettleForm
 from apps.billing.models import PaymentMethod
+from apps.billing.pdf import render_bill_pdf
 from apps.billing.selectors import (
     OFFICE_PAID_BILLS_DAYS,
     bill_of,
     bill_sheet,
     bill_total,
     change_refusal,
+    file_name,
     nothing_to_settle,
     paid_bills_for,
     saved_bill,
@@ -44,6 +47,7 @@ from apps.billing.services import (
 )
 from apps.jobs.selectors import job_card, own_tab_of, unfilled
 from apps.jobs.services import not_open_words
+from apps.vehicles.selectors import whatsapp_chat_url
 
 
 @page("pending_and_paid_bills", "billing.see_paid_bills")
@@ -65,6 +69,23 @@ def bill(request, key):
     (SETTLE-2, SETTLE-6)."""
     card = job_card(request.workshop, request.branch, key)
     return _bill_or_card(request, card, new_key=uuid.uuid7())
+
+
+@page("printed_bill", "billing.see_bill")
+@require_GET
+def bill_pdf(request, key):
+    """The bill as one A4 PDF, the same on every device, named after the car (PRINT-1 to
+    PRINT-5). It opens in the browser, so a phone shows it with its own Share and a laptop
+    prints it at its true size (PRINT-7). A cancelled card has no bill (SETTLE-4)."""
+    card = job_card(request.workshop, request.branch, key)
+    if card.is_cancelled:
+        raise Http404
+    sheet = bill_sheet(request.workshop, request.branch, card)
+    name = file_name(sheet, card)
+    pdf = render_bill_pdf(request, {"card": card, "sheet": sheet, "file_name": name})
+    response = HttpResponse(pdf, content_type="application/pdf")
+    response["Content-Disposition"] = content_disposition_header(False, f"{name}.pdf")
+    return response
 
 
 @page("settle_bill", "billing.settle_bill")
@@ -352,6 +373,9 @@ def _bill_page(
         "change_check": change_check,
         # A completed card's bill lights the Completed tab, as its job card does (JOB-63).
         "own_tab": own_tab_of(card),
+        # The PDF's name, for Share's file, which an iPhone saves under it (PRINT-4, PRINT-8).
+        "pdf_name": f"{file_name(sheet, card)}.pdf",
+        "whatsapp_url": _whatsapp_of(request, card),
     }
     if sheet.settled:
         context |= _change_parts(request, card, sheet.bill, change_form, change_problem)
@@ -361,6 +385,14 @@ def _bill_page(
     boxes = context.get("form") or context.get("change_form")
     context["months"] = _month_words() if boxes else ""
     return render(request, "billing/bill.html", context)
+
+
+def _whatsapp_of(request, card):
+    """The customer's own WhatsApp chat, for the roles that may open it (PRINT-9): "" when the
+    card has no customer, or a number that is not an Indian mobile."""
+    if not request.user.has_perm("billing.open_whatsapp_chat") or card.customer is None:
+        return ""
+    return whatsapp_chat_url(card.customer.contact_number)
 
 
 def _settle_parts(request, card, sheet, new_key, form):

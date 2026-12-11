@@ -48,6 +48,7 @@ NOT_PAGES = {
 #: open every page, like the accessibility check, leave them out.
 NOT_A_PAGE = {
     "jobs:known_plate": "a part of the job card's page, for the plate lookup (KNOWN-19)",
+    "billing:bill_pdf": "the bill's PDF, a file and not a page (PRINT-1)",
 }
 
 SIGNED_OUT = "signed out"
@@ -147,6 +148,8 @@ MATRIX = {
     # on the settle address shows the bill page (SIGN-38).
     "billing:bill": OFFICE_AND_OWNERS,
     "billing:settle": OFFICE_AND_OWNERS,
+    # The bill's PDF, for the roles that see bills (PRINT-5).
+    "billing:bill_pdf": OFFICE_AND_OWNERS,
     # Office sees the last 7 days of them, and owners every bill (SETTLE-53, ROLE-20).
     "billing:paid_bills": OFFICE_AND_OWNERS,
     # Office and owners change a settled bill's payments; past the edit window the page
@@ -227,6 +230,7 @@ def a_signed_in_device(workshop=None):
 #: record, in the state the page would change. A new one adds its line here.
 RECORD_PAGES = {
     "billing:bill": JobCardFactory,
+    "billing:bill_pdf": JobCardFactory,
     "billing:settle": JobCardFactory,
     # A settled card, with its bill.
     "billing:change_payments": lambda **more: BillFactory(**more).job_card,

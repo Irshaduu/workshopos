@@ -26,6 +26,20 @@ export function chipWords(value, today, words) {
   return { words: `${Number(parts[3])} ${month} ${parts[1]}`, backDated: true };
 }
 
+// Whether Share takes PDF's place (PRINT-8): on a touch screen whose browser can share a file.
+// A laptop keeps PDF, which is how it prints the bill (PRINT-7).
+export function offersShare(nav, touch) {
+  return Boolean(
+    touch && nav && typeof nav.share === "function" && typeof nav.canShare === "function",
+  );
+}
+
+// What a share that did not finish leaves (PRINT-8): nothing when the person closed the share
+// sheet, and in any other case the PDF itself, so the bill can still leave.
+export function afterShareFails(error) {
+  return error?.name === "AbortError" ? "nothing" : "open-pdf";
+}
+
 if (typeof document !== "undefined") {
   const wrap = document.querySelector(".sheet-wrap");
   const sheet = document.querySelector(".sheet");
@@ -87,5 +101,38 @@ if (typeof document !== "undefined") {
         // Open already.
       }
     });
+  }
+
+  // Share (PRINT-8). The PDF is fetched when the page opens, so the file is ready at the tap:
+  // an iPhone forgets a tap that waits for the network. It goes alone, with no text beside it,
+  // because Safari drops a file shared with text (WebKit bug 244408). The server named it.
+  const share = document.querySelector("[data-share-pdf]");
+  const pdfLink = document.querySelector("[data-pdf-link]");
+  if (share && pdfLink && offersShare(navigator, matchMedia("(pointer: coarse)").matches)) {
+    fetch(share.dataset.sharePdf, { credentials: "same-origin" })
+      .then((answer) =>
+        answer.ok && answer.headers.get("Content-Type") === "application/pdf" ? answer.blob() : null,
+      )
+      .then((blob) => {
+        if (!blob) {
+          return;
+        }
+        const file = new File([blob], share.dataset.shareName, { type: "application/pdf" });
+        if (!navigator.canShare({ files: [file] })) {
+          return;
+        }
+        share.hidden = false;
+        pdfLink.hidden = true;
+        share.addEventListener("click", () => {
+          navigator.share({ files: [file] }).catch((error) => {
+            if (afterShareFails(error) === "open-pdf") {
+              window.location.assign(share.dataset.sharePdf);
+            }
+          });
+        });
+      })
+      .catch(() => {
+        // No network, or no PDF: the PDF link stays, and opens the bill.
+      });
   }
 }
