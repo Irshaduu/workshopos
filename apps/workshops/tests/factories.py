@@ -3,7 +3,7 @@
 import factory
 from factory.django import DjangoModelFactory
 
-from apps.workshops.models import Branch, Workshop
+from apps.workshops.models import Branch, Letterhead, Workshop
 
 
 class WorkshopFactory(DjangoModelFactory):
@@ -34,3 +34,19 @@ def first_branch(record):
     """The workshop's first branch, the one its pages work in today (branch_of())."""
     workshop = record.workshop
     return Branch.objects.for_workshop(workshop).first() or BranchFactory(workshop=workshop)
+
+
+class LetterheadFactory(DjangoModelFactory):
+    """One saved version of a branch's letterhead, with words and no logo. Fake details only.
+    To choose the branch, give the workshop too."""
+
+    class Meta:
+        model = Letterhead
+
+    workshop = factory.SubFactory(WorkshopFactory)
+    branch = factory.LazyAttribute(first_branch)
+    address = "1 Example Road, Sample Nagar\nMalappuram, Kerala 676000"
+    phone = "+91 90000 00001"
+    email = "office@example.com"
+    contact_name = "Anil KP"
+    contact_phone = "+91 90000 00002"
