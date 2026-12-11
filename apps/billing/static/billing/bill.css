@@ -27,6 +27,47 @@
     display: none;
   }
 
+  /* What is done with the bill most: one group, so a narrow screen moves it under the bill's
+     state whole, never one button at a time. */
+  .bill-bar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  /* The bill's menu (components.css), its three dots at the bar's end: the bar is as tall as a
+     tap, so the button needs none of the room a board card gives it. */
+  .bill-bar__menu {
+    margin: 0;
+  }
+
+  /* On a phone, the fewest rows (his idea, 2026-12-12): the bill's state and the three dots
+     on the first, then the buttons, sharing a row equally while their words fit. A row too
+     tight sends the last one down, where it takes the whole row: an owner's Settle bill, after
+     Share and WhatsApp. */
+  @media (max-width: 640px) {
+    .bill-bar__actions {
+      flex-basis: 100%;
+      order: 1;
+    }
+
+    .bill-bar__actions .btn {
+      flex: 1 1 0;
+    }
+  }
+
+  /* A share that failed (PRINT-8): empty, and so unseen, until bill.js puts its words in. */
+  .bill-share-failed {
+    margin: calc(var(--space-2) * -1) 0 var(--space-4);
+    color: var(--color-warning-text);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .bill-share-failed:empty {
+    margin: 0;
+  }
+
   .bill-who {
     margin: calc(var(--space-2) * -1) 0 var(--space-4);
     color: var(--color-text-muted);
@@ -191,6 +232,7 @@
     .app-main > .notice,
     .back,
     .bill-bar,
+    .bill-share-failed,
     .bill-who,
     .bill-late,
     dialog {

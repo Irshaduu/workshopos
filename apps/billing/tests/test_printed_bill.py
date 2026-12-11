@@ -6,6 +6,9 @@ Each PDF takes about half a second, so only a few tests make one.
 """
 
 import datetime
+import gc
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +21,7 @@ from django.utils.dateformat import format as date_format
 
 from apps.billing.pdf import (
     PDF_ORIGIN,
+    _fonts,
     bill_document,
     own_files_only,
     render_bill_pdf,
@@ -83,6 +87,18 @@ def test_print_1_a_preview_and_a_settled_bill_are_each_one_a4_page_in_the_bills_
         # Every letter, the rupee sign included, is drawn in the font inside the file, so no
         # device puts in a font of its own.
         assert {font.family for font in document.fonts.values()} == {"Bill Sans"}
+
+
+def test_print_1_the_kept_fonts_take_their_folder_away_when_let_go(office):
+    render_bill_pdf(request_of(office), context_of(office, office.card()))
+    folder = Path(_fonts()._folder)
+    assert folder.is_dir()
+
+    # What the end of the process does (pdf.py, atexit).
+    _fonts.cache_clear()
+    gc.collect()
+
+    assert not folder.exists()
 
 
 def test_print_3_a_previews_pdf_is_made_again_from_the_card_as_it_is_now(office):
@@ -296,9 +312,58 @@ def test_print_7_8_10_a_preview_and_a_settled_bill_both_offer_the_pdf_and_share(
         pdf = reverse("billing:bill_pdf", kwargs={"key": card.pk})
 
         assert f'href="{pdf}" target="_blank" data-pdf-link' in html
-        # Share waits, hidden, for the page's script to find a device that can share a file.
+        # Share waits, hidden, for the page's script to find a device that can share a file,
+        # with an empty line for a share that fails (PRINT-8).
         assert f'data-share-pdf="{pdf}"' in html
         assert f"{name}.pdf" in html
+        assert '<p class="bill-share-failed" role="status" data-share-failed=' in html
+
+
+def menu_of(html):
+    """Only the bill's menu, behind its three dots."""
+    start = html.index('<details class="card-menu bill-bar__menu">')
+    return html[start : html.index("</details>", start)]
+
+
+def test_print_7_26_the_bills_menu_has_the_job_card_open_pdf_and_download_pdf(client, office):
+    client.force_login(office.by)
+    card = office.card(number="JC-0027")
+
+    html = client.get(reverse("billing:bill", kwargs={"key": card.pk})).text
+    menu = menu_of(html)
+    pdf = reverse("billing:bill_pdf", kwargs={"key": card.pk})
+
+    assert f'href="{reverse("jobs:edit", kwargs={"key": card.pk})}"' in menu
+    # Open PDF waits, hidden, for Share to take PDF's place on a phone (PRINT-7).
+    assert f'href="{pdf}" target="_blank" data-pdf-row data-open-pdf hidden' in menu
+    # Download PDF saves the file under its own name (PRINT-26).
+    assert (
+        f'href="{pdf}" download="{context_of(office, card)["file_name"]}.pdf" data-pdf-row' in menu
+    )
+    # Office cannot change a preview's payments: no such row (ROLE-12).
+    assert "Change payments" not in menu
+
+
+def test_settle_38_change_payments_is_a_row_of_the_menu_that_opens_its_box(client, owner):
+    client.force_login(owner.by)
+    card = owner.card()
+    owner.settle(card)
+
+    html = client.get(reverse("billing:bill", kwargs={"key": card.pk})).text
+    menu = menu_of(html)
+    row = re.search(
+        r'<a class="card-menu__item" href="([^"]+)" data-dialog-open="change-box">', menu
+    )
+
+    # The row, never a button outside the menu; its address sends the page with the box open,
+    # for a browser with no script (docs/DESIGN.md).
+    assert row
+    assert html.count('data-dialog-open="change-box"') == 1
+    sent_open = client.get(row[1]).text
+    assert re.search(
+        r'<dialog class="form-dialog bill-settle" id="change-box"[^>]* data-open-now', sent_open
+    )
+    assert not re.search(r'id="change-box"[^>]* data-open-now', html)
 
 
 def test_print_7_the_pdf_opens_in_the_browser_named_after_the_car(client, office):

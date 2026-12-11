@@ -6,6 +6,7 @@ made, so a process that makes none, like a migration check, needs no Pango and h
 memory.
 """
 
+import atexit
 import functools
 import threading
 from pathlib import Path, PurePosixPath
@@ -50,6 +51,12 @@ def _fonts():
     from weasyprint.text.fonts import FontConfiguration
 
     return FontConfiguration()
+
+
+# Let the set of fonts go while the process ends normally, so it takes away its folder of
+# unpacked fonts. Left to the very end, Python has already emptied what it needs, and the
+# folder stays behind in the temp folder after every restart.
+atexit.register(_fonts.cache_clear)
 
 
 def own_files_only():
