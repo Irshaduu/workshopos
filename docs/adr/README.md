@@ -43,6 +43,7 @@ costs.
 | [0036](0036-our-own-look.md) | Our own look: ink, warm white and gold; v1 sets what a screen holds, not how it looks | Accepted; its two gold lines are one with 0038 |
 | [0037](0037-anek-malayalam-for-headings.md) | Headings in Anek Malayalam, one font file kept in the repo | Accepted |
 | [0038](0038-one-gold-line.md) | The frame: one gold line across the top | Accepted |
+| [0039](0039-the-bill-pdf-made-by-the-server.md) | The bill's PDF, made by the server with WeasyPrint | Accepted |
 
 ## Rules
 

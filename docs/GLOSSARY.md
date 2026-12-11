@@ -11,6 +11,8 @@ the code (models, functions, files, URLs) and in the docs.
 |---|---|---|---|
 | Workshop | `Workshop` | | The business that uses the system, with all its branches |
 | Branch | `Branch` | | One place where a workshop works. A workshop has one or more |
+| Workshop profile | the page `profile/` | settings, company details | An owner's page of what the workshop prints about itself: its logo, and each branch's address, phone, email and contact. Not built yet |
+| Letterhead | `Letterhead` | header, brand mark | The top of a printed paper, the workshop's logo with the branch's address, phone and email, and the contact in a bill's foot. A settled bill keeps the one in force when it was settled. Not built yet |
 | Workshop-wide | `WORKSHOP_WIDE_MODELS` | | A record that belongs to the whole workshop, not to one branch, like a customer or a car |
 | Membership | `Membership` | | An account's place in a workshop, with its role |
 | Role | `Role` | group; Admin, for an owner | A member's part in the workshop: Owner, Office or Floor. What each role may do is its permissions |
@@ -95,11 +97,13 @@ the code (models, functions, files, URLs) and in the docs.
 | Move | `move` | transfer, reassign | Putting a job card that has not ended on another car, when it was made on the wrong one. It keeps its number and everything on it |
 | Question | `Question` | conflict, clash | What a save asks before it uses one car's record for another, with a button for each answer |
 | Bill | `Bill` | invoice, on a plain bill | What a customer pays for one job card: its jobs, the labour charge and the total; once settled, also its number, date, discount, net and payments |
-| Preview | | draft, estimate, pro forma | A bill while its job card is open. It has no number, and it changes with the card |
+| Preview | | draft, estimate, pro forma | A bill while its job card is open. It has no number, and it changes with the card. Its page says Preview; its paper does not |
 | Settle | `settle_bill()` | close, finalise, mark paid | Record what the customer paid, by method. The rest of the bill is the discount, and the bill is final |
 | Settled | `JobCardStatus.SETTLED`; a bill's `settled_at` and `settled_by` | paid, closed | A job card whose bill is settled. It is locked, and off the live board and the Completed list. The bill keeps when it was settled and by whom |
 | Not filled | `unfilled()`, `Unfilled` | preflight, gaps, checklist | What is still empty on a job card, shown before it is settled. An empty price stops the settle (SETTLE-55) |
 | Bill sheet | `bill_sheet()`, `Sheet`, `_sheet.html` | invoice sheet | Everything a bill shows, worked out once, and the bill as it prints |
+| Bill PDF | `bill_pdf` | invoice PDF, printout | The bill as one A4 file made by the server, the same on every device, named after the car (ADR-0039) |
+| Share | `share` | send, export | The bill page's button that sends the bill's PDF, as a file, to WhatsApp or any app the device offers |
 | Check | `Check` | confirm, review | What the settle box answers first when a settle has a discount: the total, each payment, the discount and the net, before anything is saved. A change of a settled bill's payments that leaves a discount answers with one too, showing what each figure was |
 | Payment | `Payment` | receipt, received amount | Money a customer paid toward a bill, by one method. Always above zero |
 | Payment method | `PaymentMethod` | mode, payment type | How a payment was made: Cash, UPI, Card or Bank transfer, always in words |

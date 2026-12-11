@@ -7,12 +7,14 @@ How the UI lab works: `CONTRIBUTING.md`. Words on screen: `docs/GLOSSARY.md`.
 CSS base: plain CSS with our own tokens, no framework (ADR-0017). The look:
 ink and warm white, with gold only as a mark (ADR-0036). Fonts: each
 device's own font for words, and Anek Malayalam, one file in the repo, for
-headings, car names, plates and big numbers (ADR-0037).
+headings, car names, plates and big numbers (ADR-0037). The bill has its own,
+Bill Sans, inside its PDF and on the bill page (ADR-0039).
 
 - Tokens: `static/css/tokens.css`, the only home of every colour and size. One
   exception: the bill as it prints keeps its paper sizes, in millimetres and points,
-  in its own file (`apps/billing/static/billing/bill.css`), because they belong to the
-  bill's design, not to the screens (ADR-0032).
+  in its own file (`apps/billing/static/billing/sheet.css`), because they belong to the
+  bill's design, not to the screens (ADR-0032). The server's PDF reads the same file
+  (ADR-0039).
 - Components: `static/css/components.css`: card (with a status edge),
   button, field, status badge, chip, plate, back control, payment row,
   confirmation card, form card, list search, card menu, info button, and the
@@ -179,10 +181,10 @@ sign is written in the template, before the number.
 | Time since | `naturaltime` (Django's humanize) | 12 minutes ago | When a device was last used (SIGN-62), as v1's Last Seen. Over a day it says 2 days, 3 hours ago |
 | Month | `date:"YEAR_MONTH_FORMAT"` | October 2026 | Rent and salary |
 | Day and month | `date:"MONTH_DAY_FORMAT"` | 3 Oct | The job list and the live report |
+| Bill date | `date:"j-M-Y"` | 3-Oct-2026 | The printed bill and its PDF, as on the workshop's own bill (PRINT-14) |
 
 - A typed date is read day first: 10/11/2026 is 10 November. Month first is
   refused.
-- The printed bill's date style is settled with the printed bill.
 
 ## Help notes
 
