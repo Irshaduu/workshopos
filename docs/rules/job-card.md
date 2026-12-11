@@ -172,9 +172,12 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-33** Concerns are what the customer reported. Each has a status: Pending,
   Working or Fixed, each with its word and its colour. A new one is Pending. A status
   box takes its colour as soon as it changes, before saving. *v1: `JobCardConcern`.*
-- **JOB-34** Job Performed lists what was done, in words, up to 150 characters each. A
-  concern holds up to 255. Spaces at the ends and double spaces go. *v1, changed: a
-  concern had no limit.*
+- **JOB-34** Job Performed lists the jobs the car gets, each as the name of the work, like
+  Front brake pad replacement, so it reads right on the job card before the work and on
+  the bill after it. A job may be written at any time, after the inspection or after the
+  work. A job holds up to 150 characters, a concern up to 255. Spaces at the ends and
+  double spaces go. *v1, changed: v1 wrote what was done, after the work, and a concern had
+  no limit.*
 - **JOB-35** Each list keeps one open, empty row at its end, and typing into it opens
   the next, so there are no Add buttons. An untouched open row is never saved. A status
   alone is not typing, and an open row's status stays grey. With no script, one open
@@ -304,8 +307,8 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 ## Left out for now
 
-- Parts, each with its own line in Job Performed and its job word: Parts on the job card
-  (Phase 6). An amount on each job: Job amounts (Phase 6).
+- Parts, one plain list with no link to a job: Parts on the job card (Phase 6). An amount
+  on each job: Job amounts (Phase 6).
 - The Profile button: Car profiles (After). A button comes with its page (ROLE-32).
 - Suggestions as you type, and the concerns list: Phase 6. Photos: After. Warranty cards,
   v1's second kind of card: After.
