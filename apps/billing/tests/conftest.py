@@ -3,6 +3,7 @@
 import uuid
 from datetime import timedelta
 from decimal import Decimal
+from itertools import count
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -18,6 +19,9 @@ from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFac
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.workshops.models import Branch
 
+#: A VIN for each card's car, each its own, because a workshop has one car for a VIN.
+VINS = (f"WBA8E9C50GK{number:06}" for number in count(1))
+
 
 class Place:
     """A workshop, its first branch, and who acts there: a new workshop, or one given."""
@@ -29,8 +33,10 @@ class Place:
         self.by = member.user
 
     def card(self, labour="43000", **more):
-        """An open job card worth `labour`, with one job and a lead mechanic, so it has
-        nothing left to fill but its mileage and its concerns."""
+        """An open job card worth `labour`, with one job, a lead mechanic and its car's VIN,
+        so it has nothing left to fill but its mileage and its concerns."""
+        if "car" not in more:
+            more.setdefault("car__vin", next(VINS))
         card = JobCardFactory(
             workshop=self.workshop,
             branch=more.pop("branch", self.branch),
