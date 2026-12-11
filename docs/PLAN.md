@@ -8,8 +8,10 @@ Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 search; every built screen has our own look (ADR-0036); a laptop with a mouse has the
 sidebar; the job card's head is one row, with its menu, and the card shows its hold and copies
 its VIN; and a car whose work is done goes to the Completed list, from the board or from its
-job card, where it waits for its bill. The rest of billing is next. The read-only Job card view
-comes after go-live, with Car profiles, and the Live report with Overview.
+job card, where it waits for its bill. The bill prints as one PDF made by the server, on the
+branch's own letterhead, which an owner fills in on the Workshop profile. Pending and paid
+bills and the discount audit are next. The read-only Job card view comes after go-live, with
+Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -165,13 +167,14 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       only if the client asks (v1 had none)
 - [ ] The rule for rounding money, half up as in v1, with the first calculation
       that needs one, like a rate times a quantity (ADR-0029)
-- [ ] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
+- [~] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
       bills of SETTLE-53), discount audit
-  - the printed bill as one PDF made by the server, the same on every
-    device (ADR-0039)
-  - the workshop profile on the printed bill, from an owner's page: its
-    logo, and the branch's address, phone, email and contact, the logo kept
-    in the database; a settled bill keeps the letterhead it was settled with
+  - built: the printed bill as one PDF made by the server, the same on
+    every device (ADR-0039)
+  - built: the Workshop profile, an owner's page of each branch's
+    letterhead: its logo, address, phone, email and contact, each save kept,
+    the logo in the database; a settled bill prints the letterhead it was
+    settled with (ADR-0040)
   - one period filter for every page that filters by date, from the first
     one
   - internal jobs (own car, demo car, free redo) and free visits take no
@@ -237,7 +240,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [ ] Security pass before go-live: `manage.py check --deploy` clean in CI,
       the dependency audit also weekly, the admin locked down, the
       superuser's two-factor sign-in (ADR-0007), a review against the
-      OWASP Top 10
+      OWASP Top 10, and a request's size capped at the proxy, because Django
+      writes an upload to disk before the logo's 5 MB check (PROFILE-9)
 - [ ] Decide a sign-in limit per internet address, once the host's proxy
       is measured; needed before a second workshop shares a server
       (ADR-0025, ADR-0034)
