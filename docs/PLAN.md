@@ -7,8 +7,8 @@ Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 **Now:** Phase 6, the go-live modules: the live board is built, with a car on hold and its
 search; every built screen has our own look (ADR-0036); a laptop with a mouse has the
 sidebar; the job card's head is one row, with its menu; and a car whose work is done goes to
-the Completed list, from the board or from its job card, where it waits for its bill. The Live
-report is next.
+the Completed list, from the board or from its job card, where it waits for its bill. The Job
+card view is next; the Live report comes after go-live, with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -158,8 +158,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [x] Our own look on every built screen, and its heading font (ADR-0036,
       ADR-0037)
 - [x] The sidebar in place of the tab bar, on a laptop with a mouse
-- [~] The rest of the job card and the floor: live board, live report,
-      completed list, with their steps in the history: on hold and back
+- [~] The rest of the job card and the floor: live board, completed list,
+      job card view, with their steps in the history: on hold and back
       (built with the live board), and completed and back; a delivered step
       only if the client asks (v1 had none)
 - [ ] The rule for rounding money, half up as in v1, with the first calculation
@@ -188,7 +188,6 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [ ] What Office sees, once the shops and parts are built, with an ADR
       first, because it changes ROLE-1 (`docs/MODULES.md`)
 - [ ] Cashbook
-- [ ] Fleet accounts
 - [ ] The change history screen, alerts and push: the bell comes with
       the first alert, v1's big-discount alert at settle
 - [ ] Decide (ADR): how background and scheduled jobs run (backups,

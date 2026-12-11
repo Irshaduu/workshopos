@@ -96,7 +96,7 @@ checks its own line again, and its pages' marks follow it.
 - **ROLE-19** Office does the daily work and the money: all that Floor
   does, and also bills and settling, the completed list with its undo, the
   live report, the read-only job card, pending and paid bills, the
-  cashbook, rent deposits, salary and advances, fleet accounts, estimates,
+  cashbook, rent deposits, salary and advances, estimates,
   car profiles, warranty claims, master lists, old bills, stock and its
   categories, supplies shops with their restock bills, and spare shops.
   *v1: `office_required`.*

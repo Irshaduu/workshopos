@@ -1,7 +1,7 @@
 """Apps use only the floors below their own (ADR-0005, ADR-0021).
 
 import-linter checks the imports. A model link written as text, like
-ForeignKey("billing.FleetAccount"), needs no import, so the tests here check
+ForeignKey("billing.Bill"), needs no import, so the tests here check
 the model links, with the same floors from pyproject.toml.
 """
 

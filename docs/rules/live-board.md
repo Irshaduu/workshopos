@@ -36,7 +36,7 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 - **BOARD-5** The head has the board's search (BOARD-31), and New, which starts a card, for a
   role whose tab bar has no New (JOB-62). The count of open cards is on the All chip
   (BOARD-16). *v1, changed: v1's head said the count In workshop. The floor's figures, like
-  the cars completed today, are settled with the Live report (Phase 6).*
+  the cars completed today, are settled with the Live report (After).*
 - **BOARD-6** The board never reloads by itself. A reload, a chip, a search, an action or
   Back brings it fresh, because a signed-in page is never kept by the browser. *v1.*
 - **BOARD-7** An empty board says so, with the next step: No cars in the workshop, and New
@@ -170,6 +170,6 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 - Products and Spare parts in the drawer, and a shop's name under its part: Parts on the
   job card (Phase 6).
 - The count of cars completed today and the floor's other figures, the mechanics free now,
-  Parts here, and each mechanic's cars by state: the Live report (Phase 6), which reads the
+  Parts here, and each mechanic's cars by state: the Live report (After), which reads the
   same list of the floor as this board.
 - v1's Warranty group and chip: Warranty claims (After).

@@ -40,8 +40,6 @@ the code (models, functions, files, URLs) and in the docs.
 | History switch | | | One per branch: whether its visits show at the workshop's other branches (ADR-0028). Not built yet |
 | Overview | `overview` | dashboard, for this page | An owner's first page: cars on the floor, money and what needs a look today. Not built yet |
 | Work | | | The owners' tab that opens the live board. Not built yet |
-| Fleet account | `FleetAccount` | bulk payer | A company that sends many cars and pays for them together |
-| Fleet payment | `FleetPayment` | bulk payment | One payment from a fleet account that settles many of its bills |
 | Staff member | `StaffMember` | mechanic, for everyone | A person who works at the workshop. Mechanic is one of the designations |
 | Staff list | `staff_list`, the page `staff/` | Staff Registration, roster | The page of a branch's staff members, and the owners' place to add and change them |
 | Designation | `Designation`, `designation` | role, for a staff member | A staff member's job: Mechanic, Assistant Mechanic, Office Staff or General Helper. A member's Owner, Office or Floor is their role |
@@ -66,7 +64,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Cancelled | `JobCardStatus.CANCELLED`, `cancel()` | deleted, trashed | A job card that ended with no bill. It keeps its number and everything on it |
 | Ended | `has_ended` | closed, finished | A job card that is Settled or Cancelled. It is locked, and it never comes back on the floor |
 | No charge | `JobCardStatus.NO_CHARGE` | free bill, zero bill; cancelled, for work done | A job card that ended with its work done and nothing to pay, because its bill came to 0, with the reason. It keeps its number and gets no bill number. Not built yet |
-| Charge next time | `charge_next_time` | pay later (a SaaS module), deferred charge, unbilled diagnostics, credit | A No charge visit marked to be charged at the car's next visit, with an amount if an owner named one. The car's next job card shows it as a note, and the Charge next time list keeps every one still waiting. Never a debt and never a discount. Not built yet |
+| Charge next time | `charge_next_time` | pay later (a module after go-live), deferred charge, unbilled diagnostics, credit | A No charge visit marked to be charged at the car's next visit, with an amount if an owner named one. The car's next job card shows it as a note, and the Charge next time list keeps every one still waiting. Never a debt and never a discount. Not built yet |
 | Admitted date | `admitted_date` | check-in date | The day the car came in |
 | Days in | `days_in` | age, time in | How long a car has been in: whole days from its admitted date to today. New on its first day, then 1d, 2d |
 | Last change | `changed_at` | updated, modified, edited | When a job card last changed: it was made, a box, a concern or a job changed, it went on hold or came off, or it was completed or came back. The live board puts the card changed last first |
@@ -83,7 +81,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Car picture | | profile photo, cover photo | The one photo of a car chosen to show it, small, on its job card and its page. Not built yet |
 | Mileage | `mileage` | odometer, km, kilometres (as a name) | The car's reading at this visit, in whole kilometres |
 | Internal note | `note` | notes, remarks | A line about this visit for the workshop only, never printed |
-| Customer | `Customer` | owner, client (for a car's owner) | A name and a contact number, as one record in a workshop |
+| Customer | `Customer` | owner, client (for a car's owner); fleet account, bulk payer | A name and a contact number, as one record in a workshop. A company that sends many cars is one customer |
 | Contact number | `contact_number` | phone, mobile (as a name) | The number a customer is reached on |
 | Last customer | `last_customer()` | owner, for a car | The customer on a car's newest job card that has one. A new job card offers them to Office and owners |
 | Customer profile | `customer_profile` | customer history, for this page | An owner's page about one customer: their cars, visits, billed and discounts. Not built yet |
@@ -102,7 +100,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Preview | | draft, estimate, pro forma | A bill while its job card is open. It has no number, and it changes with the card |
 | Settle | `settle_bill()` | close, finalise, mark paid | Record what the customer paid, by method. The rest of the bill is the discount, and the bill is final |
 | Settled | `JobCardStatus.SETTLED`; a bill's `settled_at` and `settled_by` | paid, closed | A job card whose bill is settled. It is locked, and off the live board and the Completed list. The bill keeps when it was settled and by whom |
-| Not filled | `unfilled()`, `Unfilled` | preflight, gaps, checklist | What is still empty on a job card. Shown before it is settled, and later on the live report |
+| Not filled | `unfilled()`, `Unfilled` | preflight, gaps, checklist | What is still empty on a job card, shown before it is settled. An empty price stops the settle (SETTLE-55) |
 | Bill sheet | `bill_sheet()`, `Sheet`, `_sheet.html` | invoice sheet | Everything a bill shows, worked out once, and the bill as it prints |
 | Check | `Check` | confirm, review | What the settle box answers first when a settle has a discount: the total, each payment, the discount and the net, before anything is saved. A change of a settled bill's payments that leaves a discount answers with one too, showing what each figure was |
 | Payment | `Payment` | receipt, received amount | Money a customer paid toward a bill, by one method. Always above zero |

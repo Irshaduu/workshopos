@@ -155,11 +155,10 @@ code: `apps/jobs/`.
 
 ## Left out for now
 
-- The count of cars completed today: the Live report (Phase 6), from the Completed steps.
+- The count of cars completed today: the Live report (After), from the Completed steps.
 - A Delivered step, apart from Completed: only if the client asks (`docs/PLAN.md`).
 - v1's period filter, Today first: a list of the cars waiting for their bill needs none. The
   one period filter comes with Pending and paid bills (Phase 6).
-- v1's Pending bills listed these same cars (completed, not paid, not fleet): Pending and paid
-  bills (Phase 6) is checked again against this list.
-- v1's warranty cards on the list: Warranty claims (After). A fleet account's cars: Fleet
-  accounts (Phase 6).
+- v1's Pending bills listed these same cars (completed and not paid): Pending and paid bills
+  (Phase 6) is checked again against this list.
+- v1's warranty cards on the list: Warranty claims (After).

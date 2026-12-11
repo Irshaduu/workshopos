@@ -350,10 +350,10 @@
   }
 
   /* Payment row (v1's .rpay-*): one control to record a payment to a
-     spare shop or a supplies shop, from a fleet account, or for an owner
-     withdrawal. It sits in a .card with the info edge. The row never wraps
-     and never squeezes: it scrolls sideways, in the order it is filled,
-     and ends in the Pay button. Red pays money out; green takes money in. */
+     spare shop or a supplies shop, or for an owner withdrawal. It sits in
+     a .card with the info edge. The row never wraps and never squeezes:
+     it scrolls sideways, in the order it is filled, and ends in the Pay
+     button. Red pays money out; green takes money in. */
   /* min-width: 0 lets the card shrink inside a grid or a flex row, so
      the row scrolls instead of making the page wider. */
   .pay {

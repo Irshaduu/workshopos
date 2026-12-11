@@ -63,7 +63,7 @@ workshopos/
 | `staff` | the staff list, salary, advances |
 | `suppliers` | spare shops, Supplies Shops, purchases, payments, discounts, opening balances |
 | `jobs` | job cards, concerns, work done, parts used, warranty, estimates, known plate |
-| `billing` | invoices, settling, GST, fleet accounts, old bills, printed documents |
+| `billing` | invoices, settling, pay later, GST, old bills, printed documents |
 | `finance` | cashbook, rent, owner withdrawals |
 | `reports` | profit, cash tracking, deep analysis, dashboard; read-only |
 | `assistant` | the AI assistant: tools over read-only selectors (ADR-0008); read-only |
@@ -90,7 +90,7 @@ Base       accounts
   never above.
 - **Model links follow the same rule.** A model links only to its own app's
   models or to lower rows. A link written as text
-  (`ForeignKey("billing.FleetAccount")`) needs no import, so import-linter
+  (`ForeignKey("billing.Bill")`) needs no import, so import-linter
   cannot see it.
 - A lower app never reads an upper one. When it needs data that an upper app
   creates, the upper app's service passes it down.
@@ -257,7 +257,7 @@ How each workshop's data stays its own: ADR-0023.
 | v1 area | New app |
 |---|---|
 | Job cards, concerns, job lines, parts on cards, warranty, estimates, known plate | `jobs` |
-| Invoice, settle, printed documents, fleet accounts, old bills | `billing` |
+| Invoice, settle, printed documents, old bills | `billing` |
 | Spare shops, unassigned spares, Supplies Shops, payments, shop discounts, opening balances | `suppliers` |
 | Inventory items, categories, stock, costing replay, opening stock, stock history | `inventory` |
 | Cashbook, rent, owner withdrawals | `finance` |
@@ -279,9 +279,11 @@ How each workshop's data stays its own: ADR-0023.
 - dormant columns: `JobCard.is_deleted`, `JobCardLabourItem.amount`,
   `CarBrand.logo_image`
 - an unused model: `ConsumptionRecord`
-- dead templates: the old fleet payment pages (`bulk_payments.html` and its
-  partial), `workshop/home.html`, `inventory/home.html`
+- dead templates: `workshop/home.html`, `inventory/home.html`
 - dead code: the soft-delete signals in `inventory/signals.py`
+- a module left by choice: Fleet accounts (`BulkPayer`, `BulkPaymentHistory`
+  and their pages, the old `bulk_payments.html` too). A company is a customer
+  with many cars, and Pay later covers a bill paid in parts (`docs/MODULES.md`)
 
 ---
 
@@ -298,10 +300,8 @@ How each workshop's data stays its own: ADR-0023.
 5. Photo storage: one bucket with a prefix per workshop, or a bucket per
    deployment.
 6. AI provider and model for the assistant (ADR-0008).
-7. **Fleet accounts and the job card.** In v1 the job card points to its
-   fleet account, but `billing` sits above `jobs`, so that link would point
-   up. Move fleet accounts down beside customers in `vehicles`, or put the
-   link on the bill? Decided in the billing loop.
+7. Fleet accounts and the job card: no longer open, because Fleet accounts is
+   not rebuilt (Left behind, above).
 8. **Stock costing and purchases.** v1 works out the average cost by
    replaying the restock bill rows, but purchases live in `suppliers`, above
    `inventory`. Proposal: the `suppliers` service tells `inventory` how much
