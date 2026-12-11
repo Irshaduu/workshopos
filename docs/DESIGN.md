@@ -39,6 +39,11 @@ Bill Sans, inside its PDF and on the bill page (ADR-0039).
   list's page, and with no script it is the only way. Every list's box is
   `ListSearchForm` (`apps/jobs/forms.py`), which names its page and the part
   its answer replaces.
+- A file box is the browser's own, so it names the file chosen and opens the
+  phone's own picker; only its button takes our look (`::file-selector-button`,
+  first on the Workshop profile). After a refused save it comes back empty,
+  because a browser never keeps a chosen file, so its error says to choose the
+  file again.
 - Icons: Lucide, only the ones we use, in `static/icons/icons.svg`
   (ADR-0018). An icon never carries meaning alone. Icons go on section
   titles, on buttons, and on the few things that appear on many screens
