@@ -169,13 +169,27 @@ def settled_bill_rows(member):
     return reverse("billing:change_payments", kwargs=keys), add_row
 
 
-def card_rows(name):
+def card_rows(name, whole=False):
     """A job card's page, or its bill's, with its rows: its job lines, and the concerns. A
     labour charge, so the bill page offers its settle box and names each concern not fixed in
-    Before you settle (SETTLE-10)."""
+    Before you settle (SETTLE-10). With whole, the car is on hold with its step, and has a VIN,
+    so the hold and Copy of the job card's page are counted here, and measured by the
+    accessibility test, which makes its pages this way (JOB-66, JOB-67)."""
 
     def rows(member):
-        card = JobCardFactory(workshop=member.workshop, labour=Decimal("43000"))
+        card = JobCardFactory(
+            workshop=member.workshop,
+            labour=Decimal("43000"),
+            hold=HoldReason.PARTS if whole else "",
+            car__vin="WBA8E9C50GK123456" if whole else "",
+        )
+        if whole:
+            JobCardStepFactory(
+                workshop=member.workshop,
+                job_card=card,
+                kind=StepKind.ON_HOLD,
+                hold=HoldReason.PARTS,
+            )
 
         def add_row():
             ConcernFactory(workshop=member.workshop, job_card=card)
@@ -195,7 +209,7 @@ WITH_ROWS = {
     "jobs:hold": hold_page_rows,
     "jobs:completed_list": completed_list_rows,
     "jobs:undo_completion": undo_page_rows,
-    "jobs:edit": card_rows("jobs:edit"),
+    "jobs:edit": card_rows("jobs:edit", whole=True),
     "billing:bill": card_rows("billing:bill"),
     "billing:paid_bills": paid_bills_rows,
     "billing:change_payments": settled_bill_rows,

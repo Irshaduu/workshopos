@@ -172,8 +172,10 @@
     border: 0;
   }
 
+  /* And the line that tells a screen reader the VIN was copied (JOB-66). */
   .job-legend,
-  .job-enter {
+  .job-enter,
+  .job-sr {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -194,7 +196,8 @@
 
   .job-cancelled__title,
   .job-settled__title,
-  .job-completed__title {
+  .job-completed__title,
+  .job-held__title {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -208,6 +211,11 @@
   .job-settled__title,
   .job-completed__title {
     color: var(--color-success-text);
+  }
+
+  /* Amber says waiting, as On hold on the board (JOB-67). */
+  .job-held__title {
+    color: var(--color-warning-text);
   }
 
   .job-state__who {
@@ -349,13 +357,14 @@
     margin-bottom: 0;
   }
 
-  /* Use last visit sits right after the name's label, not at the far edge, where v1 found it
-     read as the next label's (KNOWN-7). */
+  /* An action in a box's name row, Use last visit or Copy, sits right after the name, not at
+     the far edge, where v1 found it read as the next box's (KNOWN-7, JOB-66). */
   .job-label-row--start {
     justify-content: flex-start;
   }
 
-  .job-use-last {
+  .job-use-last,
+  .job-copy {
     position: relative;
     padding: 0;
     border: 0;
@@ -369,14 +378,43 @@
   }
 
   /* A finger gets the full tap height, and the label line keeps its own. */
-  .job-use-last::after {
+  .job-use-last::after,
+  .job-copy::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--tap-min)) / 2) calc(-1 * var(--space-3));
   }
 
-  .job-use-last:hover {
+  .job-use-last:hover,
+  .job-copy:hover {
     text-decoration: underline;
+  }
+
+  /* Copy's two words share one place, so it keeps the longer one's width, and nothing beside it
+     moves when it says Copied, in green, as done (JOB-66). */
+  .job-copy__words {
+    display: inline-grid;
+  }
+
+  .job-copy__word,
+  .job-copy__done {
+    grid-area: 1 / 1;
+  }
+
+  .job-copy__done,
+  .job-copy.is-copied .job-copy__word {
+    visibility: hidden;
+  }
+
+  .job-copy.is-copied .job-copy__done {
+    color: var(--color-success-text);
+    visibility: visible;
+  }
+
+  /* Nothing to copy: Copy keeps its place, unseen, so its row never changes as a VIN is
+     typed (JOB-66). Unseen, it takes no tap and no screen reader reads it. */
+  .job-copy.is-empty {
+    visibility: hidden;
   }
 
   /* What the plate found, under its box, only when it matters (KNOWN-9): plain information,
@@ -519,11 +557,12 @@
 
   /* The VIN's meter: one small bar per character, turning green as each is typed, and a
      quiet count that turns green at 17 and red past it (JOB-19). The small gaps follow a
-     VIN's own three parts. */
+     VIN's own three parts. It keeps the far edge of the VIN's name row, after Copy. */
   .job-vin-meter {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
+    margin-left: auto;
   }
 
   .job-vin-bars {

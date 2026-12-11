@@ -137,14 +137,27 @@ class BoardCar:
     @property
     def why(self):
         """Why the car waits, and for how long, like Parts, 8 days (BOARD-11)."""
-        reason = self.card.waits_for
-        if self.days_on_hold is None:
-            return reason
-        if self.days_on_hold == 0:
-            return _("%(reason)s, today") % {"reason": reason}
-        return ngettext(
-            "%(reason)s, %(days)d day", "%(reason)s, %(days)d days", self.days_on_hold
-        ) % {"reason": reason, "days": self.days_on_hold}
+        return _hold_why(self.card, self.days_on_hold)
+
+
+def _days_on_hold(since, today):
+    """Whole days since a car was put on hold, in India time: 0 on that day (BOARD-11)."""
+    return (today - timezone.localdate(since)).days
+
+
+def _hold_why(card, days):
+    """Why a car on hold waits, and for how long, like Parts, 8 days, or its reason alone when it
+    is not known since when (BOARD-11). The board and the job card say it the same way
+    (JOB-67)."""
+    reason = card.waits_for
+    if days is None:
+        return reason
+    if days == 0:
+        return _("%(reason)s, today") % {"reason": reason}
+    return ngettext("%(reason)s, %(days)d day", "%(reason)s, %(days)d days", days) % {
+        "reason": reason,
+        "days": days,
+    }
 
 
 @dataclass(frozen=True)
@@ -186,9 +199,7 @@ def _board_car(card, today):
         # Whole days in India time; a hold never pauses it (BOARD-9).
         days_in=max((today - card.admitted_date).days, 0),
         days_on_hold=(
-            (today - timezone.localdate(card.held_since)).days
-            if card.is_on_hold and card.held_since
-            else None
+            _days_on_hold(card.held_since, today) if card.is_on_hold and card.held_since else None
         ),
         fixed=sum(1 for concern in concerns if concern.status == ConcernStatus.FIXED),
         concerns_count=len(concerns),
@@ -391,6 +402,25 @@ def settled_step(workshop, card):
 def completed_step(workshop, card):
     """Who marked this card completed, and when (COMPLETED-5)."""
     return _step_of(workshop, card, StepKind.COMPLETED)
+
+
+@dataclass(frozen=True)
+class Held:
+    """A card on hold as its own page shows it (JOB-67): why it waits and for how long, in the
+    board's words (BOARD-11), and the step that put it on hold, for who and when."""
+
+    why: str
+    step: JobCardStep | None
+
+
+def held(workshop, card):
+    """A card on hold as its page shows it (JOB-67), or None for a card not on hold. Its days
+    count from its newest On hold step, as the board's do (BOARD-11, BOARD-28)."""
+    if not card.is_on_hold:
+        return None
+    step = _step_of(workshop, card, StepKind.ON_HOLD)
+    days = _days_on_hold(step.at, timezone.localdate()) if step else None
+    return Held(why=_hold_why(card, days), step=step)
 
 
 #: The Completed list's page: the tab its pages light, and a completed card's (JOB-63).

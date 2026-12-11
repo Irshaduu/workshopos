@@ -32,7 +32,7 @@ from apps.jobs.models import (
     NumberCounter,
     StepKind,
 )
-from apps.jobs.services import end_as_settled, lock_job_card
+from apps.jobs.services import end_as_settled, lock_job_card, put_on_hold
 from apps.jobs.tests.cards import visit
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
 from apps.jobs.tests.page_reader import (
@@ -866,6 +866,73 @@ def test_job_45_an_update_stays_open_with_its_notice(client, office):
     assert card.note == "Noise only when cold"
     assert response.url == address("jobs:edit", card)
     assert notices_of(response) == [f"{card.plate} updated."]
+
+
+def signed_in(client, role):
+    member = MembershipFactory(owner=True) if role == Role.OWNER else MembershipFactory(role=role)
+    client.force_login(member.user)
+    return member
+
+
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE, Role.FLOOR])
+def test_job_67_a_card_on_hold_says_why_and_who_under_its_head(client, role):
+    member = signed_in(client, role)
+    card = card_of(member)
+    put_on_hold(
+        member.workshop,
+        first_branch(member),
+        card.pk,
+        member.user,
+        hold=HoldReason.OTHER,
+        note="Customer to approve the cost",
+    )
+
+    html = client.get(address("jobs:edit", card)).text
+
+    # The board's words, then who put it on hold, between the head and the form.
+    parts = [
+        'id="job-head"',
+        '<h2 class="job-held__title">',
+        "<p>Customer to approve the cost, today</p>",
+        f'<p class="job-state__who">{member.user.shown_name()}, ',
+        '<form id="job-form"',
+    ]
+    assert [html.index(part) for part in parts] == sorted(html.index(part) for part in parts)
+    assert '<div class="card card--warning job-state">' in html
+
+
+def test_job_67_a_card_not_on_hold_has_no_hold_on_its_page(client, office):
+    html = client.get(address("jobs:edit", card_of(office))).text
+
+    assert "job-held__title" not in html
+
+
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE, Role.FLOOR])
+def test_job_66_copy_ships_hidden_right_after_the_vins_name_for_every_role(client, role):
+    member = signed_in(client, role)
+
+    for html in [client.get(NEW).text, client.get(address("jobs:edit", card_of(member))).text]:
+        button = re.search(r'<button class="job-copy"[^>]*>', html)[0]
+        assert 'type="button"' in button
+        assert 'aria-describedby="job-vin-word"' in button
+        # It needs a script and a clipboard, so the page's script shows it.
+        assert " hidden" in button
+        parts = ['id="job-vin-word"', 'id="job-vin-copy"', "data-vin-meter", 'name="vin"']
+        assert [html.index(part) for part in parts] == sorted(html.index(part) for part in parts)
+        assert '<p class="job-sr" id="job-vin-copied" role="status"' in html
+        assert '<p class="field__error" id="job-vin-not-copied" role="alert" hidden>' in html
+
+
+@pytest.mark.parametrize("status", [JobCardStatus.SETTLED, JobCardStatus.CANCELLED])
+def test_job_66_a_locked_card_has_no_copy(client, office, status):
+    reason = "Customer left" if status == JobCardStatus.CANCELLED else ""
+    card = card_of(office, status=status, cancel_reason=reason, car__vin=VIN)
+
+    html = client.get(address("jobs:edit", card)).text
+
+    assert '<fieldset class="job-form" disabled>' in html
+    assert "job-copy" not in html
+    assert "job-vin-copied" not in html
 
 
 def test_job_43_a_page_sent_as_it_came_changes_nothing(client, office):

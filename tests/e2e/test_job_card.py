@@ -1,7 +1,7 @@
 """A job card, in a real browser (docs/rules/job-card.md, docs/rules/known-plate.md): the known
-plate's fill, the form that is sent once, and the card's menu in its head (JOB-65): whole on the
-page, Cancel job card's card over it, Mark Completed sending what was typed (COMPLETED-12), and
-Enter, which only saves."""
+plate's fill, Copy beside the VIN (JOB-66), the form that is sent once, and the card's menu in
+its head (JOB-65): whole on the page, Cancel job card's card over it, Mark Completed sending what
+was typed (COMPLETED-12), and Enter, which only saves."""
 
 import re
 from urllib.parse import parse_qs
@@ -45,13 +45,15 @@ def test_known_4_5_a_known_plate_fills_a_new_card_and_a_plate_not_known_takes_it
     plate = page.get_by_label("Plate Number")
     swatch = page.locator("#job-swatch")
 
-    # Leaving the plate box asks the server what the workshop knows (KNOWN-4).
+    # Leaving the plate box asks the server what the workshop knows (KNOWN-4). The VIN it
+    # writes brings Copy, as typing would (JOB-66).
     plate.fill("KL07AB1234")
     plate.press("Tab")
     expect(page.get_by_label("Car Brand")).to_have_value("BMW")
     expect(page.get_by_label("Car Model")).to_have_value("X5")
     expect(page.get_by_label("Chassis Code")).to_have_value("G05")
     expect(page.get_by_label("VIN")).to_have_value(VIN)
+    expect(page.get_by_role("button", name="Copy", exact=True)).to_be_visible()
     expect(page.locator('input[name="colour"][value="black"]')).to_be_checked()
     expect(swatch).to_have_attribute("aria-label", "Car colour: Black")
 
@@ -63,6 +65,7 @@ def test_known_4_5_a_known_plate_fills_a_new_card_and_a_plate_not_known_takes_it
     expect(page.get_by_label("Car Model")).to_have_value("")
     expect(page.get_by_label("Chassis Code")).to_have_value("")
     expect(page.get_by_label("VIN")).to_have_value("")
+    expect(page.get_by_role("button", name="Copy", exact=True)).to_be_hidden()
     expect(page.locator('input[name="colour"][value=""]')).to_be_checked()
     expect(page.locator('input[name="colour"][value="black"]')).not_to_be_checked()
     expect(swatch).to_have_attribute("aria-label", "Car colour: Not set")
@@ -188,6 +191,62 @@ def test_known_5_a_save_tapped_before_the_answer_waits_for_the_right_cars_detail
         ["white"],
     ]
     expect(page).to_have_title(re.compile(r"^JC-0001 "))
+
+
+#: Keeps what the page gives the clipboard, so both engines can show it, and refuses when told
+#: to, as a browser may. Only Chrome's engine lets a test read the clipboard itself.
+CLIPBOARD = """
+const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+window.refuseCopy = false;
+navigator.clipboard.writeText = (text) => {
+  if (window.refuseCopy) {
+    return Promise.reject(new DOMException("Refused by the test", "NotAllowedError"));
+  }
+  window.copiedVin = text;
+  return write(text);
+};
+"""
+
+
+def test_job_66_copy_puts_a_vin_typed_in_groups_on_the_clipboard_whole(
+    page, sign_in, floor, workshop, browser_name
+):
+    card = JobCardFactory(workshop=workshop, car__vin="")
+    if browser_name == "chromium":
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.add_init_script(CLIPBOARD)
+    sign_in(page.context, floor)
+    page.goto(reverse("jobs:edit", args=[card.pk]))
+    box = page.get_by_label("VIN")
+    copy = page.get_by_role("button", name="Copy", exact=True)
+    not_copied = page.get_by_text("The VIN was not copied. Select it and copy it.")
+
+    # Nothing to copy, so no Copy, until a VIN is typed.
+    expect(copy).to_be_hidden()
+    box.fill("wba 8e9c-50gk 123456")
+    expect(copy).to_be_visible()
+
+    # It copies the 17 characters as they will be saved, says Copied, and a screen reader
+    # hears it.
+    copy.click()
+    expect(page.get_by_role("button", name="Copied", exact=True)).to_be_visible()
+    expect(page.locator("#job-vin-copied")).to_have_text("VIN copied.")
+    assert page.evaluate("window.copiedVin") == VIN
+    if browser_name == "chromium":
+        assert page.evaluate("navigator.clipboard.readText()") == VIN
+
+    # A browser that refuses says so where everyone sees it, until the box changes.
+    page.evaluate("window.refuseCopy = true")
+    page.get_by_role("button", name="Copied", exact=True).click()
+    expect(not_copied).to_be_visible()
+    expect(copy).to_be_visible()
+    box.press("End")
+    box.press_sequentially("7")
+    expect(not_copied).to_be_hidden()
+
+    # An empty box has nothing to copy.
+    box.fill("")
+    expect(copy).to_be_hidden()
 
 
 def test_job_42_sign_14_a_second_tap_or_enter_while_saving_sends_nothing_more(
