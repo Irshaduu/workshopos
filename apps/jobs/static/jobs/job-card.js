@@ -2,11 +2,19 @@
 // everything, and the page saves with no script, with one open row after each save.
 
 const VIN_LENGTH = 17;
+// How long Copy says Copied, in milliseconds (JOB-66).
+const COPIED_FOR = 2000;
 
-// How many characters a VIN box holds. Spaces and dashes are how a VIN is written in groups,
-// so they do not count (JOB-19).
+// A VIN as the server saves it (`tidy_vin`): spaces and dashes are how a VIN is written in
+// groups, so they go, and its letters are capitals (JOB-19). Copy puts this on the clipboard
+// (JOB-66); the server still decides what is saved.
+export function tidyVin(typed) {
+  return typed.replace(/[\s-]+/g, "").toUpperCase();
+}
+
+// How many characters a VIN box holds, as it will be saved (JOB-19).
 export function vinCount(typed) {
-  return typed.replace(/[\s-]+/g, "").length;
+  return tidyVin(typed).length;
 }
 
 // The name of a new row's boxes, from the blank row's: Django numbers them from the
@@ -63,6 +71,49 @@ function showVinMeter(box, meter) {
   meter.querySelector(".job-vin-count").textContent = `${count}/${VIN_LENGTH}`;
   meter.classList.toggle("is-done", count === VIN_LENGTH);
   meter.classList.toggle("is-over", count > VIN_LENGTH);
+}
+
+// Copy, right after the VIN's name, puts the VIN on the clipboard as it will be saved
+// (JOB-66). It shows only while the box holds something, where the browser has a clipboard;
+// a locked card has none. While the box is empty it keeps its place, unseen, so the row never
+// changes as a VIN is typed: on a narrow phone it takes the meter's room on that line. It
+// gives back what shows or hides it, for each change of the box, which also ends Copied: the
+// box may no longer hold what was copied.
+function startCopy(box, button) {
+  if (!button || !navigator.clipboard?.writeText) {
+    return () => {};
+  }
+  button.hidden = false;
+  const copied = document.getElementById("job-vin-copied");
+  const notCopied = document.getElementById("job-vin-not-copied");
+  let timer;
+
+  function reset() {
+    clearTimeout(timer);
+    button.classList.remove("is-copied");
+    copied.textContent = "";
+  }
+
+  button.addEventListener("click", async () => {
+    reset();
+    notCopied.hidden = true;
+    try {
+      // Called before anything else waits, so Safari still counts it as the tap's own.
+      await navigator.clipboard.writeText(tidyVin(box.value));
+    } catch {
+      notCopied.hidden = false;
+      return;
+    }
+    button.classList.add("is-copied");
+    copied.textContent = copied.dataset.copied;
+    timer = setTimeout(reset, COPIED_FOR);
+  });
+
+  return () => {
+    reset();
+    notCopied.hidden = true;
+    button.classList.toggle("is-empty", tidyVin(box.value) === "");
+  };
 }
 
 // A pick paints the head's dot and the swatch. A page has no inline style, so Other's own
@@ -131,10 +182,16 @@ function startPage(form) {
     });
   }
 
+  // The meter and Copy follow the VIN's box, as it is typed or as a known plate fills it.
   const vin = form.querySelector('input[name="vin"]');
   const meter = form.querySelector("[data-vin-meter]");
-  vin.addEventListener("input", () => showVinMeter(vin, meter));
-  showVinMeter(vin, meter);
+  const showCopy = startCopy(vin, document.getElementById("job-vin-copy"));
+  function showVin() {
+    showVinMeter(vin, meter);
+    showCopy();
+  }
+  vin.addEventListener("input", showVin);
+  showVin();
 
   // A pick paints, and closes the choices, except Other, which waits for its colour box.
   const swatch = document.getElementById("job-swatch");
@@ -169,11 +226,7 @@ function startPage(form) {
 
   const holder = document.getElementById("known-plate");
   if (holder) {
-    startKnownPlate(form, holder, {
-      markDirty,
-      repaint,
-      showMeter: () => showVinMeter(vin, meter),
-    });
+    startKnownPlate(form, holder, { markDirty, repaint, showVin });
   }
 }
 
@@ -232,7 +285,7 @@ function startKnownPlate(form, holder, page) {
     if (wrote) {
       page.markDirty();
     }
-    page.showMeter();
+    page.showVin();
   }
 
   // The last customer, offered, never filled: their name and number as the two boxes' greyed

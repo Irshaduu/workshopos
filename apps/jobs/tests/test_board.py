@@ -8,10 +8,11 @@ from datetime import datetime, time, timedelta
 import pytest
 from django.utils import timezone
 
+from apps.accounts.tests.factories import UserFactory
 from apps.jobs.models import ConcernStatus, HoldReason, JobCardStatus, StepKind
-from apps.jobs.selectors import DRAWER_ROWS, NO_MECHANIC, floor, live_board_for
-from apps.jobs.services import cancel_job_card, put_on_hold, take_off_hold
-from apps.jobs.tests.cards import change, make
+from apps.jobs.selectors import DRAWER_ROWS, NO_MECHANIC, floor, held, live_board_for
+from apps.jobs.services import cancel_job_card, mark_completed, put_on_hold, take_off_hold
+from apps.jobs.tests.cards import change, fresh, make
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.workshops.tests.factories import BranchFactory
@@ -211,6 +212,65 @@ def test_board_11_it_counts_from_the_newest_hold(place):
     hold(place, card)
 
     assert board(place).on_hold[0].why == "Parts, today"
+
+
+# The hold on the job card's own page (JOB-67).
+
+
+@pytest.mark.parametrize(
+    ("reason", "note", "days"),
+    [
+        (HoldReason.PARTS, "", 0),
+        (HoldReason.PARTS, "", 1),
+        (HoldReason.PARTS, "", 8),
+        (HoldReason.OTHER, "Customer to approve the cost", 2),
+    ],
+)
+def test_job_67_board_11_the_job_card_says_the_hold_in_the_boards_words(place, reason, note, days):
+    workshop, _branch, _by = place
+    card = make(place)
+    hold(place, card, reason, note)
+    on_hold_since(card, timezone.now() - timedelta(days=days))
+
+    assert held(workshop, fresh(card)).why == board(place).on_hold[0].why
+
+
+def test_job_67_who_and_when_come_from_the_newest_on_hold_step(place):
+    workshop, branch, by = place
+    card = make(place)
+    hold(place, card)
+    take_off_hold(workshop, branch, card.pk, by)
+    later = UserFactory()
+    put_on_hold(workshop, branch, card.pk, later, hold=HoldReason.OTHER, note="Paint shop")
+
+    shown = held(workshop, fresh(card))
+
+    newest = card.steps.filter(kind=StepKind.ON_HOLD).latest("id")
+    assert (shown.step, shown.step.by, shown.why) == (newest, later, "Paint shop, today")
+
+
+def test_job_67_a_hold_with_no_step_says_its_reason_alone(place):
+    """Only a test makes a card on hold with no step, but the page must still open."""
+    workshop, _branch, _by = place
+    card = JobCardFactory(workshop=workshop, hold=HoldReason.PARTS)
+
+    assert (held(workshop, card).why, held(workshop, card).step) == ("Parts", None)
+
+
+@pytest.mark.parametrize("state", ["never held", "taken off hold", "completed", "cancelled"])
+def test_job_67_a_card_not_on_hold_has_no_hold_to_show(place, state):
+    workshop, branch, by = place
+    card = make(place)
+    if state != "never held":
+        hold(place, card)
+    if state == "taken off hold":
+        take_off_hold(workshop, branch, card.pk, by)
+    elif state == "completed":
+        mark_completed(workshop, branch, card.pk, by)
+    elif state == "cancelled":
+        cancel_job_card(workshop, branch, card.pk, by, "Customer left")
+
+    assert held(workshop, fresh(card)) is None
 
 
 # The drawer.

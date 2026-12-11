@@ -33,6 +33,7 @@ from apps.jobs.selectors import (
     completed_list_for,
     completed_query,
     completed_step,
+    held,
     job_card,
     known_car,
     live_board_for,
@@ -559,6 +560,8 @@ def _card_page(
         "completed": completed_step(request.workshop, card)
         if card is not None and card.is_completed
         else None,
+        # A car on hold says why and for how long, as the board does (JOB-67).
+        "held": held(request.workshop, card) if card is not None else None,
         "locked": card is not None and card.has_ended,
         # A completed card's page lights the Completed tab, for a role that has it (JOB-63).
         "own_tab": own_tab_of(card) if card is not None else None,

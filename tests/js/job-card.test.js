@@ -2,8 +2,8 @@
 //
 //     node --test "tests/js/*.test.js"
 //
-// They test the plain functions. Typing into the open row, the colour choices, the meter
-// and the known plate's fill are checked in a browser.
+// They test the plain functions. Typing into the open row, the colour choices, the meter,
+// the known plate's fill and Copy are checked in a browser.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -16,6 +16,7 @@ import {
   stillCopied,
   stillFilled,
   stillPainted,
+  tidyVin,
   vinCount,
 } from "../../apps/jobs/static/jobs/job-card.js";
 
@@ -90,6 +91,13 @@ test("JOB-19: spaces and dashes do not count in a VIN", () => {
   assert.equal(vinCount("WBA8E9C50GK123456"), 17);
   assert.equal(vinCount("WBA 8E9C-50GK 123456"), 17);
   assert.equal(vinCount("  WBA  "), 3);
+});
+
+test("JOB-66: Copy takes a VIN typed in groups as its 17 characters, as the server saves it", () => {
+  assert.equal(tidyVin("WBA8E9C50GK123456"), "WBA8E9C50GK123456");
+  assert.equal(tidyVin("wba 8e9c-50gk  123456"), "WBA8E9C50GK123456");
+  assert.equal(tidyVin(" WBA\t8E9C - 50GK 123456 "), "WBA8E9C50GK123456");
+  assert.equal(tidyVin("   "), "");
 });
 
 test("JOB-35: a new row takes the next number in every name", () => {
