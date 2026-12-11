@@ -101,6 +101,14 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-20** A VIN belongs to one car in a workshop, by PostgreSQL. A VIN saved on
   another car asks first (KNOWN-11), and one on a car with an open job card is refused next
   to the box, naming that card (KNOWN-12). *New.*
+- **JOB-66** Copy sits right after the VIN's name, for every role, while its box holds
+  something, so a VIN is pasted whole into a parts catalogue or a message to a shop. It copies
+  what the box holds with the spaces and dashes taken out, in capitals, so a VIN typed in
+  groups copies as its 17 characters, as it will be saved. Then it says Copied for a moment,
+  and a screen reader hears that the VIN was copied. It needs a script and the browser's
+  clipboard, so without them it does not show. A settled or cancelled card has none, because
+  every box there is locked. *New (the client's request): v1 had no copy button. The car's
+  own page gets one with Car profiles (After).*
 - **JOB-21** The colour is optional: v1's 14 colours, or Other, where the browser's own
   colour box picks any colour, or Not set. Other left at the box's starting grey is
   refused, because nobody chose it. A swatch opens the choices, each with its name
@@ -268,8 +276,8 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-55** Floor's section is called Workshop Note, with the note alone. For Office and
   owners it is called Customer & Notes. *v1, ROLE-17.*
 - **JOB-56** A role that may not save, like a read-only one added later, does not open
-  this page or see its New button (ROLE-5). It reads a card on Job card view (Phase 6).
-  *New.*
+  this page or see its New button (ROLE-5). It reads a card on Job card view, built with that
+  role or with Car profiles (After). *New.*
 
 ## The screen
 
@@ -284,6 +292,11 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   the number, and had the Invoice button where the menu is.*
 - **JOB-59** The plate comes first, before the brand and the model, as on v1's Old Bills,
   so a known car can fill them (KNOWN-4). *v1, chosen in the lab.*
+- **JOB-67** A card on hold says so under its head, in amber, as a completed card says
+  Completed in green: On hold, then why and for how long in the board's words, like Parts, 8
+  days (BOARD-11), then who put it on hold and when. It goes when the hold ends, so the notice
+  It is off hold now (BOARD-24) speaks of a hold the page has shown. *v1, changed: v1 showed
+  the hold only on its read-only page, with no reason and no time.*
 - **JOB-60** A longer list never means more queries (`tests/test_query_counts.py`). *New.*
 - **JOB-65** The job card's menu, behind the three dots in its head, holds what can be done to
   the card, each row only for a role that may do it: Mark Completed first, in green, while the
@@ -312,7 +325,12 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - The Profile button: Car profiles (After). A button comes with its page (ROLE-32).
 - Suggestions as you type, and the concerns list: Phase 6. Photos: After. Warranty cards,
   v1's second kind of card: After.
-- Job card view, the read-only page: Phase 6.
+- Job card view, the read-only page: After. Nothing at go-live leads to it: v1 opened it
+  from the car's profile, Fleet accounts, its Job Cards list, warranty and its delete page,
+  and the job card itself shows every state. It is built with Car profiles, from a car's past
+  visits, or with the first read-only role, whichever comes first. Its Copy button and the
+  hold are on the job card now (JOB-66, JOB-67). The card's steps on screen come with it, or
+  with the change history.
 - v1's Job Cards list page, a search of every card: in no module. Every card that has not
   ended is on the live board or the Completed list, and every settled one on Paid bills. Only
   cancelled cards are on no list: looked at again with Pending and paid bills (Phase 6).

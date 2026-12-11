@@ -6,9 +6,10 @@ Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 
 **Now:** Phase 6, the go-live modules: the live board is built, with a car on hold and its
 search; every built screen has our own look (ADR-0036); a laptop with a mouse has the
-sidebar; the job card's head is one row, with its menu; and a car whose work is done goes to
-the Completed list, from the board or from its job card, where it waits for its bill. The Job
-card view is next; the Live report comes after go-live, with Overview.
+sidebar; the job card's head is one row, with its menu, and the card shows its hold and copies
+its VIN; and a car whose work is done goes to the Completed list, from the board or from its
+job card, where it waits for its bill. The rest of billing is next. The read-only Job card view
+comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -158,9 +159,9 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [x] Our own look on every built screen, and its heading font (ADR-0036,
       ADR-0037)
 - [x] The sidebar in place of the tab bar, on a laptop with a mouse
-- [~] The rest of the job card and the floor: live board, completed list,
-      job card view, with their steps in the history: on hold and back
-      (built with the live board), and completed and back; a delivered step
+- [x] The rest of the job card and the floor: live board, completed list,
+      and on the job card its hold and Copy VIN, with their steps in the
+      history: on hold and back, and completed and back; a delivered step
       only if the client asks (v1 had none)
 - [ ] The rule for rounding money, half up as in v1, with the first calculation
       that needs one, like a rate times a quantity (ADR-0029)
