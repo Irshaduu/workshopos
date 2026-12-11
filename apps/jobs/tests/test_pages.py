@@ -908,7 +908,7 @@ def test_job_67_a_card_not_on_hold_has_no_hold_on_its_page(client, office):
 
 
 @pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE, Role.FLOOR])
-def test_job_66_copy_ships_hidden_right_after_the_vins_name_for_every_role(client, role):
+def test_job_66_copy_ships_hidden_at_the_end_of_the_vins_row_for_every_role(client, role):
     member = signed_in(client, role)
 
     for html in [client.get(NEW).text, client.get(address("jobs:edit", card_of(member))).text]:
@@ -917,7 +917,8 @@ def test_job_66_copy_ships_hidden_right_after_the_vins_name_for_every_role(clien
         assert 'aria-describedby="job-vin-word"' in button
         # It needs a script and a clipboard, so the page's script shows it.
         assert " hidden" in button
-        parts = ['id="job-vin-word"', 'id="job-vin-copy"', "data-vin-meter", 'name="vin"']
+        # The VIN's name, its meter, then Copy at the row's far end, above the box.
+        parts = ['id="job-vin-word"', "data-vin-meter", 'id="job-vin-copy"', 'name="vin"']
         assert [html.index(part) for part in parts] == sorted(html.index(part) for part in parts)
         assert '<p class="job-sr" id="job-vin-copied" role="status"' in html
         assert '<p class="field__error" id="job-vin-not-copied" role="alert" hidden>' in html
