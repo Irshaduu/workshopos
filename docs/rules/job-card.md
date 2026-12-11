@@ -308,7 +308,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   (Phase 6). An amount on each job: Job amounts (Phase 6).
 - The Profile button: Car profiles (After). A button comes with its page (ROLE-32).
 - Suggestions as you type, and the concerns list: Phase 6. Photos: After. Warranty cards,
-  v1's second kind of card: After. A fleet account on the card: Phase 6.
+  v1's second kind of card: After.
 - Job card view, the read-only page: Phase 6.
 - v1's Job Cards list page, a search of every card: in no module. Every card that has not
   ended is on the live board or the Completed list, and every settled one on Paid bills. Only

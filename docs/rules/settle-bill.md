@@ -63,19 +63,35 @@ the discount, and the bill is final.
 ## Before you settle
 
 - **SETTLE-10** Settle bill first lists what is still not filled on the job card, because
-  settling locks it (SETTLE-36): an empty mileage (JOB-22), no lead mechanic, jobs listed
-  with a labour charge of 0, and each concern not marked Fixed. A card with nothing to
-  list goes straight to the settle box. *v1: `settlement.py`. Phase 6 adds a part still
-  waiting for its job word (Parts on the job card) and a job with no amount yet (Job
-  amounts).*
+  settling locks it (SETTLE-36): a car with no VIN, an empty mileage (JOB-22), no lead
+  mechanic, jobs listed with a labour charge of 0, and each concern not marked Fixed. A
+  card with nothing to list goes straight to the settle box. *v1: `settlement.py`. The VIN
+  is new: once it is saved, Known plate fills it at the car's next visit. Phase 6 adds a
+  part still waiting for its job word (Parts on the job card) and a part priced 0
+  (SETTLE-55).*
 - **SETTLE-11** Each thing not filled is one short phrase, like "no mileage", and a concern
   is named by its own words, like "AC not cooling: not fixed". The head says how many things
   are not filled. *v1: `MISSING`, `NOT_FIXED`, `count`.*
 - **SETTLE-12** The list never stops a settle. It has two ways on: Open job card, to fill
-  them in, and Continue. *v1: "Nothing here blocks", because a customer at the counter
-  does not wait for a mechanic to tick a box.*
-- **SETTLE-13** The list comes from one function, which the live report's Unfilled bills
-  reads too (Phase 6), so the two never disagree. *v1: "one module, two readers".*
+  them in, and Continue. Of the things not filled, only an empty price stops a settle
+  (SETTLE-55). *v1: "Nothing here blocks", because a customer at the counter does not wait
+  for a mechanic to tick a box.*
+- **SETTLE-13** The list comes from one function. No list of settled bills with something
+  not filled is kept: a settled bill always has its prices (SETTLE-55), and the rest was
+  shown before settling and passed on purpose. *v1, changed: v1's live report also listed
+  settled cards with gaps, under Billed but not filled, and a list that nobody must empty
+  only grows.*
+- **SETTLE-55** An empty price stops a settle: each part's customer price, a shop part's
+  shop and shop price (Parts on the job card), and each job's amount (Job amounts). Settle
+  bill names each one, with Open job card and no way on, and a settle sent anyway is
+  refused. A 0 typed on purpose counts as filled. A part priced 0 is also listed before
+  settling (SETTLE-10), so a 0 typed only to get past gets a second look. When the owners
+  hide shop prices from Office (What Office sees), Office's settle names each part still
+  without its shop price, shows no price, and says an owner fills it. Change job card never
+  empties a price on a settled card. *v1, changed: v1 settled with prices empty and listed
+  the card later. A price is money, and it can still be found, on the shop's bill or by
+  asking the shop, while the car waits for its bill; its settle then takes the day it was
+  really paid (SETTLE-21). Built with Parts on the job card and Job amounts (Phase 6).*
 
 ## Settling
 
@@ -139,8 +155,8 @@ the discount, and the bill is final.
 - **SETTLE-28** A bill gets its number when it is settled, never before: the letters INV,
   its financial year, and a count of at least four digits, like INV-26-27-0045. A financial
   year runs from 1 April to 31 March. *New (ADR-0030): the number comes when the bill is
-  final, never when it is paid, because a fleet account pays weeks later (Fleet accounts,
-  Phase 6).*
+  final, never when it is fully paid, because with Pay later a bill is final while part of
+  it is still owed (Pay later, After).*
 - **SETTLE-29** The count runs per branch and starts again at 0001 each financial year,
   from a counter row locked in the same transaction as the settle. Two bills settled at
   one moment never take one number, and a settle that fails uses no number. It is never a
@@ -268,7 +284,9 @@ the discount, and the bill is final.
   (Phase 6).
 - The alerts for a large discount, a changed bill and a back-dated payment: with the bell
   (Phase 6), and the discount limit with them.
-- Fleet accounts, whose bills are final before they are paid: Phase 6.
+- Pay later, for a customer who pays part of a bill later: After (`docs/MODULES.md`).
+  Until then a bill is settled when the whole agreed amount is paid, and money still owed
+  is never typed as a discount, because the debt would be lost.
 - Pending bills, v1's look for Paid bills (SETTLE-53) and the discount audit: Pending and
   paid bills (Phase 6).
 - Other bill designs: a standard design for every new workshop, with its own logo, details
