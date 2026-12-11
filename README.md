@@ -102,6 +102,7 @@ Base       accounts           sign-in, roles, devices
 | Database | PostgreSQL 18, UUID7 keys, rules kept by the database itself | [ADR-0019](docs/adr/0019-postgresql-18-on-every-machine.md), [ADR-0022](docs/adr/0022-uuid7-primary-keys.md) |
 | Pages | HTML from the server, htmx 4, small JavaScript modules, no build step | [ADR-0016](docs/adr/0016-htmx-for-server-calls.md) |
 | Design | Plain CSS with design tokens, Lucide icons kept in the repo | [ADR-0017](docs/adr/0017-plain-css-with-our-own-tokens.md), [ADR-0018](docs/adr/0018-lucide-icons-kept-in-the-repo.md) |
+| Printed bill | One A4 PDF made by the server with WeasyPrint, the same on every phone and laptop, with its font inside | [ADR-0039](docs/adr/0039-the-bill-pdf-made-by-the-server.md) |
 | Tests | pytest-django, factory-boy, Playwright in two browser engines, Node's own test runner | [ADR-0013](docs/adr/0013-code-checks-and-tests.md), [ADR-0033](docs/adr/0033-browser-tests.md), [ADR-0020](docs/adr/0020-javascript-unit-tests-with-node.md) |
 | Code checks | ruff, import-linter, pre-commit | [ADR-0013](docs/adr/0013-code-checks-and-tests.md), [ADR-0021](docs/adr/0021-layer-checks.md) |
 | Delivery | uv and its lock file; GitHub Actions with a dependency audit and a secret scan | [ADR-0014](docs/adr/0014-ci-on-github-actions.md) |
@@ -140,7 +141,15 @@ live on it. The [plan](docs/PLAN.md) shows every step.
 
 You need [uv](https://docs.astral.sh/uv/) and PostgreSQL 18
 ([ADR-0010](docs/adr/0010-python-3-14-and-uv.md),
-[ADR-0019](docs/adr/0019-postgresql-18-on-every-machine.md)).
+[ADR-0019](docs/adr/0019-postgresql-18-on-every-machine.md)), and Pango, the system
+library the bill's PDF is drawn with
+([ADR-0039](docs/adr/0039-the-bill-pdf-made-by-the-server.md)):
+
+- Debian or Ubuntu: `sudo apt-get install libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0`
+- Windows: install [MSYS2](https://www.msys2.org/) in its default folder, then
+  `C:\msys64\usr\bin\bash.exe -lc "pacman -Syu --noconfirm"` (twice) and
+  `C:\msys64\usr\bin\bash.exe -lc "pacman -S --noconfirm mingw-w64-ucrt-x86_64-pango"`,
+  and set `WEASYPRINT_DLL_DIRECTORIES` in `.env` (see `.env.example`).
 
 1. `uv sync` installs Python 3.14 and every dependency.
 2. Copy `.env.example` to `.env` and fill in the values.

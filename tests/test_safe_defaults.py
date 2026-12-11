@@ -36,6 +36,15 @@ HTMX_SHA256 = "a0abb04f2f45a1f89d1d4844023245537e5e6014c87b144553e0607b4cc32130"
 #: changed by anything else fails here.
 FONT_SHA256 = "c85ad831a67708182cd61eb83d50ae1a0f519c09eac9f93be4aaada5e50bd5d2"
 
+#: The bill's font kept in the repo (ADR-0039): Bill Sans, three files cut down from Carlito
+#: 1.104 and renamed, as Carlito's licence asks of a changed copy. A new file changes its line
+#: in the same commit, so a file changed by anything else fails here.
+BILL_FONT_SHA256 = {
+    "regular.woff2": "cde651ec7db0f3bbdd606871afac91c289c8435be0418f3ac23e6daf36bc5886",
+    "bold.woff2": "33117fbb0997333f229ab2433db6f70692850718191e3dfcec6d953d534df9f1",
+    "bold-italic.woff2": "0e4a2cddfadde080f8efb242e978cfd2e598b82aff2d6d29a7bb6d4bc45d8367",
+}
+
 
 def test_a_page_needs_sign_in_unless_it_is_marked_public(client, settings):
     settings.ROOT_URLCONF = __name__
@@ -82,4 +91,18 @@ def test_the_heading_font_is_the_one_checked(settings):
         (font.parent / "OFL.txt")
         .read_text(encoding="utf-8-sig")
         .startswith("Copyright 2021 The Anek Project Authors")
+    )
+
+
+def test_the_bill_font_is_the_one_checked(settings):
+    folder = settings.BASE_DIR / "static" / "fonts" / "bill"
+
+    assert {
+        name: hashlib.sha256((folder / name).read_bytes()).hexdigest() for name in BILL_FONT_SHA256
+    } == BILL_FONT_SHA256
+    # Its licence travels with it (SIL Open Font Licence 1.1), naming the font it was made from.
+    assert (
+        (folder / "OFL.txt")
+        .read_text(encoding="utf-8-sig")
+        .startswith("Copyright 2013 The Carlito Project Authors")
     )
