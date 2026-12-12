@@ -1,0 +1,20 @@
+{% load i18n static %}
+{% comment %}
+One bill on the discount audit (PAID-20), a car card (components.css): its car's colour dot, its
+brand and model as the bill keeps them, its plate and number, the day it was paid and who settled
+it; then at its foot the total and the net, and the discount, big, with its share of the total,
+so a mistake stands out at once. A tap anywhere on it opens its bill, whose back control comes
+back to the audit as it was (PAID-11).
+{% endcomment %}
+<article class="car-card bill-card paint-{{ row.bill.job_card.car.paint }}"{% if row.bill.job_card.car.colour_other %} data-paint="{{ row.bill.job_card.car.colour_other }}"{% endif %}>
+  <h2 class="car-card__car"><a href="{% url 'billing:bill' row.bill.job_card_id %}{{ listing.bill_query }}">{{ row.bill.brand }} {{ row.bill.car_model }}</a></h2>
+  <div class="car-card__ids"><span class="plate">{{ row.bill.job_card.plate }}</span><span class="car-card__number num">{{ row.bill.number }}</span></div>
+  <p class="car-card__meta">
+    <span class="car-card__when"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg><span class="sr-only">{% translate "Paid on" %} </span>{{ row.bill.date }}</span>
+    <span class="bill-card__by">{% blocktranslate with who=row.bill.settled_by.shown_name %}Settled by {{ who }}{% endblocktranslate %}</span>
+  </p>
+  <div class="bill-card__money">
+    <p class="bill-card__side"><span>{% translate "Total" %} <span class="num">&#8377; {{ row.total|floatformat:"-2g" }}</span></span><span>{% translate "Net" %} <span class="num">&#8377; {{ row.net|floatformat:"-2g" }}</span></span></p>
+    <p class="bill-card__end"><span class="bill-card__word">{% translate "Discount" %}</span><span class="bill-card__amount"><span class="num">&#8377; {{ row.bill.discount|floatformat:"-2g" }}</span><span class="bill-card__share num">{% if row.share %}{% blocktranslate with share=row.share %}{{ share }}%{% endblocktranslate %}{% else %}{% translate "under 1%" %}{% endif %}</span></span></p>
+  </div>
+</article>

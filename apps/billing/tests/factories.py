@@ -7,7 +7,7 @@ from django.utils import timezone
 from factory.django import DjangoModelFactory
 
 from apps.accounts.tests.factories import UserFactory
-from apps.billing.models import Bill, BillCounter, Payment, PaymentMethod
+from apps.billing.models import Bill, BillCounter, BillingSettings, Payment, PaymentMethod
 from apps.jobs.models import JobCardStatus
 from apps.jobs.tests.factories import JobCardFactory
 from apps.workshops.tests.factories import WorkshopFactory, first_branch
@@ -54,3 +54,13 @@ class PaymentFactory(DjangoModelFactory):
     bill = factory.SubFactory(BillFactory, workshop=factory.SelfAttribute("..workshop"))
     method = PaymentMethod.CASH
     amount = Decimal("1000.00")
+
+
+class BillingSettingsFactory(DjangoModelFactory):
+    """A workshop's own billing settings: its large discount line (PAID-15)."""
+
+    class Meta:
+        model = BillingSettings
+
+    workshop = factory.SubFactory(WorkshopFactory)
+    large_discount_line = Decimal("3500")

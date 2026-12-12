@@ -1,67 +1,246 @@
-/* The first, plain Paid bills (SETTLE-53): one row for each settled bill, like the first
-   plain live board. v1's cards come with Pending and paid bills (Phase 6), from the lab. */
+/* Paid bills and the discount audit (docs/rules/paid-bills.md), as the UI lab chose them
+   (docs/design/paid-bills.jpg), siblings of the Completed list: the same list head, car cards
+   and their grid, the title's count and the pages (components.css). Here: the head's rows on
+   each screen, the owners' figures and the money at a card's foot. */
 
 @layer page {
-  .paid-head {
-    margin-bottom: var(--space-4);
+  .bills {
+    container-type: inline-size;
   }
 
-  .paid-head__span {
-    margin: var(--space-1) 0 0;
+  /* The head is the shared list head (components.css): the title with its count, then the
+     search and the period. A phone: the title and the period share the first row when they fit,
+     the search has its own. From 720 pixels: one row, the search before the period, as v1's
+     (PAID-7, PERIOD-1). */
+  .bills-title {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* The page's own icon, the one its menu row has: in ink, because it names the page and says
+     no state. */
+  .bills-title > .icon {
+    flex: none;
+    width: 0.95em;
+    height: 0.95em;
+  }
+
+  .bills-head .period {
+    order: 2;
+    flex: none;
+  }
+
+  /* Office's line, Settled in the last 7 days (PAID-4), and the audit's line, Discounts above
+     its line (PAID-19): under the title, closer to it than the gap. */
+  .bills-head__line {
+    order: 3;
+    flex-basis: 100%;
+    margin: calc(var(--space-2) * -1) 0 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
 
-  .paid-list {
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
+  .bills-search {
+    order: 4;
+    flex: 1 1 100%;
+  }
+
+  /* A phone: a line under the title stays with it, and the period goes under the line (the
+     audit's title and its period never fit one row there), at the right end of its row, as on
+     a tablet and a laptop. The period's list opens as wide as the head, just under the button:
+     its top is where it stands, its sides the head's, so it never leaves the screen. From 480
+     pixels the button always shares the title's row, and the list hangs from it. */
+  @container (max-width: 479px) {
+    .bills-head {
+      position: relative;
+    }
+
+    .bills-head__line {
+      order: 2;
+    }
+
+    .bills-head .period {
+      position: static;
+      order: 3;
+      margin-left: auto;
+    }
+
+    .bills-head .period__menu {
+      top: auto;
+      right: 0;
+      left: 0;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      margin-top: var(--space-1);
+    }
+  }
+
+  @container (min-width: 720px) {
+    .bills-search {
+      order: 2;
+      flex: 1 1 var(--board-search-max-width);
+      max-width: var(--board-search-max-width);
+    }
+
+    .bills-head .period {
+      order: 3;
+    }
+
+    .bills-head__line {
+      order: 4;
+    }
+  }
+
+  /* The owners' figures of the period (PAID-8), in one strip under the head. Paise show when
+     there are any, so the three always add up (docs/DESIGN.md, a ledger's style). Three columns
+     when there is room; on a phone, one figure a row, its amount at the right. */
+  .bills-figures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0 0 var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-card);
     background: var(--color-surface);
-    list-style: none;
+    box-shadow: var(--shadow-card);
   }
 
-  .paid-list li + li {
+  .bills-figure {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .bills-figure + .bills-figure {
+    border-left: 1px solid var(--color-border);
+  }
+
+  .bills-figure dt {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+
+  .bills-figure dd {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-display);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  @container (max-width: 559px) {
+    .bills-figures {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .bills-figure {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: baseline;
+      padding: var(--space-2) var(--space-4);
+    }
+
+    .bills-figure + .bills-figure {
+      border-top: 1px solid var(--color-border);
+      border-left: 0;
+    }
+
+    .bills-figure dd {
+      font-size: var(--text-lg);
+      text-align: right;
+    }
+  }
+
+  /* A bill's card ends with its money, over a thin line, at the same height on every card of a
+     row: the total and how it was paid at the left, the net big at the right, as a bill ends
+     with what was paid (PAID-10). On the audit the discount takes the net's place (PAID-20). */
+  .bill-card {
+    grid-template-rows: auto auto auto 1fr;
+  }
+
+  .bill-card__money {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    align-self: end;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-top: var(--space-3);
     border-top: 1px solid var(--color-border);
   }
 
-  /* A phone: the car and its plate, then the rest as it fits. A laptop: fewer lines. */
-  .paid-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
-    min-height: var(--tap-min);
-    padding: var(--space-3) var(--space-4);
-    color: var(--color-text);
-    text-decoration: none;
-  }
-
-  .paid-row:hover {
-    background: var(--color-surface-sunken);
-  }
-
-  /* The car in the heading font (ADR-0037), and its plate as a pill, as on every page
-     (components.css). */
-  .paid-row__car {
-    font-family: var(--font-display);
-    font-weight: var(--weight-bold);
-  }
-
-  .paid-row__number,
-  .paid-row__customer,
-  .paid-row__date,
-  .paid-row__methods {
+  .bill-card__side {
+    display: grid;
+    gap: 2px;
+    margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
 
-  .paid-row__money {
-    font-size: var(--text-sm);
+  .bill-card__side .num {
+    color: var(--color-text);
+    font-weight: var(--weight-semibold);
   }
 
-  .paid-row__money--net {
-    font-weight: var(--weight-bold);
+  .bill-card__end {
+    display: grid;
+    justify-items: end;
+    margin: 0 0 0 auto;
+    text-align: right;
+  }
+
+  .bill-card__word {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+
+  .bill-card__amount {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-display);
+    line-height: 1.15;
+  }
+
+  /* The audit's settled by, beside the day (PAID-20). */
+  .bill-card__by {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* The discount's share of the bill (PAID-20): a plain pill with no dot, because it is a
+     figure, not a state. */
+  .bill-card__share {
+    padding: 1px var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-neutral-soft);
+    color: var(--color-neutral-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+  }
+
+  /* Nothing found's two ways on: Search all time and Clear the search (PAID-12). */
+  .empty__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-4);
+  }
+
+  .empty .empty__actions .btn {
+    margin-top: 0;
   }
 }

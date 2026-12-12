@@ -1,50 +1,119 @@
 {% extends "app.html" %}
 {% load i18n static %}
 {% comment %}
-The first, plain Paid bills, so a settled bill can be found (SETTLE-53): one row for each
-bill, which opens its bill page. v1's cards, the search, the owners' period filter and pages
-of 45 come with Pending and paid bills (Phase 6), from the lab.
+Paid bills (docs/rules/paid-bills.md), as the UI lab chose it (docs/design/paid-bills.jpg): the
+settled bills of this branch, newest first by the date paid, 45 to a page (PAID-6), each a car
+card (billing/_paid_card.html) whose tap opens its bill (PAID-11). Its head has the title with the
+count of the period's bills (PAID-7), the period filter for owners, Today first (PAID-5,
+components/period.html), or Office's line for its 7 days (PAID-4), and the search, a plain form,
+so it works with no script; its hidden keys keep the period. Owners see the period's figures
+under the head, whatever the search (PAID-8).
+The search finds as the person types (PAID-9): htmx asks for list_answer, the list under its head
+with the words of the status line and the period's rows, whose links then keep the new search
+(PERIOD-14); the head stays.
 {% endcomment %}
 {% block title %}{% translate "Paid bills" %}{% endblock %}
 
 {% block page_css %}
   <link rel="stylesheet" href="{% static 'billing/paid-bills.css' %}">
 {% endblock %}
+{% block page_js %}
+  {% if listing.any_bill %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
+  <script src="{% static 'js/paint.js' %}" type="module"></script>
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
+{% endblock %}
 
 {% block content %}
-<div class="paid-head">
-  <h1>{% translate "Paid bills" %}</h1>
-  {% if not every_bill %}
-    <p class="paid-head__span">{% blocktranslate count days=office_days %}Settled in the last {{ days }} day{% plural %}Settled in the last {{ days }} days{% endblocktranslate %}</p>
-  {% endif %}
-</div>
+{% comment %}How many bills the search found, the words a screen reader hears (PAID-7).{% endcomment %}
+{% partialdef found %}{% if listing.search %}{% if listing.nothing_found %}{% translate "No paid bill matches" %}{% else %}{% blocktranslate count bills=listing.found %}{{ bills }} bill found{% plural %}{{ bills }} bills found{% endblocktranslate %}{% endif %}{% endif %}{% endpartialdef %}
+{% comment %}
+The answer to the search as it is typed (PAID-9): the list under its head, the status line's
+words, and the period's rows, which htmx puts into the line and the menu already on the page.
+{% endcomment %}
+{% partialdef list_answer %}{% partial list_body %}
+<p id="bills-found" hx-swap-oob="innerHTML">{% partial found %}</p>{% if period_menu %}
+<div id="bills-period-menu" hx-swap-oob="innerHTML">{% include "components/period_rows.html" with chosen=listing.chosen menu=period_menu address=period_address keep=period_keep %}</div>{% endif %}{% endpartialdef %}
 
-{% if rows %}
-  <ul class="paid-list">
-    {% for row in rows %}
-      <li>
-        <a class="paid-row" href="{% url 'billing:bill' row.bill.job_card_id %}">
-          <span class="paid-row__car">{{ row.bill.brand }} {{ row.bill.car_model }}</span>
-          <span class="plate">{{ row.bill.job_card.plate }}</span>
-          <span class="paid-row__number num">{{ row.bill.number }}</span>
-          {% if row.bill.customer_name %}<span class="paid-row__customer">{{ row.bill.customer_name }}</span>{% endif %}
-          <span class="paid-row__date">{{ row.bill.date }}</span>
-          <span class="paid-row__money num">{% translate "Total" %} &#8377; {{ row.total|floatformat:"-2g" }}</span>
-          <span class="paid-row__money paid-row__money--net num">{% translate "Net" %} &#8377; {{ row.net|floatformat:"-2g" }}</span>
-          <span class="paid-row__methods">{% for payment in row.payments %}{{ payment.get_method_display }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
-        </a>
-      </li>
-    {% endfor %}
-  </ul>
-{% else %}
-  <div class="empty">
-    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>
-    {% if every_bill %}
-      <p class="empty__title">{% translate "No paid bills yet" %}</p>
-    {% else %}
-      <p class="empty__title">{% blocktranslate count days=office_days %}No bills settled in the last {{ days }} day{% plural %}No bills settled in the last {{ days }} days{% endblocktranslate %}</p>
+<section class="bills" aria-labelledby="bills-title">
+  <div class="list-head bills-head">
+    <h1 class="bills-title" id="bills-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Paid bills" %} <span class="title-count num">{{ listing.count }}</span></h1>
+    {% comment %}With no settled bill at all there is no period and no search (PAID-9).{% endcomment %}
+    {% if period_menu and listing.any_bill %}
+      {% include "components/period.html" with chosen=listing.chosen menu=period_menu address=period_address keep=period_keep menu_id="bills-period-menu" %}
     {% endif %}
-    <p class="empty__text">{% translate "A bill shows here once it is settled." %}</p>
+    {% if not listing.chosen %}
+      <p class="bills-head__line">{% blocktranslate count days=office_days %}Settled in the last {{ days }} day{% plural %}Settled in the last {{ days }} days{% endblocktranslate %}</p>
+    {% endif %}
+    {% if listing.any_bill %}
+      <form class="search bills-search" role="search" action="{% url 'billing:paid_bills' %}">
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+        {% comment %}The period's keys, so the search keeps it (PERIOD-15), before the box: the clear button must come right after the box, which hides it while the box is empty (components.css).{% endcomment %}
+        {% for key, value in listing.chosen.keys.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        {{ search_form.search }}
+        <a class="search__clear" href="{% url 'billing:paid_bills' %}{{ listing.clear_query }}" aria-label="{% translate 'Clear the search' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+      </form>
+    {% endif %}
   </div>
-{% endif %}
+  {% if listing.any_bill %}
+    <p class="sr-only" id="bills-found" role="status">{% partial found %}</p>
+    <div class="progress progress--part" id="bills-progress" aria-hidden="true"></div>
+  {% endif %}
+
+  {% if listing.figures %}
+    <dl class="bills-figures">
+      <div class="bills-figure"><dt>{% translate "Total" %}</dt><dd class="num">&#8377; {{ listing.figures.total|floatformat:"-2g" }}</dd></div>
+      <div class="bills-figure"><dt>{% translate "Discount" %}</dt><dd class="num">&#8377; {{ listing.figures.discount|floatformat:"-2g" }}</dd></div>
+      <div class="bills-figure"><dt>{% translate "Net" %}</dt><dd class="num">&#8377; {{ listing.figures.net|floatformat:"-2g" }}</dd></div>
+    </dl>
+  {% endif %}
+
+  <div id="bills-body">{% partialdef list_body inline %}
+  {% if listing.nothing_found %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+      <p class="empty__title">{% translate "No paid bill matches" %}</p>
+      {% if listing.offers_all_time %}
+        <p class="empty__text">{% blocktranslate with period=listing.chosen.in_a_sentence %}Only the bills paid {{ period }} were searched.{% endblocktranslate %}</p>
+      {% else %}
+        <p class="empty__text">{% translate "Check the plate, or search by the car, the customer or the bill number." %}</p>
+      {% endif %}
+      <div class="empty__actions">
+        {% if listing.offers_all_time %}
+          <a class="btn btn--primary" href="{% url 'billing:paid_bills' %}{{ listing.all_time_query }}">{% translate "Search all time" %}</a>
+        {% endif %}
+        <a class="btn" href="{% url 'billing:paid_bills' %}{{ listing.clear_query }}">{% translate "Clear the search" %}</a>
+      </div>
+    </div>
+  {% elif listing.rows %}
+    <div class="car-list">
+      <ul class="car-grid">
+        {% for row in listing.rows %}<li>{% include "billing/_paid_card.html" %}</li>{% endfor %}
+      </ul>
+    </div>
+    {% if listing.pages > 1 %}
+      <nav class="list-pages" aria-label="{% translate 'Pages' %}">
+        {% if listing.previous_query is not None %}
+          <a class="btn list-pages__prev" href="{% url 'billing:paid_bills' %}{{ listing.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
+        {% endif %}
+        <span class="list-pages__where">{% blocktranslate with page=listing.page pages=listing.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
+        {% if listing.next_query is not None %}
+          <a class="btn list-pages__next" href="{% url 'billing:paid_bills' %}{{ listing.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>
+      {% if not listing.chosen %}
+        <p class="empty__title">{% blocktranslate count days=office_days %}No bills settled in the last {{ days }} day{% plural %}No bills settled in the last {{ days }} days{% endblocktranslate %}</p>
+      {% elif not listing.any_bill or listing.chosen.period == "all_time" %}
+        <p class="empty__title">{% translate "No paid bills yet" %}</p>
+      {% else %}
+        <p class="empty__title">{% blocktranslate with period=listing.chosen.in_a_sentence %}No bills paid {{ period }}{% endblocktranslate %}</p>
+      {% endif %}
+      <p class="empty__text">{% translate "A bill shows here once it is settled." %}</p>
+    </div>
+  {% endif %}
+  {% endpartialdef %}</div>
+</section>
 {% endblock %}

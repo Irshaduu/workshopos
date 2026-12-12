@@ -1,6 +1,7 @@
-"""The settle box and the change box (docs/rules/settle-bill.md), and the Workshop profile
-(docs/rules/workshop-profile.md). A form checks what was typed, box by box; the rules that
-need the bill, like never above its total, are the service's (check_settle, check_change)."""
+"""The settle box and the change box (docs/rules/settle-bill.md), the Workshop profile
+(docs/rules/workshop-profile.md) and Paid bills' search (docs/rules/paid-bills.md). A form
+checks what was typed, box by box; the rules that need the bill, like never above its total,
+are the service's (check_settle, check_change)."""
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -12,6 +13,7 @@ from apps.billing.models import PaymentMethod
 from apps.billing.selectors import BOXES, bill_figures, financial_year_days, financial_year_of
 from apps.core.money import MoneyFormField
 from apps.core.text import tidy_name, tidy_spaces
+from apps.jobs.forms import ListSearchForm
 from apps.workshops.logo import logo_from_file
 from apps.workshops.models import (
     CONTACT_NAME_MAX_LENGTH,
@@ -136,6 +138,19 @@ class ChangePaymentsForm(SettleForm):
 #: What a refused save says under the file box, when it held a logo that was fine: a browser
 #: never keeps a chosen file, so the box comes back empty (PROFILE-12).
 CHOOSE_AGAIN = _("The page came back without your new logo. Choose it again.")
+
+
+class PaidBillsSearchForm(ListSearchForm):
+    """Paid bills' search (PAID-9), which finds as the person types, inside the period chosen
+    (PERIOD-15): its ask carries its form's hidden period keys, as Enter does with no script."""
+
+    page, part, progress = "billing:paid_bills", "bills-body", "bills-progress"
+    box_hint = _("Search plate, car or customer")
+    box_name = _("Search the paid bills")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["search"].widget.attrs["hx-include"] = "closest form"
 
 
 class WorkshopProfileForm(forms.Form):

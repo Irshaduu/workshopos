@@ -6,6 +6,7 @@ app_name = "billing"
 
 urlpatterns = [
     path("paid-bills/", views.paid_bills, name="paid_bills"),
+    path("discount-audit/", views.discount_audit, name="discount_audit"),
     path("job-cards/<uuid:key>/bill/", views.bill, name="bill"),
     path("job-cards/<uuid:key>/bill/pdf/", views.bill_pdf, name="bill_pdf"),
     path("job-cards/<uuid:key>/bill/settle/<uuid:new_key>/", views.settle, name="settle"),

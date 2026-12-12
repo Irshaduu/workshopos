@@ -19,8 +19,10 @@ settle box, and a settled bill the change box (SETTLE-38).
 {% endblock %}
 
 {% block content %}
-{% comment %}A settled bill lives in Paid bills, a completed card's on the Completed list (COMPLETED-27), and any other preview on its job card (SETTLE-53). A role that may not open a list is never offered it (ROLE-12).{% endcomment %}
-{% if sheet.settled and perms.billing.see_paid_bills %}
+{% comment %}A settled bill opened from a list goes back to that list as it was left (PAID-11); else a settled bill lives in Paid bills, a completed card's on the Completed list (COMPLETED-27), and any other preview on its job card. A role that may not open a list is never offered it (ROLE-12).{% endcomment %}
+{% if back %}
+  <a class="back" href="{{ back.address }}">{{ back.words }}</a>
+{% elif sheet.settled and perms.billing.see_paid_bills %}
   <a class="back" href="{% url 'billing:paid_bills' %}">{% translate "Paid bills" %}</a>
 {% elif card.is_completed and perms.jobs.see_completed_list %}
   <a class="back" href="{% url 'jobs:completed_list' %}">{% translate "Completed" %}</a>
@@ -55,7 +57,7 @@ settle box, and a settled bill the change box (SETTLE-38).
       <a class="card-menu__item" href="{% url 'billing:bill_pdf' card.pk %}" target="_blank" data-pdf-row data-open-pdf hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "Open PDF" %}</a>
       <a class="card-menu__item" href="{% url 'billing:bill_pdf' card.pk %}" download="{{ pdf_name }}" data-pdf-row><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#download"></use></svg>{% translate "Download PDF" %}</a>
       {% if change_form %}
-        <a class="card-menu__item" href="{% url 'billing:change_payments' card.pk change_key %}" data-dialog-open="change-box"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wallet"></use></svg>{% translate "Change payments" %}</a>
+        <a class="card-menu__item" href="{% url 'billing:change_payments' card.pk change_key %}{{ back_query }}" data-dialog-open="change-box"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wallet"></use></svg>{% translate "Change payments" %}</a>
       {% endif %}
     </div>
   </details>
@@ -125,7 +127,7 @@ settle box, and a settled bill the change box (SETTLE-38).
       <h2 class="form-dialog__title" id="change-title">{% translate "Change payments" %}</h2>
       <button class="form-dialog__close" type="button" data-dialog-close aria-label="{% translate 'Close' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></button>
     </div>
-    <form class="form-dialog__form" id="change-form" method="post" action="{% url 'billing:change_payments' card.pk change_key %}">
+    <form class="form-dialog__form" id="change-form" method="post" action="{% url 'billing:change_payments' card.pk change_key %}{{ back_query }}">
       {% csrf_token %}
       {% if change_problem %}<p class="field__error" role="alert">{{ change_problem }}</p>{% endif %}
       {% include "billing/_pay_boxes.html" with form=change_form %}

@@ -152,8 +152,17 @@ MATRIX = {
     "billing:settle": OFFICE_AND_OWNERS,
     # The bill's PDF, for the roles that see bills (PRINT-5).
     "billing:bill_pdf": OFFICE_AND_OWNERS,
-    # Office sees the last 7 days of them, and owners every bill (SETTLE-53, ROLE-20).
+    # Office sees the last 7 days of them, and owners every bill (PAID-4, ROLE-20).
     "billing:paid_bills": OFFICE_AND_OWNERS,
+    # Only owners open the discount audit (PAID-16, ROLE-21).
+    "billing:discount_audit": {
+        SIGNED_OUT: TO_SIGN_IN,
+        OWNER: 200,
+        OFFICE: 403,
+        FLOOR: 403,
+        STAFF: 403,
+        SUPERUSER: 403,
+    },
     # Office and owners change a settled bill's payments; past the edit window the page
     # refuses Office in words, not by role (SETTLE-38, CHANGE-12). A GET shows the bill page.
     "billing:change_payments": OFFICE_AND_OWNERS,

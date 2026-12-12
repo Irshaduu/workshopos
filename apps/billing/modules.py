@@ -10,6 +10,7 @@ MODULES = (
     Module("printed_bill", _("Printed bill")),
     # Its records are workshops', and its page is here, beside the bill it fills (ADR-0040).
     Module("workshop_profile", _("Workshop profile")),
-    # Its first, plain Paid bills now (SETTLE-53); the rest of it in Phase 6.
+    # Paid bills; its pending bills are the Completed list (PAID-1).
     Module("pending_and_paid_bills", _("Pending and paid bills")),
+    Module("discount_audit", _("Discount audit")),
 )

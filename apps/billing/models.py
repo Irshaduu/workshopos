@@ -3,8 +3,11 @@
 A bill's total is never stored: it is worked out from its job card's rows when it is read
 (SETTLE-3). What is stored is what settling decided and must never change by itself: the
 number, the date, the discount, who settled it and when, and the copy of what the bill
-prints about the customer and the car (SETTLE-34).
+prints about the customer and the car (SETTLE-34). Beside them, a workshop's own billing
+settings (ADR-0024).
 """
+
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
@@ -22,6 +25,9 @@ NUMBER_LETTERS = "INV"
 NUMBER_MAX_LENGTH = 16
 #: The shape of every number, which PostgreSQL checks: the letters, the year, a count.
 NUMBER_SHAPE = rf"^{NUMBER_LETTERS}-[0-9]{{2}}-[0-9]{{2}}-[0-9]{{4,6}}$"
+#: The large discount line of a workshop that never chose its own: v1's, a flat rupee line, an
+#: owner's choice of 2026-08-10 in place of 30% of the bill (PAID-14, PAID-15).
+LARGE_DISCOUNT_LINE = Decimal("3500")
 
 
 def number_from(year, count):
@@ -136,6 +142,38 @@ class Bill(BranchModel):
 
     def __str__(self):
         return self.number
+
+
+class BillingSettings(WorkshopModel):
+    """A workshop's own billing settings (ADR-0024): its large discount line (PAID-14). A
+    workshop with no saved row uses the value above, and reading never writes one. Only an
+    owner changes it, and the change is kept: built with the first way to change a setting, a
+    settings screen or a command (PAID-15, CHANGE-18). No admin: platform staff never change
+    a workshop's settings (ADR-0023)."""
+
+    large_discount_line = MoneyField(
+        _("large discount line"),
+        allow_zero=True,
+        default=LARGE_DISCOUNT_LINE,
+        db_default=LARGE_DISCOUNT_LINE,
+        help_text=_("A discount above this amount is a large one."),
+    )
+
+    class Meta(WorkshopModel.Meta):
+        verbose_name = _("billing settings")
+        verbose_name_plural = _("billing settings")
+        constraints = [
+            *WorkshopModel.Meta.constraints,
+            models.UniqueConstraint(fields=["workshop"], name="billing_billingsettings_one_each"),
+            models.CheckConstraint(
+                condition=Q(large_discount_line__gte=0),
+                name="billing_billingsettings_line_not_negative",
+                violation_error_message=_("An amount cannot be negative."),
+            ),
+        ]
+
+    def __str__(self):
+        return str(self.large_discount_line)
 
 
 class Payment(WorkshopModel):

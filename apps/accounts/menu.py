@@ -61,10 +61,16 @@ COMPLETED = Link("jobs:completed_list", _("Completed"), "circle-check")
 #: The menu of Owner and Office, one shape as in v1 (ROLE-36). A row shows only to
 #: the roles its page lets in, and a section with no row does not show.
 OFFICE_SECTIONS = (
-    # v1's Money section; its other rows come with their pages (ROLE-32).
+    # v1's Money section; its other rows come with their pages (ROLE-32). The discount audit
+    # shows only to owners, because only they may open it (PAID-16).
     Section(
         _("Money"),
-        groups=((Link("billing:paid_bills", _("Paid bills"), "receipt-indian-rupee"),),),
+        groups=(
+            (
+                Link("billing:paid_bills", _("Paid bills"), "receipt-indian-rupee"),
+                Link("billing:discount_audit", _("Discount audit"), "badge-percent"),
+            ),
+        ),
     ),
     Section(
         _("Administration"),
