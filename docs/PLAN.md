@@ -12,8 +12,9 @@ job card, where it waits for its bill. The bill prints as one PDF made by the se
 branch's own letterhead, which an owner fills in on the Workshop profile. An owner's New code
 asks who the code is for, and makes that code's own login (ADR-0041). Paid bills has its period
 filter, its search and the owners' figures, and the discount audit lists the large discounts.
-Each job has a Done tick, so a bill lists only done jobs (ADR-0042). Next: No charge with the
-Follow-up list; then cancelling a bill settled by mistake. The read-only Job card view
+Each job has a Done tick, so a bill lists only done jobs (ADR-0042). A visit where someone
+looked at the car, and the customer pays nothing, ends as No charge, from the job card's menu.
+Next: the Follow-up list; then cancelling a bill settled by mistake. The read-only Job card view
 comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -187,10 +188,10 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     discount line, for owners
   - built: a Done tick on each job, so a bill lists only done jobs, and the
     job card's lists named Car Concerns and Jobs (ADR-0042)
-  - internal jobs (own car, demo car, free redo) and free checks take no
-    customer payment: they end as No charge, from the job card's menu
-    (`docs/rules/no-charge.md`); any money from a customer is a sale and gets
-    a proper bill
+  - built: internal jobs (own car, demo car, free redo) and free checks take
+    no customer payment: they end as No charge, from the job card's menu,
+    and an owner may undo it (`docs/rules/no-charge.md`); any money from a
+    customer is a sale and gets a proper bill
   - Follow-up: the jobs a visit left not done show on the car's next job
     card, and on the Follow-up list until it comes back
     (`docs/rules/follow-up.md`)
