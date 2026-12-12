@@ -39,7 +39,7 @@ costs.
 | [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted |
 | [0033](0033-browser-tests.md) | Browser tests: Playwright for Python, in Chrome's and Safari's engines | Accepted; its time limit for Browser tests is replaced by 0035 |
 | [0034](0034-sign-in-answers.md) | Sign-in: the email step tells an owner's email from any other | Accepted |
-| [0035](0035-browser-time-limits.md) | Browser tests: a time limit on the tests, a loose one on the job | Accepted |
+| [0035](0035-browser-time-limits.md) | Browser tests: a time limit on the tests, a loose one on the job | Accepted; its test step's limit is 6 minutes now |
 | [0036](0036-our-own-look.md) | Our own look: ink, warm white and gold; v1 sets what a screen holds, not how it looks | Accepted; its two gold lines are one with 0038 |
 | [0037](0037-anek-malayalam-for-headings.md) | Headings in Anek Malayalam, one font file kept in the repo | Accepted |
 | [0038](0038-one-gold-line.md) | The frame: one gold line across the top | Accepted |
