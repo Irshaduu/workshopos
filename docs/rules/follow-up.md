@@ -22,11 +22,14 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   not a visit (JOB-49). A job not done on an older visit is not shown again, so a job still
   left after a newer visit is written on that visit's card again, not done. A visit ended on
   the day of its Settled or No charge step (JOB-39). *New.*
-- **FOLLOW-3** A follow-up is closed for good by Close on the note (FOLLOW-7), by Add the
-  inspection (FOLLOW-6), or by Not coming back on the list (FOLLOW-10), and it keeps who closed
-  it, when and how. One closed by Add the inspection opens again when the card it was added to
-  is cancelled, in the same step, because the check was never charged: the car's next card
-  shows the note again. *New.*
+- **FOLLOW-3** A follow-up is open until someone closes it, in one of three ways, and it keeps
+  who closed it, when and how. Close on the note hides it for good (FOLLOW-7). Not coming back
+  on the list takes the car off the list for good (FOLLOW-10), but the car's next card still
+  shows the note, because a customer who said so may come back after all. Add the inspection
+  closes it while its inspection job is on a card that is not cancelled (FOLLOW-6): when that
+  card is cancelled, or the job is taken off it, the follow-up is open again at once, because the
+  check was never charged. *New: a wrong guess, or a wrong tap, never loses a check the owners
+  wanted charged.*
 
 ## On the car's next card
 
@@ -39,17 +42,18 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   work is not offered to the new owner by mistake. *New.*
 - **FOLLOW-6** When the last visit ended No charge, the note also has Add the inspection to
   this card. It adds the job Inspection on 12 Nov 2026, with the day that visit ended, ticked
-  done, so it prints on the bill, and closes the follow-up. Office types the labour charge as the
+  done, so it prints on the bill, and closes the follow-up (FOLLOW-3). The job keeps which visit
+  it came from, whatever its words become. Office types the labour charge as the
   owners say (JOB-31): no amount is ever added for it. *New: the owners name the amount each
   time, and may decide not to charge.*
-- **FOLLOW-7** Close hides the note for good, keeping who and when (FOLLOW-3). A follow-up not
-  closed shows on every card of the car until a newer visit ends, which then has its own, or
-  none (FOLLOW-2). *New.*
+- **FOLLOW-7** Close hides the note for good, keeping who and when (FOLLOW-3). Until then the
+  note shows on every card of the car, after Not coming back too, until a newer visit ends,
+  which then has its own, or none (FOLLOW-2). *New.*
 
 ## The Follow-up list
 
 - **FOLLOW-8** The Follow-up list shows every car whose last visit was in this branch and left
-  a follow-up that is not closed, while the car has no card that has not ended: the cars that
+  a follow-up that is open (FOLLOW-3), while the car has no card that has not ended: the cars that
   have not come back yet. A car that comes back leaves the list at once, and its follow-up
   shows on its new card (FOLLOW-4). *New: a car that never comes back is otherwise forgotten,
   and in a slow week the owners can call, with what was found in front of them.*
@@ -58,7 +62,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 - **FOLLOW-10** A row shows the car's colour dot, its brand and model, its plate, the visit's
   job card number, its customer with the number, the day the visit ended, its reason when it
   was No charge, and each job not done. A tap opens that visit's job card. Its menu has Not
-  coming back, which asks first, then closes the follow-up for good (FOLLOW-3). The
+  coming back, which asks first, then takes the car off the list for good (FOLLOW-3). The
   customer's number follows What Office sees, when it is built. *New.*
 - **FOLLOW-11** The search finds a row by its plate, its job card number, its customer's name
   or number, or its car's brand, model, chassis code or VIN, as you type, as every list search
