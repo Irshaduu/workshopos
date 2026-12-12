@@ -231,6 +231,13 @@
     line-height: var(--leading-tight);
   }
 
+  /* A cancelled bill keeps its row (PAID-25): Cancelled where its payments show, and its money
+     muted, because it counts in nothing. */
+  .bill-card--cancelled .bill-card__side .num,
+  .bill-card--cancelled .bill-card__amount {
+    color: var(--color-text-muted);
+  }
+
   /* Nothing found's two ways on: Search all time and Clear the search (PAID-12). */
   .empty__actions {
     display: flex;

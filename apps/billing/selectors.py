@@ -81,33 +81,92 @@ def change_refusal(workshop, user, bill):
 def printed_names(card):
     """What a bill prints about the customer and the car: the customer's name, the brand and
     the model (SETTLE-34). A preview reads them from the records each time, and settling
-    freezes them on the bill, so both come from here."""
+    freezes them on the bill, so both come from here. The plate is the job card's own, frozen
+    on the bill too."""
     model = card.car.car_model
     return (card.customer.name if card.customer_id else "", model.brand.name, model.name)
 
 
 def saved_bill(workshop, branch, key):
-    """The bill saved under this key; None when none is. The settle box asks this first, so a
-    double tap shows the bill settled the first time (SETTLE-25)."""
+    """The bill saved under this key, cancelled or not; None when none is. The settle box asks
+    this first, so a double tap shows the bill settled the first time (SETTLE-25), and a send
+    whose bill was cancelled since settles nothing (SETTLE-63)."""
+    # with cancelled: a key names one bill, and the settle box asks whether it was cancelled.
     return Bill.objects.for_workshop(workshop).for_branch(branch).filter(pk=key).first()
 
 
+def bill_by_key(workshop, branch, card, key):
+    """This job card's bill under this key, cancelled or not; None when the card has none so.
+    A cancel names its bill (SETTLE-62), and so does the change box (SETTLE-63)."""
+    return (
+        # with cancelled: a cancel or a change names its bill, which may be cancelled already.
+        Bill.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(pk=key, job_card=card)
+        .select_related("cancelled_by")
+        .first()
+    )
+
+
 def bill_of(workshop, branch, card):
-    """The job card's bill; None while the card is open or completed (SETTLE-2). Only settling
-    makes a bill, so a card that is not settled asks nothing."""
+    """The job card's bill that is not cancelled; None while the card is open or completed
+    (SETTLE-2), and so after its bill was cancelled (SETTLE-59). Only settling makes a bill, so
+    a card that is not settled asks nothing."""
     if not card.is_settled:
         return None
     return (
         Bill.objects.for_workshop(workshop)
         .for_branch(branch)
+        .not_cancelled()
         .filter(job_card=card)
         .select_related("settled_by")
         .first()
     )
 
 
+def cancelled_total(bill, payments):
+    """A cancelled bill's total: its payments plus its discount, read from its own rows, never
+    from its job card, which may change after the cancel (SETTLE-65). A bill's total always
+    equals the two while it counts (SETTLE-19, SETTLE-39), so this is the total it had."""
+    return sum((payment.amount for payment in payments), Decimal("0")) + bill.discount
+
+
+def cancelled_bills_of(workshop, branch, card):
+    """A job card's cancelled bills, newest first, each with its total and net from its own
+    rows and its payments, for the bill page's lines (SETTLE-65, SETTLE-66). Two queries,
+    however many: the bills with who settled and cancelled each, and their payments."""
+    payments = Payment.objects.for_workshop(workshop).cancelled()
+    bills = (
+        Bill.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .cancelled()
+        .filter(job_card=card)
+        .select_related("settled_by", "cancelled_by")
+        .prefetch_related(Prefetch("payments", queryset=payments, to_attr="paid"))
+        .order_by("-cancelled_at")
+    )
+    rows = []
+    for bill in bills:
+        paid = _in_method_order(bill.paid)
+        total = cancelled_total(bill, paid)
+        rows.append(PaidBill(bill, total, total - bill.discount, paid))
+    return rows
+
+
+def cancelled_since(workshop, branch, card, seen):
+    """The job card's newest cancelled bill when the card has more cancelled bills than `seen`,
+    the number a settle box knew of when it opened; None when it has no more. So a box opened
+    before a cancel saves nothing, whatever its key (SETTLE-63). With `seen` 0, the newest
+    cancelled bill of a card that has one."""
+    bills = Bill.objects.for_workshop(workshop).for_branch(branch).cancelled().filter(job_card=card)
+    if bills.count() <= seen:
+        return None
+    return bills.select_related("cancelled_by").order_by("-cancelled_at").first()
+
+
 def payments_of(workshop, bill):
     """A bill's payments, in the settle box's order of methods."""
+    # with cancelled: one bill's own payments, which a cancelled bill keeps (SETTLE-57).
     return _in_method_order(Payment.objects.for_workshop(workshop).filter(bill=bill))
 
 
@@ -136,9 +195,9 @@ def bill_totals_sum():
 
 @dataclass(frozen=True)
 class PaidBill:
-    """One row of Paid bills (PAID-10) or of the discount audit (PAID-20): the bill, its total
-    and net, its payments, and its discount's share of the total in whole percent, None under
-    half a percent."""
+    """One row of Paid bills (PAID-10, PAID-25) or of the discount audit (PAID-20), or one
+    cancelled bill of a job card (SETTLE-66): the bill, its total and net, its payments, and its
+    discount's share of the total in whole percent, None under half a percent."""
 
     bill: Bill
     total: Decimal
@@ -248,10 +307,10 @@ def _in_period(bills, chosen):
 
 
 def _found_bill(words):
-    """Every typed word found in the bill's number, its job card's number, the card's plate, or
-    the customer's name, brand or model the bill keeps, or the car's chassis code or VIN,
-    capitals or not; a plate with or without its spaces and dashes, as it is saved (PAID-9,
-    JOB-16)."""
+    """Every typed word found in the bill's number, its job card's number, or the plate, the
+    customer's name, brand or model the bill keeps, or the car's chassis code or VIN, capitals or
+    not; a plate with or without its spaces and dashes, as it is saved (PAID-9, JOB-16). The
+    plate is the bill's own, so a cancelled bill is found by the plate it printed (SETTLE-34)."""
     found = Q()
     for word in words:
         one = (
@@ -264,7 +323,7 @@ def _found_bill(words):
             | Q(job_card__car__vin__icontains=word)
         )
         if as_plate := tidy_plate(word):
-            one |= Q(job_card__plate__contains=as_plate)
+            one |= Q(plate__contains=as_plate)
         found &= one
     return found
 
@@ -273,9 +332,12 @@ def _page_of(bills, page, workshop, *, with_share=False, with_payments=True):
     """One page of rows, newest first by the date paid, then by the moment settled, 45 to a page
     (PAID-6, PAID-18). A page that is not a number is the first, and one past the end is the
     last. Three queries at most, however many bills: the count, the rows with their cards and
-    cars, and their payments, which the discount audit never shows (PAID-24)."""
+    cars, and their payments, which the discount audit never shows (PAID-24). A cancelled row's
+    total comes from its own payments and discount (SETTLE-65); only Paid bills has one, with
+    its payments (PAID-25, PAID-26)."""
     bills = bills.select_related("job_card__car", "settled_by").order_by("-date", "-settled_at")
     if with_payments:
+        # with cancelled: the payments of a page's rows, a cancelled bill's too (PAID-25).
         payments = Payment.objects.for_workshop(workshop)
         bills = bills.prefetch_related(Prefetch("payments", queryset=payments, to_attr="paid"))
     try:
@@ -285,11 +347,14 @@ def _page_of(bills, page, workshop, *, with_share=False, with_payments=True):
     one_page = Paginator(bills, BILLS_PAGE_SIZE).get_page(page)
     rows = []
     for bill in one_page.object_list:
-        # The labour charge, read with the bill. When parts join the total (Phase 6), they
-        # come in one query for every row, or tests/test_query_counts.py fails.
-        total = bill_total(workshop, bill.job_card)
-        share = discount_share(bill.discount, total) if with_share else None
         paid = _in_method_order(bill.paid) if with_payments else []
+        if bill.is_cancelled:
+            total = cancelled_total(bill, paid)
+        else:
+            # The labour charge, read with the bill. When parts join the total (Phase 6), they
+            # come in one query for every row, or tests/test_query_counts.py fails.
+            total = bill_total(workshop, bill.job_card)
+        share = discount_share(bill.discount, total) if with_share else None
         rows.append(PaidBill(bill, total, total - bill.discount, paid, share))
     return one_page, rows
 
@@ -302,8 +367,10 @@ def paid_bills_for(workshop, branch, user, *, chosen=None, search="", page=1, to
     it; the server keeps to it whatever was asked (PAID-4, ROLE-20, CHANGE-10). Owners see the
     bills paid in the chosen period, Today first (PAID-5), and its figures (PAID-8). `search`
     shows only the bills it finds, inside the period (PAID-9); the count and the figures stay
-    the period's (PAID-7, PAID-8)."""
+    the period's (PAID-7, PAID-8). A cancelled bill keeps its row, marked, and counts in neither
+    the count nor the figures (PAID-25)."""
     today = today or timezone.localdate()
+    # with cancelled: a cancelled bill keeps its row, and only the count and figures leave it out.
     every = Bill.objects.for_workshop(workshop).for_branch(branch)
     owner = user.has_perm("billing.see_every_paid_bill")
     if owner:
@@ -317,10 +384,11 @@ def paid_bills_for(workshop, branch, user, *, chosen=None, search="", page=1, to
         # The moment that day starts in India, so the filter reads settled_at as it is kept.
         start = datetime.datetime.combine(since, datetime.time.min, timezone.get_current_timezone())
         bills = every.filter(settled_at__gte=start)
-    count = bills.count()
+    counted = bills.not_cancelled()
+    count = counted.count()
     figures = None
     if owner:
-        sums = bills.aggregate(total=bill_totals_sum(), discount=Sum("discount"))
+        sums = counted.aggregate(total=bill_totals_sum(), discount=Sum("discount"))
         total, discount = sums["total"] or Decimal("0"), sums["discount"] or Decimal("0")
         figures = Figures(total=total, discount=discount, net=total - discount)
     typed = search.split()
@@ -337,8 +405,9 @@ def paid_bills_for(workshop, branch, user, *, chosen=None, search="", page=1, to
         page=one_page.number,
         pages=one_page.paginator.num_pages,
         figures=figures,
-        # Office's "at all" is its 7 days: with none there, there is nothing to search.
-        any_bill=count > 0 or (owner and every.exists()),
+        # Office's "at all" is its 7 days: with none there, there is nothing to search. A
+        # cancelled bill is a row too, so a list of only cancelled bills still shows them.
+        any_bill=count > 0 or bills.exists() or (owner and every.exists()),
     )
 
 
@@ -368,13 +437,14 @@ def discount_audit_for(workshop, branch, *, chosen=None, page=1, today=None):
     """The discount audit (PAID-13 to PAID-21): the bills of this branch settled with a large
     discount, paid in the chosen period, This year first (PAID-17), newest first and 45 to a
     page (PAID-18), each with its discount's share of the total and who settled it (PAID-20).
-    It has no search. Its count is the period's (PAID-19)."""
+    It has no search. Its count is the period's (PAID-19). A cancelled bill is never listed:
+    its discount was never given (PAID-26)."""
     today = today or timezone.localdate()
     chosen = chosen or chosen_period(
         Period.THIS_YEAR, today, offered=DISCOUNT_AUDIT_PERIODS, first_period=Period.THIS_YEAR
     )
     line = billing_settings(workshop).large_discount_line
-    every = Bill.objects.for_workshop(workshop).for_branch(branch)
+    every = Bill.objects.for_workshop(workshop).for_branch(branch).not_cancelled()
     bills = _in_period(every, chosen).filter(large_discounts(line))
     count = bills.count()
     one_page, rows = _page_of(bills, page, workshop, with_share=True, with_payments=False)
@@ -450,10 +520,10 @@ def bill_sheet(workshop, branch, card):
     total = bill_total(workshop, card)
     if bill is None:
         customer_name, brand, car_model = printed_names(card)
-        discount, payments = Decimal("0"), []
+        plate, discount, payments = card.plate, Decimal("0"), []
     else:
         customer_name, brand, car_model = bill.customer_name, bill.brand, bill.car_model
-        discount, payments = bill.discount, payments_of(workshop, bill)
+        plate, discount, payments = bill.plate, bill.discount, payments_of(workshop, bill)
     return Sheet(
         bill=bill,
         date=timezone.localdate() if bill is None else bill.date,
@@ -461,7 +531,7 @@ def bill_sheet(workshop, branch, card):
         customer_name=customer_name,
         brand=brand,
         car_model=car_model,
-        plate=card.plate,
+        plate=plate,
         mileage=card.mileage,
         job_lines=job_lines,
         job_pad=range(max(0, JOB_ROWS - len(job_lines))),

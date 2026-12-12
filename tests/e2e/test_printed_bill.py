@@ -5,11 +5,14 @@ apps/billing/tests/test_printed_bill.py.
 Safari's engine runs as an owner's iPhone, a touch screen, and Chrome's as the office laptop,
 with a mouse (conftest.py)."""
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.urls import reverse
+from django.utils import timezone
 from playwright.sync_api import expect
 
+from apps.billing.tests.factories import BillFactory
 from apps.jobs.tests.factories import JobCardFactory
 
 #: A share sheet that only remembers what it was given: a test cannot open the device's own.
@@ -100,12 +103,24 @@ def test_print_11_a_print_of_the_bill_page_holds_only_the_sheet_at_its_true_size
     page, sign_in, office, workshop
 ):
     card = JobCardFactory(workshop=workshop, labour=Decimal("3000"))
+    # A bill of the card cancelled earlier, whose line, with its reason, never prints
+    # (SETTLE-66).
+    now = timezone.now()
+    BillFactory(
+        workshop=workshop,
+        job_card=card,
+        settled_at=now - timedelta(hours=1),
+        cancelled_at=now,
+        cancelled_by=office,
+        cancel_reason="Settled before the customer paid",
+    )
     sign_in(page.context, office)
     page.goto(reverse("billing:bill", args=[card.pk]))
+    expect(page.locator(".bill-cancelled")).to_be_visible()
     # On the iPhone the sheet is scaled down to fit the screen; paper takes none of it.
     page.emulate_media(media="print")
 
-    for part in (".tab-bar", ".back", ".bill-bar"):
+    for part in (".tab-bar", ".back", ".bill-bar", ".bill-cancelled"):
         expect(page.locator(part).first).to_be_hidden()
     sheet = page.locator(".sheet")
     expect(sheet).to_be_visible()

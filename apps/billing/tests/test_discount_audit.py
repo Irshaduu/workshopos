@@ -301,3 +301,29 @@ def test_paid_24_the_audit_reads_no_payments_it_never_shows(owner, django_assert
         audit = audit_of(owner)
 
     assert audit.rows[0].payments == []
+
+
+def test_paid_26_the_audit_never_lists_a_cancelled_bill(owner):
+    kept = bill_of(owner, discount="5000")
+    bill_of(
+        owner,
+        discount="9000",
+        cancelled_at=at(TODAY, 11),
+        cancelled_by=owner.by,
+        cancel_reason="Settled the wrong car",
+    )
+
+    assert listed(owner) == [kept]
+    assert audit_of(owner).count == 1
+
+
+def test_paid_26_a_large_discount_cancelled_leaves_the_audit_and_its_new_bill_is_judged(owner):
+    card = owner.card(labour="43000")
+    owner.settle(card, cash="30000")
+    owner.cancel(card)
+    card.refresh_from_db()
+
+    again = owner.settle(card, cash="42000")
+
+    assert discount_audit_for(owner.workshop, owner.branch).rows == []
+    assert again.discount == Decimal("1000.00")

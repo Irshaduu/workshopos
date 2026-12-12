@@ -231,6 +231,8 @@ def test_settle_15_21_the_box_has_the_date_paid_and_a_box_for_each_method(client
         "card": "",
         "bank_transfer": "",
         "seen": "43000.00",
+        # It knew of no cancelled bill of the card (SETTLE-63).
+        "cancels_seen": "0",
     }
     for word in ("Cash", "UPI", "Card", "Bank transfer", "Date paid", 'data-today="Today"'):
         assert word in html

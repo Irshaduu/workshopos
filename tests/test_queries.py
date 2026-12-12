@@ -15,6 +15,10 @@ A record with a branch that truly spans branches says # not for_branch: and why.
 
 A form's link field queries by itself too, with no code of ours to read, so the
 forms are checked as well: each link field starts empty.
+
+A query on bills or their payments also says which bills it reads (SETTLE-69,
+ADR-0043): not_cancelled(), which every report, total and list figure reads, or
+cancelled(), or # with cancelled: and why it reads both.
 """
 
 import ast
@@ -122,7 +126,7 @@ def problem_of(node, parents, no_workshop, workshop_wide):
     return None
 
 
-def says_why(node, word, parents, lines):
+def says_why(node, word, parents, lines, *, prefix="# not for_{word}:"):
     """Whether a comment gives the reason, on the statement's lines or the line above."""
     statement = node
     while not isinstance(statement, ast.stmt):
@@ -132,7 +136,7 @@ def says_why(node, word, parents, lines):
     # The line above counts only as a comment of its own: the end of the last
     # statement is that statement's reason.
     above = [line for line in lines[max(first - 1, 0) : first] if line.lstrip().startswith("#")]
-    reason = re.compile(rf"# not for_{word}: \S")
+    reason = re.compile(rf"{re.escape(prefix.format(word=word))} \S")
     return any(reason.search(line) for line in [*above, *own])
 
 
@@ -346,6 +350,101 @@ def test_a_line_that_says_why_passes(source):
 )
 def test_a_line_that_does_not_really_say_why_is_caught(source):
     assert planted_problems(source)
+
+
+# Which bills: every query on a sale's records says which bills it reads (SETTLE-69).
+
+#: The records of a sale, whose queries choose which bills they read.
+SALES = {"Bill", "Payment"}
+#: The choices: the bills that count, or only the cancelled ones.
+WHICH_BILLS = {"not_cancelled", "cancelled"}
+#: What a query that reads both says on its line or the line above, with why.
+READS_BOTH = "# with cancelled:"
+
+
+def chain_calls(node, parents):
+    """The methods a Model.objects goes on to call, in order, along its own chain."""
+    called = []
+    attribute = parents.get(node)
+    while isinstance(attribute, ast.Attribute) and isinstance(parents.get(attribute), ast.Call):
+        called.append(attribute.attr)
+        attribute = parents.get(parents[attribute])
+    return called
+
+
+def which_bills_problems(source):
+    """The queries on a sale's records that do not say which bills they read: a list of (line
+    number, what is wrong)."""
+    tree = ast.parse(source)
+    lines = source.splitlines()
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    found = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Attribute) and node.attr == "objects"):
+            continue
+        match node.value:
+            case ast.Name(id=model) | ast.Attribute(attr=model) if model in SALES:
+                pass
+            case _:
+                continue
+        called = chain_calls(node, parents)
+        if "none" in called or WHICH_BILLS & set(called):
+            continue
+        if not says_why(node, "", parents, lines, prefix=READS_BOTH):
+            found.append((node.lineno, "it does not say which bills it reads"))
+    return sorted(found)
+
+
+def test_every_query_on_bills_or_payments_says_which_bills_it_reads():
+    found = [
+        f"{path.relative_to(settings.BASE_DIR)}:{number}: {what}"
+        for path in scanned_files()
+        for number, what in which_bills_problems(path.read_text(encoding="utf-8"))
+    ]
+
+    assert not found, (
+        "Choose not_cancelled() or cancelled(), or say why on the line above "
+        f"({READS_BOTH} ...):\n" + "\n".join(found)
+    )
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "Bill.objects.for_workshop(w).for_branch(b)",
+        "Bill.objects.for_workshop(w).for_branch(b).filter(a=1).first()",
+        "models.Bill.objects.for_workshop(w).for_branch(b)",
+        "get_object_or_404(Bill.objects.for_workshop(w).for_branch(b), pk=1)",
+        "Payment.objects.for_workshop(w).filter(bill=b)",
+        "Prefetch('payments', queryset=Payment.objects.for_workshop(w))",
+        "bills = Bill.objects",
+        # No reason, the workshop's word, and a reason too far above.
+        "# with cancelled:\nBill.objects.for_workshop(w).for_branch(b)",
+        "# not for_branch: a reason\nBill.objects.for_workshop(w)",
+        "# with cancelled: a reason\nx = 1\nBill.objects.for_workshop(w).for_branch(b)",
+    ],
+)
+def test_a_query_on_bills_that_does_not_say_which_is_caught(source):
+    assert which_bills_problems(source)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "Bill.objects.for_workshop(w).for_branch(b).not_cancelled()",
+        "Bill.objects.for_workshop(w).for_branch(b).filter(a=1).cancelled().first()",
+        "bills = (\n    Bill.objects.for_workshop(w)\n    .for_branch(b)\n    .not_cancelled()\n)",
+        "Payment.objects.for_workshop(w).not_cancelled().filter(bill=b)",
+        "# with cancelled: a key names one bill\nBill.objects.for_workshop(w).filter(pk=k)",
+        "Bill.objects.for_workshop(w).filter(pk=k)  # with cancelled: a key names one bill",
+        "Bill.objects.none()",
+        "Visit.objects.for_workshop(w).for_branch(b)",
+        "objects = BillQuerySet.as_manager()",
+        "text = 'Bill.objects.all()'",
+    ],
+)
+def test_a_query_on_bills_that_says_which_passes(source):
+    assert which_bills_problems(source) == []
 
 
 # Forms: a link field Django makes by itself lists every workshop's records.

@@ -233,6 +233,28 @@ def settled_bill_rows(member):
     return reverse("billing:change_payments", kwargs=keys), add_row
 
 
+def cancel_page_rows(member):
+    """A settled bill's page with its cancel question open, through the cancel address's GET,
+    with its rows: the card's cancelled bills, each with its payment (SETTLE-66)."""
+    bill = BillFactory(workshop=member.workshop, job_card__labour=Decimal("43000"))
+    PaymentFactory(workshop=member.workshop, bill=bill, amount=Decimal("40000"))
+
+    def add_row():
+        cancelled = BillFactory(
+            workshop=member.workshop,
+            job_card=bill.job_card,
+            discount=Decimal("3000"),
+            settled_at=timezone.now() - timedelta(hours=1),
+            cancelled_at=timezone.now(),
+            cancelled_by=member.user,
+            cancel_reason="Settled the wrong car",
+        )
+        PaymentFactory(workshop=member.workshop, bill=cancelled, amount=Decimal("40000"))
+
+    keys = {"key": bill.job_card_id, "bill_key": bill.pk}
+    return reverse("billing:cancel_bill", kwargs=keys), add_row
+
+
 def card_rows(name, whole=False):
     """A job card's page, or its bill's, with its rows: its job lines, and the concerns. A
     labour charge, so the bill page offers its settle box and names each concern not fixed in
@@ -337,6 +359,7 @@ WITH_ROWS = {
     "billing:paid_bills": paid_bills_rows,
     "billing:discount_audit": discount_audit_rows,
     "billing:change_payments": settled_bill_rows,
+    "billing:cancel_bill": cancel_page_rows,
 }
 
 

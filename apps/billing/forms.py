@@ -1,7 +1,7 @@
-"""The settle box and the change box (docs/rules/settle-bill.md), the Workshop profile
-(docs/rules/workshop-profile.md) and Paid bills' search (docs/rules/paid-bills.md). A form
-checks what was typed, box by box; the rules that need the bill, like never above its total,
-are the service's (check_settle, check_change)."""
+"""The settle box, the change box and the cancel question (docs/rules/settle-bill.md), the
+Workshop profile (docs/rules/workshop-profile.md) and Paid bills' search
+(docs/rules/paid-bills.md). A form checks what was typed, box by box; the rules that need the
+bill, like never above its total, are the service's (check_settle, check_change)."""
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -9,8 +9,9 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.selectors import earliest_money_date
-from apps.billing.models import PaymentMethod
+from apps.billing.models import CANCEL_REASON_MAX_LENGTH, PaymentMethod
 from apps.billing.selectors import BOXES, bill_figures, financial_year_days, financial_year_of
+from apps.billing.services import CANCEL_NEEDS_A_REASON
 from apps.core.money import MoneyFormField
 from apps.core.text import tidy_name, tidy_spaces
 from apps.jobs.forms import ListSearchForm
@@ -133,6 +134,23 @@ class ChangePaymentsForm(SettleForm):
             except ValidationError:
                 return None
         return found
+
+
+class CancelBillForm(forms.Form):
+    """Why a bill settled by mistake is cancelled (SETTLE-61). The bill keeps it, and shows it
+    with who cancelled it and when (SETTLE-57). Its box has an id of its own, because the change
+    box on the same page has a reason box too, and a label names the first box with its id."""
+
+    reason = forms.CharField(
+        label=_("Reason"),
+        max_length=CANCEL_REASON_MAX_LENGTH,
+        error_messages={"required": CANCEL_NEEDS_A_REASON},
+        widget=forms.TextInput(attrs={"class": "field__input", "autocomplete": "off"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("auto_id", "cancel-%s")
+        super().__init__(*args, **kwargs)
 
 
 #: What a refused save says under the file box, when it held a logo that was fine: a browser

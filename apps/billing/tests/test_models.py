@@ -1,12 +1,15 @@
 """What PostgreSQL holds for a bill and its payments (docs/rules/settle-bill.md)."""
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import DataError, transaction
 from django.db.models import F
+from django.utils import timezone
 
+from apps.accounts.tests.factories import UserFactory
 from apps.billing.models import Bill, Payment, number_from
 from apps.billing.tests.factories import BillFactory, PaymentFactory
 from apps.core.tests.postgresql import refused_by_postgresql
@@ -88,12 +91,65 @@ def test_settle_15_a_bill_has_one_payment_for_each_method():
     )
 
 
-def test_settle_1_a_job_card_has_one_bill():
+def test_settle_59_a_job_card_has_at_most_one_bill_not_cancelled():
     bill = BillFactory()
 
     refused_by_postgresql(
         lambda: BillFactory(workshop=bill.workshop, branch=bill.branch, job_card=bill.job_card),
-        "billing_bill_one_per_job_card",
+        "billing_bill_one_not_cancelled_per_job_card",
+    )
+
+
+def test_settle_59_a_cancelled_bill_leaves_room_for_the_cards_next_bill():
+    now = timezone.now()
+    cancelled = BillFactory(
+        settled_at=now - timedelta(hours=1),
+        cancelled_at=now,
+        cancelled_by=UserFactory(),
+        cancel_reason="Wrong car",
+    )
+
+    again = BillFactory(
+        workshop=cancelled.workshop, branch=cancelled.branch, job_card=cancelled.job_card
+    )
+
+    assert again.job_card_id == cancelled.job_card_id
+    assert not again.is_cancelled
+    assert cancelled.is_cancelled
+
+
+@pytest.mark.parametrize(
+    "cancel",
+    [
+        pytest.param({"cancelled_at": "now"}, id="when, with no who or why"),
+        pytest.param({"cancelled_at": "now", "cancelled_by": "user"}, id="no why"),
+        pytest.param({"cancel_reason": "Wrong car"}, id="why, with no when or who"),
+        pytest.param({"cancelled_by": "user", "cancel_reason": "Wrong car"}, id="no when"),
+    ],
+)
+def test_settle_57_who_when_and_why_of_a_cancel_come_together(cancel):
+    now = timezone.now()
+    values = {
+        "settled_at": now - timedelta(hours=1),
+        "cancelled_at": now if "cancelled_at" in cancel else None,
+        "cancelled_by": UserFactory() if "cancelled_by" in cancel else None,
+        "cancel_reason": cancel.get("cancel_reason", ""),
+    }
+
+    refused_by_postgresql(lambda: BillFactory(**values), "billing_bill_cancelled_whole")
+
+
+def test_settle_57_a_bill_is_cancelled_after_it_was_settled_never_before():
+    now = timezone.now()
+
+    refused_by_postgresql(
+        lambda: BillFactory(
+            settled_at=now,
+            cancelled_at=now - timedelta(minutes=1),
+            cancelled_by=UserFactory(),
+            cancel_reason="Wrong car",
+        ),
+        "billing_bill_cancelled_after_settled",
     )
 
 

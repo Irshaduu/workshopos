@@ -44,6 +44,8 @@ class BillFactory(DjangoModelFactory):
     discount = Decimal("0")
     brand = "BMW"
     car_model = "520d"
+    # The plate it printed, its job card's (SETTLE-34).
+    plate = factory.SelfAttribute("job_card.plate")
 
 
 class PaymentFactory(DjangoModelFactory):

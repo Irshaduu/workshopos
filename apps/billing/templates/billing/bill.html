@@ -32,12 +32,16 @@ settle box, and a settled bill the change box (SETTLE-38).
 
 <div class="bill-bar">
   <h1 class="bill-bar__title">{% translate "Bill" %}</h1>
-  {% if sheet.settled %}
+  {% comment %}A card that ended with no bill, after its bill was cancelled, shows only that bill's line: its state, and no sheet, PDF or menu (SETTLE-4, SETTLE-66).{% endcomment %}
+  {% if card.has_no_bill %}
+    <span class="badge">{{ card.get_status_display }}</span>
+  {% elif sheet.settled %}
     <span class="badge badge--success">{% translate "Settled" %}</span>
   {% else %}
     <span class="badge badge--warning">{% translate "Preview" %}</span>
   {% endif %}
   <span class="bill-bar__spacer"></span>
+  {% if not card.has_no_bill %}
   {% comment %}What is done with the bill most, as buttons in one group: on a phone the group has the rows under the bill's state, its buttons sharing a row while their words fit (bill.css). How the bill leaves, for a preview and a settled bill alike (PRINT-10): PDF opens the server's PDF in a new tab, where a laptop prints it (PRINT-7); Share sends that file itself, named as PRINT-4 says, and bill.js shows it in PDF's place on a touch screen that can share a file, busy until the file is ready (PRINT-8); WhatsApp opens the customer's own chat, for owners, and only for a mobile number (PRINT-9). Settle bill stays a button: at the counter it is the main thing to do.{% endcomment %}
   <div class="bill-bar__actions">
     <a class="btn" href="{% url 'billing:bill_pdf' card.pk %}" target="_blank" data-pdf-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "PDF" %}</a>
@@ -52,7 +56,7 @@ settle box, and a settled bill the change box (SETTLE-38).
       <a class="btn" href="{% url 'jobs:no_charge' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#gift"></use></svg>{% translate "No charge" %}</a>
     {% endif %}
   </div>
-  {% comment %}The bill's menu behind three dots, the card menu of the board and the job card's head (his idea, 2026-12-12): what is done less. Open PDF shows only where Share has taken PDF's place (PRINT-7); Download PDF saves the file (PRINT-26). In an app installed on an iPhone, bill.js takes away PDF, Open PDF and Download PDF, because a PDF opened there has no way back (PRINT-26). Change payments, for who may change the bill now, opens its box over the page; with no script, its address sends the page with the box open (SETTLE-38).{% endcomment %}
+  {% comment %}The bill's menu behind three dots, the card menu of the board and the job card's head (his idea, 2026-12-12): what is done less. Open PDF shows only where Share has taken PDF's place (PRINT-7); Download PDF saves the file (PRINT-26). In an app installed on an iPhone, bill.js takes away PDF, Open PDF and Download PDF, because a PDF opened there has no way back (PRINT-26). Change payments, for who may change the bill now, opens its box over the page; with no script, its address sends the page with the box open (SETTLE-38). Cancel bill comes last, in red, after a thin line, and asks first (SETTLE-61).{% endcomment %}
   <details class="card-menu bill-bar__menu">
     <summary aria-label="{% blocktranslate with plate=card.plate %}More for the bill of {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
     <div class="card-menu__list">
@@ -62,8 +66,18 @@ settle box, and a settled bill the change box (SETTLE-38).
       {% if change_form %}
         <a class="card-menu__item" href="{% url 'billing:change_payments' card.pk change_key %}{{ back_query }}" data-dialog-open="change-box"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wallet"></use></svg>{% translate "Change payments" %}</a>
       {% endif %}
+      {% if cancel_form %}
+        <hr class="card-menu__line">
+        <a class="card-menu__item card-menu__danger" href="{% url 'billing:cancel_bill' card.pk sheet.bill.pk %}{{ back_query }}" data-dialog-open="bill-cancel-card"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg>{% translate "Cancel bill" %}</a>
+      {% endif %}
     </div>
   </details>
+  {% else %}
+    {% comment %}A card with no bill keeps a way to its job card, which its own menu has no Bill row back from (SETTLE-4).{% endcomment %}
+    <div class="bill-bar__actions">
+      <a class="btn" href="{% url 'jobs:edit' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Job card" %}</a>
+    </div>
+  {% endif %}
 </div>
 {% comment %}A share that failed says so here, and Share stays for another try: it never opens the PDF in its place (PRINT-8). Empty, and so unseen, until then; a screen reader hears the words.{% endcomment %}
 <p class="bill-share-failed" role="status" data-share-failed="{% translate 'This phone could not share the bill. Please try again.' %}"></p>
@@ -73,11 +87,18 @@ settle box, and a settled bill the change box (SETTLE-38).
 {% endif %}
 {% if sheet.settled %}
   <p class="bill-who">{% blocktranslate with who=sheet.bill.settled_by.shown_name when=sheet.bill.settled_at %}Settled by {{ who }}, {{ when }}.{% endblocktranslate %}</p>
+{% elif card.is_no_charge %}
+  <p class="bill-who">{% blocktranslate with number=card.number %}{{ number }} ended as No charge, so it has no bill.{% endblocktranslate %}</p>
+{% elif card.is_cancelled %}
+  <p class="bill-who">{% blocktranslate with number=card.number %}{{ number }} was cancelled, so it has no bill.{% endblocktranslate %}</p>
 {% endif %}
 {% if change_refusal %}
-  {% comment %}Office past the edit window: why, in place of Change payments (SETTLE-46, CHANGE-12).{% endcomment %}
+  {% comment %}Office past the edit window: why, in place of Change payments and Cancel bill (SETTLE-46, SETTLE-60, CHANGE-12).{% endcomment %}
   <p class="bill-late"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clock"></use></svg>{{ change_refusal }}</p>
 {% endif %}
+{% for row in cancelled_bills %}
+  {% include "billing/_cancelled.html" %}
+{% endfor %}
 
 {% if form %}
   {% if unfilled %}
@@ -110,6 +131,8 @@ settle box, and a settled bill the change box (SETTLE-38).
     </div>
     <form class="form-dialog__form" id="settle-form" method="post" action="{% url 'billing:settle' card.pk new_key %}">
       {% csrf_token %}
+      {% comment %}How many cancelled bills of the card this box knew of, so a box opened before a cancel settles nothing, whatever its key (SETTLE-63). Not a box of the form: nobody changes it.{% endcomment %}
+      <input type="hidden" name="cancels_seen" value="{{ cancelled_bills|length }}">
       {% include "billing/_pay_boxes.html" %}
       {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
       <button class="btn btn--primary" type="submit" name="seen" value="{{ sheet.total|stringformat:'s' }}">{% translate "Settle bill" %}</button>
@@ -132,6 +155,8 @@ settle box, and a settled bill the change box (SETTLE-38).
     </div>
     <form class="form-dialog__form" id="change-form" method="post" action="{% url 'billing:change_payments' card.pk change_key %}{{ back_query }}">
       {% csrf_token %}
+      {% comment %}The bill this box opened on, so a send after that bill was cancelled saves nothing, even when the card's new bill has the same payments and date (SETTLE-63). Not a box of the form: nobody changes it, as the job card's kept answers.{% endcomment %}
+      <input type="hidden" name="bill_key" value="{{ sheet.bill.pk }}">
       {% if change_problem %}<p class="field__error" role="alert">{{ change_problem }}</p>{% endif %}
       {% include "billing/_pay_boxes.html" with form=change_form %}
       <div class="field">
@@ -152,7 +177,32 @@ settle box, and a settled bill the change box (SETTLE-38).
   {% endif %}
 {% endif %}
 
-<div class="sheet-wrap">
-  {% include "billing/_sheet.html" %}
-</div>
+{% if cancel_form %}
+  {% comment %}Cancel bill's question (SETTLE-61): sent open when its address asked or its reason was refused, so it shows with no script, and static/js/dialog.js opens it again over the page. Its words say what Cancel bill is for and what it does, and send a mistake in the payments alone to Change payments.{% endcomment %}
+  <dialog class="confirm confirm--danger" id="bill-cancel-card" aria-labelledby="bill-cancel-title"{% if cancel_open or cancel_form.is_bound %} open{% endif %}>
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg></div>
+    <h2 class="confirm__title" id="bill-cancel-title">{% blocktranslate with number=sheet.bill.number %}Cancel bill {{ number }}?{% endblocktranslate %}</h2>
+    <p class="confirm__text">{% translate "Only for a bill settled by mistake: the wrong car, settled before the customer paid, or wrong figures on the job card. To fix only the payments or the date paid, use Change payments." %}</p>
+    <p class="confirm__text">{% translate "The bill keeps its number and shows as Cancelled. The job card goes back to the Completed list, to be settled again with a new number." %}</p>
+    <form action="{% url 'billing:cancel_bill' card.pk sheet.bill.pk %}{{ back_query }}" method="post">
+      {% csrf_token %}
+      <div class="field confirm__reason">
+        <label class="field__label" for="{{ cancel_form.reason.id_for_label }}">{{ cancel_form.reason.label }}</label>
+        {{ cancel_form.reason }}
+        {% if cancel_form.reason.errors %}<p class="field__error" id="{{ cancel_form.reason.auto_id }}_error">{{ cancel_form.reason.errors.0 }}</p>{% endif %}
+      </div>
+      {% for problem in cancel_form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
+      <div class="confirm__actions">
+        <a class="btn" href="{% url 'billing:bill' card.pk %}{{ back_query }}" data-dialog-close>{% translate "Keep bill" %}</a>
+        <button class="btn btn--danger" type="submit">{% translate "Cancel bill" %}</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
+
+{% if not card.has_no_bill %}
+  <div class="sheet-wrap">
+    {% include "billing/_sheet.html" %}
+  </div>
+{% endif %}
 {% endblock %}

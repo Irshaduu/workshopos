@@ -8,7 +8,7 @@ back to the audit as it was (PAID-11).
 {% endcomment %}
 <article class="car-card bill-card paint-{{ row.bill.job_card.car.paint }}"{% if row.bill.job_card.car.colour_other %} data-paint="{{ row.bill.job_card.car.colour_other }}"{% endif %}>
   <h2 class="car-card__car"><a href="{% url 'billing:bill' row.bill.job_card_id %}{{ listing.bill_query }}">{{ row.bill.brand }} {{ row.bill.car_model }}</a></h2>
-  <div class="car-card__ids"><span class="plate">{{ row.bill.job_card.plate }}</span><span class="car-card__number num">{{ row.bill.number }}</span></div>
+  <div class="car-card__ids"><span class="plate">{{ row.bill.plate }}</span><span class="car-card__number num">{{ row.bill.number }}</span></div>
   <p class="car-card__meta">
     <span class="car-card__when"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg><span class="sr-only">{% translate "Paid on" %} </span>{{ row.bill.date }}</span>
     <span class="bill-card__by">{% blocktranslate with who=row.bill.settled_by.shown_name %}Settled by {{ who }}{% endblocktranslate %}</span>

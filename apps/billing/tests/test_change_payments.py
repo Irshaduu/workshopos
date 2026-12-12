@@ -342,6 +342,7 @@ def test_settle_50_a_bill_of_another_branch_or_workshop_is_never_changed(office)
                 bill.job_card_id,
                 uuid.uuid7(),
                 office.by,
+                bill_key=bill.pk,
                 paid_on=bill.date,
                 payments={"cash": Decimal("1")},
                 opening={box: None for box in BOXES} | {"paid_on": bill.date},
