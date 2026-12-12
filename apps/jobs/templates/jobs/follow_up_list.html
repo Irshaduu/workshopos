@@ -1,0 +1,105 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+The Follow-up list (docs/rules/follow-up.md), as the UI lab chose it (docs/design/follow-up.jpg):
+every car whose last visit, in this branch, left a job not done, until it comes back (FOLLOW-8),
+oldest first, 45 to a page, each a car card like the Completed list's (jobs/_follow_up_card.html).
+Its head has the page's own icon, the count of cars on the list and the search, a plain form, so
+it works with no script (FOLLOW-11). Its way in is a row in the menu's Records section, with no
+count (FOLLOW-12).
+The search finds as the person types: htmx asks for list_answer, the list under its head with the
+words of the status line, and puts them in place; the head stays.
+Not coming back asks first, on the one card over the page (FOLLOW-10): the shared question script
+(static/js/list-question.js) fills it for the car whose menu row was tapped, and the address sends
+it open, so it works with no script too (FOLLOW-14).
+{% endcomment %}
+{% block title %}{% translate "Follow-up" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'jobs/follow-up.css' %}">
+{% endblock %}
+{% block page_js %}
+  {% if listing.count %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
+  <script src="{% static 'js/paint.js' %}" type="module"></script>
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
+  <script src="{% static 'js/list-question.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+{% comment %}How many cars the search found, the words a screen reader hears (FOLLOW-11).{% endcomment %}
+{% partialdef found %}{% if listing.search %}{% if listing.nothing_found %}{% translate "No car on the list matches" %}{% else %}{% blocktranslate count cars=listing.found %}{{ cars }} car found{% plural %}{{ cars }} cars found{% endblocktranslate %}{% endif %}{% endif %}{% endpartialdef %}
+{% comment %}
+The answer to the search as it is typed: the list under its head, and the status line's words,
+which htmx puts into the line already on the page, so a screen reader hears them.
+{% endcomment %}
+{% partialdef list_answer %}{% partial list_body %}
+<p id="follow-up-found" hx-swap-oob="innerHTML">{% partial found %}</p>{% endpartialdef %}
+{% if perms.jobs.close_follow_up %}
+  {% comment %}Grey and ink, like any question with no tone: it closes a follow-up and changes no card (FOLLOW-10).{% endcomment %}
+  <dialog class="confirm list-question" id="follow-up-close" aria-labelledby="follow-up-close-title"{% if asking %} open{% endif %}>
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user-round-x"></use></svg></div>
+    <h2 class="confirm__title" id="follow-up-close-title">{% translate "Not coming back?" %}</h2>
+    <p class="confirm__text" data-ask-text>{% if asking %}{% blocktranslate with car=asking.car.name plate=asking.plate %}{{ car }}, {{ plate }} leaves this list for good. Its jobs not done stay on its job card.{% endblocktranslate %}{% endif %}</p>
+    <form method="post"{% if asking %} action="{% url 'jobs:not_coming_back' asking.pk %}{{ listing.query }}"{% endif %}>
+      {% csrf_token %}
+      <div class="confirm__actions">
+        <a class="btn" href="{% url 'jobs:follow_up_list' %}{{ listing.query }}" data-ask-keep>{% translate "Keep on the list" %}</a>
+        <button class="btn btn--primary" type="submit">{% translate "Not coming back" %}</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
+
+<section aria-labelledby="follow-up-title">
+  <div class="list-head">
+    {% comment %}The page's own icon, the one its menu row has, in ink: it names the page and says no state.{% endcomment %}
+    <h1 class="list-title" id="follow-up-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#list-todo"></use></svg>{% translate "Follow-up" %} <span class="title-count num">{{ listing.count }}</span></h1>
+    {% comment %}With no car on the list there is no search, as on the Completed list.{% endcomment %}
+    {% if listing.count %}
+      <form class="search list-search" role="search" action="{% url 'jobs:follow_up_list' %}">
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+        {{ search_form.search }}
+        <a class="search__clear" href="{% url 'jobs:follow_up_list' %}" aria-label="{% translate 'Clear the search' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+      </form>
+    {% endif %}
+  </div>
+  {% if listing.count %}
+    <p class="sr-only" id="follow-up-found" role="status">{% partial found %}</p>
+    <div class="progress progress--part" id="follow-up-progress" aria-hidden="true"></div>
+  {% endif %}
+
+  <div id="follow-up-body">{% partialdef list_body inline %}
+  {% if listing.nothing_found %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+      <p class="empty__title">{% translate "No car on the list matches" %}</p>
+      <p class="empty__text">{% translate "Check the plate, or search by the car's name, the customer or their phone." %}</p>
+      <a class="btn" href="{% url 'jobs:follow_up_list' %}">{% translate "Clear the search" %}</a>
+    </div>
+  {% elif listing.cards %}
+    <div class="car-list">
+      <ul class="car-grid">
+        {% for visit in listing.cards %}<li>{% include "jobs/_follow_up_card.html" %}</li>{% endfor %}
+      </ul>
+    </div>
+    {% if listing.pages > 1 %}
+      <nav class="list-pages" aria-label="{% translate 'Pages' %}">
+        {% if listing.previous_query is not None %}
+          <a class="btn list-pages__prev" href="{% url 'jobs:follow_up_list' %}{{ listing.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
+        {% endif %}
+        <span class="list-pages__where">{% blocktranslate with page=listing.page pages=listing.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
+        {% if listing.next_query is not None %}
+          <a class="btn list-pages__next" href="{% url 'jobs:follow_up_list' %}{{ listing.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#list-todo"></use></svg>
+      <p class="empty__title">{% translate "No cars to follow up" %}</p>
+      <p class="empty__text">{% translate "When a visit ends with a job not done, its car comes here until it comes back." %}</p>
+    </div>
+  {% endif %}
+  {% endpartialdef %}</div>
+</section>
+{% endblock %}

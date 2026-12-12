@@ -198,7 +198,8 @@
   .job-settled__title,
   .job-completed__title,
   .job-held__title,
-  .job-no-charge__title {
+  .job-no-charge__title,
+  .job-follow__title {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -220,9 +221,44 @@
   }
 
   /* No charge is no mistake and no money, so it has no status colour: ink, on the plain
-     message card (NOCHARGE-7, docs/DESIGN.md). */
-  .job-no-charge__title {
+     message card (NOCHARGE-7, docs/DESIGN.md). The car's follow-up is no state of this card,
+     so it is ink too (FOLLOW-4). */
+  .job-no-charge__title,
+  .job-follow__title {
     color: var(--color-text);
+  }
+
+  /* The car's follow-up, at the card's top (FOLLOW-4): the last visit's number, with its link,
+     and its customer; its reason when it ended No charge; its jobs not done; then its buttons. */
+  .job-follow__visit {
+    margin-top: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+
+  .job-follow__visit a {
+    position: relative;
+    display: inline-block;
+  }
+
+  .job-follow__reason {
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .job-follow__label {
+    margin-top: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .job-follow__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
   }
 
   .job-state__who {
@@ -386,7 +422,8 @@
 
   /* A finger gets the full tap height, and the label line keeps its own. */
   .job-use-last::after,
-  .job-copy::after {
+  .job-copy::after,
+  .job-follow__visit a::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--tap-min)) / 2) calc(-1 * var(--space-3));

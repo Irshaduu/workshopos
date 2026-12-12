@@ -1317,6 +1317,78 @@
     justify-self: end;
   }
 
+  /* A list's title, the Completed list's and the Follow-up list's: its page's icon, its word,
+     then its count. */
+  .list-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .list-title > .icon {
+    width: 0.95em;
+    height: 0.95em;
+  }
+
+  /* A list's search, as wide as the board's when there is room, so it shares the title's row
+     from a tablet up, and takes its own row on a phone. */
+  .list-search {
+    flex: 1 1 var(--board-search-max-width);
+    max-width: var(--board-search-max-width);
+    margin-left: auto;
+  }
+
+  /* A car card's top on a list with a menu: the car's name, then its menu at the right. An
+     open menu sits above the cards after it. */
+  .car-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .car-card:has(.card-menu[open]) {
+    z-index: 3;
+  }
+
+  /* A list's question, on a card over the page (COMPLETED-15, FOLLOW-10). Refused for its car,
+     its words show in the card (COMPLETED-16). With no script, its address sends the card open,
+     and it sits at the top of the list instead of over it (COMPLETED-29, FOLLOW-14), as the
+     board's hold card does. */
+  .list-question__refused {
+    margin: 0 0 var(--space-4);
+    color: var(--color-danger-text);
+    font-size: var(--text-sm);
+  }
+
+  .list-question:not(:modal) {
+    position: static;
+    margin: 0 auto var(--space-4);
+  }
+
+  /* The jobs a visit left not done, each after an empty circle, as the job card's tick shows a
+     job not done (FOLLOW-4, FOLLOW-10): on the follow-up note and on the Follow-up list. */
+  .follow-jobs {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .follow-jobs li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .follow-jobs .icon {
+    color: var(--color-text-muted);
+  }
+
   /* Words for a screen reader only, like how many a search found, or the word before a day. */
   .sr-only {
     position: absolute;

@@ -287,6 +287,42 @@ def test_paid_3_owners_and_office_see_paid_bills_in_money_first(client, role):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE])
+def test_follow_12_owners_and_office_find_follow_up_in_records_after_money(client, role):
+    html = menu_of(signed_in(client, role).get("/"))
+
+    sections = re.findall(r'<h2 class="menu-label">([^<]+)</h2>', html)
+    assert sections[:2] == ["Money", "Records"]
+    assert '<a class="menu-link" href="/follow-up/">' in html
+    assert html.index(">Records<") < html.index("Follow-up</a>")
+    # No count on the row: it would ask the database on every page (FOLLOW-12).
+    assert "Follow-up</a>" in html
+
+
+@pytest.mark.django_db
+def test_follow_12_records_comes_before_administration_for_owners(client):
+    html = menu_of(signed_in(client, Role.OWNER).get("/"))
+
+    sections = re.findall(r'<h2 class="menu-label">([^<]+)</h2>', html)
+    assert sections == ["Money", "Records", "Administration"]
+
+
+@pytest.mark.django_db
+def test_follow_12_the_row_is_lit_on_the_follow_up_list(client):
+    html = menu_of(signed_in(client, Role.OFFICE).get("/follow-up/"))
+
+    assert '<a class="menu-link" href="/follow-up/" aria-current="page">' in html
+
+
+@pytest.mark.django_db
+def test_follow_14_floor_has_no_door_to_the_follow_up_list(client):
+    html = menu_of(signed_in(client, Role.FLOOR).get("/"))
+
+    assert "/follow-up/" not in html
+    assert "Records" not in html
+
+
+@pytest.mark.django_db
 def test_paid_16_only_owners_see_the_discount_audit_after_paid_bills(client):
     owner = menu_of(signed_in(client, Role.OWNER).get("/"))
     client.logout()

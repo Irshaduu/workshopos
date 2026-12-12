@@ -18,8 +18,8 @@ from apps.jobs.models import ConcernStatus, HoldReason, JobCard, JobCardStatus, 
 from apps.jobs.selectors import (
     COMPLETED_PAGE_SIZE,
     completed_list_for,
-    completed_query,
     floor,
+    list_query,
 )
 from apps.jobs.services import (
     CarHasOpenCard,
@@ -697,10 +697,10 @@ def test_completed_24_the_search_never_finds_another_workshops_card(place):
 
 
 def test_completed_25_the_address_keeps_the_search_and_the_page():
-    assert completed_query() == ""
-    assert completed_query("kl07", 1) == "?search=kl07"
-    assert completed_query("", 3) == "?page=3"
-    assert completed_query("arun kumar", 2) == "?search=arun+kumar&page=2"
+    assert list_query() == ""
+    assert list_query("kl07", 1) == "?search=kl07"
+    assert list_query("", 3) == "?page=3"
+    assert list_query("arun kumar", 2) == "?search=arun+kumar&page=2"
 
 
 def test_completed_25_the_list_moves_between_its_pages_with_its_search(place):

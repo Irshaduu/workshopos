@@ -468,6 +468,22 @@ class CompletedSearchForm(ListSearchForm):
     box_name = _("Search the completed cars")
 
 
+class FollowUpSearchForm(ListSearchForm):
+    """The Follow-up list's search (FOLLOW-11), which finds as the person types, by the
+    customer's number too."""
+
+    page, part, progress = "jobs:follow_up_list", "follow-up-body", "follow-up-progress"
+    box_hint = _("Search plate, name or phone")
+    box_name = _("Search the follow-ups")
+
+
+class FollowUpForm(forms.Form):
+    """The visit a follow-up note's button is about, sent as the button's own value, so a newer
+    visit, or a close made in between, is refused (FOLLOW-3, FOLLOW-4)."""
+
+    visit = forms.UUIDField()
+
+
 @dataclass
 class RowList:
     """One list on the page: a form for each saved row, with its key in its names, and the

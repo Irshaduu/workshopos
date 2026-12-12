@@ -157,6 +157,11 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
   </div>
 {% endif %}
 
+{% if follow_up %}
+  {% comment %}Under the card's own state, because it is about the car's last visit (FOLLOW-4).{% endcomment %}
+  {% include "jobs/_follow_up_note.html" %}
+{% endif %}
+
 {% if card_menu.no_charge %}
   {% comment %}No charge's question, grey and ink like any question with no tone, naming what stays: the number, the reason and the jobs not done (NOCHARGE-5, NOCHARGE-9). Sent open when its address asked, or its reason was refused: it shows with no script, here above the form, and static/js/dialog.js opens it again over the page.{% endcomment %}
   <dialog class="confirm" id="job-no-charge-card" aria-labelledby="job-no-charge-title"{% if asking_no_charge or no_charge_form.is_bound %} open{% endif %}>
