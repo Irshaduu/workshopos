@@ -9,8 +9,9 @@ search; every built screen has our own look (ADR-0036); a laptop with a mouse ha
 sidebar; the job card's head is one row, with its menu, and the card shows its hold and copies
 its VIN; and a car whose work is done goes to the Completed list, from the board or from its
 job card, where it waits for its bill. The bill prints as one PDF made by the server, on the
-branch's own letterhead, which an owner fills in on the Workshop profile. Pending and paid
-bills and the discount audit are next. The read-only Job card view comes after go-live, with
+branch's own letterhead, which an owner fills in on the Workshop profile. An owner's New code
+asks who the code is for, and makes that code's own login (ADR-0041). Pending and paid bills
+and the discount audit are next. The read-only Job card view comes after go-live, with
 Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -193,6 +194,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [ ] What Office sees, once the shops and parts are built, with an ADR
       first, because it changes ROLE-1 (`docs/MODULES.md`)
 - [ ] Cashbook
+- [x] Staff logins: New code asks who the code is for, and makes that
+      code's own login; a workshop is made with every owner (ADR-0041)
 - [ ] The change history screen, alerts and push: the bell comes with
       the first alert, v1's big-discount alert at settle
 - [ ] Decide (ADR): how background and scheduled jobs run (backups,
