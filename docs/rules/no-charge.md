@@ -44,9 +44,10 @@ job's Done tick (ADR-0042). It builds the job card's No charge state (JOB-3). Wo
   a Completed step, then its No charge step (JOB-39), each with who acted and the lead
   mechanic then (JOB-40), and a hold ends with its Off hold step (BOARD-26). *New, like a
   settle (COMPLETED-13).*
-- **NOCHARGE-7** A No charge card's page says No charge, with the reason, who and when, as a
-  cancelled card says Cancelled (JOB-51). Every box is locked and looks it, and a send is
-  refused. *New.*
+- **NOCHARGE-7** A No charge card's page says No charge, with who and when, and for Office and
+  owners the reason, as a cancelled card says Cancelled (JOB-51). Floor sees no reason, because
+  it may name an amount (NOCHARGE-5), and Floor never sees a price (ROLE-16). Every box is
+  locked and looks it, and a send is refused. *New.*
 - **NOCHARGE-8** A No charge card has no bill: its menu has no Bill, its bill's address opens
   the job card, and its PDF is not found (SETTLE-4). *New.*
 - **NOCHARGE-9** Its jobs keep their ticks (JOB-68). A job not done stays as the record of work
@@ -56,12 +57,15 @@ job's Done tick (ADR-0042). It builds the job card's No charge state (JOB-3). Wo
   Built with the bell (Phase 6).*
 - **NOCHARGE-11** An owner may undo a No charge, from the job card's menu, after a question:
   the card goes back to Completed, waits for its bill on the Completed list, and keeps a No
-  charge undone step (JOB-39). Office may not, because the owners decide what is free. *New:
+  charge undone step (JOB-39). The No charge step keeps its reason, who and when, so an undo
+  loses none of them. Office may not, because the owners decide what is free. *New:
   No charge shows on every card that comes to 0, and a card Floor makes starts with a labour
   charge of 0 (JOB-54), so a slip is likelier than with Cancel, which is never undone
   (JOB-51).*
-- **NOCHARGE-12** An undo is refused once the visit's inspection was added to a later card
-  (FOLLOW-6), and the refusal names that card, so a check is never charged twice. *New.*
+- **NOCHARGE-12** An undo is refused while the visit's inspection is on a later card (FOLLOW-6),
+  and the refusal names that card, so a check is never charged twice. A later card that is
+  cancelled holds it no more (FOLLOW-3). *New. Built with Follow-up, the first module that adds
+  an inspection.*
 - **NOCHARGE-13** A double tap or a slow network ends a card once. A send that finds the card
   already No charge changes nothing and says so. A settled or cancelled card is never made No
   charge, and a card that comes to more than 0 is refused, naming its total, in plain words.

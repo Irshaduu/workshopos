@@ -23,7 +23,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-3** A job card is Open, Completed (COMPLETED-1), Settled (SETTLE-23), No charge
   (NOCHARGE-1) or Cancelled (JOB-49). An open card is on the floor, and may be on hold
   (BOARD-19). A settled, No charge or cancelled card has ended. *New: v1 kept these as
-  separate flags. No charge is built with its module (`docs/rules/no-charge.md`).*
+  separate flags. No charge's rules: `docs/rules/no-charge.md`.*
 - **JOB-4** A car has one open job card at a time, across all the branches of its
   workshop, and PostgreSQL holds this. A second is refused, with no way around it.
   The refusal names the open card's number, with a link to it when it is in this
@@ -336,7 +336,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   on a completed card, gets no menu, and neither does a new card. Undo Completion stays on
   the Completed list (COMPLETED-15). *New: v1 had the Invoice button in the head and Delete
   at the end of the form. In a menu, whoever adds the last job marks the car completed
-  there, with no trip back to the board. No charge's two rows come with its module.*
+  there, with no trip back to the board.*
 
 ## The live board
 

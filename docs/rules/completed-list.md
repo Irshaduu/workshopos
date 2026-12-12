@@ -93,8 +93,8 @@ code: `apps/jobs/`.
 
 - **COMPLETED-19** Marking a card completed and undoing it are steps of its card (JOB-39,
   JOB-40): Completed, and Completion undone, each with its moment, who acted and the lead
-  mechanic then. A card's state and its newest of these steps always agree: a completed or
-  settled card's is Completed, and an open card's, when it has one, is Completion undone. A
+  mechanic then. A card's state and its newest of these steps always agree: a completed,
+  settled or No charge card's is Completed, and an open card's, when it has one, is Completion undone. A
   test checks it. *New: v1 kept a date with no time, and no history.*
 
 ## The Completed list
