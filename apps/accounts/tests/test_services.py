@@ -12,8 +12,7 @@ WORKSHOP_A = {
     "name": "Workshop A",
     "short_code": "ab",
     "branch_name": "Main",
-    "owner_login_name": "ravi",
-    "owner_email": "ravi@example.com",
+    "owners": [("ravi", "ravi@example.com")],
 }
 
 
@@ -42,7 +41,41 @@ def test_sign_3_the_first_owner_has_no_password():
 @pytest.mark.django_db
 def test_sign_4_a_workshop_cannot_get_an_owner_without_an_email():
     with pytest.raises(ValidationError, match="needs an email"):
-        create_workshop(**{**WORKSHOP_A, "owner_email": ""})
+        create_workshop(**{**WORKSHOP_A, "owners": [("ravi", "")]})
+
+    assert counts() == (0, 0, 0)
+
+
+@pytest.mark.django_db
+def test_sign_71_a_workshop_is_made_with_every_owner_it_has():
+    owners = [("ravi", "ravi@example.com"), ("anil", "anil@example.com")]
+
+    workshop = create_workshop(**{**WORKSHOP_A, "owners": owners})
+
+    made = Membership.objects.for_workshop(workshop).order_by("user__username")
+    assert [(owner.role, owner.user.username, owner.user.email) for owner in made] == [
+        (Role.OWNER, "ab.anil", "anil@example.com"),
+        (Role.OWNER, "ab.ravi", "ravi@example.com"),
+    ]
+    assert not any(owner.user.has_usable_password() for owner in made)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("none", [[], (), iter([])])
+def test_sign_71_a_workshop_needs_an_owner(none):
+    with pytest.raises(ValidationError, match="needs an owner"):
+        create_workshop(**{**WORKSHOP_A, "owners": none})
+
+    assert counts() == (0, 0, 0)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "second", [("anil", "RAVI@example.com"), ("ravi", "anil@example.com"), ("anil", "")]
+)
+def test_sign_71_a_second_owner_who_is_refused_leaves_nothing_behind(second):
+    with pytest.raises(ValidationError):
+        create_workshop(**{**WORKSHOP_A, "owners": [("ravi", "ravi@example.com"), second]})
 
     assert counts() == (0, 0, 0)
 
@@ -58,7 +91,7 @@ def test_sign_7_the_owners_username_is_the_short_code_a_dot_and_a_login_name():
 @pytest.mark.parametrize("login", ["Ravi", "ravi.k", "ra vi", "ravi-k", ""])
 def test_sign_7_a_login_name_is_small_letters_and_digits_only(login):
     with pytest.raises(ValidationError, match="small letters and digits"):
-        create_workshop(**{**WORKSHOP_A, "owner_login_name": login})
+        create_workshop(**{**WORKSHOP_A, "owners": [(login, "ravi@example.com")]})
 
     assert counts() == (0, 0, 0)
 
@@ -80,7 +113,7 @@ def test_a_taken_short_code_leaves_nothing_behind():
     before = counts()
 
     with pytest.raises(ValidationError, match="already has this short code"):
-        create_workshop(**{**WORKSHOP_A, "name": "Workshop B", "owner_email": "b@example.com"})
+        create_workshop(**{**WORKSHOP_A, "name": "Workshop B", "owners": [("b", "b@example.com")]})
 
     assert counts() == before
 

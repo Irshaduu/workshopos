@@ -32,13 +32,14 @@ def member_with_a_password(**more):
 
 @pytest.mark.django_db
 def test_sign_6_office_and_floor_sign_in_with_a_device_code():
-    floor = MembershipFactory(role=Role.FLOOR)
-    owner = MembershipFactory(owner=True, workshop=floor.workshop).user
-    code, record = link_device(floor, uuid.uuid7(), by=owner)
+    owner = MembershipFactory(owner=True)
+    code, record = link_device(
+        owner.workshop, Role.FLOOR, "Floor tablet", uuid.uuid7(), by=owner.user
+    )
 
     account = authenticate(None, device_code_secret=code)
 
-    assert account == floor.user
+    assert account == record.user
     # The code comes back beside the account, so the sign-in keeps how it got in.
     assert account.sign_in_code == record
 

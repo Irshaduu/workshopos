@@ -269,25 +269,27 @@ RECORD_PAGES = {
     "staff:edit": StaffMemberFactory,
     "staff:turn_off": StaffMemberFactory,
     "staff:turn_on": partial(StaffMemberFactory, is_active=False),
-    "accounts:link_device": a_floor_login,
     "accounts:remove_device": a_signed_in_device,
 }
 
 #: Pages whose record belongs to the workshop, not to one of its branches, and why. The
 #: test for another branch leaves them out.
 WORKSHOP_WIDE_PAGES = {
-    "accounts:link_device": "a login belongs to the workshop; Branch screens limit it (ADR-0028)",
     "accounts:remove_device": "a device's login belongs to the workshop (ADR-0028)",
 }
 
 #: Each page whose key is a new record's, not yet saved (ADR-0022).
-NEW_KEY_PAGES = {"staff:new", "jobs:create", "billing:workshop_profile_save"}
+NEW_KEY_PAGES = {
+    "staff:new",
+    "jobs:create",
+    "billing:workshop_profile_save",
+    "accounts:link_device",
+}
 
 #: Each page with a record's key and a new record's key too: the new key's name.
 SECOND_NEW_KEY = {
     "billing:settle": "new_key",
     "billing:change_payments": "change_key",
-    "accounts:link_device": "new_key",
 }
 
 

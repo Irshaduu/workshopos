@@ -347,7 +347,8 @@ class JobCardStep(WorkshopModel):
     """One change in a job card's life, with its time (JOB-39).
 
     It keeps who acted, by login, and the lead mechanic at that moment, because a shared
-    Floor login says only Floor (JOB-40). It cannot be filled in later.
+    Floor login says only its own name, like Floor tablet (JOB-40). It cannot be filled in
+    later.
     """
 
     job_card = models.ForeignKey(

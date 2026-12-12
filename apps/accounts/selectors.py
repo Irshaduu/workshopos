@@ -6,8 +6,10 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
 
 from apps.accounts.models import (
     Browser,
@@ -21,6 +23,7 @@ from apps.accounts.models import (
     WrongDeviceCode,
 )
 from apps.accounts.roles import permissions_of
+from apps.core.text import name_key
 from apps.workshops.models import Branch
 from apps.workshops.modules import MODULES
 
@@ -49,6 +52,10 @@ WRONG_EMAILS_ON_A_BROWSER = 5
 # looks like a digit, RFC 8628's example (SIGN-51).
 DEVICE_CODE_LETTERS = "BCDFGHJKLMNPQRSTVWXZ"
 DEVICE_CODE_LENGTH = 8
+
+# The shown name New code asks for: a person, or a shared device (SIGN-69). Long enough
+# for "Priya Krishnan, office laptop", and short enough for a phone.
+SHOWN_NAME_LENGTH = 40
 
 # Wrong device codes, counted over the last 15 minutes: 5 on one browser make it
 # wait (SIGN-56), and 20 on the whole server pause every device code (SIGN-57).
@@ -118,6 +125,53 @@ def signs_in_by_email(membership):
     a role added later starts with a device code (ROLE-5).
     """
     return membership is not None and SIGNS_IN_BY_EMAIL in permissions_of(membership.role)
+
+
+def roles_that_sign_in_by_email():
+    """The roles whose logins sign in with their email, like Owner (SIGN-3). Asked of the
+    permission list, never of a role's name (ROLE-7)."""
+    return [role for role in Role.values if SIGNS_IN_BY_EMAIL in permissions_of(role)]
+
+
+def role_takes_device_code(role):
+    """Whether New code may make a login of this role: a role of the list that does not
+    sign in by email (SIGN-50). A role added later takes a device code, until it is given
+    the email permission (ROLE-5)."""
+    return role in Role.values and SIGNS_IN_BY_EMAIL not in permissions_of(role)
+
+
+def owner_shown_as(workshop, name):
+    """The shown name of this workshop's owner who has this name, read as a person reads
+    it (name_key()); None when no owner has it (SIGN-69). The history shows a name with no
+    role, like "Settled by Ravi", so a device never takes an owner's name. A turned-off
+    owner counts too: the history still shows their name.
+    """
+    owners = (
+        Membership.objects.for_workshop(workshop)
+        .filter(role__in=roles_that_sign_in_by_email())
+        .select_related("user")
+    )
+    key = name_key(name)
+    names = (owner.user.shown_name() for owner in owners)
+    return next((owners_name for owners_name in names if name_key(owners_name) == key), None)
+
+
+def shown_name_problem(workshop, name):
+    """What is wrong with this name for a new login, in plain words; None when it may be
+    used (SIGN-69). The name comes tidied.
+
+    A name is needed, with a letter or a digit in it, and it is short. It is never an
+    owner's name. Any other name is taken, one used before too: the name only says which
+    device made a change.
+    """
+    if not any(letter.isalnum() for letter in name):
+        return _("Type a name.")
+    if len(name) > SHOWN_NAME_LENGTH:
+        return _("A name has up to %(most)d letters.") % {"most": SHOWN_NAME_LENGTH}
+    owners_name = owner_shown_as(workshop, name)
+    if owners_name is not None:
+        return _("%(name)s is an owner's name. Type another name.") % {"name": owners_name}
+    return None
 
 
 def takes_device_code(membership):
@@ -323,7 +377,7 @@ def _browser_of(agent):
 
 
 # ---------------------------------------------------------------------------
-# Logins and devices (ADR-0027)
+# Logins and devices (ADR-0027, ADR-0041)
 
 #: The order of the cards, top to bottom: the owners, then Office, then Floor, as
 #: v1's Security Hub listed the owners' devices first, then the staff's. A role added
@@ -349,6 +403,8 @@ class ShownDevice:
     """One device on the owners' page: a session with a login (SIGN-62, SIGN-63)."""
 
     row: Device
+    #: Its login's shown name, like Priya or Floor tablet (SIGN-69).
+    shown_name: str
     is_this_device: bool
 
     @property
@@ -384,78 +440,90 @@ class ShownDevice:
 
 
 @dataclass
-class ShownLogin:
-    """One card on the owners' page: a login, with its devices (SIGN-62)."""
+class ShownCard:
+    """One card on the owners' page (SIGN-62): an owner, with that owner's devices; or a
+    role that signs in with a device code, with every device signed in to one of its
+    logins."""
 
-    membership: Membership
-    name: str
-    takes_device_code: bool
+    title: str
+    #: Beside an owner's name: the role, when the name is not the role's own word.
+    role_word: str | None = None
+    #: On a role's card: the role New code makes a login of. None on an owner's card.
+    role: str | None = None
     devices: list[ShownDevice] = field(default_factory=list)
     #: The key its New code form sends, made fresh at each showing, so New code sent
     #: twice from one open page makes one code (SIGN-54).
     new_key: uuid.UUID = field(default_factory=uuid.uuid7)
 
-    @property
-    def role_word(self):
-        """The login's role, shown beside its name when the name is not the role's own
-        word, like Priya, Office."""
-        word = self.membership.get_role_display()
-        return None if word.lower() == self.name.lower() else word
+    def is_of(self, role):
+        """Whether this is the card of this role, whose New code card a page opens."""
+        return self.role is not None and self.role == role
 
 
 def logins_with_devices(workshop, *, this_session_key):
-    """Every turned-on login of the workshop, each with its signed-in devices, the
-    newest first: the owners' page (SIGN-62). A device is a session with its login, so
-    no signed-in device is missing. Two queries, however many there are.
+    """The cards of the owners' page (SIGN-62): one for each turned-on owner, by name, with
+    that owner's devices; then one for each role that signs in with a device code, always
+    shown, with every device signed in to a login of that role. The newest device first. A
+    device is a session with its login, so no signed-in device is missing, and a login
+    with no device is not shown (SIGN-70). Two queries, however many there are.
     """
-    memberships = list(
-        Membership.objects.for_workshop(workshop)
+    now = timezone.now()
+    by_email = roles_that_sign_in_by_email()
+    # A session has no workshop of its own: its login's membership has, below.
+    signed_in = Device.objects.filter(user=OuterRef("user"), expire_date__gt=now)
+    memberships = {
+        membership.user_id: membership
+        for membership in Membership.objects.for_workshop(workshop)
         .filter(user__is_active=True)
+        .filter(Q(role__in=by_email) | Exists(signed_in))
         .select_related("user")
-    )
-    # Its logins come from for_workshop() above: a session has no workshop of its own.
+    }
+    # Its logins come from for_workshop() above.
     devices = (
-        Device.objects.filter(
-            user__in=[membership.user_id for membership in memberships],
-            expire_date__gt=timezone.now(),
-        )
+        Device.objects.filter(user__in=list(memberships), expire_date__gt=now)
         .select_related("sign_in_code__made_by")
         .order_by("-last_used_at")
     )
+    # An owner's devices under the owner, every other device under its login's role.
     found = defaultdict(list)
     for device in devices:
-        shown = ShownDevice(row=device, is_this_device=device.session_key == this_session_key)
+        membership = memberships[device.user_id]
+        shown = ShownDevice(
+            row=device,
+            shown_name=membership.user.shown_name(),
+            is_this_device=device.session_key == this_session_key,
+        )
+        place = device.user_id if membership.role in by_email else membership.role
         if shown.is_this_device:
             # Its row is saved only after this page is made, so it still holds the
             # visit before. The device in the owner's hand is in use now: the newest.
             device.last_used_at = timezone.now()
-            found[device.user_id].insert(0, shown)
+            found[place].insert(0, shown)
         else:
-            found[device.user_id].append(shown)
+            found[place].append(shown)
     order = {role: place for place, role in enumerate(LOGIN_ORDER)}
-    logins = [
-        ShownLogin(
-            membership=membership,
-            name=membership.user.shown_name(),
-            takes_device_code=takes_device_code(membership),
-            devices=found[membership.user_id],
-        )
-        for membership in memberships
-    ]
+
+    def place_of(role):
+        return order.get(role, len(order))
+
     # By name whatever its capitals, so a name typed in small letters is not sent last.
-    logins.sort(
-        key=lambda shown: (order.get(shown.membership.role, len(order)), shown.name.casefold())
+    owners = sorted(
+        (membership for membership in memberships.values() if membership.role in by_email),
+        key=lambda owner: (place_of(owner.role), owner.user.shown_name().casefold()),
     )
-    return logins
-
-
-def login_for_a_code(workshop, key):
-    """The login of this workshop with this membership's key, when a device code may be
-    made for it; otherwise None (SIGN-50). Another workshop's is never found (ROLE-10)."""
-    membership = (
-        Membership.objects.for_workshop(workshop).filter(pk=key).select_related("user").first()
-    )
-    return membership if takes_device_code(membership) else None
+    cards = []
+    for owner in owners:
+        name, word = owner.user.shown_name(), owner.get_role_display()
+        cards.append(
+            ShownCard(
+                title=name,
+                role_word=None if word.lower() == name.lower() else word,
+                devices=found[owner.user_id],
+            )
+        )
+    for role in sorted(filter(role_takes_device_code, Role.values), key=place_of):
+        cards.append(ShownCard(title=Role(role).label, role=role, devices=found[role]))
+    return cards
 
 
 def devices_signed_in_with(workshop, code_key):
@@ -474,5 +542,6 @@ def devices_signed_in_with(workshop, code_key):
     devices = Device.objects.filter(
         sign_in_code=code, user_id=code.user_id, expire_date__gt=timezone.now()
     )
-    shown = [ShownDevice(row=row, is_this_device=False) for row in devices]
-    return code.user.shown_name(), shown
+    name = code.user.shown_name()
+    shown = [ShownDevice(row=row, shown_name=name, is_this_device=False) for row in devices]
+    return name, shown

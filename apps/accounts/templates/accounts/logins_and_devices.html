@@ -2,13 +2,16 @@
 {% load i18n static humanize %}
 {% comment %}
 Logins and devices (SIGN-62), the owners' page: v1's Account Management and
-Security Hub rebuilt. One column, read top to bottom: the owners first, as v1's
-Security Hub listed them, then Office, then Floor; each login a card, with every
-device signed in to it. New code answers with the code alone, in a small card
-like every question card, the only place a code is ever shown (SIGN-54), and
-Done brings the list back. Remove asks first, on a red card (SIGN-63). What
-saves shows only to a role that may save. It has no back control: the menu
-opens it.
+Security Hub rebuilt. One column, read top to bottom: a card for each owner, as
+v1's Security Hub listed them first, then one card for Office and one for Floor,
+always shown, each with every device signed in to one of its logins, under the
+login's name. New code on a role's card asks who the code is for (SIGN-69), then
+answers with the code alone, in a small card like every question card, the only
+place a code is ever shown (SIGN-54), and Done brings the list back. New code
+is a link, so it works with no script: the link's address sends the page with
+that card open, as a refused name's card is sent. Remove asks first, on a red
+card (SIGN-63). What saves shows only to a role that may save. It has no back
+control: the menu opens it.
 {% endcomment %}
 {% block title %}{% translate "Logins and devices" %}{% endblock %}
 
@@ -52,31 +55,56 @@ opens it.
       <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>
     </button>
   </div>
-  <p class="info-note" id="logins-note" hidden>{% translate "A login is what a person signs in as. New code makes a code for one login, and the new device types it, once, within 10 minutes. A new code for a login ends the one before. Remove signs a device out at its next tap. An owner signs in with their email, so an owner's login has no New code." %}</p>
+  <p class="info-note" id="logins-note" hidden>{% translate "New code asks who the code is for: a person, or a shared device. The new device types the code, once, within 10 minutes. A new code for the same name ends the one before. The name shows which device made a change, so give each person their own code. Remove signs a device out at its next tap. An owner signs in with their email, so an owner has no New code." %}</p>
 
   <div class="logins">
-    {% for login in logins %}
-      <section class="login-card" aria-labelledby="login-{{ login.membership.pk }}">
+    {% for card, form, card_open in cards %}
+      <section class="login-card" aria-labelledby="login-{{ forloop.counter }}">
         <div class="login-card__head">
-          <h2 class="login-card__title" id="login-{{ login.membership.pk }}">{{ login.name }}</h2>
-          {% if login.role_word %}<span class="login-card__role">{{ login.role_word }}</span>{% endif %}
-          {% if login.takes_device_code and perms.accounts.link_device %}
-            <form class="login-card__new" action="{% url 'accounts:link_device' login.membership.pk login.new_key %}" method="post">
-              {% csrf_token %}
-              <button class="btn btn--small btn--primary-outline" type="submit" aria-label="{% blocktranslate with login=login.name %}New code for {{ login }}{% endblocktranslate %}">
-                <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#key-round"></use></svg>
-                {% translate "New code" %}
-              </button>
-            </form>
+          <h2 class="login-card__title" id="login-{{ forloop.counter }}">{{ card.title }}</h2>
+          {% if card.role_word %}<span class="login-card__role">{{ card.role_word }}</span>{% endif %}
+          {% if card.role and perms.accounts.link_device %}
+            {% blocktranslate with role=card.title asvar new_code_for %}New code for {{ role }}{% endblocktranslate %}
+            <a class="btn btn--small btn--primary-outline login-card__new" href="{% url 'accounts:logins_and_devices' %}?new-code={{ card.role }}" data-dialog-open="new-code-{{ card.role }}" aria-label="{{ new_code_for }}">
+              <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#key-round"></use></svg>
+              {% translate "New code" %}
+            </a>
+            <dialog class="form-dialog" id="new-code-{{ card.role }}" aria-labelledby="new-code-{{ card.role }}-title"{% if card_open %} open{% endif %}>
+              <div class="form-dialog__head">
+                <h2 class="form-dialog__title" id="new-code-{{ card.role }}-title">{{ new_code_for }}</h2>
+                <a class="form-dialog__close" href="{% url 'accounts:logins_and_devices' %}" aria-label="{% translate 'Close' %}" data-dialog-close>
+                  <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg>
+                </a>
+              </div>
+              <form class="form-dialog__form" action="{% url 'accounts:link_device' card.new_key %}" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="role" value="{{ card.role }}">
+                <div class="field">
+                  <label class="field__label" for="new-code-{{ card.role }}-name">{% translate "Who is it for?" %}</label>
+                  <input class="field__input" id="new-code-{{ card.role }}-name" name="name" type="text" maxlength="{{ name_length }}" autocomplete="off" autocapitalize="words" spellcheck="false" required autofocus value="{{ form.name.value|default_if_none:'' }}"{% if form.name.errors %} aria-invalid="true" aria-describedby="new-code-{{ card.role }}-error"{% else %} aria-describedby="new-code-{{ card.role }}-hint"{% endif %}>
+                  {% if form.name.errors %}
+                    <p class="field__error" id="new-code-{{ card.role }}-error" role="alert">{{ form.name.errors.0 }}</p>
+                  {% else %}
+                    <p class="field__hint" id="new-code-{{ card.role }}-hint">{% translate "A person's name, or a name for a shared device, like Office laptop or Floor tablet." %}</p>
+                  {% endif %}
+                </div>
+                <button class="btn btn--primary" type="submit">{% translate "Make code" %}</button>
+              </form>
+            </dialog>
           {% endif %}
         </div>
-        {% if login.devices %}
+        {% if card.devices %}
           <ul class="device-list">
-            {% for device in login.devices %}
+            {% for device in card.devices %}
               <li class="device">
                 <span class="device__tile"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{{ device.icon }}"></use></svg></span>
                 <span class="device__about">
-                  <span class="device__name">{{ device.name }}</span>
+                  {% if card.role %}
+                    <span class="device__name">{{ device.shown_name }}</span>
+                    <span class="device__line">{{ device.name }}</span>
+                  {% else %}
+                    <span class="device__name">{{ device.name }}</span>
+                  {% endif %}
                   {% if device.code %}
                     <span class="device__line">
                       {% if device.by_email %}
@@ -93,14 +121,14 @@ opens it.
                 {% if device.is_this_device %}
                   <span class="badge device__this">{% translate "This device" %}</span>
                 {% elif device.key and perms.accounts.remove_device %}
-                  <button class="btn btn--small btn--danger-outline device__remove" type="button" data-dialog-open="remove-{{ device.key }}" aria-label="{% blocktranslate with login=login.name device=device.name %}Remove {{ login }}, {{ device }}{% endblocktranslate %}">
+                  <button class="btn btn--small btn--danger-outline device__remove" type="button" data-dialog-open="remove-{{ device.key }}" aria-label="{% blocktranslate with login=device.shown_name device=device.name %}Remove {{ login }}, {{ device }}{% endblocktranslate %}">
                     <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#log-out"></use></svg>
                     {% translate "Remove" %}
                   </button>
                   <dialog class="confirm confirm--danger" id="remove-{{ device.key }}" aria-labelledby="remove-{{ device.key }}-title" aria-describedby="remove-{{ device.key }}-text">
                     <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#log-out"></use></svg></div>
                     <h2 class="confirm__title" id="remove-{{ device.key }}-title">{% translate "Remove this device?" %}</h2>
-                    <p class="confirm__text" id="remove-{{ device.key }}-text"><strong>{% blocktranslate with login=login.name device=device.name %}{{ login }}, {{ device }}{% endblocktranslate %}</strong>. {% translate "It is signed out at its next tap, and only a new code brings it back." %}</p>
+                    <p class="confirm__text" id="remove-{{ device.key }}-text"><strong>{% blocktranslate with login=device.shown_name device=device.name %}{{ login }}, {{ device }}{% endblocktranslate %}</strong>. {% translate "It is signed out at its next tap, and only a new code brings it back." %}</p>
                     <form class="confirm__actions" action="{% url 'accounts:remove_device' device.key %}" method="post">
                       {% csrf_token %}
                       <button class="btn" type="button" data-dialog-close autofocus>{% translate "Cancel" %}</button>

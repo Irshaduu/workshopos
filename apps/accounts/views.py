@@ -6,15 +6,16 @@ email is told so, and a device code signs the device in there and then. Each ste
 has its own address, and a form that went through answers with a redirect, so
 Back or refresh never sends it again.
 
-Logins and devices is the owners' page of the workshop's logins, each with its
-devices: New code on a login, and Remove on a device (ADR-0027).
+Logins and devices is the owners' page of the workshop's devices: each owner's, then
+each role's that signs in with a device code, with New code on a role and Remove on a
+device (ADR-0027, ADR-0041).
 """
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_not_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import formats, timezone
@@ -27,9 +28,10 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts import services
 from apps.accounts.decorators import page, workshop_not_required
-from apps.accounts.forms import CodeForm, WhoForm
+from apps.accounts.forms import CodeForm, NewCodeForm, WhoForm
 from apps.accounts.selectors import (
     CODES_PER_HOUR,
+    SHOWN_NAME_LENGTH,
     WRONG_CODE_TIME,
     WRONG_CODES_ON_A_BROWSER,
     WRONG_EMAIL_TIME,
@@ -38,7 +40,6 @@ from apps.accounts.selectors import (
     device_codes_paused_until,
     device_of,
     devices_signed_in_with,
-    login_for_a_code,
     logins_with_devices,
     new_code_wait,
     on_this_site,
@@ -181,26 +182,45 @@ def sign_out(request):
 @page("staff_logins_and_devices", "accounts.see_logins")
 @require_GET
 def logins_and_devices(request):
-    """Logins and devices: every login of the workshop, with its devices (SIGN-62)."""
-    return _logins_page(request)
+    """Logins and devices: every signed-in device of the workshop, under its owner or its
+    role (SIGN-62). New code's link names its role in the address, and the page then comes
+    with that role's card open, so New code works with no script too."""
+    return _logins_page(request, asked=request.GET.get("new-code"))
 
 
 @page("staff_logins_and_devices", "accounts.link_device")
 @require_http_methods(["GET", "POST"])
 @sensitive_variables()
-def link_device(request, key, new_key):
-    """New code: a device code for one login, shown once, in this answer only, never in
-    a redirect or a page that can show it again (SIGN-50, SIGN-54). A GET goes to the
-    page, so a session that ended while someone pressed New code comes back to a real
-    page (SIGN-38); another workshop's login is never found, even then (ROLE-10)."""
-    membership = login_for_a_code(request.workshop, key)
-    if membership is None:
-        raise Http404
+def link_device(request, key):
+    """New code: it asks who the code is for, makes that name's new login of the card's
+    role, and shows its device code once, in this answer only, never in a redirect or a
+    page that can show it again (SIGN-50, SIGN-54, SIGN-69, SIGN-70). A name that may not
+    be used comes back in its card, with why. A GET goes to the page, so a session that
+    ended while someone pressed Make code comes back to a real page (SIGN-38)."""
     if request.method == "GET":
         return redirect("accounts:logins_and_devices")
-    name = membership.user.shown_name()
-    made = services.link_device(membership, new_key, by=request.user)
-    if made is None:
+    form = NewCodeForm(request.POST)
+    if "role" in form.errors:
+        # The page sends the card's own role. Only a send made by hand has none, or one
+        # that signs in by email, like Owner.
+        raise Http404
+    role = form.cleaned_data["role"]
+    if form.is_valid():
+        try:
+            code, record = services.link_device(
+                request.workshop, role, form.cleaned_data["name"], key, by=request.user
+            )
+        except ValidationError as refused:
+            form.add_error("name", refused.messages)
+        else:
+            return _code_made(request, code, record)
+    return _logins_page(request, refused=(role, form))
+
+
+def _code_made(request, code, record):
+    """New code's answer: the code alone, shown once (SIGN-54)."""
+    name = record.user.shown_name()
+    if code is None:
         # The same New code again, by a double tap or a refresh: its code was shown in
         # the first answer only, and still works (SIGN-54).
         messages.warning(
@@ -212,7 +232,6 @@ def link_device(request, key, new_key):
             % {"login": name},
         )
         return redirect("accounts:logins_and_devices")
-    code, record = made
     return _logins_page(
         request, new_code={"login": name, "code": shown_code(code), "ends_at": record.ends_at}
     )
@@ -245,9 +264,27 @@ def remove_device(request, key):
 
 
 @sensitive_variables()
-def _logins_page(request, new_code=None):
-    logins = logins_with_devices(request.workshop, this_session_key=request.session.session_key)
-    context = {"logins": logins, "new_code": new_code, "address": request.get_host()}
+def _logins_page(request, new_code=None, refused=None, asked=None):
+    """The page, or a new code alone. A refused New code comes back as `refused`, its
+    role and its form: that role's card is sent open, with why and what was typed. `asked`
+    is the role whose New code link was followed: its card is sent open too."""
+    cards = logins_with_devices(request.workshop, this_session_key=request.session.session_key)
+    refused_role, refused_form = refused or (None, None)
+    context = {
+        # Each card with the form of its New code card, the refused one or an empty one,
+        # and whether that card is sent open. An owner's card shows no New code.
+        "cards": [
+            (
+                card,
+                refused_form if card.is_of(refused_role) else NewCodeForm(),
+                card.is_of(refused_role) or card.is_of(asked),
+            )
+            for card in cards
+        ],
+        "new_code": new_code,
+        "address": request.get_host(),
+        "name_length": SHOWN_NAME_LENGTH,
+    }
     return render(request, "accounts/logins_and_devices.html", context)
 
 

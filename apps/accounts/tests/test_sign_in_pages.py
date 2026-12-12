@@ -5,7 +5,6 @@ check the pages' wiring and what each page says.
 """
 
 import re
-import uuid
 from datetime import timedelta
 
 import pytest
@@ -20,9 +19,9 @@ from django.views.debug import ExceptionReporter
 
 from apps.accounts import views
 from apps.accounts.models import CodeKind, SignInCode, WrongDeviceCode
-from apps.accounts.services import count_wrong_device_code, link_device, send_sign_in_code
+from apps.accounts.services import count_wrong_device_code, new_device_code, send_sign_in_code
 from apps.accounts.sessions import SessionStore
-from apps.accounts.tests.factories import MembershipFactory, UserFactory
+from apps.accounts.tests.factories import DeviceCodeFactory, MembershipFactory, UserFactory
 from apps.workshops.tests.factories import WorkshopFactory
 
 STEP_1 = "/sign-in/"
@@ -50,8 +49,10 @@ def floor(workshop):
 
 
 def device_code_for(login, owner):
-    """A new device code for this login, as New code makes it."""
-    code, _ = link_device(login, uuid.uuid7(), by=owner)
+    """A device code this owner made, which lets a device in as this login. New code
+    itself, with the login it makes, is tested in test_device_codes.py."""
+    code = new_device_code()
+    DeviceCodeFactory(user=login.user, made_by=owner, code=code)
     return code
 
 

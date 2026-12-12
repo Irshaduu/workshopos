@@ -132,7 +132,8 @@ class SignInCode(BaseModel):
     (SIGN-24). A code belongs to an account, not to a workshop. Rows stay after
     use: the limits are counted from them (SIGN-20), and a device's row points to
     the code it signed in with. A scheduled clean-up deletes old ones (the
-    background jobs ADR, Phase 6), never one that a device points to.
+    background jobs ADR, Phase 6), never one that a device points to, and never a
+    device code that was used: its login's changes lead back to it (ADR-0041).
     """
 
     # For a device code: the login it lets in.

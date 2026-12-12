@@ -14,7 +14,7 @@ from django.core import mail
 from django.db import IntegrityError, connection, models
 from django.utils import timezone
 
-from apps.accounts.models import Browser, Device, DeviceSystem, Role, SignInCode
+from apps.accounts.models import Browser, CodeKind, Device, DeviceSystem, Role, SignInCode
 from apps.accounts.selectors import ShownDevice, logins_with_devices
 from apps.accounts.services import link_device, remove_device
 from apps.accounts.sessions import DEVICE, SessionStore
@@ -39,21 +39,21 @@ def owner(floor):
 
 
 def listed(workshop):
-    """Each login's name on the owners' list, with the system of each of its devices."""
+    """Each card's title on the owners' list, with the system of each of its devices."""
     return {
-        shown.name: [device.row.system for device in shown.devices]
-        for shown in logins_with_devices(workshop, this_session_key=None)
+        card.title: [device.row.system for device in card.devices]
+        for card in logins_with_devices(workshop, this_session_key=None)
     }
 
 
 @pytest.mark.django_db
 def test_sign_62_a_device_code_sign_in_makes_its_row_with_its_login_and_code(client, floor, owner):
-    code, record = link_device(floor, uuid.uuid7(), by=owner)
+    code, record = link_device(floor.workshop, Role.FLOOR, "Floor tablet", uuid.uuid7(), by=owner)
 
     client.post("/sign-in/", {"who": code}, headers={"User-Agent": ANDROID_PHONE})
 
     device = Device.objects.get(session_key=client.session.session_key)
-    assert (device.user, device.sign_in_code) == (floor.user, record)
+    assert (device.user, device.sign_in_code) == (record.user, record)
     assert (device.system, device.browser) == (DeviceSystem.ANDROID_PHONE, Browser.CHROME)
     assert listed(floor.workshop)["Floor"] == [DeviceSystem.ANDROID_PHONE]
 
@@ -123,7 +123,7 @@ def test_sign_62_an_ended_session_and_a_turned_off_login_are_not_listed(floor):
     office.user.is_active = False
     office.user.save()
 
-    assert listed(floor.workshop) == {"Floor": []}
+    assert listed(floor.workshop) == {"Office": [], "Floor": []}
 
 
 @pytest.mark.django_db
@@ -131,7 +131,65 @@ def test_sign_62_another_workshops_devices_are_never_listed(floor):
     theirs = MembershipFactory()
     signed_in_device(theirs.user, DeviceCodeFactory(user=theirs.user, used=True))
 
-    assert listed(floor.workshop) == {"Floor": []}
+    assert listed(floor.workshop) == {"Office": [], "Floor": []}
+
+
+@pytest.mark.django_db
+def test_sign_62_a_card_for_each_owner_then_one_for_each_role_with_device_codes(floor, owner):
+    MembershipFactory(owner=True, workshop=floor.workshop, user__first_name="anil")
+
+    cards = logins_with_devices(floor.workshop, this_session_key=None)
+
+    # The owners by name, whatever its capitals; then Office and Floor, always shown.
+    assert [(card.title, card.role) for card in cards] == [
+        ("anil", None),
+        (owner.shown_name(), None),
+        ("Office", Role.OFFICE),
+        ("Floor", Role.FLOOR),
+    ]
+    assert [card.role_word for card in cards] == ["Owner", "Owner", None, None]
+
+
+@pytest.mark.django_db
+def test_sign_62_a_roles_card_holds_every_device_of_its_logins_under_each_logins_name(floor, owner):
+    for name in ("Priya", "Anu"):
+        code, record = link_device(floor.workshop, Role.OFFICE, name, uuid.uuid7(), by=owner)
+        signed_in_device(record.user, record)
+    signed_in_device(floor.user, DeviceCodeFactory(user=floor.user, used=True))
+
+    cards = {
+        card.title: card for card in logins_with_devices(floor.workshop, this_session_key=None)
+    }
+
+    # The newest first.
+    assert [device.shown_name for device in cards["Office"].devices] == ["Anu", "Priya"]
+    assert [device.shown_name for device in cards["Floor"].devices] == ["Floor"]
+
+
+@pytest.mark.django_db
+def test_sign_62_a_login_with_no_device_is_not_shown_and_is_not_read(
+    floor, owner, django_assert_num_queries
+):
+    for _ in range(5):
+        link_device(floor.workshop, Role.OFFICE, "Priya", uuid.uuid7(), by=owner)
+
+    with django_assert_num_queries(2) as asked:
+        cards = logins_with_devices(floor.workshop, this_session_key=None)
+
+    assert [card.devices for card in cards] == [[], [], []]
+    # Logins add up, one for every code ever made (ADR-0041), so the page asks PostgreSQL
+    # only for the owners and the logins with a device, never for every login.
+    assert "EXISTS" in asked.captured_queries[0]["sql"]
+
+
+@pytest.mark.django_db
+def test_sign_62_this_device_comes_first_on_its_card(floor, owner):
+    older = signed_in_device(owner, DeviceCodeFactory(user=owner, kind=CodeKind.EMAIL, used=True))
+    signed_in_device(owner, DeviceCodeFactory(user=owner, kind=CodeKind.EMAIL, used=True))
+
+    cards = logins_with_devices(floor.workshop, this_session_key=older.session_key)
+
+    assert [device.is_this_device for device in cards[0].devices] == [True, False]
 
 
 @pytest.mark.django_db
@@ -212,7 +270,8 @@ def test_sign_62_a_devices_name_is_its_system_and_browser_never_its_key(floor):
 
     assert str(device) == "Android phone, Chrome"
     assert device.session_key not in repr(device)
-    assert device.session_key not in repr(ShownDevice(row=device, is_this_device=False))
+    shown = ShownDevice(row=device, shown_name="Floor", is_this_device=False)
+    assert device.session_key not in repr(shown)
 
 
 @pytest.mark.django_db
