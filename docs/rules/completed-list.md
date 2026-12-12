@@ -103,7 +103,8 @@ code: `apps/jobs/`.
   waiting for their bill. A card leaves it when it is settled, cancelled or undone. *v1,
   changed: v1's list showed every completed card, paid or not, Today's first, so a car
   completed yesterday and still waiting for its bill was hidden. Here a settled bill is on
-  Paid bills (SETTLE-53).*
+  Paid bills (PAID-3). v1's Pending Bills listed the same cars as this list, which is it now
+  (PAID-1).*
 - **COMPLETED-21** Owners and Office open it from its tab, Completed (ROLE-24), marked with a
   tick in a circle. Floor has neither. *v1: `office_required`, and the tab's icon.*
 - **COMPLETED-22** The newest completed comes first, by the moment of its newest Completed
@@ -157,8 +158,6 @@ code: `apps/jobs/`.
 
 - The count of cars completed today: the Live report (After), from the Completed steps.
 - A Delivered step, apart from Completed: only if the client asks (`docs/PLAN.md`).
-- v1's period filter, Today first: a list of the cars waiting for their bill needs none. The
-  one period filter comes with Pending and paid bills (Phase 6).
-- v1's Pending bills listed these same cars (completed and not paid): Pending and paid bills
-  (Phase 6) is checked again against this list.
+- v1's period filter, Today first: a list of the cars waiting for their bill needs none
+  (the period filter: `docs/rules/period.md`).
 - v1's warranty cards on the list: Warranty claims (After).

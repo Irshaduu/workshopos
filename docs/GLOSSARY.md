@@ -26,6 +26,9 @@ the code (models, functions, files, URLs) and in the docs.
 | Role menu | `RoleMenu` | | One role's tabs and menu sections, written once in `apps/accounts/menu.py` |
 | Menu | `menu` | drawer, for the menu | The list of every other page, opened from the tab bar's Manage (Office, Owners) or Menu (Floor), and always open in the sidebar |
 | Sidebar | `sidebar` | side menu, side nav | On a laptop with a mouse, the tab bar and the menu as one column at the left of every page of the app |
+| Period | `Period`; `period` in a page's address | date range, date filter, range | The stretch of days a list shows, chosen from its period filter: Today, This week, This month, This year, Last week, Last month, Last year, Custom range or All time. A week runs Monday to Sunday; a month and a year follow the calendar (`docs/rules/period.md`) |
+| Custom range | `custom`, with `from` and `to` | date range, between dates | A period of two dates the person chooses, From and To, both counted |
+| All time | `all_time` | all, everything, full history | The period with no first and no last day: every record |
 | What Office sees | | Office access, Office permissions | An owner's page of switches that hide a few facts from Office, like customer numbers. Not built yet |
 | Sign in | `sign_in`, the page `sign-in/` | log in, login (as a verb) | Start using the system: an owner types the email and the code sent to it; every other login types a device code made by an owner, in the same box |
 | Sign out | `sign_out`, the page `sign-out/` | log out, logout | End the session on this device |
@@ -65,7 +68,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Completed | `JobCardStatus.COMPLETED`, `StepKind.COMPLETED` | Ready, for this state; done, finished, handed over | A job card whose work is done: off the live board, waiting for its bill on the Completed list. It has not ended, so it can still be changed, settled or cancelled. Its step is Completed |
 | Mark Completed | `mark_completed()`, the page `job-cards/<key>/mark-completed/` | Complete, Done, Hand over | What says a car's work is done, so its job card becomes Completed. Every role has it, in the board card's menu and in the job card's |
 | Undo Completion | `undo_completion()`, `StepKind.COMPLETION_UNDONE`, the page `job-cards/<key>/undo-completion/` | Reopen, Mark Active | What puts a completed job card back on the live board, open again. Office and owners only. Its step is Completion undone |
-| Completed list | `completed_list`, `completed_list_for()`, the page `completed/` | completed vehicles, delivered list | The list of a branch's completed job cards, the cars waiting for their bill, newest first; a tap opens the job card, and its menu has the bill |
+| Completed list | `completed_list`, `completed_list_for()`, the page `completed/` | completed vehicles, delivered list; pending bills, v1's page of the same cars | The list of a branch's completed job cards, the cars waiting for their bill, newest first; a tap opens the job card, and its menu has the bill |
 | Cancelled | `JobCardStatus.CANCELLED`, `cancel()` | deleted, trashed | A job card that ended with no bill. It keeps its number and everything on it |
 | Ended | `has_ended` | closed, finished | A job card that is Settled or Cancelled. It is locked, and it never comes back on the floor |
 | No charge | `JobCardStatus.NO_CHARGE` | free bill, zero bill; cancelled, for work done | A job card that ended with its work done and nothing to pay, because its bill came to 0, with the reason. It keeps its number and gets no bill number. Not built yet |
@@ -116,7 +119,10 @@ the code (models, functions, files, URLs) and in the docs.
 | Date paid | `paid_on`, saved as the bill's `date` | paid date, payment date | The day the customer paid, as typed in the settle box. The bill is dated that day |
 | Financial year | `financial_year` | FY, fiscal year | 1 April to 31 March, as Indian tax counts a year. A bill number carries it, like 26-27 |
 | Frozen copy | | snapshot | A settled bill's own copy of what it prints about the customer and the car, so a later change to those records never changes the bill |
-| Paid bills | `paid_bills_for()`, the page `paid-bills/` | settled list | The list of a branch's settled bills, newest first; a tap opens the bill. Office sees those settled in the last 7 days |
+| Paid bills | `paid_bills_for()`, the page `paid-bills/` | settled list | The list of a branch's settled bills, newest first; a tap opens the bill. Office sees those settled in the last 7 days; owners choose a period, Today first, and see its total, discount and net |
+| Discount audit | `discount_audit`, the page `discount-audit/` | high discount bills, high discount audit | The owners' list of the bills settled with a large discount, newest first, each with its share of the bill and who settled it |
+| Large discount | `is_large_discount()` | high discount, big discount | A discount above the workshop's large discount line. The discount audit lists them, and with the bell an alert will tell the owners |
+| Large discount line | `large_discount_line` | threshold, discount limit, cap | The amount a discount must be above to be large: 3,500 at first. Each workshop's own setting |
 | Change payments | `change_payments()` | re-settle, settle again | Correcting the payments or the date paid of a settled bill, with the reason |
 | Change history | `audit` (the app) | edit history, deletion history, audit trail | The record of every change to money after it was recorded. Its page for the owners comes in Phase 6 |
 | Change | `Change`, `keep_change()`, `kept_change()` | edit, edit log, log entry | One kept change to money: each figure before and after, who, when and why. Kept for good |

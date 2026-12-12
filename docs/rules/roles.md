@@ -170,8 +170,9 @@ checks its own line again, and its pages' marks follow it.
 - **ROLE-36** For Office and Owners the menu has these sections, in this
   order. A semicolon marks where a thin line splits a section into its
   smaller groups.
-  - Money: General Cashbook, Deposit & Rent; Pending Bills, Paid Bills;
-    Salary & Advance, Owner Withdrawals
+  - Money: General Cashbook, Deposit & Rent; Paid bills, Discount audit
+    (owners only, PAID-16); Salary & Advance, Owner Withdrawals. v1's
+    Pending Bills is the Completed tab (PAID-1)
   - Stock & Suppliers: Inventory; Supplies Shops, Spare Shops
   - Records: Car Profiles, Warranty; Estimates, Master Data, Legacy Data,
     Change History
