@@ -14,7 +14,14 @@ from django.utils import timezone
 
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.jobs import services
-from apps.jobs.models import ConcernStatus, HoldReason, JobCard, JobCardStatus, StepKind
+from apps.jobs.models import (
+    ConcernStatus,
+    FollowUpClosed,
+    HoldReason,
+    JobCard,
+    JobCardStatus,
+    StepKind,
+)
 from apps.jobs.selectors import (
     COMPLETED_PAGE_SIZE,
     completed_list_for,
@@ -713,3 +720,88 @@ def test_completed_25_the_list_moves_between_its_pages_with_its_search(place):
 
     assert (first.previous_query, first.next_query) == (None, "?search=kl00&page=2")
     assert (second.previous_query, second.next_query) == ("?search=kl00", None)
+
+
+# A settled card back on the Completed list, when its bill is cancelled (SETTLE-59). Billing's
+# cancel_bill() calls back_to_completed() under the card's lock; the cancel itself is tested in
+# apps/billing/tests/test_cancel_bill.py.
+
+
+def bill_cancelled(place, card):
+    """What billing does at a cancel: the card locked first, then sent back."""
+    workshop, branch, by = place
+    with transaction.atomic():
+        services.back_to_completed(lock_job_card(workshop, branch, card.pk), by)
+
+
+def test_settle_59_a_settled_card_goes_back_to_completed_with_its_step(place):
+    workshop, branch, by = place
+    card = make(place, lead_mechanic=StaffMemberFactory(workshop=workshop))
+    settle(place, card)
+
+    bill_cancelled(place, card)
+
+    back = fresh(card)
+    assert back.status == JobCardStatus.COMPLETED
+    assert not back.has_ended
+    assert kinds(card)[-3:] == [StepKind.COMPLETED, StepKind.SETTLED, StepKind.BILL_CANCELLED]
+    step = back.steps.last()
+    assert (step.by, step.mechanic, step.reason) == (by, card.lead_mechanic, "")
+    # Its newest completion step still says Completed (COMPLETED-19).
+    assert [kind for kind in kinds(card) if kind in COMPLETION_STEPS][-1] == StepKind.COMPLETED
+
+
+def test_completed_20_a_card_whose_bill_is_cancelled_is_back_on_the_list(place):
+    workshop, branch, _by = place
+    card = make(place)
+    settle(place, card)
+    assert numbers(completed_list_for(workshop, branch)) == []
+
+    bill_cancelled(place, card)
+
+    assert numbers(completed_list_for(workshop, branch)) == [card.number]
+
+
+def test_settle_59_the_close_of_its_follow_up_stays(place):
+    workshop, branch, by = place
+    card = make(place)
+    settle(place, card)
+    closed_at = timezone.now()
+    JobCard.objects.filter(pk=card.pk).update(
+        follow_up_closed=FollowUpClosed.NOT_COMING_BACK,
+        follow_up_closed_at=closed_at,
+        follow_up_closed_by=by,
+    )
+
+    bill_cancelled(place, card)
+
+    back = fresh(card)
+    assert (back.follow_up_closed, back.follow_up_closed_at, back.follow_up_closed_by) == (
+        FollowUpClosed.NOT_COMING_BACK,
+        closed_at,
+        by,
+    )
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        JobCardStatus.OPEN,
+        JobCardStatus.COMPLETED,
+        JobCardStatus.NO_CHARGE,
+        JobCardStatus.CANCELLED,
+    ],
+)
+def test_settle_59_only_a_settled_card_goes_back(place, status):
+    workshop, _branch, _by = place
+    card = JobCardFactory(
+        workshop=workshop,
+        status=status,
+        cancel_reason="Not wanted" if status == JobCardStatus.CANCELLED else "",
+    )
+
+    with pytest.raises(ValueError, match="Only a settled job card"):
+        bill_cancelled(place, card)
+
+    assert fresh(card).status == status
+    assert not fresh(card).steps.filter(kind=StepKind.BILL_CANCELLED).exists()

@@ -742,6 +742,22 @@ def end_as_settled(card, by):
     _step(card, by, StepKind.SETTLED)
 
 
+def back_to_completed(card, by):
+    """Puts a settled job card back on the Completed list when its bill is cancelled, open to
+    changes, with its Bill cancelled step (SETTLE-59, COMPLETED-20). The close of its follow-up
+    stays, because a cancel puts right the bill, not the work left (FOLLOW-3). It never was on
+    hold: settling ended any hold (BOARD-26). Billing calls it inside its own transaction, after
+    it locked the card with lock_job_card() and then the bill (ADR-0043)."""
+    if not card.is_settled:
+        raise ValueError(
+            f"Only a settled job card goes back to Completed, and {card.number} is not."
+        )
+    card.status = JobCardStatus.COMPLETED
+    card.changed_at = timezone.now()
+    card.save(update_fields=["status", "changed_at"])
+    _step(card, by, StepKind.BILL_CANCELLED)
+
+
 def cancel_job_card(workshop, branch, key, by, reason):
     """Ends a job card with no bill, open or completed: it keeps its number and everything on
     it, and its car is free at once for a new card (JOB-49, JOB-51, COMPLETED-6). It ends its

@@ -295,7 +295,8 @@ class JobCard(BranchModel):
     @property
     def has_no_bill(self):
         """Cancelled or No charge: it ended with no bill, so its menu has no Bill, its bill's
-        address opens the card, and its PDF is not found (SETTLE-4, NOCHARGE-8)."""
+        address opens the card, unless a bill of it was cancelled first, and its PDF is not found
+        (SETTLE-4, NOCHARGE-8)."""
         return self.status in (JobCardStatus.CANCELLED, JobCardStatus.NO_CHARGE)
 
     @property
@@ -404,8 +405,9 @@ class JobLine(WorkshopModel):
 
 
 class StepKind(models.TextChoices):
-    """The steps a job card has today (JOB-39), No charge and its undo too (NOCHARGE-6,
-    NOCHARGE-11). Part ordered and received come with parts (Phase 6)."""
+    """The steps a job card has today (JOB-39): No charge and its undo too (NOCHARGE-6,
+    NOCHARGE-11), and Bill cancelled, when a settled card's bill is cancelled (SETTLE-59). Part
+    ordered and received come with parts (Phase 6)."""
 
     CAR_IN = "car_in", _("Car in")
     CONCERN_PENDING = "concern_pending", _("Concern pending")
@@ -417,6 +419,7 @@ class StepKind(models.TextChoices):
     COMPLETION_UNDONE = "completion_undone", _("Completion undone")
     CANCELLED = "cancelled", _("Cancelled")
     SETTLED = "settled", _("Settled")
+    BILL_CANCELLED = "bill_cancelled", _("Bill cancelled")
     NO_CHARGE = "no_charge", _("No charge")
     NO_CHARGE_UNDONE = "no_charge_undone", _("No charge undone")
 
