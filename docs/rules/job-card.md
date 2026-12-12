@@ -22,8 +22,10 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   branch is never found: its pages answer "Not found" (ROLE-10). *New (ADR-0028).*
 - **JOB-3** A job card is Open, Completed (COMPLETED-1), Settled (SETTLE-23), No charge
   (NOCHARGE-1) or Cancelled (JOB-49). An open card is on the floor, and may be on hold
-  (BOARD-19). A settled, No charge or cancelled card has ended. *New: v1 kept these as
-  separate flags. No charge's rules: `docs/rules/no-charge.md`.*
+  (BOARD-19). A settled, No charge or cancelled card has ended. Only two things bring an
+  ended card back, to Completed: an owner's undo of a No charge (NOCHARGE-11), and Cancel
+  bill on a settled card (SETTLE-59). *New: v1 kept these as separate flags. No charge's
+  rules: `docs/rules/no-charge.md`.*
 - **JOB-4** A car has one open job card at a time, across all the branches of its
   workshop, and PostgreSQL holds this. A second is refused, with no way around it.
   The refusal names the open card's number, with a link to it when it is in this
@@ -222,8 +224,8 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-39** Every step of a card is a row with its time, one per change, saved in the
   same transaction as the change: Car in when the card is made, each change of a
   concern's status, On hold and Off hold (BOARD-28), Completed and Completion undone
-  (COMPLETED-19), and No charge and No charge undone (NOCHARGE-6, NOCHARGE-11). It cannot
-  be filled in later. A job's tick is not a step (ADR-0042). *New. Part ordered and received
+  (COMPLETED-19), No charge and No charge undone (NOCHARGE-6, NOCHARGE-11), Settled and Bill
+  cancelled (SETTLE-23, SETTLE-59), and Cancelled (JOB-51). It cannot be filled in later. A job's tick is not a step (ADR-0042). *New. Part ordered and received
   come with parts (Phase 6).*
 - **JOB-40** A step also keeps who acted, by login, and the lead mechanic at that
   moment, because a shared Floor login says only its own name, like Floor tablet

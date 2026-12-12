@@ -10,8 +10,8 @@ Financial Lock and `_reconcile_settled_bill` in `workshop/views/jobcard.py`,
 (JOB-12), the warning for an empty mileage (JOB-22), and the rules that a settled card is
 never cancelled (JOB-52) and never moves (KNOWN-17). Who may change money and when, and
 what a change keeps: `docs/rules/change-history.md`. Why a bill has its own number:
-ADR-0030. Money: ADR-0029. Words: `docs/GLOSSARY.md`. The code: `apps/billing/`, with the
-Settled state in `apps/jobs/`.
+ADR-0030. Cancel bill and the sales register: ADR-0043. Money: ADR-0029. Words:
+`docs/GLOSSARY.md`. The code: `apps/billing/`, with the Settled state in `apps/jobs/`.
 
 - Each rule has an ID. A test names the ID of the rule it protects.
 - An ID never changes. A new rule takes the next free number.
@@ -38,16 +38,18 @@ the discount, and the bill is final.
   labour charge today, and the parts later. It is never typed, and never stored beside the
   rows. *v1, changed: v1 stored the total beside its rows and kept the two equal by hand.*
 - **SETTLE-4** A cancelled or No charge job card has no bill, so its menu has no Bill
-  (JOB-65), its bill's address opens the job card, and its PDF is not found. *New (JOB-49,
-  NOCHARGE-8).*
+  (JOB-65), its bill's address opens the job card, and its PDF is not found. One that ended so
+  after its bill was cancelled (SETTLE-59) shows, at its bill's address, only that bill's line
+  (SETTLE-66), with its state and no sheet, so the bill its Paid bills row names is still
+  found (PAID-25). *New (JOB-49, NOCHARGE-8).*
 
 ## The bill page
 
 - **SETTLE-5** A job card's menu has Bill for the roles that see bills (SETTLE-47, JOB-65).
   It opens the bill page. *v1: the Invoice button, in the job card's head.*
 - **SETTLE-6** The bill page is v1's: a bar with the back control, the bill's state
-  (Preview or Settled), Settle bill, and a menu behind three dots with the job card and Change
-  payments (his idea, 2026-12-12); under it, the bill as it
+  (Preview or Settled), Settle bill, and a menu behind three dots with the job card, Change
+  payments (his idea, 2026-12-12) and Cancel bill (SETTLE-61); under it, the bill as it
   prints: its title, date and number; the customer's name; the car's brand, model and
   plate, and the mileage; Job Performed, the done jobs, with the labour charge as its one
   subtotal; and the total. *v1: `invoice_template.html`, through the lab.* The letterhead, the PDF, its name,
@@ -149,7 +151,8 @@ the discount, and the bill is final.
 - **SETTLE-25** A double tap or a slow network never settles a bill twice. The settle
   form's address holds the new bill's key, so a repeat shows the bill settled the first
   time, with the same notice. A settle sent from another page after the bill was settled
-  is refused, saying who settled it and when. *New.*
+  is refused, saying who settled it and when. A repeat after the bill was cancelled settles
+  nothing (SETTLE-63). *New.*
 - **SETTLE-26** The settle box sends the total it showed, and so does the check. If the job
   card changed the total since then, the settle is refused and the box shows the new total,
   so a discount is never worked out on a total nobody saw. A send that says no total is
@@ -187,12 +190,14 @@ the discount, and the bill is final.
 ## The frozen copy
 
 - **SETTLE-34** A settled bill keeps its own copy of what it prints about the customer and
-  the car: the customer's name, and the car's brand and model. A later change to those
-  records, like a name fixed on another card, the car's next visit, a renamed brand
-  (Master lists, Phase 6) or a customer's request to delete their data, never changes a
-  settled bill. The plate and the mileage are already the visit's own (JOB-13, JOB-22).
-  *New. Parts (Phase 6) add each part's name to the copy, so a renamed category never
-  changes a settled bill.*
+  the car: the customer's name, the car's brand and model, and the plate the job card came
+  with. A later change to those records, like a name fixed on another card, the car's next
+  visit, a renamed brand (Master lists, Phase 6), a customer's request to delete their data,
+  or a plate changed on the job card after its bill was cancelled (SETTLE-59), never changes a
+  settled bill. The mileage is already the visit's own (JOB-22). *New. The plate was added
+  with Cancel bill (ADR-0043), because a cancel opens the job card to changes. Parts (Phase
+  6) add each part's name to the copy, so a renamed category never changes a settled
+  bill.*
 - **SETTLE-35** A preview reads the records as they are now. A settled bill reads only its
   copy. *New.*
 
@@ -201,7 +206,8 @@ the discount, and the bill is final.
 - **SETTLE-36** A settled job card is locked: every box is locked and looks it, and a send
   is refused (SETTLE-27). Its page says Settled, with who settled it and when, and its Bill
   button. The bill's number and date are on the bill page, because a job card never reads
-  its bill (`docs/ARCHITECTURE.md`, layers). *v1: the Financial Lock.*
+  its bill (`docs/ARCHITECTURE.md`, layers). It opens again only when its bill is cancelled
+  (SETTLE-59). *v1: the Financial Lock.*
 - **SETTLE-37** A settled job card is never cancelled (JOB-52) and never moves to another
   car (KNOWN-17). *v1.*
 
@@ -210,9 +216,10 @@ the discount, and the bill is final.
 - **SETTLE-38** A settled bill can be changed in two ways, both from its bill page: its
   payments, with Change payments, or its job card, with Change job card. Office may do it
   within the edit window, which starts when the bill was settled; after that only an owner
-  may (CHANGE-9). *v1: settling a paid bill again, the Financial Lock, and `delete_window`.
-  Change job card is built with Parts on the job card (Phase 6), because a change to a
-  settled card must then also move stock and shop money.*
+  may (CHANGE-9). A bill settled by mistake is cancelled instead (SETTLE-56). *v1: settling
+  a paid bill again, the Financial Lock, and `delete_window`. Change job card is built with
+  Parts on the job card (Phase 6), because a change to a settled card must then also move
+  stock and shop money.*
 - **SETTLE-39** Change payments opens the settle box with the payments and the date paid
   as saved, and a box for why. The same rules hold (SETTLE-15 to SETTLE-20, SETTLE-26): the
   discount becomes the total less the new payments, and a change that leaves a discount
@@ -252,6 +259,75 @@ the discount, and the bill is final.
   because money never becomes past the limit as time goes by (CHANGE-17). So the date box
   takes the saved date, even one Office could not type today. *New.*
 
+## Cancelling a bill
+
+- **SETTLE-56** Cancel bill puts right a bill settled by mistake: the wrong car, a bill
+  settled before the customer paid, or wrong figures on the job card. A mistake only in the
+  payments or the date paid is put right with Change payments, which keeps the number
+  (SETTLE-39). *New (ADR-0043). v1, changed: v1 had no Cancel, and Office settled the bill
+  again with 0.*
+- **SETTLE-57** A cancelled bill keeps its number, its date paid, its payments, its discount,
+  its frozen copy (SETTLE-34) and who settled it and when, and shows as Cancelled, with who
+  cancelled it, when and why. It is final: never changed, cancelled again or brought back.
+  *New (ADR-0043). v1, changed: v1 emptied the card's money, so nothing of the bill was
+  left.*
+- **SETTLE-58** A cancelled bill counts in nothing: no figure of a list, no discount audit,
+  no report and no money total (SETTLE-69). *New (ADR-0043).*
+- **SETTLE-59** A cancel sends its job card back to the Completed list, open to changes, with
+  a Bill cancelled step (JOB-39). A close of its follow-up stays: Cancel bill puts right the
+  bill, not the work left, so a follow-up already closed stays closed when the card is
+  settled again (FOLLOW-3). Settled again, the card gets a new bill with the next number
+  (SETTLE-28). So a job card may have several bills, and at most one that is not cancelled,
+  by PostgreSQL. *New (ADR-0043). An undone No charge forgets the close (NOCHARGE-11),
+  because the undo changes what the visit was.*
+- **SETTLE-60** Office may cancel a bill within the edit window, which starts when the bill
+  was settled; after that only an owner may (CHANGE-9 to CHANGE-12). Office past it sees why,
+  in place of Cancel bill (SETTLE-46). Cancel bill is its own permission, so a role added
+  later may settle without cancelling. *v1: the same window for settling again with 0.*
+- **SETTLE-61** Cancel bill is the last row of the bill's menu, in red, after a thin line. It
+  asks first, on a card over the page: what Cancel bill is for and what it does, that the
+  payments alone are put right with Change payments, and a reason that must be typed, up to
+  255 characters (CHANGE-5). Its two buttons say Keep bill and Cancel bill. A GET on its
+  address shows the bill page with that question open, so it works with no script. *New, as
+  Cancel job card (JOB-50).*
+- **SETTLE-62** A cancel names its bill, so a late send never cancels the bill made after it.
+  A send that finds the bill cancelled already changes nothing and says so. *New.*
+- **SETTLE-63** A settle or a Change payments send made before the bill was cancelled, like
+  from a tab left open, saves nothing and says the bill was cancelled (SETTLE-25,
+  SETTLE-52). The settle box says how many cancelled bills of the card it knew of, so a box
+  opened before a cancel saves nothing whatever its key, and the change box says which bill it
+  opened on. *New.*
+- **SETTLE-64** A cancel keeps nothing in the change history table: the bill keeps every
+  figure, and who, when and why, and it never changes again. The change history page reads
+  cancelled bills from the bills (CHANGE-8). *New (ADR-0043), as for back-dated money
+  (CHANGE-17).*
+- **SETTLE-65** A cancelled bill's total is its payments plus its discount, read from its own
+  rows, never from its job card, which may change after the cancel. A settled bill's total
+  always equals its payments plus its discount (SETTLE-19, SETTLE-39), and a test holds it,
+  so the total is still never stored (SETTLE-3). *New (ADR-0043).*
+- **SETTLE-66** The bill page of a job card with a cancelled bill says so, in one line for
+  each, newest first, like "INV-26-27-0045 was cancelled by Office on 13 Dec 2026, 10:30
+  AM: wrong car", with what it said behind a tap: the date paid, the total, the discount, the net,
+  each payment, and who settled it and when. A cancelled bill has no page of its own and no
+  PDF. *New.*
+- **SETTLE-67** After a cancel, the bill page shows the job card's bill again, a Preview,
+  with a notice that names the bill cancelled and says the card waits on the Completed list
+  to be settled again. *New.*
+
+## The sales register
+
+- **SETTLE-68** One sales register: every sale is a settled bill in its branch's one series
+  of numbers (SETTLE-28, SETTLE-29). There is no second series, and no bill is left out of
+  the reports. Any money a customer pays gets a bill; a visit with none ends as No charge
+  (NOCHARGE-1). *New (ADR-0043).*
+- **SETTLE-69** Every report, list figure and export reads the same bills, through one
+  rule: a bill not cancelled counts, and a cancelled one is listed with its number, marked
+  Cancelled, and counts in nothing. Every query on bills or their payments says which it
+  reads, and a test reads every query (`tests/test_queries.py`). *New (ADR-0043).*
+- **SETTLE-70** In each branch and financial year, the bill numbers run from 0001 to the
+  last one given, with no gap: a cancelled bill keeps its number, and a settle that fails
+  uses none (SETTLE-29). A test holds it. *New.*
+
 ## Paid bills
 
 - **SETTLE-53** Paid bills, the list of settled bills, so a settled bill can be found. Its
@@ -274,15 +350,17 @@ the discount, and the bill is final.
 ## Left out for now
 
 - Change job card, v1's Unlock (SETTLE-38, 40, 41 and 43): with Parts on the job card
-  (Phase 6).
-- Cancelling a bill settled by mistake: it keeps its number, as GST asks, and the job card
-  is billed again with a new one. Later in Pending and paid bills (Phase 6), with an ADR
-  first. Until then, an owner changes its payments. v1 put such a card back to unpaid with
-  a payment of 0.
+  (Phase 6). It is checked again when it starts, because Cancel bill can now put right a
+  settled card (ADR-0043).
 - Parts on the bill, and what they leave not filled before settling: Parts on the job card
   (Phase 6).
-- The alerts for a large discount, a changed bill and a back-dated payment: with the bell
-  (Phase 6). The large discount line comes first, with the discount audit (PAID-14).
+- The alerts for a large discount, a changed bill, a cancelled bill and a back-dated
+  payment: with the bell (Phase 6). The large discount line comes first, with the discount
+  audit (PAID-14).
+- The accountant's export: every bill of a period in number order, a cancelled one marked
+  Cancelled (SETTLE-69). With the reports, or with GST (Phase 9).
+- A bill already in a filed GST return is put right with a credit note, not cancelled, as
+  the accountant confirms: GST (Phase 9).
 - Pay later, for a customer who pays part of a bill later: After (`docs/MODULES.md`).
   Until then a bill is settled when the whole agreed amount is paid, and money still owed
   is never typed as a discount, because the debt would be lost.

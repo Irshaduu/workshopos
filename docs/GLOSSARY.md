@@ -109,7 +109,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Bill | `Bill` | invoice, on a plain bill | What a customer pays for one job card: its done jobs, the labour charge and the total; once settled, also its number, date, discount, net and payments |
 | Preview | | draft, estimate, pro forma | A bill while its job card is open. It has no number, and it changes with the card. Its page says Preview; its paper does not |
 | Settle | `settle_bill()` | close, finalise, mark paid | Record what the customer paid, by method. The rest of the bill is the discount, and the bill is final |
-| Settled | `JobCardStatus.SETTLED`; a bill's `settled_at` and `settled_by` | paid, closed | A job card whose bill is settled. It is locked, and off the live board and the Completed list. The bill keeps when it was settled and by whom |
+| Settled | `JobCardStatus.SETTLED`; a bill's `settled_at` and `settled_by` | paid, closed | A job card whose bill is settled. It is locked, and off the live board and the Completed list, until its bill is cancelled. The bill keeps when it was settled and by whom |
 | Not filled | `unfilled()`, `Unfilled` | preflight, gaps, checklist | What is still empty or not done on a job card, shown before it is settled. An empty price stops the settle (SETTLE-55) |
 | Bill sheet | `bill_sheet()`, `Sheet`, `_sheet.html` | invoice sheet | Everything a bill shows, worked out once, and the bill as it prints |
 | Bill PDF | `bill_pdf` | invoice PDF, printout | The bill as one A4 file made by the server, the same on every device, named after the car (ADR-0039) |
@@ -123,11 +123,16 @@ the code (models, functions, files, URLs) and in the docs.
 | Date paid | `paid_on`, saved as the bill's `date` | paid date, payment date | The day the customer paid, as typed in the settle box. The bill is dated that day |
 | Financial year | `financial_year` | FY, fiscal year | 1 April to 31 March, as Indian tax counts a year. A bill number carries it, like 26-27 |
 | Frozen copy | | snapshot | A settled bill's own copy of what it prints about the customer and the car, so a later change to those records never changes the bill |
-| Paid bills | `paid_bills_for()`, the page `paid-bills/` | settled list | The list of a branch's settled bills, newest first; a tap opens the bill. Office sees those settled in the last 7 days; owners choose a period, Today first, and see its total, discount and net |
+| Paid bills | `paid_bills_for()`, the page `paid-bills/` | settled list | The list of a branch's settled bills, newest first; a tap opens the bill. A cancelled bill stays, marked Cancelled, and counts in nothing. Office sees those settled in the last 7 days; owners choose a period, Today first, and see its total, discount and net |
 | Discount audit | `discount_audit`, the page `discount-audit/` | high discount bills, high discount audit | The owners' list of the bills settled with a large discount, newest first, each with its share of the bill and who settled it |
 | Large discount | `is_large_discount()` | high discount, big discount | A discount above the workshop's large discount line. The discount audit lists them, and with the bell an alert will tell the owners |
 | Large discount line | `large_discount_line` | threshold, discount limit, cap | The amount a discount must be above to be large: 3,500 at first. Each workshop's own setting |
 | Change payments | `change_payments()` | re-settle, settle again | Correcting the payments or the date paid of a settled bill, with the reason |
+| Cancel bill | `cancel_bill()`, a bill's `cancelled_at`, `cancelled_by` and `cancel_reason` | void, delete, reverse | Putting right a bill settled by mistake. The bill keeps its number and every figure, shows as Cancelled with who, when and why, and counts in nothing. Its job card goes back to the Completed list, to be settled again with a new number |
+| Cancelled bill | `Bill.is_cancelled` | void bill, deleted bill; credit note, which is GST's way to correct a bill already in a filed return | A bill settled by mistake and cancelled. It keeps its number, so the series has no gaps. Not a cancelled job card (Cancelled), which ends with no bill |
+| Bill cancelled | `StepKind.BILL_CANCELLED` | settle undone, unsettled | The job card's step when its bill is cancelled and it goes back to the Completed list |
+| Not cancelled | `not_cancelled()` | active, live, valid, in force | A bill that counts: every report, list figure and export reads only these. A query that reads cancelled bills too says why |
+| Sales register | | sales book, day book, GST register | Every bill the workshop settled, in number order: those not cancelled count, and a cancelled one keeps its number. What every report and the accountant's export read. A rule, not a page, until the export is built |
 | Change history | `audit` (the app) | edit history, deletion history, audit trail | The record of every change to money after it was recorded. Its page for the owners comes in Phase 6 |
 | Change | `Change`, `keep_change()`, `kept_change()` | edit, edit log, log entry | One kept change to money: each figure before and after, who, when and why. Kept for good |
 | Edit window | `edit_window_hours`, `money_change_refusal()` | delete window, lock window | How long Office may change money after recording it: 24 hours at first. Each workshop's own setting |

@@ -63,7 +63,7 @@ workshopos/
 | `staff` | the staff list, salary, advances |
 | `suppliers` | spare shops, Supplies Shops, purchases, payments, discounts, opening balances |
 | `jobs` | job cards, concerns, jobs with their Done tick (ADR-0042), parts used, warranty, estimates, known plate, No charge, follow-up |
-| `billing` | invoices, settling, pay later, GST, old bills, printed documents, and the Workshop profile's page (ADR-0040) |
+| `billing` | invoices, settling and cancelling (ADR-0043), pay later, GST, old bills, printed documents, and the Workshop profile's page (ADR-0040) |
 | `finance` | cashbook, rent, owner withdrawals |
 | `reports` | profit, cash tracking, deep analysis, dashboard; read-only |
 | `assistant` | the AI assistant: tools over read-only selectors (ADR-0008); read-only |
@@ -231,7 +231,14 @@ How each workshop's data stays its own: ADR-0023.
   `keep_change()` (`apps/audit/services.py`) in the same transaction as the change, so
   one never commits without the other. Back-dated
   money keeps nothing extra: its record already keeps the day the money moved,
-  and when and by whom it was typed (ADR-0032).
+  and when and by whom it was typed (ADR-0032). A cancelled bill keeps nothing
+  extra either: the bill keeps who cancelled it, when and why, and never changes
+  again (ADR-0043).
+- **The sales register** (ADR-0043): every sale is a settled bill in its branch's one
+  series of numbers. Every report, list figure and export reads the bills that are not
+  cancelled, through `not_cancelled()`; a query that reads cancelled bills too says why on
+  the line above (`# with cancelled: ...`), and `tests/test_queries.py` reads every query.
+  A cancelled bill keeps its number, so a branch's numbers have no gaps.
 - **Notifications:** services call `notifications`; views never do. Built
   with the first alert.
 - **History:** record when things happen. Status changes that matter store

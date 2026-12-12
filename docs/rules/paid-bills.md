@@ -44,18 +44,18 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
   is not a number is the first, and one past the end is the last. *v1: the date paid first, 45 to
   a page.*
 - **PAID-7** The head says Paid bills, with the count of bills in the period, or in Office's 7
-  days. A search changes the list, not the count; how many it found is told to a screen reader
+  days, leaving out a cancelled bill (PAID-25). A search changes the list, not the count; how many it found is told to a screen reader
   (`docs/DESIGN.md`), as on the Completed list (COMPLETED-23). *v1: a pill with the period and the
   count. v1, changed: v1's count followed the search.*
 - **PAID-8** Owners also see the period's figures in the head: the total, the discount and the net
-  of its bills, each added up from the bills of the period each time the page is read, whatever
-  the search. Office sees no figures. *v1, changed: v1 showed no money total, removed because
+  of its bills, each added up from the bills of the period that are not cancelled (SETTLE-58),
+  each time the page is read, whatever the search. Office sees no figures. *v1, changed: v1 showed no money total, removed because
   Fleet accounts made it wrong. Here every bill is paid in full at once, so the figures are exact,
   and until Overview (After) they are the owners' one place for a period's takings (his yes,
   2026-12-12).*
-- **PAID-9** The search finds a bill by its number, its job card's number (ADR-0030), the car's
-  plate, the customer's name, the car's brand or model as the bill keeps them (SETTLE-34), or the
-  car's chassis code or VIN. Every typed word must be found in one of them, in any order, capitals
+- **PAID-9** The search finds a bill by its number, its job card's number (ADR-0030), the plate,
+  the customer's name, the car's brand or model as the bill keeps them (SETTLE-34), or the car's
+  chassis code or VIN. Every typed word must be found in one of them, in any order, capitals
   or not, and a plate with or without its spaces and dashes (JOB-16). It finds as the person
   types, as every list search does (`docs/DESIGN.md`), inside the period (PERIOD-15). With no
   settled bill at all, there is no search and no period. *v1: the plate, the customer, the brand,
@@ -78,6 +78,12 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
   paid bill matches, with Clear the search, and offers to search all time (PERIOD-16). *v1,
   changed: v1 said "No paid bills found." and "Try adjusting your search or filter." for all of
   them.*
+- **PAID-25** A cancelled bill stays on Paid bills, in its place by its date paid, with Cancelled
+  where its payments show, its plate as it printed (SETTLE-34), and its total and net as they
+  were, muted (SETTLE-65). The search finds it by its number and its plate, so a cancelled bill
+  a customer holds is still answered. It counts in neither
+  the count nor the figures (PAID-7, PAID-8). A tap opens its job card's bill page, which says it
+  was cancelled (SETTLE-66). *New (ADR-0043).*
 
 ## The discount audit
 
@@ -117,6 +123,8 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
   opens the bill.*
 - **PAID-21** An empty audit says so, with the line and the period, like No discount above 3,500
   this year. *v1: "All Clear!" and "No high discount bills found for this time period."*
+- **PAID-26** The discount audit never lists a cancelled bill: its discount was never given
+  (SETTLE-58). *New (ADR-0043).*
 
 ## Who may do what
 
@@ -131,8 +139,6 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
 - What customers owe for the cars waiting for their bill: Overview (After).
 - The large discount alert to the owners, from the same line (PAID-14): with the bell (Phase 6).
 - A screen to change the large discount line: with the first settings screen.
-- A cancelled bill, kept on Paid bills with its number: with cancelling a bill settled by mistake,
-  later in this module (`docs/rules/settle-bill.md`, Left out for now).
 - No charge visits: they have no bill, so they are never on Paid bills (`docs/rules/no-charge.md`).
   A visit that left a job not done is on the Follow-up list (`docs/rules/follow-up.md`).
 - The money by payment method, like the cash in hand: the Cashbook, and Overview (After).

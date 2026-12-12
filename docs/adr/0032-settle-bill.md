@@ -1,6 +1,7 @@
 # 0032: Settle bill: the bill's shape, and who may date or change money
 
-**Status:** Accepted (2026-11-18)
+**Status:** Accepted (2026-11-18). Cancel bill is built by ADR-0043, and a cancelled bill reads
+its total from its own payments and discount.
 
 ## Context
 
