@@ -62,7 +62,7 @@ workshopos/
 | `vehicles` | customers, vehicles, brands and models, vehicle profile |
 | `staff` | the staff list, salary, advances |
 | `suppliers` | spare shops, Supplies Shops, purchases, payments, discounts, opening balances |
-| `jobs` | job cards, concerns, work done, parts used, warranty, estimates, known plate |
+| `jobs` | job cards, concerns, jobs with their Done tick (ADR-0042), parts used, warranty, estimates, known plate, No charge, follow-up |
 | `billing` | invoices, settling, pay later, GST, old bills, printed documents, and the Workshop profile's page (ADR-0040) |
 | `finance` | cashbook, rent, owner withdrawals |
 | `reports` | profit, cash tracking, deep analysis, dashboard; read-only |

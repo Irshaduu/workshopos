@@ -26,18 +26,20 @@ the discount, and the bill is final.
 
 ## The bill
 
-- **SETTLE-1** A bill is what a customer pays for one job card: the jobs done, with the one
-  labour charge (JOB-31), and the total. Once settled, it also has its number, its date,
-  the discount, the net and the payments. Parts join it with Parts on the job card
-  (Phase 6). *v1: `build_invoice`.*
+- **SETTLE-1** A bill is what a customer pays for one job card: its done jobs (JOB-68,
+  JOB-69), with the one labour charge (JOB-31), and the total. A job not done is never on
+  it. Once settled, it also has its number, its date, the discount, the net and the
+  payments. Parts join it with Parts on the job card (Phase 6). *v1: `build_invoice`. v1,
+  changed: v1's jobs were written after the work, so all of them were done (ADR-0042).*
 - **SETTLE-2** While the job card has not ended, open or completed, its bill is a preview: its
   page says Preview, it has no number, and it changes with the card. It becomes final when it
   is settled. Its paper never says Preview (PRINT-13). *New (ADR-0030).*
 - **SETTLE-3** The total is worked out from the bill's rows each time it is read: the
   labour charge today, and the parts later. It is never typed, and never stored beside the
   rows. *v1, changed: v1 stored the total beside its rows and kept the two equal by hand.*
-- **SETTLE-4** A cancelled job card has no bill, so its menu has no Bill (JOB-65). *New
-  (JOB-49).*
+- **SETTLE-4** A cancelled or No charge job card has no bill, so its menu has no Bill
+  (JOB-65), its bill's address opens the job card, and its PDF is not found. *New (JOB-49,
+  NOCHARGE-8). No charge comes with its module.*
 
 ## The bill page
 
@@ -47,8 +49,8 @@ the discount, and the bill is final.
   (Preview or Settled), Settle bill, and a menu behind three dots with the job card and Change
   payments (his idea, 2026-12-12); under it, the bill as it
   prints: its title, date and number; the customer's name; the car's brand, model and
-  plate, and the mileage; Job Performed with the labour charge as its one subtotal; and the
-  total. *v1: `invoice_template.html`, through the lab.* The letterhead, the PDF, its name,
+  plate, and the mileage; Job Performed, the done jobs, with the labour charge as its one
+  subtotal; and the total. *v1: `invoice_template.html`, through the lab.* The letterhead, the PDF, its name,
   Share and WhatsApp: `docs/rules/printed-bill.md`.
 - **SETTLE-7** A settled bill also shows the discount, labelled Discount, and the net,
   labelled Net. Its amount is never labelled Paid. A bill settled with no discount shows
@@ -65,13 +67,16 @@ the discount, and the bill is final.
 
 - **SETTLE-10** Settle bill first lists what is still not filled on the job card, because
   settling locks it (SETTLE-36): a car with no VIN, an empty mileage (JOB-22), no lead
-  mechanic, jobs listed with a labour charge of 0, and each concern not marked Fixed. A
-  card with nothing to list goes straight to the settle box. *v1: `settlement.py`. The VIN
-  is new: once it is saved, Known plate fills it at the car's next visit. Phase 6 adds a
-  part priced 0 (SETTLE-55).*
+  mechanic, done jobs with a labour charge of 0, each concern not marked Fixed, and each job
+  not done, in the job card's own order (JOB-57). A card with nothing to list goes straight to
+  the settle box. *v1:
+  `settlement.py`. The VIN is new: once it is saved, Known plate fills it at the car's next
+  visit. A job not done is new (ADR-0042): it stays off the bill, so this is the last check
+  that it really was not done. Phase 6 adds a part priced 0 (SETTLE-55).*
 - **SETTLE-11** Each thing not filled is one short phrase, like "no mileage", and a concern
-  is named by its own words, like "AC not cooling: not fixed". The head says how many things
-  are not filled. *v1: `MISSING`, `NOT_FIXED`, `count`.*
+  or a job is named by its own words, like "AC not cooling: not fixed" and "AC gas refill:
+  not done". The head says how many things are not filled. *v1: `MISSING`, `NOT_FIXED`,
+  `count`.*
 - **SETTLE-12** The list never stops a settle. It has two ways on: Open job card, to fill
   them in, and Continue. Of the things not filled, only an empty price stops a settle
   (SETTLE-55). *v1: "Nothing here blocks", because a customer at the counter does not wait
@@ -103,14 +108,17 @@ the discount, and the bill is final.
   one amount and one method for each bill, so part cash and part UPI was saved as one
   method.*
 - **SETTLE-16** A payment is above zero, because it is money that moved (ADR-0029). An
-  empty box is no payment, and a bill needs at least one. A job card that ends with no
-  money is cancelled with its reason (JOB-49). *v1, changed: v1 read a 0 as "not paid" and
-  put the card back to unpaid.*
+  empty box is no payment, and a bill needs at least one. A visit that ends with no money
+  ends as No charge, with its reason (NOCHARGE-1); a card that should not exist is
+  cancelled (JOB-49). *v1, changed: v1 read a 0 as "not paid" and put the card back to
+  unpaid.*
 - **SETTLE-17** The payments together are never more than the total. More is refused,
   naming the total. *v1, changed: v1 kept it and called it an
   overpayment.*
 - **SETTLE-18** A bill whose total is 0 is never settled. The page says so: add the labour
-  charge, or cancel the job card with its reason. *New.*
+  charge on the job card, or, if the visit is free, end it with No charge, with a button that
+  opens No charge's question on the job card (NOCHARGE-4). *New. Until No charge is built,
+  the page offers to cancel the job card.*
 - **SETTLE-19** The discount is the total less the payments. It is saved on the bill as
   its own amount, before tax, and it may be 0. *v1: `discount_amount`.*
 - **SETTLE-20** The discount is shown before it is saved. A settle with a discount answers

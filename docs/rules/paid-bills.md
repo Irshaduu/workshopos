@@ -133,6 +133,6 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
 - A screen to change the large discount line: with the first settings screen.
 - A cancelled bill, kept on Paid bills with its number: with cancelling a bill settled by mistake,
   later in this module (`docs/rules/settle-bill.md`, Left out for now).
-- No charge visits, which have no bill: their own Charge next time list, later in this module
-  (`docs/MODULES.md`).
+- No charge visits: they have no bill, so they are never on Paid bills (`docs/rules/no-charge.md`).
+  A visit that left a job not done is on the Follow-up list (`docs/rules/follow-up.md`).
 - The money by payment method, like the cash in hand: the Cashbook, and Overview (After).

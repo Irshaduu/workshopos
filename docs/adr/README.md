@@ -46,6 +46,7 @@ costs.
 | [0039](0039-the-bill-pdf-made-by-the-server.md) | The bill's PDF, made by the server with WeasyPrint | Accepted |
 | [0040](0040-the-workshop-profile.md) | The Workshop profile: each save kept, its records in workshops, its page in billing | Accepted |
 | [0041](0041-every-device-code-makes-its-own-login.md) | Staff logins: every device code makes its own login | Accepted |
+| [0042](0042-a-done-tick-on-each-job.md) | A Done tick on each job: only done jobs go on the bill | Accepted |
 
 ## Rules
 

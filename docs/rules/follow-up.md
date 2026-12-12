@@ -1,0 +1,88 @@
+# Rules: follow-up
+
+The rules of the Follow-up module (`docs/MODULES.md`), new in v2: v1 had nothing like it. It
+comes from the client's request that a free scan be charged when the car comes back, agreed on
+2026-11-27, and was widened on 2026-12-12 to every job a visit left not done (ADR-0042).
+Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
+
+- Each rule has an ID. A test names the ID of the rule it protects.
+- An ID never changes. A new rule takes the next free number.
+- Each rule says where it comes from: **v1** (kept as it was), **v1, changed**
+  (and what changed), or **new** (v2 only).
+- Every rule is built with this module, unless it says when.
+
+## The follow-up of a visit
+
+- **FOLLOW-1** A visit leaves a follow-up when its card ended, settled or No charge, with a
+  job not done (JOB-68, JOB-69): work found and not done, because the customer refused it,
+  put it off, or only had the car checked. The follow-up is those jobs, as the card keeps
+  them. *New (ADR-0042).*
+- **FOLLOW-2** A car's follow-up is its last visit's: its newest card that ended settled or No
+  charge, the one that came in last, and of one day the one made last. A cancelled card is
+  not a visit (JOB-49). A job not done on an older visit is not shown again, so a job still
+  left after a newer visit is written on that visit's card again, not done. *New.*
+- **FOLLOW-3** A follow-up is closed for good by Close on the note (FOLLOW-7), by Add the
+  inspection (FOLLOW-6), or by Not coming back on the list (FOLLOW-10), and it keeps who closed
+  it and when. *New.*
+
+## On the car's next card
+
+- **FOLLOW-4** A job card that has not ended, open or completed, shows its car's follow-up at
+  its top, for Office and owners: the last visit's date and job card number, with a link to
+  that card when it is in this branch, its customer, its reason when it ended No charge, and
+  each job not done. *New: the client asked that a free scan be charged when the car comes
+  back, and a customer often asks what was left last time.*
+- **FOLLOW-5** The note names the last visit's customer, so a car sold since is seen, and its
+  work is not offered to the new owner by mistake. *New.*
+- **FOLLOW-6** When the last visit ended No charge, the note also has Add the inspection to
+  this card. It adds the job Inspection on 12 Nov 2026, with that visit's date, ticked done,
+  so it prints on the bill, and closes the follow-up. Office types the labour charge as the
+  owners say (JOB-31): no amount is ever added for it. *New: the owners name the amount each
+  time, and may decide not to charge.*
+- **FOLLOW-7** Close hides the note for good, keeping who and when (FOLLOW-3). A follow-up not
+  closed shows on every card of the car until a newer visit ends, which then has its own, or
+  none (FOLLOW-2). *New.*
+
+## The Follow-up list
+
+- **FOLLOW-8** The Follow-up list shows every car whose last visit was in this branch and left
+  a follow-up that is not closed, while the car has no card that has not ended: the cars that
+  have not come back yet. A car that comes back leaves the list at once, and its follow-up
+  shows on its new card (FOLLOW-4). *New: a car that never comes back is otherwise forgotten,
+  and in a slow week the owners can call, with what was found in front of them.*
+- **FOLLOW-9** Oldest first, by the moment its visit ended, then the newest card. 45 to a page.
+  *New.*
+- **FOLLOW-10** A row shows the car's colour dot, its brand and model, its plate, the visit's
+  job card number, its customer with the number, the day the visit ended, its reason when it
+  was No charge, and each job not done. A tap opens that visit's job card. Its menu has Not
+  coming back, which asks first, then closes the follow-up for good (FOLLOW-3). The
+  customer's number follows What Office sees, when it is built. *New.*
+- **FOLLOW-11** The search finds a row by its plate, its job card number, its customer's name
+  or number, or its car's brand, model, chassis code or VIN, as you type, as every list search
+  does (`docs/DESIGN.md`). *New: a customer who calls is found by the number they call from.*
+- **FOLLOW-12** Its way in is a row in the menu's Records section (ROLE-36), with no count on
+  it, because a count would ask the database on every page. No reminders and no messages.
+  *New.*
+- **FOLLOW-13** An empty list says so, with what puts a car on it: a visit that ends with a job
+  not done. A search that finds nothing says so, with Clear the search. *New.*
+
+## Who may do what
+
+- **FOLLOW-14** Office and owners see the note and the list, and close a follow-up (ROLE-19).
+  Floor never sees either, because both name the customer (ROLE-17). The list only shows: it
+  answers a GET (ROLE-5). Close, Add the inspection and Not coming back are pages of their own
+  that save, and a GET on Not coming back's address shows the list with its question open.
+  *New.*
+- **FOLLOW-15** A follow-up of another workshop or another branch is never found, on the list
+  or by its address (ROLE-10). *New (ADR-0023, ADR-0028).*
+- **FOLLOW-16** A longer list never means more queries (`tests/test_query_counts.py`), and the
+  note costs a job card the same few queries, whatever the car's history. *New.*
+
+## Left out for now
+
+- A car's whole list of work left, from every visit: Car profiles (After).
+- Copying the jobs not done onto the new card with one tap: if real use asks. Until then they
+  are typed again, as the customer agrees.
+- Approval on each job, Agreed or Later, and a WhatsApp approval link: Estimates (After), on
+  top of the Done tick (ADR-0042).
+- Reminders by WhatsApp: WhatsApp messages (After).

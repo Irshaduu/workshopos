@@ -18,7 +18,7 @@ code: `apps/jobs/`.
 
 - **COMPLETED-1** A job card is Completed when its work is done. It leaves the live board and
   waits for its bill on the Completed list. It has not ended, so it can still be changed,
-  settled or cancelled. *v1: `completed`, once called delivered. v1, changed: v1 kept it as a
+  settled, ended as No charge (NOCHARGE-1) or cancelled. *v1: `completed`, once called delivered. v1, changed: v1 kept it as a
   flag beside the payment's; here it is one of the card's states (JOB-3).*
 - **COMPLETED-2** A completed card is not open, so its car is free at once for a new job card
   (JOB-4). Open, for that rule and for a plate's checks (KNOWN-9, KNOWN-12), means on the
@@ -86,7 +86,7 @@ code: `apps/jobs/`.
   back to the workshop floor." *v1's words. v1, changed: v1 lost the search, and brought a
   car back still on hold.*
 - **COMPLETED-18** A send that finds the card already open changes nothing and says so. A
-  settled or cancelled card is never undone. *v1, changed: v1 undid a card whose bill was
+  card that has ended, settled, No charge or cancelled, is never undone. *v1, changed: v1 undid a card whose bill was
   paid long ago.*
 
 ## History
@@ -100,7 +100,8 @@ code: `apps/jobs/`.
 ## The Completed list
 
 - **COMPLETED-20** The Completed list shows every completed job card of this branch: the cars
-  waiting for their bill. A card leaves it when it is settled, cancelled or undone. *v1,
+  waiting for their bill. A card leaves it when it is settled, ended as No charge, cancelled
+  or undone, and comes back to it when an owner undoes its No charge (NOCHARGE-11). *v1,
   changed: v1's list showed every completed card, paid or not, Today's first, so a car
   completed yesterday and still waiting for its bill was hidden. Here a settled bill is on
   Paid bills (PAID-3). v1's Pending Bills listed the same cars as this list, which is it now
