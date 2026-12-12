@@ -247,16 +247,9 @@ the discount, and the bill is final.
 
 ## Paid bills
 
-- **SETTLE-53** Paid bills is the first, plain list of settled bills, so a settled bill can
-  be found. It is in the menu's Money section, for Office and owners. Each row shows the
-  date paid, the number, the car and its plate, the customer, the total, the net and how it
-  was paid, newest first by the date paid, and a tap opens its bill page. Owners see every
-  bill of the branch. Office sees the bills settled in the last 7 days, counted from the
-  moment each was settled, as v1 counted, so every bill Office may still change is on its
-  list (CHANGE-9). The server keeps to it (ROLE-20). A settled bill's page goes back to
-  Paid bills. *New, for now: v1's cards, the search, the owners' period filter, 45 bills to
-  a page, the count and the discount audit come with Pending and paid bills (Phase 6), from
-  the lab.*
+- **SETTLE-53** Paid bills, the list of settled bills, so a settled bill can be found. Its
+  rules are in `docs/rules/paid-bills.md` (PAID-3 to PAID-12). *Moved there with Pending and
+  paid bills (Phase 6); it began here as a plain list.*
 
 ## Who may do what
 
@@ -276,17 +269,16 @@ the discount, and the bill is final.
 - Change job card, v1's Unlock (SETTLE-38, 40, 41 and 43): with Parts on the job card
   (Phase 6).
 - Cancelling a bill settled by mistake: it keeps its number, as GST asks, and the job card
-  is billed again with a new one. With Pending and paid bills (Phase 6). Until then, an
-  owner changes its payments. v1 put such a card back to unpaid with a payment of 0.
+  is billed again with a new one. Later in Pending and paid bills (Phase 6), with an ADR
+  first. Until then, an owner changes its payments. v1 put such a card back to unpaid with
+  a payment of 0.
 - Parts on the bill, and what they leave not filled before settling: Parts on the job card
   (Phase 6).
 - The alerts for a large discount, a changed bill and a back-dated payment: with the bell
-  (Phase 6), and the discount limit with them.
+  (Phase 6). The large discount line comes first, with the discount audit (PAID-14).
 - Pay later, for a customer who pays part of a bill later: After (`docs/MODULES.md`).
   Until then a bill is settled when the whole agreed amount is paid, and money still owed
   is never typed as a discount, because the debt would be lost.
-- Pending bills, v1's look for Paid bills (SETTLE-53) and the discount audit: Pending and
-  paid bills (Phase 6).
 - Other bill designs: a standard design for every new workshop, with its own logo, details
   and colour, and a few ready designs if workshops ask (SaaS, `docs/MODULES.md`). The
   client's design is used only for the client (ADR-0032).
