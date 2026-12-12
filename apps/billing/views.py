@@ -8,6 +8,7 @@ import datetime
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -18,20 +19,30 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
 from apps.audit.selectors import kept_change
 from apps.billing import services
-from apps.billing.forms import ChangePaymentsForm, SettleForm, WorkshopProfileForm
+from apps.billing.forms import (
+    ChangePaymentsForm,
+    PaidBillsSearchForm,
+    SettleForm,
+    WorkshopProfileForm,
+)
 from apps.billing.models import PaymentMethod
 from apps.billing.pdf import LOGO_ADDRESS, render_bill_pdf
 from apps.billing.selectors import (
+    BACK,
+    DISCOUNT_AUDIT_PERIODS,
     OFFICE_PAID_BILLS_DAYS,
+    PAID_BILLS_PERIODS,
     bill_of,
     bill_sheet,
     bill_total,
     change_refusal,
+    discount_audit_for,
     file_name,
     nothing_to_settle,
     paid_bills_for,
@@ -46,7 +57,9 @@ from apps.billing.services import (
     check_settle,
     settle_bill,
 )
-from apps.jobs.selectors import job_card, own_tab_of, unfilled
+from apps.core.forms import PeriodForm
+from apps.core.periods import Period
+from apps.jobs.selectors import PAGE, SEARCH, job_card, own_tab_of, unfilled
 from apps.jobs.services import not_open_words
 from apps.vehicles.selectors import whatsapp_chat_url
 from apps.workshops.models import LOGO_CONTENT_TYPES
@@ -54,16 +67,152 @@ from apps.workshops.selectors import letterhead_at, logo_of, saved_letterhead
 from apps.workshops.services import save_letterhead
 
 
+@dataclass(frozen=True)
+class ListOfBills:
+    """A list a settled bill's page can go back to (PAID-11, PAID-20): its page, the permission
+    that opens it, what the back control says, its periods with the one it opens on, and
+    whether it has a search."""
+
+    page_name: str
+    permission: str
+    words: str
+    periods: tuple
+    first_period: str
+    searched: bool
+
+
+#: The lists a settled bill's page can go back to, by the word its address names each by.
+LISTS_OF_BILLS = {
+    "paid_bills": ListOfBills(
+        "billing:paid_bills",
+        "billing.see_paid_bills",
+        gettext_lazy("Paid bills"),
+        PAID_BILLS_PERIODS,
+        Period.TODAY,
+        searched=True,
+    ),
+    "discount_audit": ListOfBills(
+        "billing:discount_audit",
+        "billing.see_discount_audit",
+        gettext_lazy("Discount audit"),
+        DISCOUNT_AUDIT_PERIODS,
+        Period.THIS_YEAR,
+        searched=False,
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Back:
+    """Where a settled bill's back control goes, and what it says (PAID-11); `query` is the
+    bill page's own keys, so Change payments comes back to a page that still goes back there."""
+
+    address: str
+    words: str
+    query: str
+
+
 @page("pending_and_paid_bills", "billing.see_paid_bills")
 @require_GET
 def paid_bills(request):
-    """The first, plain Paid bills, so a settled bill can be found (SETTLE-53)."""
+    """Paid bills (PAID-3 to PAID-12). Its address keeps the period, the search and the page
+    (PERIOD-13). An ask from inside the page, the search as it is typed, gets only the list under
+    its head, the words a screen reader hears and the period's rows again, whose links keep the
+    new search (PERIOD-14); htmx's own ask to show a page again after Back gets the whole page."""
+    form = PaidBillsSearchForm(request.GET)
+    listing = paid_bills_for(
+        request.workshop,
+        request.branch,
+        request.user,
+        chosen=_chosen(request, LISTS_OF_BILLS["paid_bills"]),
+        search=form.cleaned_data["search"] if form.is_valid() else "",
+        page=request.GET.get(PAGE, 1),
+    )
     context = {
-        "rows": paid_bills_for(request.workshop, request.branch, request.user),
-        "every_bill": request.user.has_perm("billing.see_every_paid_bill"),
+        "listing": listing,
+        "search_form": PaidBillsSearchForm(initial={"search": listing.search}),
         "office_days": OFFICE_PAID_BILLS_DAYS,
+        **_period_parts(listing),
     }
+    if _asks_for_the_list(request):
+        response = render(request, "billing/paid_bills.html#list_answer", context)
+        response["HX-Replace-Url"] = reverse("billing:paid_bills") + listing.query
+        return response
     return render(request, "billing/paid_bills.html", context)
+
+
+@page("discount_audit", "billing.see_discount_audit")
+@require_GET
+def discount_audit(request):
+    """The discount audit (PAID-13 to PAID-21): the bills settled with a large discount, for
+    owners only (PAID-16), This year first (PAID-17). Its address keeps the period and the page
+    (PERIOD-13); it has no search."""
+    listing = discount_audit_for(
+        request.workshop,
+        request.branch,
+        chosen=_chosen(request, LISTS_OF_BILLS["discount_audit"]),
+        page=request.GET.get(PAGE, 1),
+    )
+    return render(
+        request, "billing/discount_audit.html", {"listing": listing, **_period_parts(listing)}
+    )
+
+
+def _chosen(request, bills):
+    """The period a list's address asks for, from the list's own periods (PERIOD-9). The
+    selector keeps Office to its 7 days whatever is asked (PAID-4)."""
+    form = PeriodForm(request.GET, offered=bills.periods, first_period=bills.first_period)
+    return form.chosen()
+
+
+def _asks_for_the_list(request):
+    """An ask from inside the page, which gets only the list; htmx's own ask to show a page
+    again after Back gets the whole page."""
+    restoring = "HX-History-Restore-Request" in request.headers
+    return request.headers.get("HX-Request") == "true" and not restoring
+
+
+def _period_parts(listing):
+    """What the period menu of a list needs (components/period.html): its rows, each keeping the
+    list's search (PERIOD-14), the list's address and the search for Custom range's form.
+    Nothing for Office, which has no period (PAID-4)."""
+    if listing.chosen is None:
+        return {}
+    address = reverse(listing.page_name)
+    keep = {SEARCH: listing.search}
+    return {
+        "period_menu": listing.chosen.menu(address, keep),
+        "period_address": address,
+        "period_keep": keep,
+    }
+
+
+def _back_of(request, settled):
+    """Where a settled bill's back control goes when its address names a list (PAID-11): that
+    list as it was left, if this person may open it, with only the list's own keys, each read
+    through the list's own forms, so the control can never lead to another page or site. None
+    for a bill not settled, an address that names no list, or a list this person may not open."""
+    name = request.GET.get(BACK)
+    bills = LISTS_OF_BILLS.get(name)
+    if not settled or bills is None or not request.user.has_perm(bills.permission):
+        return None
+    keys = dict(_chosen(request, bills).keys)
+    if bills.searched:
+        form = PaidBillsSearchForm(request.GET)
+        if form.is_valid() and form.cleaned_data["search"]:
+            keys[SEARCH] = form.cleaned_data["search"]
+    try:
+        page_number = int(request.GET.get(PAGE, 1))
+    except ValueError:
+        page_number = 1
+    if page_number > 1:
+        keys[PAGE] = page_number
+    query = urlencode(keys)
+    return Back(
+        address=reverse(bills.page_name) + (f"?{query}" if query else ""),
+        words=str(bills.words),
+        query=f"?{urlencode({BACK: name} | keys)}",
+    )
 
 
 @page("settle_bill", "billing.see_bill")
@@ -312,7 +461,9 @@ def _changed(request, settled, card):
         _("The payments of %(number)s are changed. The change is kept in the change history.")
         % {"number": settled.number},
     )
-    return redirect("billing:bill", key=card.pk)
+    # Back on the bill, which still goes back to the list it was opened from (PAID-11).
+    back = _back_of(request, settled=True)
+    return redirect(reverse("billing:bill", kwargs={"key": card.pk}) + (back.query if back else ""))
 
 
 def _changed_first(request, key, change_key, form, changed):
@@ -459,9 +610,13 @@ def _bill_page(
     """The one page of a bill: a preview with its settle box, or the settled bill with its
     change box, or the words that say why it has none. change_open sends the change box open."""
     sheet = bill_sheet(request.workshop, request.branch, card)
+    back = _back_of(request, sheet.settled)
     context = {
         "card": card,
         "sheet": sheet,
+        # A settled bill opened from a list goes back to it as it was left (PAID-11).
+        "back": back,
+        "back_query": back.query if back else "",
         "check": check,
         "change_check": change_check,
         "change_open": change_open,

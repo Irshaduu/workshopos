@@ -152,13 +152,29 @@ def logins_rows(member):
 
 
 def paid_bills_rows(member):
-    """Paid bills, with a settled bill and its payment for each row (SETTLE-53)."""
+    """Paid bills, with a settled bill and its payment for each row, paid today, the owners'
+    first period (PAID-24)."""
 
     def add_row():
         bill = BillFactory(workshop=member.workshop)
         PaymentFactory(workshop=member.workshop, bill=bill)
 
     return reverse("billing:paid_bills"), add_row
+
+
+def discount_audit_rows(member):
+    """The discount audit, with a bill settled today with a large discount for each row, its
+    payment and who settled it (PAID-24)."""
+
+    def add_row():
+        bill = BillFactory(
+            workshop=member.workshop,
+            job_card__labour=Decimal("43000"),
+            discount=Decimal("5000"),
+        )
+        PaymentFactory(workshop=member.workshop, bill=bill, amount=Decimal("38000"))
+
+    return reverse("billing:discount_audit"), add_row
 
 
 def settled_bill_rows(member):
@@ -218,6 +234,7 @@ WITH_ROWS = {
     "billing:bill": card_rows("billing:bill"),
     "billing:bill_pdf": card_rows("billing:bill_pdf"),
     "billing:paid_bills": paid_bills_rows,
+    "billing:discount_audit": discount_audit_rows,
     "billing:change_payments": settled_bill_rows,
 }
 
@@ -311,6 +328,31 @@ def test_the_completed_lists_answer_to_a_search_as_it_is_typed_makes_no_more_que
     address = reverse("jobs:completed_list") + "?search=kl00aa"
 
     assert_same_queries(client, address, completed_cars(member), headers={"HX-Request": "true"})
+
+
+@pytest.mark.django_db
+def test_paid_bills_with_a_period_and_a_search_makes_no_more_queries(client):
+    """A search reads the same bills, joined to their cards and cars (PAID-9, PAID-24). Every
+    bill the rows function adds has a car of the factory's, KL00AA and four digits."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+
+    address = reverse("billing:paid_bills") + "?period=all_time&search=kl00aa"
+
+    assert_same_queries(client, address, paid_bills_rows(member)[1])
+
+
+@pytest.mark.django_db
+def test_paid_bills_answer_to_a_search_as_it_is_typed_makes_no_more_queries(client):
+    """The list under its head, with the period's rows again, which htmx asks for as the search
+    is typed (PAID-9, PERIOD-14, PAID-24)."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+
+    address = reverse("billing:paid_bills") + "?period=all_time&search=kl00aa"
+    rows = paid_bills_rows(member)[1]
+
+    assert_same_queries(client, address, rows, headers={"HX-Request": "true"})
 
 
 # Planted pages, to prove the check catches what it must. They are public: they only

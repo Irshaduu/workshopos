@@ -8,15 +8,20 @@ import datetime
 import re
 import unicodedata
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
+from urllib.parse import urlencode
 
-from django.db.models import Prefetch
+from django.core.paginator import Paginator
+from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
 from apps.audit.selectors import money_change_refusal
-from apps.billing.models import Bill, Payment, PaymentMethod
+from apps.billing.models import Bill, BillingSettings, Payment, PaymentMethod
+from apps.core.periods import PERIOD, Period, chosen_period
 from apps.jobs.models import JobLine
+from apps.jobs.selectors import PAGE, SEARCH
+from apps.vehicles.models import tidy_plate
 from apps.workshops.selectors import letterhead_at
 
 #: How many rows each table of the bill is padded to, so its foot sits at the same height
@@ -25,8 +30,17 @@ JOB_ROWS = 9
 PART_ROWS = 11
 #: How many days back Office sees its paid bills, before today (ROLE-20, v1's
 #: paid_bills_list). It is never shorter than the longest edit window, so Office always
-#: finds a bill it may still change (SETTLE-53); a test holds the two together.
+#: finds a bill it may still change (PAID-4); a test holds the two together.
 OFFICE_PAID_BILLS_DAYS = 7
+#: The bills of a list to a page, as v1 (PAID-6, PAID-18).
+BILLS_PAGE_SIZE = 45
+#: Paid bills' periods: every one, Today first (PAID-5).
+PAID_BILLS_PERIODS = tuple(Period.values)
+#: The discount audit's periods, This year first: a discount is reviewed later (PAID-17).
+DISCOUNT_AUDIT_PERIODS = (Period.THIS_YEAR, Period.LAST_YEAR, Period.CUSTOM)
+#: The word a row's link to its bill carries in the address, naming the list the bill's back
+#: control returns to (PAID-11).
+BACK = "back"
 #: A settled bill's own first words when Office is past the edit window (CHANGE-12).
 SETTLED_AGO = gettext_lazy("Settled %(ago)s.")
 #: The boxes of a settled bill a person may change: the date paid and one for each method
@@ -125,41 +139,280 @@ def bill_figures(workshop, bill):
     }
 
 
+def bill_totals_sum():
+    """What bill_total() adds up, as the database sums it over many bills: the labour charge
+    today, and the parts with Phase 6 (SETTLE-3). The two change together; a test holds the
+    owners' figures equal to the rows (PAID-8)."""
+    return Sum("job_card__labour")
+
+
 @dataclass(frozen=True)
 class PaidBill:
-    """One row of Paid bills (SETTLE-53): the bill, its total and net, and its payments."""
+    """One row of Paid bills (PAID-10) or of the discount audit (PAID-20): the bill, its total
+    and net, its payments, and its discount's share of the total in whole percent, None under
+    half a percent."""
 
     bill: Bill
     total: Decimal
     net: Decimal
     payments: list
+    share: int | None = None
 
 
-def paid_bills_for(workshop, branch, user, today=None):
-    """The settled bills of this branch this person may see, newest first by the date paid
-    (SETTLE-53). Office sees those settled in the last 7 days, counted from the moment each
-    was settled, as v1 counted, so a bill an owner dated far back today is still there while
-    Office may change it (ROLE-20, CHANGE-10). Owners see every bill."""
-    bills = Bill.objects.for_workshop(workshop).for_branch(branch)
-    if not user.has_perm("billing.see_every_paid_bill"):
-        since = (today or timezone.localdate()) - datetime.timedelta(days=OFFICE_PAID_BILLS_DAYS)
-        # The moment that day starts in India, so the filter reads settled_at as it is kept.
-        start = datetime.datetime.combine(since, datetime.time.min, timezone.get_current_timezone())
-        bills = bills.filter(settled_at__gte=start)
-    bills = (
-        bills.select_related("job_card")
-        .prefetch_related(
-            Prefetch("payments", queryset=Payment.objects.for_workshop(workshop), to_attr="paid")
+@dataclass(frozen=True)
+class Figures:
+    """The owners' figures of a period (PAID-8): the total, the discount and the net of its
+    bills, each worked out when the page is read."""
+
+    total: Decimal
+    discount: Decimal
+    net: Decimal
+
+
+@dataclass(frozen=True)
+class BillList:
+    """Paid bills or the discount audit as one person asked for it: the period chosen (None for
+    Office's 7 days, PAID-4), the count of its bills (PAID-7), the search as its box shows it and
+    how many it found, one page of rows, and for owners the period's figures (PAID-8).
+    `any_bill` says whether the branch has any settled bill at all (PAID-9). `page_name` is the
+    list's page, `back` the word the bill page's back control names it by (PAID-11)."""
+
+    page_name: str
+    back: str
+    chosen: object
+    count: int
+    search: str
+    found: int
+    rows: list
+    page: int
+    pages: int
+    figures: Figures | None
+    any_bill: bool
+    #: The large discount line the discount audit lists by (PAID-19); None on Paid bills.
+    line: Decimal | None = None
+
+    @property
+    def nothing_found(self):
+        """A search that found no bill in the period (PAID-12)."""
+        return bool(self.search) and not self.found
+
+    def _query(self, *, period_keys=None, search=None, page=1):
+        """The list's address keys (PERIOD-13): its period's, unless others are given, its
+        search, unless another is given, and its page after the first."""
+        if period_keys is None:
+            period_keys = self.chosen.keys if self.chosen else {}
+        asked = dict(period_keys)
+        search = self.search if search is None else search
+        if search:
+            asked[SEARCH] = search
+        if page > 1:
+            asked[PAGE] = page
+        return f"?{urlencode(asked)}" if asked else ""
+
+    @property
+    def query(self):
+        """This page with this period and search, so every action comes back to it (PERIOD-13)."""
+        return self._query(page=self.page)
+
+    @property
+    def previous_query(self):
+        return self._query(page=self.page - 1) if self.page > 1 else None
+
+    @property
+    def next_query(self):
+        return self._query(page=self.page + 1) if self.page < self.pages else None
+
+    @property
+    def clear_query(self):
+        """The period with no search, for Clear the search (PAID-12)."""
+        return self._query(search="")
+
+    @property
+    def offers_all_time(self):
+        """A search that found nothing offers to search all time, for owners in any period but
+        All time (PERIOD-16)."""
+        return (
+            self.nothing_found
+            and self.chosen is not None
+            and Period.ALL_TIME in self.chosen.offered
+            and self.chosen.period != Period.ALL_TIME
         )
-        .order_by("-date", "-settled_at")
-    )
+
+    @property
+    def all_time_query(self):
+        return self._query(period_keys={PERIOD: Period.ALL_TIME})
+
+    @property
+    def bill_query(self):
+        """What a row's link to its bill carries, so the bill's back control returns to this
+        list as it was left (PAID-11)."""
+        keys = {BACK: self.back}
+        query = self.query
+        return f"?{urlencode(keys)}&{query[1:]}" if query else f"?{urlencode(keys)}"
+
+
+def _in_period(bills, chosen):
+    """The bills of the period, by the day each was paid, never the moment it was settled
+    (PAID-5, PAID-17)."""
+    if chosen.first is None:
+        return bills
+    return bills.filter(date__range=(chosen.first, chosen.last))
+
+
+def _found_bill(words):
+    """Every typed word found in the bill's number, its job card's number, the card's plate, or
+    the customer's name, brand or model the bill keeps, or the car's chassis code or VIN,
+    capitals or not; a plate with or without its spaces and dashes, as it is saved (PAID-9,
+    JOB-16)."""
+    found = Q()
+    for word in words:
+        one = (
+            Q(number__icontains=word)
+            | Q(job_card__number__icontains=word)
+            | Q(customer_name__icontains=word)
+            | Q(brand__icontains=word)
+            | Q(car_model__icontains=word)
+            | Q(job_card__car__chassis_code__icontains=word)
+            | Q(job_card__car__vin__icontains=word)
+        )
+        if as_plate := tidy_plate(word):
+            one |= Q(job_card__plate__contains=as_plate)
+        found &= one
+    return found
+
+
+def _page_of(bills, page, workshop, *, with_share=False, with_payments=True):
+    """One page of rows, newest first by the date paid, then by the moment settled, 45 to a page
+    (PAID-6, PAID-18). A page that is not a number is the first, and one past the end is the
+    last. Three queries at most, however many bills: the count, the rows with their cards and
+    cars, and their payments, which the discount audit never shows (PAID-24)."""
+    bills = bills.select_related("job_card__car", "settled_by").order_by("-date", "-settled_at")
+    if with_payments:
+        payments = Payment.objects.for_workshop(workshop)
+        bills = bills.prefetch_related(Prefetch("payments", queryset=payments, to_attr="paid"))
+    try:
+        page = max(int(page), 1)
+    except TypeError, ValueError:
+        page = 1
+    one_page = Paginator(bills, BILLS_PAGE_SIZE).get_page(page)
     rows = []
-    for bill in bills:
+    for bill in one_page.object_list:
         # The labour charge, read with the bill. When parts join the total (Phase 6), they
         # come in one query for every row, or tests/test_query_counts.py fails.
         total = bill_total(workshop, bill.job_card)
-        rows.append(PaidBill(bill, total, total - bill.discount, _in_method_order(bill.paid)))
-    return rows
+        share = discount_share(bill.discount, total) if with_share else None
+        paid = _in_method_order(bill.paid) if with_payments else []
+        rows.append(PaidBill(bill, total, total - bill.discount, paid, share))
+    return one_page, rows
+
+
+def paid_bills_for(workshop, branch, user, *, chosen=None, search="", page=1, today=None):
+    """Paid bills (PAID-3 to PAID-12): the settled bills of this branch this person may see.
+
+    Office sees those settled in the last 7 days, counted from the moment each was settled, as
+    v1 counted, so a bill an owner dated far back today is still there while Office may change
+    it; the server keeps to it whatever was asked (PAID-4, ROLE-20, CHANGE-10). Owners see the
+    bills paid in the chosen period, Today first (PAID-5), and its figures (PAID-8). `search`
+    shows only the bills it finds, inside the period (PAID-9); the count and the figures stay
+    the period's (PAID-7, PAID-8)."""
+    today = today or timezone.localdate()
+    every = Bill.objects.for_workshop(workshop).for_branch(branch)
+    owner = user.has_perm("billing.see_every_paid_bill")
+    if owner:
+        chosen = chosen or chosen_period(
+            Period.TODAY, today, offered=PAID_BILLS_PERIODS, first_period=Period.TODAY
+        )
+        bills = _in_period(every, chosen)
+    else:
+        chosen = None
+        since = today - datetime.timedelta(days=OFFICE_PAID_BILLS_DAYS)
+        # The moment that day starts in India, so the filter reads settled_at as it is kept.
+        start = datetime.datetime.combine(since, datetime.time.min, timezone.get_current_timezone())
+        bills = every.filter(settled_at__gte=start)
+    count = bills.count()
+    figures = None
+    if owner:
+        sums = bills.aggregate(total=bill_totals_sum(), discount=Sum("discount"))
+        total, discount = sums["total"] or Decimal("0"), sums["discount"] or Decimal("0")
+        figures = Figures(total=total, discount=discount, net=total - discount)
+    typed = search.split()
+    shown = bills.filter(_found_bill(typed)) if typed else bills
+    one_page, rows = _page_of(shown, page, workshop)
+    return BillList(
+        page_name="billing:paid_bills",
+        back="paid_bills",
+        chosen=chosen,
+        count=count,
+        search=" ".join(typed),
+        found=one_page.paginator.count,
+        rows=rows,
+        page=one_page.number,
+        pages=one_page.paginator.num_pages,
+        figures=figures,
+        # Office's "at all" is its 7 days: with none there, there is nothing to search.
+        any_bill=count > 0 or (owner and every.exists()),
+    )
+
+
+def billing_settings(workshop):
+    """The workshop's own billing settings, or the defaults when it never chose its own
+    (PAID-15). Reading never writes: the answer for a workshop with no row is a row that is
+    never saved."""
+    return BillingSettings.objects.for_workshop(workshop).first() or BillingSettings(
+        workshop=workshop
+    )
+
+
+def is_large_discount(workshop, discount):
+    """Whether a discount is large: above the workshop's large discount line, never equal to it
+    (PAID-14). The one answer, for the discount audit, whose filter large_discounts() says the
+    same to the database, and, with the bell, for the large discount alert."""
+    return discount > billing_settings(workshop).large_discount_line
+
+
+def large_discounts(line):
+    """is_large_discount() said to the database, for a list of bills (PAID-14). A test holds the
+    two together, at the line and just above it."""
+    return Q(discount__gt=line)
+
+
+def discount_audit_for(workshop, branch, *, chosen=None, page=1, today=None):
+    """The discount audit (PAID-13 to PAID-21): the bills of this branch settled with a large
+    discount, paid in the chosen period, This year first (PAID-17), newest first and 45 to a
+    page (PAID-18), each with its discount's share of the total and who settled it (PAID-20).
+    It has no search. Its count is the period's (PAID-19)."""
+    today = today or timezone.localdate()
+    chosen = chosen or chosen_period(
+        Period.THIS_YEAR, today, offered=DISCOUNT_AUDIT_PERIODS, first_period=Period.THIS_YEAR
+    )
+    line = billing_settings(workshop).large_discount_line
+    every = Bill.objects.for_workshop(workshop).for_branch(branch)
+    bills = _in_period(every, chosen).filter(large_discounts(line))
+    count = bills.count()
+    one_page, rows = _page_of(bills, page, workshop, with_share=True, with_payments=False)
+    return BillList(
+        page_name="billing:discount_audit",
+        back="discount_audit",
+        chosen=chosen,
+        count=count,
+        search="",
+        found=one_page.paginator.count,
+        rows=rows,
+        page=one_page.number,
+        pages=one_page.paginator.num_pages,
+        figures=None,
+        any_bill=count > 0,
+        line=line,
+    )
+
+
+def discount_share(discount, total):
+    """A discount's share of its bill's total in whole percent, rounded half up on purpose; None
+    under half a percent, which reads as under 1% (PAID-20)."""
+    if total <= 0:
+        return None
+    percent = (discount * 100 / total).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return int(percent) if percent >= 1 else None
 
 
 @dataclass(frozen=True)

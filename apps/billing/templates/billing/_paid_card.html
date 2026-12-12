@@ -1,0 +1,20 @@
+{% load i18n static %}
+{% comment %}
+One settled bill on Paid bills (PAID-10), a car card (components.css): its car's colour dot, its
+brand and model as the bill keeps them, its plate and number, the customer when there is one,
+and the day it was paid; then at its foot the total and how it was paid, and the net, big. A tap
+anywhere on it opens its bill, whose back control comes back to this list as it was (PAID-11).
+Other's own colour is painted by static/js/paint.js.
+{% endcomment %}
+<article class="car-card bill-card paint-{{ row.bill.job_card.car.paint }}"{% if row.bill.job_card.car.colour_other %} data-paint="{{ row.bill.job_card.car.colour_other }}"{% endif %}>
+  <h2 class="car-card__car"><a href="{% url 'billing:bill' row.bill.job_card_id %}{{ listing.bill_query }}">{{ row.bill.brand }} {{ row.bill.car_model }}</a></h2>
+  <div class="car-card__ids"><span class="plate">{{ row.bill.job_card.plate }}</span><span class="car-card__number num">{{ row.bill.number }}</span></div>
+  <p class="car-card__meta">
+    {% if row.bill.customer_name %}<span class="car-card__who"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user"></use></svg><span class="car-card__customer">{{ row.bill.customer_name }}</span></span>{% endif %}
+    <span class="car-card__when"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg><span class="sr-only">{% translate "Paid on" %} </span>{{ row.bill.date }}</span>
+  </p>
+  <div class="bill-card__money">
+    <p class="bill-card__side"><span>{% translate "Total" %} <span class="num">&#8377; {{ row.total|floatformat:"-2g" }}</span></span><span>{% for payment in row.payments %}{{ payment.get_method_display }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></p>
+    <p class="bill-card__end"><span class="bill-card__word">{% translate "Net" %}</span><span class="bill-card__amount num">&#8377; {{ row.net|floatformat:"-2g" }}</span></p>
+  </div>
+</article>

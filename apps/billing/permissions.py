@@ -10,10 +10,13 @@ PERMISSIONS = {
     # Office does the money (ROLE-19), and Floor never sees a price (ROLE-16, SETTLE-47).
     "see_bill": {Role.OWNER, Role.OFFICE},
     "settle_bill": {Role.OWNER, Role.OFFICE},
-    # Paid bills (SETTLE-53). Office sees the last 7 days of them, and owners every bill
-    # (ROLE-20).
+    # Paid bills (PAID-3). Office sees the last 7 days of them, and owners every bill
+    # (PAID-4, ROLE-20).
     "see_paid_bills": {Role.OWNER, Role.OFFICE},
     "see_every_paid_bill": {Role.OWNER},
+    # The discount audit: owners only, because it shows what the workshop gave away
+    # (PAID-16, ROLE-21).
+    "see_discount_audit": {Role.OWNER},
     # The bill page's WhatsApp button, which opens the customer's own chat: owners only, the
     # owners' own choice in v1 (PRINT-9). Office still sends the bill with Share.
     "open_whatsapp_chat": {Role.OWNER},

@@ -1,0 +1,54 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+The discount audit (docs/rules/paid-bills.md), as the UI lab chose it (docs/design/paid-bills.jpg):
+for owners only (PAID-16), the bills of this branch settled with a large discount, above the
+workshop's own line (PAID-14), newest first, 45 to a page (PAID-18), each a car card
+(billing/_audit_card.html) with its discount's share and who settled it (PAID-20). Its head has
+the title with the period's count, the period filter, This year first (PAID-17), and the line it
+lists by (PAID-19). No search, as v1.
+{% endcomment %}
+{% block title %}{% translate "Discount audit" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'billing/paid-bills.css' %}">
+{% endblock %}
+{% block page_js %}
+  <script src="{% static 'js/paint.js' %}" type="module"></script>
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+<section class="bills" aria-labelledby="bills-title">
+  <div class="list-head bills-head">
+    <h1 class="bills-title" id="bills-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#badge-percent"></use></svg>{% translate "Discount audit" %} <span class="title-count num">{{ listing.count }}</span></h1>
+    {% include "components/period.html" with chosen=listing.chosen menu=period_menu address=period_address keep=period_keep menu_id="audit-period-menu" %}
+    <p class="bills-head__line">{% blocktranslate with line=listing.line|floatformat:"-2g" %}Discounts above &#8377; {{ line }}{% endblocktranslate %}</p>
+  </div>
+
+  {% if listing.rows %}
+    <div class="car-list">
+      <ul class="car-grid">
+        {% for row in listing.rows %}<li>{% include "billing/_audit_card.html" %}</li>{% endfor %}
+      </ul>
+    </div>
+    {% if listing.pages > 1 %}
+      <nav class="list-pages" aria-label="{% translate 'Pages' %}">
+        {% if listing.previous_query is not None %}
+          <a class="btn list-pages__prev" href="{% url 'billing:discount_audit' %}{{ listing.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
+        {% endif %}
+        <span class="list-pages__where">{% blocktranslate with page=listing.page pages=listing.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
+        {% if listing.next_query is not None %}
+          <a class="btn list-pages__next" href="{% url 'billing:discount_audit' %}{{ listing.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#badge-percent"></use></svg>
+      <p class="empty__title">{% blocktranslate with line=listing.line|floatformat:"-2g" period=listing.chosen.in_a_sentence %}No discount above &#8377; {{ line }} {{ period }}{% endblocktranslate %}</p>
+      <p class="empty__text">{% translate "A bill settled with a larger discount shows here." %}</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

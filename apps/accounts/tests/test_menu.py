@@ -277,13 +277,25 @@ def test_staff_26_other_roles_see_no_door_to_the_staff_list(client, role):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE])
-def test_settle_53_owners_and_office_see_paid_bills_in_money_first(client, role):
+def test_paid_3_owners_and_office_see_paid_bills_in_money_first(client, role):
     html = menu_of(signed_in(client, role).get("/"))
 
     # Money is the menu's first section (ROLE-36), and Paid bills is in it.
     assert re.findall(r'<h2 class="menu-label">([^<]+)</h2>', html)[0] == "Money"
     assert '<a class="menu-link" href="/paid-bills/">' in html
     assert html.index(">Money<") < html.index("Paid bills")
+
+
+@pytest.mark.django_db
+def test_paid_16_only_owners_see_the_discount_audit_after_paid_bills(client):
+    owner = menu_of(signed_in(client, Role.OWNER).get("/"))
+    client.logout()
+    office = menu_of(signed_in(client, Role.OFFICE).get("/"))
+
+    assert '<a class="menu-link" href="/discount-audit/">' in owner
+    assert owner.index("Paid bills") < owner.index("Discount audit")
+    # A row Office can see but not open would be worse than none (v1's note).
+    assert "/discount-audit/" not in office
 
 
 @pytest.mark.django_db
