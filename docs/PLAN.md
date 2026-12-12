@@ -15,7 +15,9 @@ filter, its search and the owners' figures, and the discount audit lists the lar
 Each job has a Done tick, so a bill lists only done jobs (ADR-0042). A visit where someone
 looked at the car, and the customer pays nothing, ends as No charge, from the job card's menu.
 The jobs a visit left not done show on the car's next job card, and on the Follow-up list until
-it comes back. Next: cancelling a bill settled by mistake. The read-only Job card view
+it comes back. A bill settled by mistake is cancelled: it keeps its number, counts in nothing,
+and its job card is settled again with a new one; every report reads the one sales register
+(ADR-0043). Next: the spare shops, unassigned spares and payments. The read-only Job card view
 comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -172,7 +174,7 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       only if the client asks (v1 had none)
 - [ ] The rule for rounding money, half up as in v1, with the first calculation
       that needs one, like a rate times a quantity (ADR-0029)
-- [~] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
+- [x] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
       bills of SETTLE-53), discount audit
   - built: the printed bill as one PDF made by the server, the same on
     every device (ADR-0039)
@@ -196,10 +198,12 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built: Follow-up: the jobs a visit left not done show on the car's next
     job card, and on the Follow-up list until it comes back
     (`docs/rules/follow-up.md`)
-  - cancelling a bill settled by mistake: it keeps its number, and the job
-    card is billed again with a new one, with an ADR first
-  - one sales register: every settled sale is in the reports and in the
-    accountant's export
+  - built: cancelling a bill settled by mistake: it keeps its number and
+    shows as Cancelled, and the job card is settled again with a new one
+    (ADR-0043)
+  - built, as a rule: one sales register: every settled sale is in the
+    reports and in the accountant's export, and every query on bills says
+    which bills it reads (ADR-0043); the export comes with the reports or GST
 - [ ] Spare shops, unassigned spares and payments
 - [ ] Supplies shops, inventory and stock costing
 - [ ] Parts on the job card, and on its bill, with Change job card
