@@ -14,7 +14,8 @@ asks who the code is for, and makes that code's own login (ADR-0041). Paid bills
 filter, its search and the owners' figures, and the discount audit lists the large discounts.
 Each job has a Done tick, so a bill lists only done jobs (ADR-0042). A visit where someone
 looked at the car, and the customer pays nothing, ends as No charge, from the job card's menu.
-Next: the Follow-up list; then cancelling a bill settled by mistake. The read-only Job card view
+The jobs a visit left not done show on the car's next job card, and on the Follow-up list until
+it comes back. Next: cancelling a bill settled by mistake. The read-only Job card view
 comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -192,8 +193,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     no customer payment: they end as No charge, from the job card's menu,
     and an owner may undo it (`docs/rules/no-charge.md`); any money from a
     customer is a sale and gets a proper bill
-  - Follow-up: the jobs a visit left not done show on the car's next job
-    card, and on the Follow-up list until it comes back
+  - built: Follow-up: the jobs a visit left not done show on the car's next
+    job card, and on the Follow-up list until it comes back
     (`docs/rules/follow-up.md`)
   - cancelling a bill settled by mistake: it keeps its number, and the job
     card is billed again with a new one, with an ADR first
