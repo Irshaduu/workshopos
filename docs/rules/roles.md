@@ -22,7 +22,8 @@ permissions.
   is one account with one role. *v1.*
 - **ROLE-3** Who did a job comes from the mechanic picked on the job card,
   never from the login, so one shared Floor login works for every
-  mechanic. The change history then says only "Floor". *v1:
+  mechanic. The change history then says only the login's name, like "Floor
+  tablet" (SIGN-69). *v1:
   `JobCard.lead_mechanic`. Built with the job card.*
 - **ROLE-4** Platform staff and superusers are never members, so no role
   lets them into a workshop's pages. Being staff never means a role. *v1,

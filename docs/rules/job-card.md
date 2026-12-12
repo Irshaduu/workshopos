@@ -208,7 +208,8 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   (COMPLETED-19). It cannot be filled in later. *New. Part ordered and received come with
   parts (Phase 6).*
 - **JOB-40** A step also keeps who acted, by login, and the lead mechanic at that
-  moment, because a shared Floor login says only Floor (ROLE-3). *New.*
+  moment, because a shared Floor login says only its own name, like Floor tablet
+  (ROLE-3). *New.*
 - **JOB-41** A concern's status and its newest step always agree, and a test checks it.
   A save that changes no status adds no step. Removing a concern removes its steps. A
   new concern already Working or Fixed gets its step when it is saved. *New.*

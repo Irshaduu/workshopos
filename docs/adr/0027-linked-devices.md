@@ -1,6 +1,7 @@
 # 0027: Linked devices: no passwords for workshop people
 
-**Status:** Accepted (2026-12-01)
+**Status:** Accepted (2026-12-01). How a device code is made, and for which login, is
+changed by ADR-0041.
 
 ## Context
 

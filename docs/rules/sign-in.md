@@ -2,8 +2,8 @@
 
 The rules of the Sign-in module, and of Logins and devices in Staff logins and
 devices (`docs/MODULES.md`), taken from v1 and checked in v1's code. Why each
-choice was made: ADR-0025, ADR-0027 and ADR-0034. Words: `docs/GLOSSARY.md`. The
-code: `apps/accounts/`.
+choice was made: ADR-0025, ADR-0027, ADR-0034 and ADR-0041. Words: `docs/GLOSSARY.md`.
+The code: `apps/accounts/`.
 
 - Each rule has an ID. A test names the ID of the rule it protects.
 - An ID never changes. A new rule takes the next free number. A rule that
@@ -39,7 +39,9 @@ code: `apps/accounts/`.
 - **SIGN-7** Every username starts with its workshop's short code and a
   dot, like `ab.floor`. So it stays unique on a shared server, and when a
   workshop moves to one. Nobody types it now: a login with no name of its
-  own is shown by the part after the dot, like Floor (SIGN-62). *New.*
+  own is shown by the part after the dot, like Floor (SIGN-62). A login made
+  by New code has a name (SIGN-69), and the code's key after the dot
+  (SIGN-70). *New.*
 - **SIGN-8** A short code is 2 to 8 small letters or digits, set when the
   workshop is made and never changed. No two workshops on a server share
   one. *New.*
@@ -142,21 +144,31 @@ code: `apps/accounts/`.
 
 Every other login signs in with a code an owner makes (ADR-0027).
 
-- **SIGN-50** An owner makes a device code for one login, with New code on
-  Logins and devices. Making one is a permission (`link_device`), owners only
-  for now (ROLE-21). A code is never made for a login that signs in by
-  email, like an owner's, nor for one that is turned off. *New.*
+- **SIGN-50** An owner makes a device code with New code, on the card of a
+  role that signs in with one, like Office or Floor, on Logins and devices.
+  New code asks who the code is for (SIGN-69), and makes a new login of that
+  role for this one code (SIGN-70). Making one is a permission
+  (`link_device`), owners only for now (ROLE-21). A code is never made for a
+  role that signs in by email, like Owner. *New; changed on 2026-12-12: a
+  code was made for a login that was there already (ADR-0041).*
 - **SIGN-51** The code is 8 letters from 20, with no vowels and nothing
   that looks like a digit (RFC 8628's example), shown in two groups of 4,
   like BCDF-GHJK. It is made with Python's `secrets`, never `random`. *New.*
 - **SIGN-52** Capitals, spaces and the dash never matter when it is typed.
   *New.*
 - **SIGN-53** It works once, for 10 minutes, on any device. A new code for
-  the same login ends the one before. *New.*
+  the same name ends the one before that was not used, on any role's card,
+  so a code sent to the wrong person, or made on the wrong card, ends when
+  the owner makes it again. The same name is the name as a person reads it
+  (SIGN-69). An ended code ends when it was made, in the past for every
+  clock, so a device that types it at that moment is not let in. Codes for
+  other names keep working. *New; changed on 2026-12-12: it was a new code
+  for the same login (ADR-0041).*
 - **SIGN-54** It is shown once, in the answer to New code, never in a
   redirect or a page that can show it again; a lost code is replaced by a
   new one. New code sent twice from one open page, by a double tap or a
-  refresh, makes one code, and says one was made a moment ago. Copy and
+  refresh, makes one code and one login, and says one was made a moment ago,
+  even when both sends come at the same moment. Copy and
   Share show only where the browser can do them. Share's message names the
   login, the address and when the code ends, so the person knows which login
   before typing, and the owner's chat keeps a record. *New.*
@@ -187,32 +199,62 @@ Every other login signs in with a code an owner makes (ADR-0027).
   address signs nobody in. Share puts it into a message on purpose: the
   owner's choice. *New.*
 - **SIGN-61** After a device code works, the device opens the page first
-  asked for, or the live board, and says once what it became: "This device
-  is now Floor. If that is wrong, tell an owner." *New.*
+  asked for, or the live board, and says once what it became, by its login's
+  name: "This device is now Floor tablet. If that is wrong, tell an owner."
+  *New.*
 
 ## Logins and devices
 
-- **SIGN-62** Owners see every turned-on login of the workshop, each in its
-  card with the devices signed in to it, in one column: the owners, then
-  Office logins, then Floor, each by name. A login's role shows beside its
-  name when the name is not the role's own word. A device shows its system
-  and browser, how it got in (a sign-in code, whose device code, or a code
-  made on the server), when, and when it was last used, the newest first. A
-  device is the browser's own session with its login, so every sign-in makes
-  its row and no signed-in device is missing. No internet address. Opening
-  the page is a permission (`see_logins`), owners only for now. *v1,
+- **SIGN-62** Owners see one column of cards: a card for each turned-on
+  owner, by name, with that owner's devices; then one card for each role that
+  signs in with a device code, Office then Floor, always shown, with New code
+  and every device signed in to a login of that role. An owner's role shows
+  beside the name when the name is not the role's own word. A device on a
+  role's card shows its login's name first (SIGN-69). A device shows its
+  system and browser, how it got in (a sign-in code, whose device code, or a
+  code made on the server), when, and when it was last used, the newest
+  first. A device is the browser's own session with its login, so every
+  sign-in makes its row and no signed-in device is missing. A login with no
+  device is not shown; its name stays in the history. No internet address.
+  Opening the page is a permission (`see_logins`), owners only for now. *v1,
   changed: v1's Control Hub showed the logins and the sessions apart, with
-  the internet address (ADR-0027); its Security Hub listed the owners
-  first.*
+  the internet address (ADR-0027); its Security Hub listed the owners first.
+  Changed on 2026-12-12: each login had a card of its own (ADR-0041).*
 - **SIGN-63** Remove signs a device out at its next request, after a red
   confirmation card; only a new code brings it back. This device has no
   Remove: Sign out is in the menu. A device already signed out is said so,
-  and a device of another workshop is never found. Remove is a permission
+  and a device of another workshop is never found. A login made by New code
+  got in only through its one code, so after Remove nothing signs in as that
+  login again: a new code makes a new login (SIGN-70). Remove is a permission
   (`remove_device`), owners only for now. *v1: Revoke, changed: v1 kept its
   own table beside Django's sessions, written by a middleware.*
 - **SIGN-64** A bad day: a command for the developer on the server makes a
-  device code for a login, like SIGN-28. It never makes one for a login that
-  signs in by email, nor for one that is turned off. *New.*
+  device code as New code does, for a workshop, a role and a name, with no
+  maker, like SIGN-28. It never makes one for a role that signs in by email,
+  and the name follows SIGN-69. *New.*
+- **SIGN-69** New code asks "Who is it for?": a person's name, or a name for
+  a shared device, like Office laptop or Floor 2. A name is needed, with a
+  letter or a digit in it and up to 40 letters. It is kept as typed, capitals
+  too, because a name for a shared device, like iPad reception, is not a
+  person's name. Only its spaces are tidied, and the marks that copied text
+  carries go, like a zero-width space; the joiners that Malayalam letters need
+  stay between letters. It is never an owner's name, a turned-off owner's too:
+  the history shows a name with no role, so "Settled by Ravi" must mean the
+  owner. Two names are the same when a person reads them as one: capitals,
+  spaces, the marks copied text carries and the form the letters are stored in
+  never matter. This stops a mix-up, not an owner who means to mislead with a
+  letter or a mark that only looks the same. A name that is refused comes back in its card, with why.
+  Any other name is taken, and two devices may have the same name: the name
+  only says which device made a change. New code is a link, so it works with
+  no script too. *New (ADR-0041).*
+- **SIGN-70** Every device code made by New code has its own new login: one
+  code, one login, one device. A name typed again makes a new login with the
+  same name, and never finds an older one. So nothing is matched, old changes
+  keep the name their login had, and each change leads back to one code: who
+  made it, and when (SIGN-59). The login has no password and no email, and
+  its username is the workshop's short code, a dot and the code's key
+  (SIGN-7). *New (ADR-0041): v1's owner made a username and a password for
+  each login.*
 
 ## Lockout
 
@@ -271,22 +313,28 @@ For a password: the platform's own staff only, at the Django admin's page
   a permission, never a role (ROLE-7). *v1, changed: v1's card asked for the
   password.*
 
-## Changing a login (Phase 6)
+## Making and changing a login
 
-Built with the Staff logins page.
+- **SIGN-71** A workshop is made with every owner it has, each with a login
+  name and an email (SIGN-4). No page adds an owner yet: until one does, the
+  developer adds an owner in the Django admin, with a name no device of the
+  workshop has, because nothing checks an owner's name against the devices
+  made before (SIGN-69). *New (ADR-0041).*
 
 - **SIGN-44** Went with ADR-0027: no member has a password to lock, so there
   is nothing to unlock. *v1: `manage_unlock_account`.*
 - **SIGN-45** An owner's email changes only after a code sent to the new
   email is typed in, and the old email gets a notice. The email is an
-  owner's only key. *New.*
-- **SIGN-46** Turning a login off deletes its devices, so it is signed out on
-  every device at its next request, turning it on again never lets an old
-  device back in, and no code works for it while it is off (SIGN-55). The
-  service that turns a login off does it, with the Staff logins page. Until
-  then, Django refuses a turned-off login's sessions only while it is off,
-  and Logins and devices does not list them. *v1, changed: v1 signed a login
-  out everywhere with a new password.*
+  owner's only key. Built after go-live, if a workshop asks; until then the
+  developer changes an owner's email in the Django admin (ADR-0041). *New.*
+- **SIGN-46** No page turns a login off: Remove ends a device, and nothing
+  signs in as its login again (SIGN-63). A login the developer turns off in
+  the Django admin, like an owner who left, is refused while it is off, no
+  code works for it (SIGN-55), and Logins and devices does not list its
+  devices. A page that turns a login off, if one is ever built, deletes its
+  devices too, so turning it on again never lets an old device back in. *v1,
+  changed: v1 signed a login out everywhere with a new password. Changed on
+  2026-12-12: the Staff logins page was to turn a login off (ADR-0041).*
 
 ## With the bell (Phase 6)
 
@@ -316,6 +364,8 @@ Why each one: ADR-0025, ADR-0027 and ADR-0034.
   are shown instead (SIGN-20).
 - Passwords for Office and Floor, with Unlock and the lockout's alert: they
   sign in with a device code (SIGN-6).
+- A page where an owner makes a login with a username, and later renames it
+  or turns it off: New code makes the login (SIGN-70), and Remove ends it.
 - Signing in with a mobile number: not in use.
 - An owner with no email signing in with a username: every owner has an
   email now (SIGN-4).
