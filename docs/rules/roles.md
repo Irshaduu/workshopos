@@ -95,7 +95,8 @@ checks its own line again, and its pages' marks follow it.
   adds a part with no price; and the warranty card of a claim Office has
   started. Floor opens no other page about stock, shops or money. *v1.*
 - **ROLE-19** Office does the daily work and the money: all that Floor
-  does, and also bills and settling, No charge, the Follow-up list, the
+  does, and also bills and settling, a bill's cancel within the edit window
+  (SETTLE-60), No charge, the Follow-up list, the
   completed list with its undo, the
   live report, the read-only job card, pending and paid bills, the
   cashbook, rent deposits, salary and advances, estimates,

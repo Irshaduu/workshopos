@@ -49,7 +49,8 @@ job's Done tick (ADR-0042). It builds the job card's No charge state (JOB-3). Wo
   it may name an amount (NOCHARGE-5), and Floor never sees a price (ROLE-16). Every box is
   locked and looks it, and a send is refused. *New.*
 - **NOCHARGE-8** A No charge card has no bill: its menu has no Bill, its bill's address opens
-  the job card, and its PDF is not found (SETTLE-4). *New.*
+  the job card, and its PDF is not found (SETTLE-4). One that ended so after its bill was
+  cancelled shows that bill's line at its bill's address instead (SETTLE-4, SETTLE-66). *New.*
 - **NOCHARGE-9** Its jobs keep their ticks (JOB-68). A job not done stays as the record of work
   found and not done, and the car's next card shows it (FOLLOW-1). *New (ADR-0042).*
 - **NOCHARGE-10** The owners get an alert for each No charge, with the reason and what the card

@@ -105,6 +105,10 @@ reads it first.
   `.for_workshop(workshop).for_branch(branch)`, with the page's
   `request.branch` (ADR-0028). One that truly spans branches says why
   (`# not for_branch: ...`). The same test reads them.
+- **A query on bills or their payments says which bills it reads:**
+  `.not_cancelled()` for every report, total and list figure, `.cancelled()` for
+  only the cancelled ones, or `# with cancelled: ...` and why, on the query's lines
+  or the line above (ADR-0043). The same test reads them.
 - **Every new business model has a branch link, or a reason.** It builds on
   `BranchModel` (`apps/workshops/models.py`), or sits on the short list in
   `tests/test_tenancy.py` with why (ADR-0028). A test checks every model.
@@ -187,7 +191,9 @@ reads it first.
   (`apps/audit/services.py`) in the same transaction, under the key its box was opened
   with, as every form that makes a record does. Its box keeps what it opened with, and a
   send after someone else changed the record is refused whole, never merged box by box,
-  because a person confirms money as a whole (SETTLE-52).
+  because a person confirms money as a whole (SETTLE-52). A cancelled bill asks the same,
+  and keeps no Change: the bill keeps its cancel itself, and never changes again (SETTLE-64,
+  ADR-0043).
 - **A calculation rounds on purpose before it saves.** PostgreSQL rounds a third
   decimal with no error. Saving a plain amount refuses a float or a third decimal,
   but an expression like `F("amount") * Decimal("1.18")` goes straight to PostgreSQL.

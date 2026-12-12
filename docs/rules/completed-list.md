@@ -101,7 +101,8 @@ code: `apps/jobs/`.
 
 - **COMPLETED-20** The Completed list shows every completed job card of this branch: the cars
   waiting for their bill. A card leaves it when it is settled, ended as No charge, cancelled
-  or undone, and comes back to it when an owner undoes its No charge (NOCHARGE-11). *v1,
+  or undone, and comes back to it when an owner undoes its No charge (NOCHARGE-11), or when
+  its bill is cancelled (SETTLE-59). *v1,
   changed: v1's list showed every completed card, paid or not, Today's first, so a car
   completed yesterday and still waiting for its bill was hidden. Here a settled bill is on
   Paid bills (PAID-3). v1's Pending Bills listed the same cars as this list, which is it now

@@ -41,8 +41,9 @@ keep that for every money record, in one place.
   and changing it does. *v1: `test_a_first_settlement_is_not_an_edit`.*
 - **CHANGE-8** The first changes kept are those of a settled bill (SETTLE-41). Each later
   money record, like the cashbook or a payment to a shop, adds its own with its module. A
-  delete of money is kept the same way, with the first one. *v1: `EditLog` and
-  `DeletionLog`, here in one table.*
+  delete of money is kept the same way, with the first one. A cancelled bill is not deleted:
+  it keeps its cancel on itself, and the page reads it from there (SETTLE-64). *v1: `EditLog`
+  and `DeletionLog`, here in one table.*
 
 ## The edit window
 
@@ -87,8 +88,8 @@ keep that for every money record, in one place.
 
 ## Left out for now
 
-- The owners' page, Change history: changes, deletes and back-dated money, month by month,
-  with the bell (Phase 6). Only owners open it (ROLE-21).
+- The owners' page, Change history: changes, deletes, cancelled bills and back-dated money,
+  month by month, with the bell (Phase 6). Only owners open it (ROLE-21).
 - The alerts: a change Office may make goes to the bell; one only an owner may make, or a
   date past the limit, goes to the other owners' phones. *v1: `notify_changed`,
   `notify_dated_back`.* With the bell (Phase 6).

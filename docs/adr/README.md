@@ -36,7 +36,7 @@ costs.
 | [0029](0029-money.md) | Money: one column and one box for every amount | Accepted |
 | [0030](0030-cars-customers-and-the-job-card.md) | Cars and customers as records, and a job card that keeps its visit | Accepted |
 | [0031](0031-known-plate.md) | Known plate: which car a plate names, and a save that asks first | Accepted |
-| [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted |
+| [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted; a cancelled bill reads its total from its own rows with 0043 |
 | [0033](0033-browser-tests.md) | Browser tests: Playwright for Python, in Chrome's and Safari's engines | Accepted; its time limit for Browser tests is replaced by 0035 |
 | [0034](0034-sign-in-answers.md) | Sign-in: the email step tells an owner's email from any other | Accepted |
 | [0035](0035-browser-time-limits.md) | Browser tests: a time limit on the tests, a loose one on the job | Accepted; its test step's limit is 6 minutes now |
@@ -47,6 +47,7 @@ costs.
 | [0040](0040-the-workshop-profile.md) | The Workshop profile: each save kept, its records in workshops, its page in billing | Accepted |
 | [0041](0041-every-device-code-makes-its-own-login.md) | Staff logins: every device code makes its own login | Accepted |
 | [0042](0042-a-done-tick-on-each-job.md) | A Done tick on each job: only done jobs go on the bill | Accepted |
+| [0043](0043-cancel-bill-and-one-sales-register.md) | Cancel bill, and one sales register | Accepted |
 
 ## Rules
 
