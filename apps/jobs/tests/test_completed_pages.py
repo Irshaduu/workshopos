@@ -246,7 +246,7 @@ def test_completed_23_the_head_has_the_green_tick_and_the_count(client, office):
     html = client.get(LIST).text
 
     assert 'class="icon completed-title__tick"' in html
-    assert re.search(r'Completed <span class="completed-title__n num">2</span>', html)
+    assert re.search(r'Completed <span class="title-count num">2</span>', html)
 
 
 def test_completed_26_a_card_shows_its_car_plate_number_customer_and_day(client, office):
@@ -273,7 +273,7 @@ def test_completed_26_a_card_with_no_customer_shows_no_name(client, office):
 
     html = client.get(LIST).text
 
-    assert "completed-card__who" not in html
+    assert "car-card__who" not in html
 
 
 def test_completed_27_a_card_opens_its_job_card_and_its_menu_has_bill_then_undo(client, office):
@@ -281,7 +281,7 @@ def test_completed_27_a_card_opens_its_job_card_and_its_menu_has_bill_then_undo(
 
     html = client.get(LIST).text
 
-    assert f'<h2 class="completed-card__car"><a href="{address("jobs:edit", card)}">' in html
+    assert f'<h2 class="car-card__car"><a href="{address("jobs:edit", card)}">' in html
     assert menu_rows(html, card) == ["Bill", "Undo Completion"]
     assert f'href="{address("billing:bill", card)}"' in html
 
@@ -295,7 +295,7 @@ def test_completed_25_the_search_as_it_is_typed_gets_only_the_list_and_a_tidy_ad
     response = client.get(LIST, {"search": "  kl07 "}, headers={"HX-Request": "true"})
 
     html = response.text
-    assert "completed-head" not in html
+    assert "list-head" not in html
     assert "KL07AB1234" in html
     assert "KL09CD5678" not in html
     assert response["HX-Replace-Url"] == LIST + "?search=kl07"
@@ -309,7 +309,7 @@ def test_completed_25_htmxs_own_ask_after_back_gets_the_whole_page(client, offic
         LIST, headers={"HX-Request": "true", "HX-History-Restore-Request": "true"}
     ).text
 
-    assert "completed-head" in html
+    assert "list-head" in html
 
 
 def test_completed_28_a_search_that_finds_nothing_says_so_with_clear_the_search(client, office):
@@ -340,7 +340,7 @@ def test_completed_22_the_pages_keep_the_search(client, office):
     assert f'href="{LIST}?search=kl00&amp;page=2"' in first
     assert "Previous" not in first
     assert f'href="{LIST}?search=kl00"' in second
-    assert "Next" not in second.split('class="completed-pages"')[1]
+    assert "Next" not in second.split('class="list-pages"')[1]
 
 
 # Undo Completion.

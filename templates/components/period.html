@@ -1,0 +1,17 @@
+{% load i18n static %}
+{% comment %}
+The period filter (docs/rules/period.md), the same on every page that filters by date: a
+<details>, as a card menu is, so it works with no script (PERIOD-12). Its button names the period
+chosen (PERIOD-10), and its list is components/period_rows.html. The page gives: chosen (a Chosen
+of apps/core/periods.py), menu (chosen.menu()), address (the page's own), keep (the list's other
+keys, like its search, for Custom range's form) and menu_id, so the answer to a search as it is
+typed can send the rows again, their links keeping the new search (PERIOD-14).
+{% endcomment %}
+<details class="period">
+  <summary class="period__button">
+    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg>
+    <span class="sr-only">{% translate "Period:" %} </span>{{ chosen.label }}
+    <svg class="icon period__chevron" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg>
+  </summary>
+  <div class="period__menu" id="{{ menu_id }}">{% include "components/period_rows.html" %}</div>
+</details>

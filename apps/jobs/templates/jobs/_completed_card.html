@@ -6,9 +6,9 @@ number; the customer's name when there is one, and the day it was completed. A t
 it opens its job card, and its menu has Bill, then Undo Completion (COMPLETED-27). Other's own
 colour is painted by static/js/paint.js.
 {% endcomment %}
-<article class="completed-card paint-{{ card.car.paint }}"{% if card.car.colour_other %} data-paint="{{ card.car.colour_other }}"{% endif %}>
+<article class="car-card completed-card paint-{{ card.car.paint }}"{% if card.car.colour_other %} data-paint="{{ card.car.colour_other }}"{% endif %}>
   <div class="completed-card__top">
-    <h2 class="completed-card__car"><a href="{% url 'jobs:edit' card.pk %}">{{ card.car.name }}</a></h2>
+    <h2 class="car-card__car"><a href="{% url 'jobs:edit' card.pk %}">{{ card.car.name }}</a></h2>
     {% if perms.billing.see_bill or perms.jobs.undo_completion %}
       <details class="card-menu">
         <summary aria-label="{% blocktranslate with car=card.car.name plate=card.plate %}Actions for {{ car }}, {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
@@ -23,9 +23,9 @@ colour is painted by static/js/paint.js.
       </details>
     {% endif %}
   </div>
-  <div class="completed-card__ids"><span class="plate">{{ card.plate }}</span><span class="completed-card__number num">{{ card.number }}</span></div>
-  <p class="completed-card__meta">
-    {% if card.customer.name %}<span class="completed-card__who"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user"></use></svg><span class="completed-card__name">{{ card.customer.name }}</span></span>{% endif %}
-    <span class="completed-card__when"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg><span class="completed-sr">{% translate "Completed on" %} </span>{{ card.completed_at|date }}</span>
+  <div class="car-card__ids"><span class="plate">{{ card.plate }}</span><span class="car-card__number num">{{ card.number }}</span></div>
+  <p class="car-card__meta">
+    {% if card.customer.name %}<span class="car-card__who"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user"></use></svg><span class="car-card__customer">{{ card.customer.name }}</span></span>{% endif %}
+    <span class="car-card__when"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg><span class="sr-only">{% translate "Completed on" %} </span>{{ card.completed_at|date }}</span>
   </p>
 </article>
