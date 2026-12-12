@@ -1,6 +1,9 @@
+{% load i18n static %}
 {% comment %}
 One row of a list. A new row with no words is the open row: its status stays grey, and typing
-into it opens the next (JOB-35). A job line has no status.
+into it opens the next (JOB-35). A concern has its status; a job has its Done tick, a checkbox
+that covers its whole label, so a finger anywhere on it ticks it, and its word stays Done while
+the mark shows the state, so colour never carries it alone (JOB-68, docs/DESIGN.md).
 {% endcomment %}
 <div class="job-row{% if new and not row.text.value %} is-open{% endif %}">
   <div class="job-row__text">
@@ -8,4 +11,12 @@ into it opens the next (JOB-35). A job line has no status.
     {% include "jobs/_box_error.html" with field=row.text %}
   </div>
   {% if row.status %}{{ row.status }}{% endif %}
+  {% if row.done %}
+    <label class="job-done">
+      {{ row.done }}
+      <svg class="icon job-done__off" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle"></use></svg>
+      <svg class="icon job-done__on" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>
+      <span aria-hidden="true">{% translate "Done" %}</span>
+    </label>
+  {% endif %}
 </div>

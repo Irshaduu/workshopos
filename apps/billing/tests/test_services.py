@@ -19,6 +19,7 @@ from apps.billing.tests.factories import BillCounterFactory
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.jobs.models import JobCard, JobCardStatus, JobCardStep, StepKind
 from apps.jobs.services import cancel_job_card
+from apps.jobs.tests.factories import JobLineFactory
 from apps.vehicles.models import CarBrand, CarModel, Customer
 from apps.workshops.tests.factories import BranchFactory
 
@@ -336,6 +337,30 @@ def test_settle_34_35_the_bill_keeps_its_copy_whatever_the_records_do_later(offi
     card = JobCard.objects.select_related("car__car_model__brand", "customer").get(pk=card.pk)
     sheet = bill_sheet(office.workshop, office.branch, card)
     assert (sheet.customer_name, sheet.brand, sheet.car_model) == printed
+
+
+def test_settle_1_6_the_bill_lists_only_its_done_jobs_in_their_order(office):
+    card = office.card()
+    for text, done in [("Wheel alignment", True), ("AC gas refill", False), ("Brake pads", True)]:
+        JobLineFactory(workshop=office.workshop, job_card=card, text=text, done=done)
+
+    sheet = bill_sheet(office.workshop, office.branch, card)
+
+    assert sheet.job_lines == ["Clutch plate replaced", "Wheel alignment", "Brake pads"]
+
+
+def test_job_69_a_settled_bill_lists_only_the_done_jobs_and_its_card_keeps_the_rest(office):
+    card = office.card()
+    JobLineFactory(workshop=office.workshop, job_card=card, text="AC gas refill")
+
+    office.settle(card)
+
+    card = JobCard.objects.select_related("car__car_model__brand", "customer").get(pk=card.pk)
+    assert bill_sheet(office.workshop, office.branch, card).job_lines == ["Clutch plate replaced"]
+    assert [line.text for line in card.job_lines.order_by("id")] == [
+        "Clutch plate replaced",
+        "AC gas refill",
+    ]
 
 
 def test_settle_35_a_preview_reads_the_records_as_they_are_now(office):

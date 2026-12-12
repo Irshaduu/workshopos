@@ -637,6 +637,11 @@
     box-shadow: 0 0 0 var(--board-halo-width) var(--color-danger-halo);
   }
 
+  /* A job not done: an empty grey circle, a done job's green tick without its fill (BOARD-14). */
+  .board-st.is-not-done {
+    border: 2px solid var(--color-border-control);
+  }
+
   .board-empty {
     display: flex;
     align-items: center;

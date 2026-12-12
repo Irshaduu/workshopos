@@ -20,15 +20,15 @@ VIN = "WBA8E9C50GK123456"
 
 
 def filled_card(place, **values):
-    """A card with everything filled: its car's VIN, a mileage, a lead mechanic, a job and
-    its charge."""
+    """A card with everything filled: its car's VIN, a mileage, a lead mechanic, a done job
+    and its charge."""
     workshop, branch, _by = place
     values.setdefault("car__vin", VIN)
     values.setdefault("mileage", 45230)
     values.setdefault("lead_mechanic", StaffMemberFactory(workshop=workshop))
     values.setdefault("labour", Decimal("1000"))
     card = JobCardFactory(workshop=workshop, branch=branch, **values)
-    JobLineFactory(workshop=workshop, job_card=card)
+    JobLineFactory(workshop=workshop, job_card=card, done=True)
     return card
 
 
@@ -93,6 +93,54 @@ def test_settle_10_11_each_concern_not_fixed_is_named_by_its_own_words(place):
     assert not_filled(place, card) == [
         ("concern", "not fixed", "AC not cooling"),
         ("concern", "not fixed", "Oil leak"),
+    ]
+
+
+def test_settle_10_11_each_job_not_done_is_named_by_its_own_words_after_the_concerns(place):
+    card = filled_card(place)
+    workshop = place[0]
+    JobLineFactory(workshop=workshop, job_card=card, text="AC gas refill")
+    JobLineFactory(workshop=workshop, job_card=card, text="Wheel alignment", done=True)
+    JobLineFactory(workshop=workshop, job_card=card, text="Rear wiper blade replacement")
+    ConcernFactory(workshop=workshop, job_card=card, text="AC not cooling")
+
+    # The job card's own order: its concerns, then its jobs (JOB-57).
+    assert not_filled(place, card) == [
+        ("concern", "not fixed", "AC not cooling"),
+        ("job", "not done", "AC gas refill"),
+        ("job", "not done", "Rear wiper blade replacement"),
+    ]
+
+
+def test_settle_10_a_labour_charge_of_0_is_asked_for_only_with_a_done_job(place):
+    workshop, branch, _by = place
+    card = JobCardFactory(
+        workshop=workshop,
+        branch=branch,
+        car__vin=VIN,
+        mileage=1,
+        lead_mechanic=StaffMemberFactory(workshop=workshop),
+        labour=Decimal("0"),
+    )
+    line = JobLineFactory(workshop=workshop, job_card=card, text="Front brake disc replacement")
+
+    # A job not done is never charged (JOB-69), so it asks for no labour charge.
+    assert not_filled(place, card) == [("job", "not done", "Front brake disc replacement")]
+
+    line.done = True
+    line.save()
+
+    assert not_filled(place, card) == [("labour", "no labour charge", "")]
+
+
+def test_job_69_a_job_not_done_stays_on_its_card_when_the_card_is_settled(place):
+    card = filled_card(place)
+    JobLineFactory(workshop=place[0], job_card=card, text="AC gas refill")
+
+    card = settled(place, card)
+
+    assert [(line.text, line.done) for line in card.job_lines.order_by("id")][1:] == [
+        ("AC gas refill", False)
     ]
 
 

@@ -2,8 +2,10 @@
 
 import uuid
 from decimal import Decimal
+from importlib import import_module
 
 import pytest
+from django.apps import apps as django_apps
 from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.utils import timezone
@@ -676,3 +678,77 @@ def test_a_job_line_belongs_to_its_card():
     line = JobLineFactory()
 
     assert line in line.job_card.job_lines.all()
+
+
+# The Done tick (JOB-68 to JOB-70, ADR-0042).
+
+
+def test_job_68_a_new_job_is_not_done_until_someone_ticks_it(place):
+    card = make(
+        place, job_lines=[{"text": "Wheel alignment"}, {"text": "AC gas refill", "done": True}]
+    )
+
+    assert [(row.text, row.done) for row in card.job_lines.all()] == [
+        ("Wheel alignment", False),
+        ("AC gas refill", True),
+    ]
+
+
+def test_job_68_a_tick_changed_on_its_own_is_saved_and_unticked_again(place):
+    card = make(place, job_lines=[{"text": "Wheel alignment"}])
+    line = card.job_lines.get()
+
+    change(place, card, saved_lines=[(line.pk, {"done": True})])
+    assert card.job_lines.get().done is True
+
+    change(place, card, saved_lines=[(line.pk, {"done": False})])
+    assert card.job_lines.get().done is False
+
+
+def test_job_68_43_a_tick_never_undoes_another_persons_words(place):
+    card = make(place, job_lines=[{"text": "Wheel alignment"}])
+    line = card.job_lines.get()
+
+    # Office renames the job; then Floor, whose page opened before, ticks it.
+    change(place, card, saved_lines=[(line.pk, {"text": "Four wheel alignment"})])
+    change(place, card, saved_lines=[(line.pk, {"done": True})])
+
+    line = card.job_lines.get()
+    assert (line.text, line.done) == ("Four wheel alignment", True)
+
+
+def test_job_68_a_tick_and_new_words_in_one_save_both_stay(place):
+    card = make(place, job_lines=[{"text": "Wheel alignment"}])
+    line = card.job_lines.get()
+
+    change(place, card, saved_lines=[(line.pk, {"text": "Four wheel alignment", "done": True})])
+
+    line = card.job_lines.get()
+    assert (line.text, line.done) == ("Four wheel alignment", True)
+
+
+def test_job_35_a_tick_alone_on_the_open_row_saves_no_job(place):
+    card = make(place, job_lines=[{"text": "", "done": True}])
+
+    assert not card.job_lines.exists()
+
+
+def test_board_3_a_tick_is_the_cards_last_change(place):
+    card = make(place, job_lines=[{"text": "Wheel alignment"}])
+    line = card.job_lines.get()
+    before = fresh(card).changed_at
+
+    change(place, card, saved_lines=[(line.pk, {"done": True})])
+
+    assert fresh(card).changed_at > before
+
+
+def test_job_70_jobs_saved_before_the_tick_count_as_done():
+    first, second = JobLineFactory(), JobLineFactory()
+    migration = import_module("apps.jobs.migrations.0006_a_job_can_be_done")
+
+    migration.mark_saved_jobs_done(django_apps, None)
+
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.done and second.done

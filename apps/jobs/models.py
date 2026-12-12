@@ -294,12 +294,16 @@ class Concern(WorkshopModel):
 
 
 class JobLine(WorkshopModel):
-    """One job that was done, in words, with no price (JOB-31, JOB-34)."""
+    """One job the car needs or got, in words, with no price (JOB-31, JOB-34), done or not
+    (JOB-68)."""
 
     job_card = models.ForeignKey(
         JobCard, on_delete=models.PROTECT, related_name="job_lines", verbose_name=_("job card")
     )
     text = models.CharField(_("job"), max_length=150)
+    # Its Done tick. A new job is not done until someone ticks it, so a bill never shows work
+    # that was not done (JOB-68, JOB-69, ADR-0042).
+    done = models.BooleanField(_("done"), default=False, db_default=False)
 
     class Meta(WorkshopModel.Meta):
         ordering = ["id"]
