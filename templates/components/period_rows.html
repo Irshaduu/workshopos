@@ -1,0 +1,30 @@
+{% load i18n static %}
+{% comment %}
+The period menu's rows (components/period.html), in v1's groups with a thin line between them
+(PERIOD-1). Each period is a link that keeps the list's search and goes back to its first page
+(PERIOD-14); the tick marks the one chosen, never colour alone (PERIOD-11). Custom range is a
+small form: both dates needed, then Apply loads the page (PERIOD-8), open with its dates when it
+is the period chosen (PERIOD-11). The names in the address are the same on every page (PERIOD-13).
+{% endcomment %}
+{% for group in menu %}
+  <ul class="period__group">
+    {% for row in group %}
+      <li>
+        {% if row.period == "custom" %}
+          <details class="period__custom"{% if row.chosen %} open{% endif %}>
+            <summary class="period__row"{% if row.chosen %} aria-current="true"{% endif %}><svg class="icon period__tick" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#check"></use></svg>{{ row.words }}<svg class="icon period__more" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg></summary>
+            <form class="period__form" action="{{ address }}" method="get">
+              <input type="hidden" name="period" value="custom">
+              {% for key, value in keep.items %}{% if value %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+              <label class="period__date"><span class="field__label">{% translate "From" %}</span><input class="field__input" type="date" name="from" value="{{ chosen.from_box }}" required></label>
+              <label class="period__date"><span class="field__label">{% translate "To" %}</span><input class="field__input" type="date" name="to" value="{{ chosen.to_box }}" required></label>
+              <button class="btn btn--primary" type="submit">{% translate "Apply" %}</button>
+            </form>
+          </details>
+        {% else %}
+          <a class="period__row" href="{{ row.address }}"{% if row.chosen %} aria-current="true"{% endif %}><svg class="icon period__tick" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#check"></use></svg>{{ row.words }}</a>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endfor %}

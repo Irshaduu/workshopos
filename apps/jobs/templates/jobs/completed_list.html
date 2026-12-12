@@ -55,8 +55,8 @@ line's words, which htmx puts into the line already on the page, so a screen rea
 {% endif %}
 
 <section class="completed" aria-labelledby="completed-title">
-  <div class="completed-head">
-    <h1 class="completed-title" id="completed-title"><svg class="icon completed-title__tick" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>{% translate "Completed" %} <span class="completed-title__n num">{{ listing.count }}</span></h1>
+  <div class="list-head">
+    <h1 class="completed-title" id="completed-title"><svg class="icon completed-title__tick" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>{% translate "Completed" %} <span class="title-count num">{{ listing.count }}</span></h1>
     {% comment %}With no completed card there is no search, as on the board (COMPLETED-25).{% endcomment %}
     {% if listing.count %}
       <form class="search completed-search" role="search" action="{% url 'jobs:completed_list' %}">
@@ -67,7 +67,7 @@ line's words, which htmx puts into the line already on the page, so a screen rea
     {% endif %}
   </div>
   {% if listing.count %}
-    <p class="completed-sr" id="completed-found" role="status">{% partial found %}</p>
+    <p class="sr-only" id="completed-found" role="status">{% partial found %}</p>
     <div class="progress progress--part" id="completed-progress" aria-hidden="true"></div>
   {% endif %}
 
@@ -80,19 +80,19 @@ line's words, which htmx puts into the line already on the page, so a screen rea
       <a class="btn" href="{% url 'jobs:completed_list' %}">{% translate "Clear the search" %}</a>
     </div>
   {% elif listing.cards %}
-    <div class="completed-list">
-      <ul class="completed-grid">
+    <div class="car-list">
+      <ul class="car-grid">
         {% for card in listing.cards %}<li>{% include "jobs/_completed_card.html" %}</li>{% endfor %}
       </ul>
     </div>
     {% if listing.pages > 1 %}
-      <nav class="completed-pages" aria-label="{% translate 'Pages' %}">
+      <nav class="list-pages" aria-label="{% translate 'Pages' %}">
         {% if listing.previous_query is not None %}
-          <a class="btn completed-pages__prev" href="{% url 'jobs:completed_list' %}{{ listing.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
+          <a class="btn list-pages__prev" href="{% url 'jobs:completed_list' %}{{ listing.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
         {% endif %}
-        <span class="completed-pages__where">{% blocktranslate with page=listing.page pages=listing.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
+        <span class="list-pages__where">{% blocktranslate with page=listing.page pages=listing.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
         {% if listing.next_query is not None %}
-          <a class="btn completed-pages__next" href="{% url 'jobs:completed_list' %}{{ listing.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
+          <a class="btn list-pages__next" href="{% url 'jobs:completed_list' %}{{ listing.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
         {% endif %}
       </nav>
     {% endif %}

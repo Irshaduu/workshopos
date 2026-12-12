@@ -158,6 +158,10 @@
     --text-display: 5rem;
     /* A card's three-dot menu: wide enough for its longest row on one line */
     --card-menu-min-width: 12.5rem;
+    /* The period menu (docs/rules/period.md): wide enough for its longest row and for a date
+       box beside its word; the column of the words From and To */
+    --period-menu-min-width: 15rem;
+    --period-date-word: 2.75rem;
     /* The sign-in page (v1): its column, and its tall boxes and button,
        52 pixels, well past the 44 minimum */
     --signin-max-width: 26.25rem;
