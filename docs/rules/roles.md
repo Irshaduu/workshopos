@@ -95,7 +95,8 @@ checks its own line again, and its pages' marks follow it.
   adds a part with no price; and the warranty card of a claim Office has
   started. Floor opens no other page about stock, shops or money. *v1.*
 - **ROLE-19** Office does the daily work and the money: all that Floor
-  does, and also bills and settling, the completed list with its undo, the
+  does, and also bills and settling, No charge, the Follow-up list, the
+  completed list with its undo, the
   live report, the read-only job card, pending and paid bills, the
   cashbook, rent deposits, salary and advances, estimates,
   car profiles, warranty claims, master lists, old bills, stock and its
@@ -108,7 +109,8 @@ checks its own line again, and its pages' marks follow it.
   profit and deep analysis, owner withdrawals, the change history, the
   discount audit, opening stock and opening balances, the go-live lock,
   staff logins and the staff list, setting the rent, deleting a salary
-  payment, the alerts, and the guide. *v1: `owner_required`.*
+  payment, undoing a No charge (NOCHARGE-11), the alerts, and the guide.
+  *v1: `owner_required`. Undoing a No charge is new.*
 - **ROLE-22** Only owners get alerts, so only owners see the bell. *v1.
   Built with the bell (Phase 6).*
 
@@ -174,8 +176,8 @@ checks its own line again, and its pages' marks follow it.
     (owners only, PAID-16); Salary & Advance, Owner Withdrawals. v1's
     Pending Bills is the Completed tab (PAID-1)
   - Stock & Suppliers: Inventory; Supplies Shops, Spare Shops
-  - Records: Car Profiles, Warranty; Estimates, Master Data, Legacy Data,
-    Change History
+  - Records: Follow-up (FOLLOW-12); Car Profiles, Warranty; Estimates,
+    Master Data, Legacy Data, Change History
   - Administration: Staff list (STAFF-26), Logins and devices (SIGN-62)
   - Insights: Analysis & Reports
   - Guide: About

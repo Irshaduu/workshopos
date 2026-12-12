@@ -16,13 +16,14 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 ## What a job card is
 
 - **JOB-1** A job card is one visit of one car. It holds the car, the customer if
-  there is one, the concerns, the jobs done and one labour charge. *v1. Parts come
-  with Parts on the job card (Phase 6).*
+  there is one, the car's concerns, the jobs, each done or not (JOB-68), and one labour
+  charge. *v1. Parts come with Parts on the job card (Phase 6).*
 - **JOB-2** A job card belongs to one branch. A card of another workshop or another
   branch is never found: its pages answer "Not found" (ROLE-10). *New (ADR-0028).*
-- **JOB-3** A job card is Open, Completed (COMPLETED-1), Settled (SETTLE-23) or Cancelled.
-  An open card is on the floor, and may be on hold (BOARD-19). A settled or cancelled card
-  has ended. *New: v1 kept these as separate flags.*
+- **JOB-3** A job card is Open, Completed (COMPLETED-1), Settled (SETTLE-23), No charge
+  (NOCHARGE-1) or Cancelled (JOB-49). An open card is on the floor, and may be on hold
+  (BOARD-19). A settled, No charge or cancelled card has ended. *New: v1 kept these as
+  separate flags. No charge is built with its module (`docs/rules/no-charge.md`).*
 - **JOB-4** A car has one open job card at a time, across all the branches of its
   workshop, and PostgreSQL holds this. A second is refused, with no way around it.
   The refusal names the open card's number, with a link to it when it is in this
@@ -179,19 +180,24 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 ## Concerns and jobs
 
-- **JOB-33** Concerns are what the customer reported. Each has a status: Pending,
-  Working or Fixed, each with its word and its colour. A new one is Pending. A status
-  box takes its colour as soon as it changes, before saving. *v1: `JobCardConcern`.*
-- **JOB-34** Job Performed lists the jobs the car gets, each as the name of the work, like
+- **JOB-33** Car Concerns lists what is wrong with the car: what the customer reported, and
+  what the owner or a mechanic finds, on a test drive, with the scanner or on the lift. A
+  doubt is said in its words, like Gearbox oil leak? Open the cover to check. Each has a
+  status: Pending, Working or Fixed, each with its word and its colour. A new one is
+  Pending. A status box takes its colour as soon as it changes, before saving. *v1:
+  `JobCardConcern`. v1, changed: v1 called the list Customer Concerns, and a mechanic's
+  findings go in it too (ADR-0042).*
+- **JOB-34** Jobs lists the work the car needs or got, each as the name of the work, like
   Front brake pad replacement, so it reads right on the job card before the work and on
-  the bill after it. A job may be written at any time, after the inspection or after the
-  work. A job holds up to 150 characters, a concern up to 255. Spaces at the ends and
-  double spaces go. *v1, changed: v1 wrote what was done, after the work, and a concern had
-  no limit.*
+  the bill after it. A job may be written at any time: after the inspection, before the
+  work, or after it. A job holds up to 150 characters, a concern up to 255. Spaces at the
+  ends and double spaces go. *v1, changed: v1 wrote what was done, after the work, under
+  Job Performed, and a concern had no limit. The bill keeps the heading Job Performed
+  (SETTLE-6).*
 - **JOB-35** Each list keeps one open, empty row at its end, and typing into it opens
   the next, so there are no Add buttons. An untouched open row is never saved. A status
-  alone is not typing, and an open row's status stays grey. With no script, one open
-  row comes back after each save. *v1's Old Bills, chosen in the lab.*
+  or a tick alone is not typing, and an open row's status stays grey. With no script, one
+  open row comes back after each save. *v1's Old Bills, chosen in the lab.*
 - **JOB-36** Emptying a saved row's words and saving removes that row. *v1: its blank
   rows, worked out again on every submit. Now the server decides.*
 - **JOB-37** The same words twice on one card, whatever the capitals, are one row, and
@@ -199,14 +205,26 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   slow network can never add lines twice. A saved row changed to repeat another is
   refused next to it. *New.*
 - **JOB-38** Rows stay in the order they were added. *v1.*
+- **JOB-68** Each job has a Done tick at the end of its row. A new job is not done until
+  someone ticks it, because a bill must never show work that was not done. Every role that
+  changes job cards ticks or unticks it while the card has not ended (JOB-53): the mechanic
+  as the work is done, or Office before the bill. A tick is saved like any other box
+  (JOB-43). *New (ADR-0042): v1's jobs had no tick.*
+- **JOB-69** Only a done job goes on the bill (SETTLE-1). A job not done stays on its card
+  when the card ends, settled or No charge, as the record of work found and not done, and
+  the car's next card shows it (FOLLOW-1). *New (ADR-0042): until then a refused job had to
+  be deleted before the bill, and its record went with it.*
+- **JOB-70** A job saved before the Done tick came counts as done, so a bill settled before
+  it prints as it did. *New (ADR-0042).*
 
 ## History
 
 - **JOB-39** Every step of a card is a row with its time, one per change, saved in the
   same transaction as the change: Car in when the card is made, each change of a
-  concern's status, On hold and Off hold (BOARD-28), and Completed and Completion undone
-  (COMPLETED-19). It cannot be filled in later. *New. Part ordered and received come with
-  parts (Phase 6).*
+  concern's status, On hold and Off hold (BOARD-28), Completed and Completion undone
+  (COMPLETED-19), and No charge and No charge undone (NOCHARGE-6, NOCHARGE-11). It cannot
+  be filled in later. A job's tick is not a step (ADR-0042). *New. Part ordered and received
+  come with parts (Phase 6).*
 - **JOB-40** A step also keeps who acted, by login, and the lead mechanic at that
   moment, because a shared Floor login says only its own name, like Floor tablet
   (ROLE-3). *New.*
@@ -246,16 +264,20 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 ## Cancelling
 
-- **JOB-49** A job card is never deleted. A card that ends with no bill is cancelled,
-  and it keeps its number and everything on it. *v1, changed: v1 deleted
-  a card with no parts, no labour and no payment, and kept a copy in its Deletion
-  History.*
+- **JOB-49** A job card is never deleted. A card that should not exist is cancelled: the
+  car left before anyone looked at it, or the card was made by mistake. It keeps its number
+  and everything on it, and nothing is emptied first, because the owners check what it held
+  (JOB-64). A visit where someone looked at the car, and the customer pays nothing, ends as
+  No charge instead (NOCHARGE-1, NOCHARGE-2). *v1, changed: v1 deleted a card with no
+  parts, no labour and no payment, and kept a copy in its Deletion History.*
 - **JOB-50** Only Office and owners cancel, from the job card's menu (JOB-65). It asks
   first, on a card over the page, with a reason that must be typed, up to 255 characters.
-  Its two buttons say Keep job card and Cancel job card. A GET on Cancel's address shows the
-  job card with that question open, so it works with no script. *v1: `jobcard_delete`,
-  `office_required`. v1's reason was optional; here it tells the owners why a car ended with
-  no money. v1, changed: v1's Delete was a button at the end of the form.*
+  Its words say what Cancel is for: a card made by mistake, or a car that left before
+  anyone looked at it. Its two buttons say Keep job card and Cancel job card. A GET on
+  Cancel's address shows the job card with that question open, so it works with no script.
+  *v1: `jobcard_delete`, `office_required`. v1's reason was optional; here it tells the
+  owners why a car ended with no money. v1, changed: v1's Delete was a button at the end of
+  the form.*
 - **JOB-51** A cancelled card frees its car at once for a new card. Its page says
   Cancelled, with the reason, who and when. Every box is locked and looks it, and a send
   is refused. It cannot be brought back: if a card was cancelled by mistake, a new card
@@ -263,8 +285,10 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-52** A card with parts cannot be cancelled until they are moved, and a settled
   card can never be (SETTLE-37). *v1: its delete guard. The parts half comes with parts
   (Phase 6).*
-- **JOB-64** When a card is cancelled, the owners get an alert. *v1: `RECORD_DELETED`.
-  Built with the bell (Phase 6).*
+- **JOB-64** When a card is cancelled, the owners get an alert. It says what the card held,
+  its concerns, its jobs and its labour charge, so a cancelled card with work on it stands
+  out. *v1: `RECORD_DELETED`. v1, changed: v1's alert named only the card. Built with the bell
+  (Phase 6).*
 
 ## Who may do what
 
@@ -285,8 +309,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 ## The screen
 
 - **JOB-57** The page is v1's job card, in its order: Car Details, the customer section,
-  Customer Concerns, Job Performed with the labour charge, then the button. Parts come
-  in their place in Phase 6. *v1, chosen in the lab (`docs/design/`).*
+  Car Concerns, Jobs with the labour charge, then the button. Parts come in their place in
+  Phase 6. *v1, chosen in the lab (`docs/design/`). v1, changed: v1's lists were called
+  Customer Concerns and Job Performed (JOB-33, JOB-34).*
 - **JOB-58** The head stays pinned while the page scrolls, in one row. It says New Job Card,
   or the car with its colour dot, its plate and its number, and the card's menu (JOB-65) is
   at its right, with Unsaved before it while unsaved (JOB-47). Under 576 pixels the number
@@ -303,13 +328,15 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-60** A longer list never means more queries (`tests/test_query_counts.py`). *New.*
 - **JOB-65** The job card's menu, behind the three dots in its head, holds what can be done to
   the card, each row only for a role that may do it: Mark Completed first, in green, while the
-  card is open (COMPLETED-12); Bill, unless the card is cancelled (SETTLE-4, SETTLE-5); and
-  Cancel job card last, in red, after a thin line, while the card has not ended (JOB-50). So
-  Floor's menu has only Mark Completed, and a settled card's only Bill. A role with nothing to
-  do on a card, like Floor on a completed card, gets no menu, and neither does a new card.
-  Undo Completion stays on the Completed list (COMPLETED-15). *New: v1 had the Invoice button
-  in the head and Delete at the end of the form. In a menu, whoever adds the last job marks
-  the car completed there, with no trip back to the board.*
+  card is open (COMPLETED-12); Bill, unless the card is cancelled or No charge (SETTLE-4,
+  SETTLE-5); No charge, while the card has not ended and comes to 0 (NOCHARGE-3); Undo No
+  charge, for owners, on a No charge card (NOCHARGE-11); and Cancel job card last, in red,
+  after a thin line, while the card has not ended (JOB-50). So Floor's menu has only Mark
+  Completed, and a settled card's only Bill. A role with nothing to do on a card, like Floor
+  on a completed card, gets no menu, and neither does a new card. Undo Completion stays on
+  the Completed list (COMPLETED-15). *New: v1 had the Invoice button in the head and Delete
+  at the end of the form. In a menu, whoever adds the last job marks the car completed
+  there, with no trip back to the board. No charge's two rows come with its module.*
 
 ## The live board
 
@@ -335,8 +362,11 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   hold are on the job card now (JOB-66, JOB-67). The card's steps on screen come with it, or
   with the change history.
 - v1's Job Cards list page, a search of every card: in no module. Every card that has not
-  ended is on the live board or the Completed list, and every settled one on Paid bills. Only
-  cancelled cards are on no list: looked at again with Pending and paid bills (Phase 6).
+  ended is on the live board or the Completed list, every settled one on Paid bills, and every
+  visit that left a job not done on the Follow-up list (FOLLOW-8). Only cancelled cards, and
+  No charge cards with no job left to do, are on no list: decided with Pending and paid bills
+  (2026-12-12). The owners' alert for each one leads to it (JOB-64, NOCHARGE-10), and Car
+  profiles (After) lists every visit of a car.
 - The pinned round Save button: with parts (Phase 6), when the form is long enough to need
   it.
 - The light that runs around the button, the squash on a tap, and the flash on a new row:
