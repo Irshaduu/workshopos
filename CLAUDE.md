@@ -12,7 +12,7 @@ the design system and the three signature screens are in the UI lab
 (`design/lab/`); the first apps are `core` (the base model and the money column), `workshops` (the
 workshop, its branches and the base of every business model),
 `accounts` (the user, memberships, sign-in with its device codes, Logins and devices, roles, and the tab bar, the menu and the sidebar) and
-`staff` (the Staff list), `vehicles` (cars and customers), `jobs` (the job card, the live board with a car on hold, and the Completed list), `audit` (who may date or change money, and the change history) and `billing` (the bill, settling, Change payments and the first Paid bills). Run every command through `uv run` (see `README.md`). Every new
+`staff` (the Staff list), `vehicles` (cars and customers), `jobs` (the job card, the live board with a car on hold, the Completed list and No charge), `audit` (who may date or change money, and the change history) and `billing` (the bill, settling, Change payments and the first Paid bills). Run every command through `uv run` (see `README.md`). Every new
 dependency needs an ADR first.
 
 ## The documents: each fact has one home
