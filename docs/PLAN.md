@@ -10,9 +10,10 @@ sidebar; the job card's head is one row, with its menu, and the card shows its h
 its VIN; and a car whose work is done goes to the Completed list, from the board or from its
 job card, where it waits for its bill. The bill prints as one PDF made by the server, on the
 branch's own letterhead, which an owner fills in on the Workshop profile. An owner's New code
-asks who the code is for, and makes that code's own login (ADR-0041). Pending and paid bills
-and the discount audit are next. The read-only Job card view comes after go-live, with
-Car profiles, and the Live report with Overview.
+asks who the code is for, and makes that code's own login (ADR-0041). Paid bills has its period
+filter, its search and the owners' figures, and the discount audit lists the large discounts.
+No charge, and cancelling a bill settled by mistake, are next. The read-only Job card view
+comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -176,8 +177,15 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     letterhead: its logo, address, phone, email and contact, each save kept,
     the logo in the database; a settled bill prints the letterhead it was
     settled with (ADR-0040)
-  - one period filter for every page that filters by date, from the first
-    one
+  - built: Paid bills in full, with its search, pages of 45 and, for owners,
+    the period's total, discount and net; its pending bills are the Completed
+    list (`docs/rules/paid-bills.md`)
+  - built: one period filter for every page that filters by date, first on
+    Paid bills (`docs/rules/period.md`)
+  - built: the discount audit, the bills above the workshop's own large
+    discount line, for owners
+  - cancelling a bill settled by mistake: it keeps its number, and the job
+    card is billed again with a new one, with an ADR first
   - internal jobs (own car, demo car, free redo) and free visits take no
     customer payment: they end as No charge, and a free visit may be marked
     Charge next time (`docs/MODULES.md`); any money from a customer is a sale
