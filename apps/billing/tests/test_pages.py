@@ -3,6 +3,7 @@ The rules are tested at the service (test_services.py); who may open each page i
 tests/test_permissions.py."""
 
 import re
+import uuid
 from datetime import timedelta
 from decimal import Decimal
 
@@ -158,7 +159,55 @@ def test_settle_18_a_bill_of_zero_offers_no_settle_and_says_why(client, office):
 
     assert 'data-dialog-open="settle-box"' not in html
     assert 'data-dialog-open="settle-unfilled"' not in html
-    assert "This bill comes to 0.00, so there is nothing to settle." in html
+    assert (
+        "This bill comes to 0.00, so there is nothing to settle. To charge the customer, add the "
+        "labour charge on the job card. If the visit is free, end it with No charge."
+    ) in html
+
+
+def test_nocharge_4_a_bill_of_zero_has_no_charge_in_settles_place(client, office):
+    card = office.card(labour="0")
+
+    html = client.get(address("billing:bill", card)).text
+
+    start = html.index('<div class="bill-bar__actions">')
+    bar = html[start : html.index("</div>", start)]
+    assert f'<a class="btn" href="{address("jobs:no_charge", card)}">' in bar
+    assert ">No charge</a>" in bar
+
+
+def test_nocharge_4_a_priced_bill_has_no_no_charge(client, office):
+    card = office.card(labour="1500")
+
+    html = client.get(address("billing:bill", card)).text
+
+    assert address("jobs:no_charge", card) not in html
+    assert 'data-dialog-open="settle-unfilled"' in html or 'data-dialog-open="settle-box"' in html
+
+
+def test_nocharge_8_a_no_charge_card_has_no_bill(client, office):
+    card = office.card(labour="0")
+    client.post(address("jobs:no_charge", card), {"reason": "Free check"})
+
+    assert address("billing:bill", card) not in client.get(address("jobs:edit", card)).text
+    assert client.get(address("billing:bill", card)).url == address("jobs:edit", card)
+    new_key = reverse("billing:settle", kwargs={"key": card.pk, "new_key": uuid.uuid7()})
+    assert client.get(new_key).url == address("jobs:edit", card)
+    assert client.get(address("billing:bill_pdf", card)).status_code == 404
+
+
+def test_nocharge_8_a_settle_sent_to_a_no_charge_card_saves_nothing_and_says_so(client, office):
+    card = office.card(labour="1500")
+    _html, action, sent = settle_box(client, card)
+    # Its price was taken off, and it ended as No charge, while the box was open.
+    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("0"))
+    client.post(address("jobs:no_charge", card), {"reason": "Free check"})
+
+    response = client.post(action, {**sent, "cash": "1500"})
+
+    assert response.url == address("jobs:edit", card)
+    assert notices_of(response)[-1] == "This job card ended as No charge, so nothing was saved."
+    assert not bills_of(office).exists()
 
 
 def test_settle_15_the_box_has_one_money_box_for_each_method_in_its_order_and_word():

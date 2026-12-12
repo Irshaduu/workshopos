@@ -383,6 +383,21 @@ def saved_job_card(workshop, branch, key):
     return JobCard.objects.for_workshop(workshop).for_branch(branch).filter(pk=key).first()
 
 
+def bill_total(workshop, card):
+    """What a job card's bill adds up to, worked out from its rows each time it is read: the
+    labour charge today, and the parts with Phase 6 (SETTLE-3). Never typed, never stored. Its
+    home is here, under billing, because the job card's menu and No charge ask it too
+    (NOCHARGE-3)."""
+    return card.labour
+
+
+def nothing_to_settle(total):
+    """A bill of 0.00 is never settled (SETTLE-18), and only a card that comes to 0 may end as
+    No charge (NOCHARGE-3), so Settle and No charge never show together. The bill page, the job
+    card's menu and both services ask this one rule, so they never disagree."""
+    return total <= 0
+
+
 def open_card_of(workshop, car):
     """The car's open job card, in any branch of its workshop; None when it has none (JOB-4)."""
     # not for_branch: one open job card per car stays workshop-wide (ADR-0028).
@@ -402,6 +417,12 @@ def settled_step(workshop, card):
 def completed_step(workshop, card):
     """Who marked this card completed, and when (COMPLETED-5)."""
     return _step_of(workshop, card, StepKind.COMPLETED)
+
+
+def no_charge_step(workshop, card):
+    """Why this card ended as No charge, who ended it, and when: its newest No charge step,
+    which keeps the reason, so an undo loses none of it (NOCHARGE-7, NOCHARGE-11)."""
+    return _step_of(workshop, card, StepKind.NO_CHARGE)
 
 
 @dataclass(frozen=True)

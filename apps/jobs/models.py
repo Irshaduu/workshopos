@@ -55,18 +55,20 @@ class NumberCounter(BranchModel):
 class JobCardStatus(models.TextChoices):
     """A job card's state (JOB-3). An open card is on the floor, and may be on hold (BOARD-19).
     A completed card's work is done: it waits for its bill on the Completed list
-    (COMPLETED-1). Settled ends it with its bill (SETTLE-23), and Cancelled with none (JOB-49).
+    (COMPLETED-1). Settled ends it with its bill (SETTLE-23), No charge with nothing to pay
+    after someone looked at the car (NOCHARGE-1), and Cancelled with no bill (JOB-49).
     """
 
     OPEN = "open", _("Open")
     COMPLETED = "completed", _("Completed")
     CANCELLED = "cancelled", _("Cancelled")
     SETTLED = "settled", _("Settled")
+    NO_CHARGE = "no_charge", _("No charge")
 
     @classmethod
     def ended(cls):
         """The states that end a card: it is locked, and never back on the floor."""
-        return [cls.SETTLED, cls.CANCELLED]
+        return [cls.SETTLED, cls.NO_CHARGE, cls.CANCELLED]
 
 
 #: The longest note of a hold for another reason (BOARD-21).
@@ -221,7 +223,7 @@ class JobCard(BranchModel):
 
     @property
     def has_ended(self):
-        """Settled or cancelled: locked, and never back on the floor (JOB-3)."""
+        """Settled, No charge or cancelled: locked, and never back on the floor (JOB-3)."""
         return self.status in JobCardStatus.ended()
 
     @property
@@ -231,6 +233,16 @@ class JobCard(BranchModel):
     @property
     def is_cancelled(self):
         return self.status == JobCardStatus.CANCELLED
+
+    @property
+    def is_no_charge(self):
+        return self.status == JobCardStatus.NO_CHARGE
+
+    @property
+    def has_no_bill(self):
+        """Cancelled or No charge: it ended with no bill, so its menu has no Bill, its bill's
+        address opens the card, and its PDF is not found (SETTLE-4, NOCHARGE-8)."""
+        return self.status in (JobCardStatus.CANCELLED, JobCardStatus.NO_CHARGE)
 
     @property
     def is_on_hold(self):
@@ -324,8 +336,8 @@ class JobLine(WorkshopModel):
 
 
 class StepKind(models.TextChoices):
-    """The steps a job card has today (JOB-39). Part ordered and received come with parts
-    (Phase 6)."""
+    """The steps a job card has today (JOB-39), No charge and its undo too (NOCHARGE-6,
+    NOCHARGE-11). Part ordered and received come with parts (Phase 6)."""
 
     CAR_IN = "car_in", _("Car in")
     CONCERN_PENDING = "concern_pending", _("Concern pending")
@@ -337,6 +349,8 @@ class StepKind(models.TextChoices):
     COMPLETION_UNDONE = "completion_undone", _("Completion undone")
     CANCELLED = "cancelled", _("Cancelled")
     SETTLED = "settled", _("Settled")
+    NO_CHARGE = "no_charge", _("No charge")
+    NO_CHARGE_UNDONE = "no_charge_undone", _("No charge undone")
 
 
 #: The step that says a concern reached this status.
@@ -385,6 +399,10 @@ class JobCardStep(WorkshopModel):
     hold_note = models.CharField(
         _("what it waits for"), max_length=HOLD_NOTE_MAX_LENGTH, blank=True
     )
+    # A No charge step keeps its reason, so an undo loses nothing: the card itself keeps none
+    # (NOCHARGE-5, NOCHARGE-11). Every other step has none. Its default in the database lets code
+    # that does not know the column yet still save a step, as during a deploy.
+    reason = models.CharField(_("reason"), max_length=255, blank=True, default="", db_default="")
 
     class Meta(WorkshopModel.Meta):
         ordering = ["id"]
@@ -415,6 +433,13 @@ class JobCardStep(WorkshopModel):
             models.CheckConstraint(
                 condition=a_note_only_for_other(),
                 name="jobs_jobcardstep_hold_note_only_for_other",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(kind=StepKind.NO_CHARGE, reason__regex=r"\S")
+                    | (~Q(kind=StepKind.NO_CHARGE) & Q(reason=""))
+                ),
+                name="jobs_jobcardstep_reason_only_on_no_charge",
             ),
         ]
 

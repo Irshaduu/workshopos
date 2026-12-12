@@ -24,12 +24,14 @@ from apps.jobs.selectors import (
 from apps.jobs.services import (
     CarHasOpenCard,
     cancel_job_card,
+    end_as_no_charge,
     end_as_settled,
     lock_job_card,
     mark_completed,
     put_on_hold,
     take_off_hold,
     undo_completion,
+    undo_no_charge,
 )
 from apps.jobs.tests.cards import change, fresh, make, said
 from apps.jobs.tests.factories import JobCardFactory, JobCardStepFactory
@@ -475,11 +477,11 @@ def test_completed_19_its_steps_keep_who_acted_and_the_mechanic_at_that_moment(p
 
 
 def agrees(card):
-    """A completed or settled card's newest completion step is Completed, and an open card's,
-    when it has one, is Completion undone (COMPLETED-19)."""
+    """A completed, settled or No charge card's newest completion step is Completed, and an
+    open card's, when it has one, is Completion undone (COMPLETED-19)."""
     card = fresh(card)
     newest = card.steps.filter(kind__in=COMPLETION_STEPS).order_by("-id").first()
-    if card.is_completed or card.is_settled:
+    if card.is_completed or card.is_settled or card.is_no_charge:
         return newest is not None and newest.kind == StepKind.COMPLETED
     if card.is_open:
         return newest is None or newest.kind == StepKind.COMPLETION_UNDONE
@@ -490,6 +492,8 @@ def test_completed_19_a_cards_state_and_its_newest_completion_step_always_agree(
     card = make(place, concerns=[{"text": "Oil leak at the sump"}])
     row = card.concerns.get()
     other = make(place, plate="KL10AA1001")
+    free = make(place, plate="KL10AA1002")
+    workshop, branch, by = place
 
     for act in (
         lambda: complete(place, card),
@@ -503,10 +507,17 @@ def test_completed_19_a_cards_state_and_its_newest_completion_step_always_agree(
         lambda: settle(place, card),
         lambda: complete(place, other),
         lambda: cancel(place, other),
+        # No charge completes an open card first, and its undo leaves it completed
+        # (NOCHARGE-6, NOCHARGE-11).
+        lambda: end_as_no_charge(workshop, branch, free.pk, by, "Free check"),
+        lambda: undo_no_charge(workshop, branch, free.pk, by),
+        lambda: undo(place, free),
+        lambda: end_as_no_charge(workshop, branch, free.pk, by, "Free check again"),
     ):
         act()
         assert agrees(card)
         assert agrees(other)
+        assert agrees(free)
 
 
 # The Completed list.

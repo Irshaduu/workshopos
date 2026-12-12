@@ -197,7 +197,8 @@
   .job-cancelled__title,
   .job-settled__title,
   .job-completed__title,
-  .job-held__title {
+  .job-held__title,
+  .job-no-charge__title {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -216,6 +217,12 @@
   /* Amber says waiting, as On hold on the board (JOB-67). */
   .job-held__title {
     color: var(--color-warning-text);
+  }
+
+  /* No charge is no mistake and no money, so it has no status colour: ink, on the plain
+     message card (NOCHARGE-7, docs/DESIGN.md). */
+  .job-no-charge__title {
+    color: var(--color-text);
   }
 
   .job-state__who {

@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core.money import paise_always
 from apps.core.text import tidy_spaces
 from apps.jobs.models import (
     CONCERN_STEPS,
@@ -23,9 +24,11 @@ from apps.jobs.models import (
     number_from,
 )
 from apps.jobs.selectors import (
+    bill_total,
     car_for_plate,
     has_other_visits,
     newest_visit,
+    nothing_to_settle,
     open_card_of,
     saved_job_card,
 )
@@ -320,9 +323,10 @@ class RowRefused(ValidationError):
         self.key = key
 
 
-def _step(card, by, kind, concern=None):
+def _step(card, by, kind, concern=None, reason=""):
     """One change in the card's life, with who acted and the lead mechanic at this moment
-    (JOB-39, JOB-40). An On hold step keeps the hold as the card has it now (BOARD-28)."""
+    (JOB-39, JOB-40). An On hold step keeps the hold as the card has it now (BOARD-28), and a
+    No charge step its reason (NOCHARGE-11)."""
     # By their keys, so a card read under its lock needs no other row read.
     on_hold = kind == StepKind.ON_HOLD
     JobCardStep(
@@ -334,6 +338,7 @@ def _step(card, by, kind, concern=None):
         mechanic_id=card.lead_mechanic_id,
         hold=card.hold if on_hold else "",
         hold_note=card.hold_note if on_hold else "",
+        reason=reason,
     ).save()
 
 
@@ -610,10 +615,12 @@ def change_job_card(
 
 
 def not_open_words(card):
-    """Why a send to a card that is not open saved nothing: it has ended (JOB-51, SETTLE-27),
-    or it is completed, so it is off the board (BOARD-25, COMPLETED-11)."""
+    """Why a send to a card that is not open saved nothing: it has ended (JOB-51, SETTLE-27,
+    NOCHARGE-7), or it is completed, so it is off the board (BOARD-25, COMPLETED-11)."""
     if card.is_settled:
         return _("This job card is settled, so nothing was saved.")
+    if card.is_no_charge:
+        return _("This job card ended as No charge, so nothing was saved.")
     if card.is_completed:
         return _("This job card is completed, so nothing was saved.")
     return _("This job card is cancelled, so nothing was saved.")
@@ -737,3 +744,62 @@ def cancel_job_card(workshop, branch, key, by, reason):
             card.save(update_fields=["status", "cancel_reason", *HOLD_FIELDS])
             _step(card, by, StepKind.CANCELLED)
     return card
+
+
+def end_as_no_charge(workshop, branch, key, by, reason):
+    """Ends a job card as No charge: someone looked at the car or worked on it, and the customer
+    pays nothing (NOCHARGE-1). It keeps its number and everything on it, gets no bill, and its
+    car is free at once for a new card. A card still open is completed first, in the same step,
+    which ends its hold (NOCHARGE-6, COMPLETED-3). Its No charge step keeps the reason
+    (NOCHARGE-5, NOCHARGE-11).
+
+    It answers with the card, and whether it changed: a card already No charge changes nothing.
+    A settled or cancelled card is refused, and so is a blank reason, and a card that comes to
+    more than 0, naming its total, because its price is taken off first (NOCHARGE-3,
+    NOCHARGE-5, NOCHARGE-13)."""
+    with transaction.atomic():
+        card = lock_job_card(workshop, branch, key)
+        if card.is_no_charge:
+            return card, False
+        if card.has_ended:
+            raise ValidationError(not_open_words(card))
+        reason = tidy_spaces(reason)
+        if not reason:
+            raise ValidationError(_("Type why the customer pays nothing."))
+        total = bill_total(workshop, card)
+        if not nothing_to_settle(total):
+            raise ValidationError(
+                _(
+                    "%(number)s comes to %(total)s, so it cannot end as No charge. Take the "
+                    "price off first, or settle its bill."
+                )
+                % {"number": card.number, "total": paise_always(total)}
+            )
+        if card.is_open:
+            _complete(card, by)
+        card.status = JobCardStatus.NO_CHARGE
+        card.changed_at = timezone.now()
+        card.save(update_fields=["status", "changed_at"])
+        _step(card, by, StepKind.NO_CHARGE, reason=reason)
+    return card, True
+
+
+def undo_no_charge(workshop, branch, key, by):
+    """Puts a No charge card back to Completed, where it waits for its bill on the Completed
+    list, with its No charge undone step (NOCHARGE-11). Its No charge step keeps the reason.
+
+    It answers with the card, and whether it changed: a card already back on the Completed list
+    changes nothing, and any other card that is not No charge is refused (NOCHARGE-13)."""
+    with transaction.atomic():
+        card = lock_job_card(workshop, branch, key)
+        if card.is_completed:
+            return card, False
+        if not card.is_no_charge:
+            raise ValidationError(
+                _("%(number)s is not No charge now, so nothing changed.") % {"number": card.number}
+            )
+        card.status = JobCardStatus.COMPLETED
+        card.changed_at = timezone.now()
+        card.save(update_fields=["status", "changed_at"])
+        _step(card, by, StepKind.NO_CHARGE_UNDONE)
+    return card, True

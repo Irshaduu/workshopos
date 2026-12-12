@@ -11,4 +11,7 @@ MODULES = (
     Module("known_plate", _("Known plate")),
     # The cars whose work is done, with Mark Completed and its undo (COMPLETED-1).
     Module("completed_list", _("Completed list")),
+    # A visit that ends with nothing to pay, from the job card's menu, and its undo
+    # (NOCHARGE-1). The bill of 0 points to it.
+    Module("no_charge", _("No charge")),
 )

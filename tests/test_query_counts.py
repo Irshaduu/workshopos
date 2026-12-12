@@ -223,6 +223,38 @@ def card_rows(name, whole=False):
     return rows
 
 
+def no_charge_rows(member):
+    """No charge's page: the job card with its question open, which comes only on a card that
+    comes to 0 (NOCHARGE-3), with its rows; each job is not done, so the question names them
+    (NOCHARGE-5)."""
+    card = JobCardFactory(workshop=member.workshop, labour=Decimal("0"))
+
+    def add_row():
+        ConcernFactory(workshop=member.workshop, job_card=card)
+        JobLineFactory(workshop=member.workshop, job_card=card)
+
+    return reverse("jobs:no_charge", kwargs={"key": card.pk}), add_row
+
+
+def undo_no_charge_rows(member):
+    """Undo No charge's page: a No charge card, locked, with its reason, who and when, and the
+    undo's question open (NOCHARGE-7, NOCHARGE-11), with its rows. So the accessibility test
+    measures a locked card too."""
+    card = JobCardFactory(workshop=member.workshop, status=JobCardStatus.NO_CHARGE)
+    JobCardStepFactory(
+        workshop=member.workshop,
+        job_card=card,
+        kind=StepKind.NO_CHARGE,
+        reason="Free check, normal for this model",
+    )
+
+    def add_row():
+        ConcernFactory(workshop=member.workshop, job_card=card)
+        JobLineFactory(workshop=member.workshop, job_card=card)
+
+    return reverse("jobs:undo_no_charge", kwargs={"key": card.pk}), add_row
+
+
 #: Each page that shows rows. The function gets a signed-in owner's membership, and
 #: answers with the page's address and a function that adds one row to it.
 WITH_ROWS = {
@@ -233,6 +265,8 @@ WITH_ROWS = {
     "jobs:completed_list": completed_list_rows,
     "jobs:undo_completion": undo_page_rows,
     "jobs:edit": card_rows("jobs:edit", whole=True),
+    "jobs:no_charge": no_charge_rows,
+    "jobs:undo_no_charge": undo_no_charge_rows,
     "billing:bill": card_rows("billing:bill"),
     "billing:bill_pdf": card_rows("billing:bill_pdf"),
     "billing:paid_bills": paid_bills_rows,

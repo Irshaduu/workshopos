@@ -14,6 +14,13 @@ PERMISSIONS = {
     # Who the customer is, and the price of the work (ROLE-16, ROLE-17). It chooses the form.
     "save_customer_and_labour": {Role.OWNER, Role.OFFICE},
     "cancel_job_card": {Role.OWNER, Role.OFFICE},
+    # No charge ends a free visit (NOCHARGE-15, ROLE-19). Only owners undo it, because the
+    # owners decide what is free (NOCHARGE-11, ROLE-21).
+    "end_as_no_charge": {Role.OWNER, Role.OFFICE},
+    "undo_no_charge": {Role.OWNER},
+    # A No charge card's reason may name an amount, and Floor never sees a price (NOCHARGE-7,
+    # ROLE-16).
+    "see_no_charge_reason": {Role.OWNER, Role.OFFICE},
     # Put On Hold and Take Off Hold, from the live board (BOARD-23).
     "hold_job_card": {Role.OWNER, Role.OFFICE, Role.FLOOR},
     # The mechanic is the one who knows the car is finished (COMPLETED-7).

@@ -1622,7 +1622,8 @@ def test_job_50_a_card_opened_from_its_menu_is_not_asked_yet(client, office):
 
 
 def test_job_65_offices_menu_has_mark_completed_bill_then_cancel_after_a_line(client, office):
-    card = card_of(office)
+    # A priced card: No charge shows only on a card that comes to 0 (NOCHARGE-3).
+    card = card_of(office, labour=Decimal("3000"))
 
     html = client.get(address("jobs:edit", card)).text
 
@@ -1654,7 +1655,8 @@ def test_job_65_floors_menu_has_only_mark_completed(client, floor):
     ],
 )
 def test_job_65_a_completed_or_settled_cards_menu_for_office(client, office, status, rows):
-    card = card_of(office, status=status)
+    # A priced card: No charge shows only on a card that comes to 0 (NOCHARGE-3).
+    card = card_of(office, status=status, labour=Decimal("3000"))
 
     html = client.get(address("jobs:edit", card)).text
 

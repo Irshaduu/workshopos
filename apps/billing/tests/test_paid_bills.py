@@ -13,9 +13,15 @@ from django.utils import timezone
 
 from apps.audit.models import EDIT_WINDOW_HOURS_MOST
 from apps.billing.models import PaymentMethod
-from apps.billing.selectors import BILLS_PAGE_SIZE, OFFICE_PAID_BILLS_DAYS, paid_bills_for
+from apps.billing.selectors import (
+    BILLS_PAGE_SIZE,
+    OFFICE_PAID_BILLS_DAYS,
+    discount_audit_for,
+    paid_bills_for,
+)
 from apps.billing.tests.factories import BillFactory, PaymentFactory
 from apps.core.periods import Period, chosen_period
+from apps.jobs.services import end_as_no_charge
 from apps.jobs.tests.factories import JobCardFactory
 from apps.jobs.tests.page_reader import FormReader
 from apps.vehicles.tests.factories import CarFactory
@@ -193,6 +199,24 @@ def test_paid_8_the_figures_add_up_the_periods_bills_whatever_the_search(owner):
         Decimal("3250.50"),
         Decimal("48500.00"),
     )
+
+
+def test_nocharge_14_a_no_charge_card_is_never_a_paid_bill_or_in_the_figures(owner):
+    """No charge is never a debt and never a discount: it keeps no amount, so it is on no list
+    of bills (NOCHARGE-14)."""
+    bill = bill_of(owner, job_card__labour=Decimal("43000"), discount=Decimal("5000"))
+    free = JobCardFactory(workshop=owner.workshop, branch=owner.branch, labour=Decimal("0"))
+    end_as_no_charge(owner.workshop, owner.branch, free.pk, owner.by, "Free check")
+
+    listing = listing_of(owner, period(Period.ALL_TIME))
+    audit = discount_audit_for(owner.workshop, owner.branch, today=TODAY)
+
+    assert [row.bill for row in listing.rows] == [bill]
+    assert (listing.figures.total, listing.figures.discount) == (
+        Decimal("43000"),
+        Decimal("5000"),
+    )
+    assert [row.bill for row in audit.rows] == [bill]
 
 
 def test_paid_8_the_figures_equal_the_rows_of_every_page(owner):

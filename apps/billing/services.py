@@ -8,7 +8,6 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.template.defaultfilters import floatformat
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -20,28 +19,22 @@ from apps.billing.models import Bill, BillCounter, Payment, PaymentMethod, numbe
 from apps.billing.selectors import (
     BOXES,
     bill_figures,
-    bill_total,
     change_refusal,
     financial_year_of,
-    nothing_to_settle,
     printed_names,
     saved_bill,
 )
+from apps.core.money import paise_always
 from apps.core.text import tidy_spaces
-from apps.jobs.selectors import job_card
+from apps.jobs.selectors import bill_total, job_card, nothing_to_settle
 from apps.jobs.services import end_as_settled, lock_job_card
 from apps.workshops.services import save_once
 
-#: The words for a bill that comes to nothing (SETTLE-18).
+#: The words for a bill that comes to nothing (SETTLE-18, NOCHARGE-4).
 NOTHING_TO_BILL = gettext_lazy(
-    "This bill comes to 0.00, so there is nothing to settle. Add the labour charge, or "
-    "cancel the job card with its reason."
+    "This bill comes to 0.00, so there is nothing to settle. To charge the customer, add the "
+    "labour charge on the job card. If the visit is free, end it with No charge."
 )
-
-
-def money(amount):
-    """An amount as a bill shows it: paise always, like 45,000.00 (docs/DESIGN.md)."""
-    return floatformat(amount, "2g")
 
 
 #: The words for a total that moved since the person saw it, while settling (SETTLE-26).
@@ -62,7 +55,7 @@ class TotalChanged(ValidationError):
     now."""
 
     def __init__(self, total, words=SETTLING_TOTAL_MOVED):
-        super().__init__(words % {"total": money(total)})
+        super().__init__(words % {"total": paise_always(total)})
         self.total = total
 
 
@@ -108,8 +101,8 @@ def _payments_problem(total, payments):
         return _("Type what the customer paid, in at least one box.")
     if paid > total:
         return _("The payments come to %(paid)s, more than the total of %(total)s.") % {
-            "paid": money(paid),
-            "total": money(total),
+            "paid": paise_always(paid),
+            "total": paise_always(total),
         }
     return None
 
