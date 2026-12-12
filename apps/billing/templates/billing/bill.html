@@ -78,7 +78,7 @@ settle box, and a settled bill the change box (SETTLE-38).
 
 {% if form %}
   {% if unfilled %}
-    {% comment %}Before you settle: what is still not filled. It never stops a settle (SETTLE-10 to SETTLE-12).{% endcomment %}
+    {% comment %}Before you settle: what is still not filled. It never stops a settle (SETTLE-10 to SETTLE-12). A job not done has the empty circle it has on the board (BOARD-14).{% endcomment %}
     <dialog class="confirm confirm--danger bill-unfilled" id="settle-unfilled" aria-labelledby="settle-unfilled-title">
       <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg></div>
       <h2 class="confirm__title" id="settle-unfilled-title">{% translate "Before you settle" %}</h2>
@@ -86,7 +86,7 @@ settle box, and a settled bill the change box (SETTLE-38).
       <ul class="bill-unfilled__list">
         {% for thing in unfilled %}
           <li class="bill-unfilled__item">
-            <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% if thing.kind == 'vin' %}car{% elif thing.kind == 'mileage' %}gauge{% elif thing.kind == 'mechanic' %}user-cog{% elif thing.kind == 'labour' %}wrench{% else %}circle-alert{% endif %}"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% if thing.kind == 'vin' %}car{% elif thing.kind == 'mileage' %}gauge{% elif thing.kind == 'mechanic' %}user-cog{% elif thing.kind == 'labour' %}wrench{% elif thing.kind == 'job' %}circle{% else %}circle-alert{% endif %}"></use></svg>
             {% if thing.name %}<span class="bill-unfilled__name">{{ thing.name }}</span>{% endif %}
             <span class="bill-unfilled__what">{{ thing.missing }}</span>
           </li>

@@ -664,6 +664,107 @@ def test_every_box_of_a_list_has_a_name_for_a_screen_reader():
     assert 'aria-label="New job"' in str(forms.job_lines.blank()["text"])
 
 
+def test_job_68_a_jobs_tick_has_a_name_for_a_screen_reader():
+    row = JobLineFactory(text="Wheel alignment")
+
+    forms = forms_of(row.job_card)
+
+    assert 'aria-label="Job 1 done"' in str(forms.job_lines.saved[0]["done"])
+    assert 'aria-label="The new job done"' in str(forms.job_lines.blank()["done"])
+
+
+# The Done tick (JOB-68).
+
+
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE, Role.FLOOR])
+def test_job_68_every_roles_form_has_the_tick(role):
+    row = JobLineFactory(text="Wheel alignment", done=True)
+
+    forms = forms_of(row.job_card, role=role)
+
+    assert forms.job_lines.saved[0]["done"].value() is True
+    assert "done" in forms.job_lines.blank().fields
+
+
+def test_job_68_a_tick_changed_alone_is_the_rows_only_change():
+    row = JobLineFactory(text="Wheel alignment")
+    card = row.job_card
+    prefix = f"job_line-{row.pk}"
+    data = card_data(
+        card,
+        **{
+            f"{prefix}-text": "Wheel alignment",
+            f"initial-{prefix}-text": "Wheel alignment",
+            f"{prefix}-done": "on",
+            f"initial-{prefix}-done": "False",
+        },
+    )
+
+    forms = forms_of(card, data, role=Role.FLOOR)
+
+    assert forms.is_valid(), forms.problems()
+    assert forms.job_lines.saved_changes() == [(row.pk, {"done": True})]
+
+
+def test_job_68_unticking_a_done_job_is_a_change():
+    row = JobLineFactory(text="Wheel alignment", done=True)
+    card = row.job_card
+    prefix = f"job_line-{row.pk}"
+    # An unticked box sends nothing: only the opening value says it was ticked.
+    data = card_data(
+        card,
+        **{
+            f"{prefix}-text": "Wheel alignment",
+            f"initial-{prefix}-text": "Wheel alignment",
+            f"initial-{prefix}-done": "True",
+        },
+    )
+
+    forms = forms_of(card, data)
+
+    assert forms.is_valid(), forms.problems()
+    assert forms.job_lines.saved_changes() == [(row.pk, {"done": False})]
+
+
+def test_job_68_a_tick_left_as_it_opened_is_no_change():
+    row = JobLineFactory(text="Wheel alignment", done=True)
+    card = row.job_card
+    prefix = f"job_line-{row.pk}"
+    data = card_data(
+        card,
+        **{
+            f"{prefix}-text": "Wheel alignment",
+            f"initial-{prefix}-text": "Wheel alignment",
+            f"{prefix}-done": "on",
+            f"initial-{prefix}-done": "True",
+        },
+    )
+
+    forms = forms_of(card, data)
+
+    assert forms.is_valid(), forms.problems()
+    assert forms.job_lines.saved_changes() == []
+
+
+def test_job_35_a_tick_alone_is_not_typing():
+    card = JobCardFactory()
+
+    forms = forms_of(card, card_data(card, **{"job_lines-0-done": "on"}))
+
+    assert forms.is_valid(), forms.problems()
+    assert forms.job_lines.new_rows() == []
+
+
+def test_job_68_a_new_job_sent_ticked_keeps_its_tick():
+    card = JobCardFactory()
+    data = card_data(card, **{"job_lines-0-text": "Wheel alignment", "job_lines-0-done": "on"})
+
+    forms = forms_of(card, data)
+
+    assert forms.is_valid(), forms.problems()
+    assert forms.job_lines.new_rows()[0]["done"] is True
+
+
 def test_a_cancelled_card_has_no_open_row():
     card = JobCardFactory(status="cancelled", cancel_reason="Customer left")
 

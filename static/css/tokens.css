@@ -187,6 +187,8 @@
     --job-tile-size: 2.125rem;
     --job-swatch-width: 2.8125rem;
     --job-status-width: 8.125rem;
+    /* A job's Done tick: its mark and the word Done, on one line (JOB-68). */
+    --job-done-width: 6.5rem;
     --job-labour-width: 11.25rem;
     --job-save-height: 3.5rem;
     --job-colours-width: 26rem;

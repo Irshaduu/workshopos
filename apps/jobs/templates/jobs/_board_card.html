@@ -54,7 +54,7 @@ car keeps of its own (PostgreSQL holds this), is painted by static/js/paint.js.
     <div class="board-drawer__inner">
       {% if car.concerns_count %}
         <section class="board-sec">
-          <h4 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg>{% translate "Customer concerns" %}<span class="board-sec__n num">{{ car.concerns_count }}</span></h4>
+          <h4 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg>{% translate "Car concerns" %}<span class="board-sec__n num">{{ car.concerns_count }}</span></h4>
           <ul class="board-list">
             {% for concern in car.concerns %}
               <li class="board-item"><span class="board-st is-{{ concern.status }}">{% if concern.status == "fixed" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#check"></use></svg>{% elif concern.status == "working" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clock"></use></svg>{% endif %}</span><span class="board-item__text">{{ concern.text }}<span class="board-sr">, {{ concern.get_status_display }}</span></span></li>
@@ -65,10 +65,11 @@ car keeps of its own (PostgreSQL holds this), is painted by static/js/paint.js.
       {% endif %}
       {% if car.jobs_count %}
         <section class="board-sec">
-          <h4 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wrench"></use></svg>{% translate "Job performed" %}<span class="board-sec__n num">{{ car.jobs_count }}</span></h4>
+          <h4 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wrench"></use></svg>{% translate "Jobs" %}<span class="board-sec__n num">{{ car.jobs_count }}</span></h4>
+          {% comment %}A job shows its tick as a concern shows its status: done a green tick, not done a grey circle, each with its word for a screen reader (BOARD-14, JOB-68).{% endcomment %}
           <ul class="board-list">
             {% for job in car.jobs %}
-              <li class="board-item"><span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#check"></use></svg></span><span class="board-item__text">{{ job.text }}</span></li>
+              <li class="board-item">{% if job.done %}<span class="board-st is-fixed"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#check"></use></svg></span>{% else %}<span class="board-st is-not-done"></span>{% endif %}<span class="board-item__text">{{ job.text }}<span class="board-sr">, {% if job.done %}{% translate "Done" %}{% else %}{% translate "Not done" %}{% endif %}</span></span></li>
             {% endfor %}
           </ul>
           {% if car.more_jobs %}<p class="board-more">{% blocktranslate count more=car.more_jobs %}+{{ more }} more on the job card{% plural %}+{{ more }} more on the job card{% endblocktranslate %}</p>{% endif %}

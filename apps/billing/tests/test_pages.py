@@ -16,6 +16,7 @@ from apps.billing.forms import SettleForm
 from apps.billing.models import Bill, PaymentMethod
 from apps.jobs.models import ConcernStatus, JobCard, JobCardStatus
 from apps.jobs.services import cancel_job_card
+from apps.jobs.tests.factories import JobLineFactory
 from apps.jobs.tests.page_reader import FormReader, notices_of
 
 pytestmark = pytest.mark.django_db
@@ -128,6 +129,21 @@ def test_settle_10_12_before_you_settle_lists_each_thing_not_filled_and_goes_on_
     assert "not fixed" in html
     assert 'data-dialog-close data-dialog-open="settle-box">Continue' in html
     assert f'class="btn" href="{address("jobs:edit", card)}">Open job card' in html
+
+
+def test_settle_6_10_a_job_not_done_is_off_the_sheet_and_named_before_you_settle(client, office):
+    card = office.card()
+    JobLineFactory(workshop=office.workshop, job_card=card, text="AC gas refill")
+
+    html = client.get(address("billing:bill", card)).text
+
+    sheet = html[html.index('class="sheet-wrap"') :]
+    assert "Clutch plate replaced" in sheet
+    assert "AC gas refill" not in sheet
+    assert "1 thing is not filled. Settling locks the job card." in html
+    assert 'icons.svg#circle"></use></svg>' in html
+    assert '<span class="bill-unfilled__name">AC gas refill</span>' in html
+    assert '<span class="bill-unfilled__what">not done</span>' in html
 
 
 def test_settle_10_a_card_with_nothing_to_fill_opens_the_box_straight(client, office):

@@ -33,8 +33,8 @@ class Place:
         self.by = member.user
 
     def card(self, labour="43000", **more):
-        """An open job card worth `labour`, with one job, a lead mechanic and its car's VIN,
-        so it has nothing left to fill but its mileage and its concerns."""
+        """An open job card worth `labour`, with one done job, a lead mechanic and its car's
+        VIN, so it has nothing left to fill but its mileage and its concerns."""
         if "car" not in more:
             more.setdefault("car__vin", next(VINS))
         card = JobCardFactory(
@@ -45,7 +45,9 @@ class Place:
             mileage=more.pop("mileage", 45230),
             **more,
         )
-        JobLineFactory(workshop=self.workshop, job_card=card, text="Clutch plate replaced")
+        JobLineFactory(
+            workshop=self.workshop, job_card=card, text="Clutch plate replaced", done=True
+        )
         return card
 
     def concern(self, card, **more):

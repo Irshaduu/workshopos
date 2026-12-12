@@ -184,7 +184,8 @@ def settled_bill_rows(member):
     PaymentFactory(workshop=member.workshop, bill=bill, amount=Decimal("40000"))
 
     def add_row():
-        JobLineFactory(workshop=member.workshop, job_card=bill.job_card)
+        # Done, so the bill prints it (JOB-69).
+        JobLineFactory(workshop=member.workshop, job_card=bill.job_card, done=True)
 
     keys = {"key": bill.job_card_id, "change_key": uuid.uuid7()}
     return reverse("billing:change_payments", kwargs=keys), add_row
@@ -214,7 +215,8 @@ def card_rows(name, whole=False):
 
         def add_row():
             ConcernFactory(workshop=member.workshop, job_card=card)
-            JobLineFactory(workshop=member.workshop, job_card=card)
+            # Done, so the bill and its PDF print it too (JOB-69).
+            JobLineFactory(workshop=member.workshop, job_card=card, done=True)
 
         return reverse(name, kwargs={"key": card.pk}), add_row
 

@@ -66,7 +66,9 @@ class FormReader(HTMLParser):
             return
         if kind in ("radio", "checkbox") and "checked" not in attrs:
             return
-        value = attrs.get("value", "")
+        # A ticked box with no value of its own sends "on", as a browser does, like a job's
+        # Done tick (JOB-68).
+        value = attrs.get("value", "on" if kind in ("radio", "checkbox") else "")
         if name in self.sent:
             # A name the page holds more than once, like the answers already given, is sent
             # once for each, as a browser sends it.

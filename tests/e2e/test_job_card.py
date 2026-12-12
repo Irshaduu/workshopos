@@ -1,7 +1,8 @@
 """A job card, in a real browser (docs/rules/job-card.md, docs/rules/known-plate.md): the known
 plate's fill, Copy beside the VIN (JOB-66), the form that is sent once, and the card's menu in
 its head (JOB-65): whole on the page, Cancel job card's card over it, Mark Completed sending what
-was typed (COMPLETED-12), and Enter, which only saves."""
+was typed (COMPLETED-12), Enter, which only saves, and a tick on the open row, which opens no
+new row (JOB-35, JOB-68)."""
 
 import re
 from urllib.parse import parse_qs
@@ -338,3 +339,25 @@ def test_completed_12_enter_in_a_box_only_saves_and_never_completes(page, sign_i
     expect(page.get_by_text(f"{card.plate} updated.")).to_be_visible()
     card = JobCard.objects.get(pk=card.pk)
     assert (card.is_open, card.mileage) == (True, 45000)
+
+
+# The Done tick (JOB-68) on the open row (JOB-35).
+
+
+def test_job_35_68_a_tick_on_the_open_row_opens_no_new_row_and_typing_still_does(
+    page, sign_in, office, workshop
+):
+    card = JobCardFactory(workshop=workshop)
+    sign_in(page.context, office)
+    page.goto(reverse("jobs:edit", args=[card.pk]))
+    jobs = page.locator(".job-card:has(.job-done) [data-rows] .job-row")
+    expect(jobs).to_have_count(1)
+
+    # A tick alone is not typing: the open row stays the only row (JOB-35).
+    page.get_by_label("The new job done").check()
+    expect(jobs).to_have_count(1)
+
+    # Words typed into it open the next row, with its own tick, not done (JOB-35, JOB-68).
+    page.locator('[name="job_lines-0-text"]').fill("Wheel alignment")
+    expect(jobs).to_have_count(2)
+    expect(page.locator('[name="job_lines-1-done"]')).not_to_be_checked()

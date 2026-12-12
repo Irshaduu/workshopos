@@ -123,7 +123,7 @@ def test_print_3_a_previews_pdf_is_made_again_from_the_card_as_it_is_now(office)
 def test_print_20_a_long_bill_goes_on_to_a_second_page_with_its_headings_again(office):
     card = office.card()
     for number in range(40):
-        JobLineFactory(workshop=office.workshop, job_card=card, text=f"Job {number}")
+        JobLineFactory(workshop=office.workshop, job_card=card, text=f"Job {number}", done=True)
 
     document = document_of(office, card)
 
@@ -169,6 +169,7 @@ def test_print_6_a_job_typed_as_an_image_makes_the_server_fetch_nothing(office):
         workshop=office.workshop,
         job_card=card,
         text='<img src="https://example.com/x.png"><link rel="stylesheet" href="file:///etc/x">',
+        done=True,
     )
 
     # A fetch the fetcher refuses would stop the PDF (fail_on_errors): this one is made.

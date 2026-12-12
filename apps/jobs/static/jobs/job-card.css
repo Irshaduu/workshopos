@@ -789,6 +789,90 @@
     color: var(--color-text-muted);
   }
 
+  /* A job's Done tick (JOB-68), chosen in the lab: its word stays Done, and the state shows by
+     the fill and the mark, an empty circle until done, then a green fill and a tick, so colour
+     never carries it alone. The checkbox covers the whole label, so a finger anywhere on it
+     ticks it, and it keeps the keyboard focus, which the label shows. It takes no script. */
+  .job-done {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: var(--job-done-width);
+    min-height: var(--tap-min);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .job-done__box {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .job-done__on {
+    display: none;
+  }
+
+  .job-done:has(.job-done__box:checked) {
+    border-color: transparent;
+    background: var(--color-success);
+    color: var(--color-text-on-strong);
+  }
+
+  .job-done:has(.job-done__box:checked) .job-done__on {
+    display: block;
+  }
+
+  .job-done:has(.job-done__box:checked) .job-done__off {
+    display: none;
+  }
+
+  .job-done:has(.job-done__box:focus-visible) {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* The open row's tick stays plain, as its status does: a tick alone is not typing (JOB-35). */
+  .job-row.is-open .job-done:has(.job-done__box:checked) {
+    border-color: var(--color-border-control);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+  }
+
+  .job-row.is-open .job-done:has(.job-done__box:checked) .job-done__on {
+    display: none;
+  }
+
+  .job-row.is-open .job-done:has(.job-done__box:checked) .job-done__off {
+    display: block;
+  }
+
+  /* A locked card's tick looks locked, as its boxes do (JOB-51). */
+  .job-form:disabled .job-done,
+  .job-form:disabled .job-done:has(.job-done__box:checked) {
+    border-color: var(--color-border);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+
+  .job-form:disabled .job-done__box {
+    cursor: not-allowed;
+  }
+
   .job-labour {
     padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--color-border);

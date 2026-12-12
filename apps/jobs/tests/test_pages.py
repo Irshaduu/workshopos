@@ -249,19 +249,28 @@ def test_board_12_the_board_never_shows_the_customer_or_money(client, office):
     assert "43219." not in html
 
 
-def test_board_13_14_the_drawer_holds_each_concern_with_its_status_word_and_the_jobs(
+def test_board_13_14_the_drawer_holds_each_concern_and_each_job_with_its_mark_and_word(
     client, office
 ):
     card = card_of(office)
     ConcernFactory(
         workshop=office.workshop, job_card=card, text="Brake noise", status=ConcernStatus.WORKING
     )
-    JobLineFactory(workshop=office.workshop, job_card=card, text="Brake disc skim")
+    JobLineFactory(workshop=office.workshop, job_card=card, text="Brake disc skim", done=True)
+    JobLineFactory(workshop=office.workshop, job_card=card, text="AC gas refill")
 
     html = client.get(HOME).text
 
+    assert "Car concerns" in html
+    assert "Customer concerns" not in html
+    assert ">Jobs<" in html
+    assert "Job performed" not in html
     assert 'Brake noise<span class="board-sr">, Working</span>' in html
-    assert "Brake disc skim" in html
+    assert 'Brake disc skim<span class="board-sr">, Done</span>' in html
+    assert (
+        '<span class="board-st is-not-done"></span><span class="board-item__text">'
+        'AC gas refill<span class="board-sr">, Not done</span>'
+    ) in html
     assert "No concerns or jobs yet." not in html
 
 
@@ -630,12 +639,45 @@ def test_board_24_a_save_that_starts_nothing_says_only_updated(client, office):
 # A new card.
 
 
-def test_job_57_the_page_is_in_v1s_order(client, office):
+def test_job_57_the_page_is_in_v1s_order_with_its_lists_named_car_concerns_and_jobs(client, office):
     html = client.get(NEW).text
 
-    words = ["Car Details", "Customer &amp; Notes", "Customer Concerns", "Job Performed"]
+    concerns = '<h2 class="job-sec-name">Car Concerns</h2>'
+    jobs = '<h2 class="job-sec-name">Jobs</h2>'
+    words = ["Car Details", "Customer &amp; Notes", concerns, jobs]
     assert [html.index(word) for word in words] == sorted(html.index(word) for word in words)
-    assert html.index("Job Performed") < html.index("Labour Charge") < html.index("Save Job Card")
+    assert html.index(jobs) < html.index("Labour Charge") < html.index("Save Job Card")
+    assert "Customer Concerns" not in html
+    assert "Job Performed" not in html
+
+
+def test_job_68_floor_ticks_a_job_on_its_job_cards_page(client, floor):
+    card = card_of(floor)
+    line = JobLineFactory(workshop=floor.workshop, job_card=card, text="Wheel alignment")
+    html = client.get(address("jobs:edit", card)).text
+
+    assert f'name="job_line-{line.pk}-done"' in html
+    assert 'aria-label="Job 1 done"' in html
+
+    send_card(client, card, **{f"job_line-{line.pk}-done": "on"})
+
+    line.refresh_from_db()
+    assert line.done
+
+
+def test_job_68_a_job_unticked_on_the_page_is_saved_not_done(client, office):
+    card = card_of(office)
+    line = JobLineFactory(
+        workshop=office.workshop, job_card=card, text="Wheel alignment", done=True
+    )
+    sent = what_the_page_sends(client.get(address("jobs:edit", card)).text)
+
+    # An unticked box sends nothing, as a browser does.
+    del sent[f"job_line-{line.pk}-done"]
+    client.post(address("jobs:edit", card), sent)
+
+    line.refresh_from_db()
+    assert not line.done
 
 
 def test_job_59_the_plate_comes_first(client, office):
@@ -1792,3 +1834,16 @@ def test_job_63_floors_new_card_lights_its_new_tab_and_a_saved_card_its_home_tab
     bar = bar_of(client.get(address("jobs:edit", card)))
     assert '<a class="tab" href="/" aria-current="page">' in bar
     assert bar.count('aria-current="page"') == 1
+
+
+def test_job_68_43_a_save_keeps_every_tick_it_did_not_change(client, office):
+    card = card_of(office)
+    done = JobLineFactory(
+        workshop=office.workshop, job_card=card, text="General service", done=True
+    )
+    JobLineFactory(workshop=office.workshop, job_card=card, text="Battery fitting")
+
+    send_card(client, card, note="Customer waits")
+
+    done.refresh_from_db()
+    assert done.done

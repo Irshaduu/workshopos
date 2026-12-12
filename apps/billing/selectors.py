@@ -452,9 +452,10 @@ def bill_sheet(workshop, branch, card):
     """The bill of this job card, as it shows and prints. The card comes from job_card(), with
     its car, model, brand and customer already read."""
     bill = bill_of(workshop, branch, card)
+    # Only the done jobs: a job not done never prints and is never charged (SETTLE-1, JOB-69).
     job_lines = list(
         JobLine.objects.for_workshop(workshop)
-        .filter(job_card=card)
+        .filter(job_card=card, done=True)
         .order_by("id")
         .values_list("text", flat=True)
     )

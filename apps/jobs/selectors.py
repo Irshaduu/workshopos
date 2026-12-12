@@ -448,7 +448,7 @@ def _step_of(workshop, card, kind):
 @dataclass(frozen=True)
 class Unfilled:
     """One thing still not filled on a job card (SETTLE-11): what kind of thing, what is
-    missing, and for a concern its own words. The card's own boxes have no name."""
+    missing, and for a concern or a job its own words. The card's own boxes have no name."""
 
     kind: str
     missing: str
@@ -458,11 +458,14 @@ class Unfilled:
 def unfilled(workshop, card):
     """What is still not filled on this job card, in the order someone would fix it
     (SETTLE-10 to SETTLE-13): its car's VIN, its own boxes, then each concern not marked
-    Fixed. Only the settle box reads it: no list of settled bills with gaps is kept.
+    Fixed and each job not done, in the job card's own order (JOB-57). Only the settle box
+    reads it: no list of settled bills with gaps is kept.
 
     The VIN is the car's, so once it is saved, Known plate fills it at the car's next
-    visit. A labour charge of 0 is asked for only when jobs are listed: a card with no jobs
-    is a parts-only bill, where 0 is right (v1)."""
+    visit. A labour charge of 0 is asked for only when a done job is listed: a card with no
+    done job is a parts-only bill, where 0 is right (v1). A job not done stays off the bill
+    (JOB-69), so naming it here is the last check that it really was not done."""
+    jobs = list(JobLine.objects.for_workshop(workshop).filter(job_card=card).order_by("id"))
     found = []
     if not card.car.vin:
         found.append(Unfilled("vin", _("no VIN")))
@@ -470,7 +473,7 @@ def unfilled(workshop, card):
         found.append(Unfilled("mileage", _("no mileage")))
     if card.lead_mechanic_id is None:
         found.append(Unfilled("mechanic", _("no lead mechanic")))
-    if not card.labour and JobLine.objects.for_workshop(workshop).filter(job_card=card).exists():
+    if not card.labour and any(job.done for job in jobs):
         found.append(Unfilled("labour", _("no labour charge")))
     found += [
         Unfilled("concern", _("not fixed"), concern.text)
@@ -479,6 +482,7 @@ def unfilled(workshop, card):
         .exclude(status=ConcernStatus.FIXED)
         .order_by("id")
     ]
+    found += [Unfilled("job", _("not done"), job.text) for job in jobs if not job.done]
     return found
 
 

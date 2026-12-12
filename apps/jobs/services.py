@@ -356,14 +356,16 @@ def _add_concerns(card, by, rows, saved_words):
 
 
 def _add_job_lines(card, rows, saved_words):
-    """Adds new job lines, leaving out repeats, the same way (JOB-37). It answers whether it
-    added any."""
+    """Adds new job lines, each with its tick (JOB-68), leaving out repeats, the same way
+    (JOB-37). It answers whether it added any."""
     added = False
     for row in rows:
         text = tidy_spaces(row["text"])
         if text and text.lower() not in saved_words:
             saved_words.add(text.lower())
-            JobLine(workshop=card.workshop, job_card=card, text=text).save()
+            JobLine(
+                workshop=card.workshop, job_card=card, text=text, done=bool(row.get("done"))
+            ).save()
             added = True
     return added
 
@@ -521,17 +523,21 @@ def _change_concerns(card, by, saved, new):
 
 
 def _change_job_lines(card, saved, new):
-    """The same for job lines, which have no status (JOB-36, JOB-43). It answers whether a
-    job line changed."""
+    """The same for job lines, which have a Done tick in place of a status (JOB-36, JOB-43,
+    JOB-68): a tick changed on its own is saved, as words are, and only what this person
+    changed. It answers whether a job line changed."""
     rows = {row.pk: row for row in card.job_lines.all()}
     changed = _remove_emptied(rows, saved)
     for key, changes in saved:
         row = rows.get(key)
-        if row is None or "text" not in changes:
+        if row is None:
             continue
-        words = _changed_words(rows, key, changes["text"])
-        if words != row.text:
-            row.text = words
+        before = (row.text, row.done)
+        if "text" in changes:
+            row.text = _changed_words(rows, key, changes["text"])
+        if "done" in changes:
+            row.done = changes["done"]
+        if (row.text, row.done) != before:
             row.save()
             changed = True
     return _add_job_lines(card, new, {row.text.lower() for row in rows.values()}) or changed

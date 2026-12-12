@@ -330,6 +330,13 @@ class JobLineForm(RowForm):
         max_length=150,
         widget=forms.TextInput(attrs=box(autocomplete="off")),
     )
+    # The job's Done tick, in every role's form: whoever does the work, or Office before the
+    # bill, ticks it (JOB-68).
+    done = forms.BooleanField(
+        label=_("Done"),
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "job-done__box"}),
+    )
 
 
 NewConcerns = formset_factory(ConcernForm, extra=1)
@@ -501,7 +508,7 @@ class RowList:
         ]
 
     def new_rows(self):
-        """Each new row with words in it. A status alone is not typing (JOB-35)."""
+        """Each new row with words in it. A status or a tick alone is not typing (JOB-35)."""
         return [form.cleaned_data for form in self.new if form.cleaned_data.get("text")]
 
     def forms(self):
@@ -509,9 +516,12 @@ class RowList:
 
 
 def row_values(row):
+    """What a saved row's boxes open with: a concern's status, a job's tick."""
     values = {"text": row.text}
     if hasattr(row, "status"):
         values["status"] = row.status
+    if hasattr(row, "done"):
+        values["done"] = row.done
     return values
 
 
@@ -529,7 +539,12 @@ CONCERN_WORDS = {
     "new_text": _("New concern"),
     "new_status": _("Status of the new concern"),
 }
-JOB_LINE_WORDS = {"text": _("Job %(number)d"), "new_text": _("New job")}
+JOB_LINE_WORDS = {
+    "text": _("Job %(number)d"),
+    "done": _("Job %(number)d done"),
+    "new_text": _("New job"),
+    "new_done": _("The new job done"),
+}
 
 
 def initial_of(card):
