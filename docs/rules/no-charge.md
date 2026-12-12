@@ -58,14 +58,16 @@ job's Done tick (ADR-0042). It builds the job card's No charge state (JOB-3). Wo
 - **NOCHARGE-11** An owner may undo a No charge, from the job card's menu, after a question:
   the card goes back to Completed, waits for its bill on the Completed list, and keeps a No
   charge undone step (JOB-39). The No charge step keeps its reason, who and when, so an undo
-  loses none of them. Office may not, because the owners decide what is free. *New:
+  loses none of them. A close of its follow-up is forgotten, because a card back on the
+  Completed list is no visit: when it ends again, what it leaves not done is a new follow-up
+  (FOLLOW-3). Office may not, because the owners decide what is free. *New:
   No charge shows on every card that comes to 0, and a card Floor makes starts with a labour
   charge of 0 (JOB-54), so a slip is likelier than with Cancel, which is never undone
   (JOB-51).*
-- **NOCHARGE-12** An undo is refused while the visit's inspection is on a later card (FOLLOW-6),
-  and the refusal names that card, so a check is never charged twice. A later card that is
-  cancelled holds it no more (FOLLOW-3). *New. Built with Follow-up, the first module that adds
-  an inspection.*
+- **NOCHARGE-12** An undo is refused while the visit's inspection job is on a later card that is
+  not cancelled (FOLLOW-6), and the refusal names that card, so a check is never charged twice.
+  Once that card is cancelled, or the job is taken off it, the undo is allowed (FOLLOW-3). *New.
+  Built with Follow-up, the first module that adds an inspection.*
 - **NOCHARGE-13** A double tap or a slow network ends a card once. A send that finds the card
   already No charge changes nothing and says so. A settled or cancelled card is never made No
   charge, and a card that comes to more than 0 is refused, naming its total, in plain words.
