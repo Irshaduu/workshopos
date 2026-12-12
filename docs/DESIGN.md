@@ -17,8 +17,9 @@ Bill Sans, inside its PDF and on the bill page (ADR-0039).
   (ADR-0039).
 - Components: `static/css/components.css`: card (with a status edge),
   button, field, status badge, chip, plate, back control, payment row,
-  confirmation card, form card, list search, card menu, info button, and the
-  screen states below. Each holds what v1's held, in our look (ADR-0036). A
+  confirmation card, form card, list search, card menu, period filter, a list's
+  car card, a title's count and a list's pages, words for a screen reader only,
+  info button, and the screen states below. Each holds what v1's held, in our look (ADR-0036). A
   card over the page opens and closes with `static/js/dialog.js`.
 - A card menu, a car's actions behind its three dots on the live board, the
   Completed list and the job card's head, is a `<details>`, so it works with no
@@ -39,6 +40,16 @@ Bill Sans, inside its PDF and on the bill page (ADR-0039).
   list's page, and with no script it is the only way. Every list's box is
   `ListSearchForm` (`apps/jobs/forms.py`), which names its page and the part
   its answer replaces.
+- A list that filters by date has the period filter (`docs/rules/period.md`,
+  `templates/components/period.html`): a `<details>`, as the card menu is, so it
+  works with no script. Its button stands beside the list search, as tall and
+  with the same edge, and names the period chosen; its list is the card menu's
+  panel and rows, in v1's groups with a thin line between them, a tick on the
+  period chosen, and Custom range opening From and To beside their words, then
+  Apply. On a phone the list opens as wide as the page's head; elsewhere it hangs
+  from the button. Each period is a link that keeps the search, and the search
+  as it is typed keeps the period, from its form's hidden keys. The page reads
+  it with `PeriodForm` (`apps/core/forms.py`).
 - A file box is the browser's own, so it names the file chosen and opens the
   phone's own picker; only its button takes our look (`::file-selector-button`,
   first on the Workshop profile). After a refused save it comes back empty,
@@ -187,6 +198,7 @@ sign is written in the template, before the number.
 | Month | `date:"YEAR_MONTH_FORMAT"` | October 2026 | Rent and salary |
 | Day and month | `date:"MONTH_DAY_FORMAT"` | 3 Oct | The job list and the live report |
 | Bill date | `date:"j-M-Y"` | 3-Oct-2026 | The printed bill and its PDF, as on the workshop's own bill (PRINT-14) |
+| Date range | `range_words()` (`apps/core/periods.py`) | 1 to 12 Dec 2026 | A custom period's button, as short as it stays clear (PERIOD-10) |
 
 - A typed date is read day first: 10/11/2026 is 10 November. Month first is
   refused.
