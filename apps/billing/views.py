@@ -26,6 +26,7 @@ from apps.accounts.decorators import page
 from apps.audit.selectors import kept_change
 from apps.billing import services
 from apps.billing.forms import (
+    CancelBillForm,
     ChangePaymentsForm,
     PaidBillsSearchForm,
     SettleForm,
@@ -38,8 +39,11 @@ from apps.billing.selectors import (
     DISCOUNT_AUDIT_PERIODS,
     OFFICE_PAID_BILLS_DAYS,
     PAID_BILLS_PERIODS,
+    bill_by_key,
     bill_of,
     bill_sheet,
+    cancelled_bills_of,
+    cancelled_since,
     change_refusal,
     discount_audit_for,
     file_name,
@@ -48,6 +52,7 @@ from apps.billing.selectors import (
 )
 from apps.billing.services import (
     NOTHING_TO_BILL,
+    BillCancelled,
     BillChanged,
     NotOpen,
     PastTheWindow,
@@ -193,14 +198,16 @@ def _period_parts(listing):
     }
 
 
-def _back_of(request, settled):
-    """Where a settled bill's back control goes when its address names a list (PAID-11): that
-    list as it was left, if this person may open it, with only the list's own keys, each read
-    through the list's own forms, so the control can never lead to another page or site. None
-    for a bill not settled, an address that names no list, or a list this person may not open."""
+def _back_of(request, listed):
+    """Where a bill page's back control goes when its address names a list (PAID-11): that list
+    as it was left, if this person may open it, with only the list's own keys, each read through
+    the list's own forms, so the control can never lead to another page or site. `listed` says
+    the page has a row on a list: a settled bill, or a card whose cancelled bill keeps its row on
+    Paid bills (PAID-25). None for a page with none, an address that names no list, or a list
+    this person may not open."""
     name = request.GET.get(BACK)
     bills = LISTS_OF_BILLS.get(name)
-    if not settled or bills is None or not request.user.has_perm(bills.permission):
+    if not listed or bills is None or not request.user.has_perm(bills.permission):
         return None
     keys = dict(_chosen(request, bills).keys)
     if bills.searched:
@@ -347,12 +354,20 @@ def settle(request, key, new_key):
         if saved.job_card_id != card.pk:
             raise Http404
         if request.method == "POST":
+            # A box sent again after its bill was cancelled settles nothing (SETTLE-63).
+            if saved.is_cancelled:
+                return _cancelled_first(request, card, saved)
             return _settled(request, saved, card)
         return redirect("billing:bill", key=card.pk)
     if request.method == "GET":
         return _bill_or_card(request, card, new_key=new_key)
     if card.has_ended:
         return _ended(request, card)
+    # A box opened before a cancel of this card's bill settles nothing, whatever its key:
+    # first, so a refused box is never shown again as if it were new (SETTLE-63).
+    cancels = _cancels_seen(request.POST)
+    if (gone := cancelled_since(request.workshop, request.branch, card, cancels)) is not None:
+        return _cancelled_first(request, card, gone)
 
     form = SettleForm(request.POST, workshop=request.workshop, user=request.user, job_card=card)
     if not form.is_valid():
@@ -381,9 +396,12 @@ def settle(request, key, new_key):
             paid_on=paid_on,
             payments=payments,
             total_seen=seen,
+            cancels_seen=cancels,
         )
     except NotOpen as ended:
         return _ended(request, ended.card)
+    except BillCancelled as gone:
+        return _cancelled_first(request, card, gone.bill)
     except ValidationError as refused:
         form.add_error(None, refused)
     else:
@@ -400,8 +418,16 @@ def change_payments(request, key, change_key):
     SETTLE-39, SETTLE-41, SETTLE-42, SETTLE-44 to SETTLE-46, SETTLE-52, SETTLE-54). The box's
     address holds the new change's key, so a double tap shows the change kept the first time.
     A send that leaves a discount is answered first with the check (SETTLE-39), whose Change
-    payments button sends the box again."""
+    payments button sends the box again. A send for a bill cancelled since saves nothing
+    (SETTLE-63)."""
     card = job_card(request.workshop, request.branch, key)
+    opened = None
+    if request.method == "POST":
+        # The bill the box opened on, from its hidden key: first, because the card may have a
+        # new bill since, with the same payments and date (SETTLE-63).
+        opened = _opened_bill(request, card)
+        if opened is not None and opened.is_cancelled:
+            return _cancelled_first(request, card, opened)
     settled = bill_of(request.workshop, request.branch, card)
     if settled is None:
         # Only a settled card has a bill to change; its bill page says what the card has.
@@ -418,6 +444,12 @@ def change_payments(request, key, change_key):
         # The menu's Change payments row links here, so with no script the page comes with
         # its box open (docs/DESIGN.md, a card menu's row that asks first).
         return _bill_page(request, card, change_key=change_key, change_open=True)
+    if opened is None or opened.pk != settled.pk:
+        # A send that does not name the bill its box opened on is refused whole, as a box
+        # opened on another bill (SETTLE-52): before the boxes are checked, so a box shown
+        # again for a slip never takes the current bill's key (SETTLE-63).
+        reason = request.POST.get("reason", "")
+        return _changed_first(request, key, change_key, reason, BillChanged())
 
     form = ChangePaymentsForm(
         request.POST, workshop=request.workshop, user=request.user, job_card=card, bill=settled
@@ -425,6 +457,7 @@ def change_payments(request, key, change_key):
     if not form.is_valid():
         return _bill_page(request, card, change_key=change_key, change_form=form)
     typed = {
+        "bill_key": settled.pk,
         "paid_on": form.cleaned_data["paid_on"],
         "payments": form.payments(),
         "opening": form.opening(),
@@ -432,8 +465,9 @@ def change_payments(request, key, change_key):
         "total_seen": _total_seen(request.POST),
     }
     total = bill_total(request.workshop, card)
+    checked = {name: value for name, value in typed.items() if name != "bill_key"}
     try:
-        change = check_change(request.workshop, request.user, card, settled, total, **typed)
+        change = check_change(request.workshop, request.user, card, settled, total, **checked)
         if change.moved and change.after["discount"] and "checked" not in request.POST:
             check = Check.of_change(total, change)
             return _bill_page(
@@ -446,9 +480,11 @@ def change_payments(request, key, change_key):
     except PastTheWindow:
         # The bill page says why, in place of the button (SETTLE-46).
         messages.warning(request, _("Nothing was saved."))
-        return redirect("billing:bill", key=card.pk)
+        return _to_the_bill(request, card)
+    except BillCancelled as gone:
+        return _cancelled_first(request, card, gone.bill)
     except BillChanged as changed:
-        return _changed_first(request, key, change_key, form, changed)
+        return _changed_first(request, key, change_key, form.cleaned_data["reason"], changed)
     except ValidationError as refused:
         form.add_error(None, refused)
         # Read again, so the box shows the bill as it is now.
@@ -457,32 +493,135 @@ def change_payments(request, key, change_key):
     if change is None or change.moved:
         return _changed(request, settled, card)
     messages.info(request, _("Nothing changed, so nothing was saved."))
-    return redirect("billing:bill", key=card.pk)
+    return _to_the_bill(request, card)
+
+
+def _opened_bill(request, card):
+    """The bill a change box opened on, from its hidden key, cancelled or not; None when the
+    send names no bill of this card (SETTLE-63)."""
+    try:
+        key = uuid.UUID(request.POST.get("bill_key", ""))
+    except ValueError:
+        return None
+    return bill_by_key(request.workshop, request.branch, card, key)
+
+
+@page("settle_bill", "billing.cancel_bill")
+@require_http_methods(["GET", "POST"])
+def cancel_bill(request, key, bill_key):
+    """Cancels a bill settled by mistake, after its question, with the reason (SETTLE-56 to
+    SETTLE-67). The address names the bill, so a late send never cancels the bill made after it
+    (SETTLE-62). A GET shows the bill page with the question open, so it works with no script
+    (SETTLE-61)."""
+    card = job_card(request.workshop, request.branch, key)
+    bill = bill_by_key(request.workshop, request.branch, card, bill_key)
+    if bill is None:
+        raise Http404
+    if bill.is_cancelled:
+        return _cancelled_already(request, card, bill)
+    if request.method == "GET":
+        return _bill_page(request, card, cancel_open=True)
+    form = CancelBillForm(request.POST)
+    if not form.is_valid():
+        return _bill_page(request, card, cancel_form=form)
+    try:
+        bill, changed = services.cancel_bill(
+            request.workshop,
+            request.branch,
+            key,
+            bill_key,
+            request.user,
+            reason=form.cleaned_data["reason"],
+        )
+    except PastTheWindow:
+        # The bill page says why, in place of Cancel bill (SETTLE-60).
+        messages.warning(request, _("Nothing was saved."))
+        return _to_the_bill(request, card)
+    except ValidationError as refused:
+        form.add_error(None, refused)
+        return _bill_page(request, card, cancel_form=form)
+    if not changed:
+        return _cancelled_already(request, card, bill)
+    # The card's bill is a Preview again, waiting to be settled (SETTLE-67).
+    messages.success(
+        request,
+        _("%(number)s is cancelled. %(plate)s waits on the Completed list, to be settled again.")
+        % {"number": bill.number, "plate": card.plate},
+    )
+    return _to_the_bill(request, card)
+
+
+def _to_the_bill(request, card):
+    """The job card's bill page, which still goes back to the list it was opened from, with only
+    that list's own keys (PAID-11, PAID-25)."""
+    back = _back_of(request, listed=True)
+    return redirect(reverse("billing:bill", kwargs={"key": card.pk}) + (back.query if back else ""))
+
+
+def _cancel_words(bill):
+    """Who cancelled a bill and when, for the words of a send that finds it cancelled."""
+    return {
+        "number": bill.number,
+        "who": bill.cancelled_by.shown_name(),
+        "when": date_format(timezone.localtime(bill.cancelled_at), "DATETIME_FORMAT"),
+    }
+
+
+def _cancelled_already(request, card, bill):
+    """A cancel sent again, or late: the bill is cancelled already, and nothing changes
+    (SETTLE-62)."""
+    messages.info(
+        request,
+        _("%(number)s is cancelled already, by %(who)s on %(when)s.") % _cancel_words(bill),
+    )
+    return _to_the_bill(request, card)
+
+
+def _cancelled_first(request, card, bill):
+    """A settle or a change sent for a bill cancelled since, like from a tab left open: nothing
+    is saved, and the page says who cancelled it and when (SETTLE-63)."""
+    messages.warning(
+        request,
+        _("%(number)s was cancelled by %(who)s on %(when)s, so nothing was saved.")
+        % _cancel_words(bill),
+    )
+    return _to_the_bill(request, card)
+
+
+def _bill_gone(request, card):
+    """A card read as settled whose bill was cancelled at that same moment: nothing is saved,
+    and the page says who cancelled it and when (SETTLE-63)."""
+    gone = cancelled_since(request.workshop, request.branch, card, 0)
+    if gone is None:
+        return redirect("billing:bill", key=card.pk)
+    return _cancelled_first(request, card, gone)
 
 
 def _changed(request, settled, card):
     """The bill as changed, with its notice and its sound, for the first send and for a
-    double tap alike (SETTLE-52)."""
+    double tap alike (SETTLE-52). Back on the bill, which still goes back to its list."""
     messages.success(
         request,
         _("The payments of %(number)s are changed. The change is kept in the change history.")
         % {"number": settled.number},
     )
-    # Back on the bill, which still goes back to the list it was opened from (PAID-11).
-    back = _back_of(request, settled=True)
-    return redirect(reverse("billing:bill", kwargs={"key": card.pk}) + (back.query if back else ""))
+    return _to_the_bill(request, card)
 
 
-def _changed_first(request, key, change_key, form, changed):
+def _changed_first(request, key, change_key, reason, changed):
     """Someone changed the bill while this box was open: the box opens again with the bill as
-    it is now, and with the reason as it was typed (SETTLE-52)."""
+    it is now, and with the reason as it was typed (SETTLE-52). A bill cancelled at that same
+    moment says so instead (SETTLE-63)."""
     card = job_card(request.workshop, request.branch, key)
+    settled = bill_of(request.workshop, request.branch, card)
+    if settled is None:
+        return _bill_gone(request, card)
     fresh = ChangePaymentsForm(
-        initial={"reason": form.cleaned_data["reason"]},
+        initial={"reason": reason},
         workshop=request.workshop,
         user=request.user,
         job_card=card,
-        bill=bill_of(request.workshop, request.branch, card),
+        bill=settled,
     )
     return _bill_page(
         request, card, change_key=change_key, change_form=fresh, change_problem=changed.words
@@ -549,6 +688,16 @@ def _labelled(payments):
     return [(PaymentMethod(method).label, amount, None) for method, amount in payments.items()]
 
 
+def _cancels_seen(data):
+    """How many cancelled bills of the card the settle box knew of when it opened (SETTLE-63):
+    0 when the send says none, or says something that is not a count, so a send from a box
+    that cannot say is refused once the card has a cancelled bill."""
+    try:
+        return max(int(data.get("cancels_seen", "0")), 0)
+    except ValueError:
+        return 0
+
+
 def _total_seen(data):
     """The total the person saw: the check's, or else the settle box's own (SETTLE-26). None
     when the send carries none, or carries something that is not an amount."""
@@ -577,6 +726,9 @@ def _ended(request, card):
         messages.warning(request, not_open_words(card))
         return redirect("jobs:edit", key=card.pk)
     settled = bill_of(request.workshop, request.branch, card)
+    if settled is None:
+        # Its bill was cancelled at this same moment (SETTLE-63).
+        return _bill_gone(request, card)
     messages.warning(
         request,
         _("%(who)s settled this bill on %(when)s, so nothing was saved.")
@@ -590,8 +742,9 @@ def _ended(request, card):
 
 def _bill_or_card(request, card, *, new_key):
     """A cancelled or No charge card has no bill, so its bill's address opens the card
-    (SETTLE-4, NOCHARGE-8)."""
-    if card.has_no_bill:
+    (SETTLE-4, NOCHARGE-8). One whose bill was cancelled before it ended shows that bill's line
+    alone, so the bill its Paid bills row names is still found (SETTLE-66, PAID-25)."""
+    if card.has_no_bill and cancelled_since(request.workshop, request.branch, card, 0) is None:
         return redirect("jobs:edit", key=card.pk)
     return _bill_page(request, card, new_key=new_key)
 
@@ -614,20 +767,27 @@ def _bill_page(
     change_check=None,
     change_problem="",
     change_open=False,
+    cancel_form=None,
+    cancel_open=False,
 ):
     """The one page of a bill: a preview with its settle box, or the settled bill with its
-    change box, or the words that say why it has none. change_open sends the change box open."""
+    change box and its cancel question, or the words that say why it has none. change_open and
+    cancel_open send that box open. A card's cancelled bills each have a line (SETTLE-66)."""
     sheet = bill_sheet(request.workshop, request.branch, card)
-    back = _back_of(request, sheet.settled)
+    cancelled = cancelled_bills_of(request.workshop, request.branch, card)
+    # A bill opened from a list goes back to it as it was left (PAID-11): a settled bill, or a
+    # card whose cancelled bill keeps its row on Paid bills (PAID-25).
+    back = _back_of(request, sheet.settled or bool(cancelled))
     context = {
         "card": card,
         "sheet": sheet,
-        # A settled bill opened from a list goes back to it as it was left (PAID-11).
         "back": back,
         "back_query": back.query if back else "",
         "check": check,
         "change_check": change_check,
         "change_open": change_open,
+        "cancel_open": cancel_open,
+        "cancelled_bills": cancelled,
         # A completed card's bill lights the Completed tab, as its job card does (JOB-63).
         "own_tab": own_tab_of(card),
         # The PDF's name, for Share's file, which an iPhone saves under it (PRINT-4, PRINT-8).
@@ -636,7 +796,9 @@ def _bill_page(
         "logo_src": logo_address(sheet.letterhead),
     }
     if sheet.settled:
-        context |= _change_parts(request, card, sheet.bill, change_form, change_problem)
+        context |= _settled_parts(
+            request, card, sheet.bill, change_form, change_problem, cancel_form
+        )
         context["change_key"] = change_key or uuid.uuid7()
     else:
         context |= _settle_parts(request, card, sheet, new_key or uuid.uuid7(), form)
@@ -671,15 +833,23 @@ def _settle_parts(request, card, sheet, new_key, form):
     }
 
 
-def _change_parts(request, card, settled, form, problem):
-    """What a settled bill offers the roles that settle: its change box, or for Office past
-    the edit window the words that say why not, in place of the button (SETTLE-46, ROLE-12)."""
-    if not request.user.has_perm("billing.settle_bill"):
+def _settled_parts(request, card, settled, change_form, change_problem, cancel_form):
+    """What a settled bill offers who may change it now: its change box to the roles that settle
+    (SETTLE-38), and its cancel question to the roles that cancel (SETTLE-60, SETTLE-61). For
+    Office past the edit window, the words that say why not, in place of both (SETTLE-46,
+    ROLE-12)."""
+    may_change = request.user.has_perm("billing.settle_bill")
+    may_cancel = request.user.has_perm("billing.cancel_bill")
+    if not (may_change or may_cancel):
         return {}
     if (late := change_refusal(request.workshop, request.user, settled)) is not None:
         return {"change_refusal": late}
-    if form is None:
-        form = ChangePaymentsForm(
+    parts = {}
+    if may_change:
+        parts["change_form"] = change_form or ChangePaymentsForm(
             workshop=request.workshop, user=request.user, job_card=card, bill=settled
         )
-    return {"change_form": form, "change_problem": problem}
+        parts["change_problem"] = change_problem
+    if may_cancel:
+        parts["cancel_form"] = cancel_form or CancelBillForm()
+    return parts

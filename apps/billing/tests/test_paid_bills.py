@@ -21,6 +21,7 @@ from apps.billing.selectors import (
 )
 from apps.billing.tests.factories import BillFactory, PaymentFactory
 from apps.core.periods import Period, chosen_period
+from apps.jobs.models import JobCardStatus
 from apps.jobs.services import end_as_no_charge
 from apps.jobs.tests.factories import JobCardFactory
 from apps.jobs.tests.page_reader import FormReader
@@ -591,3 +592,101 @@ def test_paid_9_the_clear_button_comes_right_after_the_box_so_it_hides_while_it_
 
     box_and_after = html.split('class="search__input"')[1].split(">", 1)[1].lstrip()
     assert box_and_after.startswith('<a class="search__clear"')
+
+
+# A cancelled bill keeps its row and counts in nothing (PAID-25, SETTLE-58, SETTLE-65).
+
+
+def cancelled_bill_of(place, paid="40000", discount="3000", **more):
+    """A bill of this place's branch, settled today and then cancelled, paid in cash. Its job
+    card is back on the Completed list."""
+    more.setdefault("job_card__status", JobCardStatus.COMPLETED)
+    bill = bill_of(
+        place,
+        discount=Decimal(discount),
+        cancelled_at=at(TODAY, hour=11),
+        cancelled_by=place.by,
+        cancel_reason="Settled the wrong car",
+        **more,
+    )
+    PaymentFactory(workshop=place.workshop, bill=bill, amount=Decimal(paid))
+    return bill
+
+
+def test_paid_25_a_cancelled_bill_keeps_its_row_but_counts_in_nothing(owner):
+    kept = bill_of(owner, job_card__labour=Decimal("43000"), discount=Decimal("3000"))
+    PaymentFactory(workshop=owner.workshop, bill=kept, amount=Decimal("40000"))
+    gone = cancelled_bill_of(owner, paid="30000", discount="13000")
+
+    listing = listing_of(owner)
+
+    assert {row.bill for row in listing.rows} == {kept, gone}
+    assert listing.count == 1
+    assert (listing.figures.total, listing.figures.discount, listing.figures.net) == (
+        Decimal("43000"),
+        Decimal("3000"),
+        Decimal("40000"),
+    )
+
+
+def test_paid_25_a_cancelled_rows_total_comes_from_its_own_rows_not_its_card(owner):
+    cancelled_bill_of(owner, paid="30000", discount="13000", job_card__labour=Decimal("99999"))
+
+    (row,) = listing_of(owner).rows
+
+    assert (row.total, row.net) == (Decimal("43000.00"), Decimal("30000.00"))
+
+
+def test_paid_25_the_search_finds_a_cancelled_bill_by_its_number(owner):
+    gone = cancelled_bill_of(owner, number="INV-26-27-0045")
+    bill_of(owner, number="INV-26-27-0046")
+
+    assert listed(owner, search="0045") == [gone]
+
+
+def test_paid_25_a_list_of_only_cancelled_bills_still_shows_them(office):
+    gone = cancelled_bill_of(office)
+
+    listing = listing_of(office)
+
+    assert listing.any_bill
+    assert [row.bill for row in listing.rows] == [gone]
+    assert listing.count == 0
+
+
+def test_paid_25_a_cancelled_row_says_cancelled_and_opens_its_line(signed_in, owner):
+    card = owner.card(labour="43000")
+    first = owner.settle(card, cash="40000")
+    owner.cancel(card, reason="Settled the wrong car")
+
+    html = signed_in(owner).get(LIST).text
+
+    assert "bill-card--cancelled" in html
+    assert '<span class="badge badge--danger">Cancelled</span>' in html
+    assert f"#cancelled-{first.number}" in html
+    # Out of the figures: nothing counts (PAID-8).
+    assert html.count('<dd class="num">&#8377; 0</dd>') == 3
+
+
+def test_paid_25_a_cancelled_bill_is_shown_and_found_by_the_plate_it_printed(owner):
+    # After its cancel the job card moved to another car, with another plate (KNOWN-14).
+    gone = cancelled_bill_of(owner, plate="KL01AA1111", job_card__plate="KL02BB2222")
+
+    assert listed(owner, search="KL01 AA 1111") == [gone]
+    assert listed(owner, search="KL02BB2222") == []
+
+
+def test_paid_11_a_change_that_changes_nothing_still_goes_back_to_the_list(signed_in, office):
+    card = office.card()
+    office.settle(card, cash="40000")
+    client = signed_in(office)
+    bill_address = reverse("billing:bill", kwargs={"key": card.pk})
+    html = client.get(bill_address, {"back": "paid_bills", "search": "kl"}).text
+    action = unescape(re.search(r'id="change-form" method="post" action="([^"]+)"', html)[1])
+    reader = FormReader("change-form")
+    reader.feed(html)
+
+    response = client.post(action, {**reader.sent, **reader.pressed})
+
+    assert response.status_code == 302
+    assert response["Location"] == f"{bill_address}?back=paid_bills&search=kl"

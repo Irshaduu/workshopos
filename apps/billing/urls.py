@@ -15,6 +15,11 @@ urlpatterns = [
         views.change_payments,
         name="change_payments",
     ),
+    path(
+        "job-cards/<uuid:key>/bill/<uuid:bill_key>/cancel/",
+        views.cancel_bill,
+        name="cancel_bill",
+    ),
     path("profile/", views.workshop_profile, name="workshop_profile"),
     path("profile/<uuid:key>/", views.workshop_profile_save, name="workshop_profile_save"),
     path("profile/logo/<uuid:key>/", views.logo, name="logo"),

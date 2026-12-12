@@ -135,6 +135,7 @@ def test_settle_16_a_bill_needs_at_least_one_payment(office):
             paid_on=timezone.localdate(),
             payments={},
             total_seen=card.labour,
+            cancels_seen=0,
         )
     )
 

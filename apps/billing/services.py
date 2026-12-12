@@ -1,5 +1,5 @@
-"""Changes in billing: settling a bill, and changing a settled bill's payments
-(docs/rules/settle-bill.md, ADR-0032)."""
+"""Changes in billing: settling a bill, changing a settled bill's payments, and cancelling a
+bill settled by mistake (docs/rules/settle-bill.md, ADR-0032, ADR-0043)."""
 
 from dataclasses import dataclass
 from decimal import Decimal
@@ -8,6 +8,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -19,6 +20,7 @@ from apps.billing.models import Bill, BillCounter, Payment, PaymentMethod, numbe
 from apps.billing.selectors import (
     BOXES,
     bill_figures,
+    cancelled_since,
     change_refusal,
     financial_year_of,
     printed_names,
@@ -27,7 +29,7 @@ from apps.billing.selectors import (
 from apps.core.money import paise_always
 from apps.core.text import tidy_spaces
 from apps.jobs.selectors import bill_total, job_card, nothing_to_settle
-from apps.jobs.services import end_as_settled, lock_job_card
+from apps.jobs.services import back_to_completed, end_as_settled, lock_job_card
 from apps.workshops.services import save_once
 
 #: The words for a bill that comes to nothing (SETTLE-18, NOCHARGE-4).
@@ -66,6 +68,16 @@ class NotOpen(Exception):
     def __init__(self, card):
         super().__init__(card.number)
         self.card = card
+
+
+class BillCancelled(Exception):
+    """The bill this send was made for was cancelled first, so nothing is saved: a cancelled
+    bill is final (SETTLE-57, SETTLE-63). It carries the bill, so the page can say who
+    cancelled it and when."""
+
+    def __init__(self, bill):
+        super().__init__(bill.number)
+        self.bill = bill
 
 
 def check_settle(workshop, by, card, total, paid_on, payments, *, total_seen):
@@ -119,7 +131,9 @@ def _date_problem(workshop, by, card, day):
     return None
 
 
-def settle_bill(workshop, branch, card_key, bill_key, by, *, paid_on, payments, total_seen):
+def settle_bill(
+    workshop, branch, card_key, bill_key, by, *, paid_on, payments, total_seen, cancels_seen
+):
     """Settles a job card's bill once, however many times the box is sent (SETTLE-14 to
     SETTLE-33). It answers with the bill.
 
@@ -129,7 +143,9 @@ def settle_bill(workshop, branch, card_key, bill_key, by, *, paid_on, payments, 
     undoes all of it, so a settle that fails uses no number (SETTLE-29).
 
     `total_seen` is the total the person saw: a bill that moved since then is refused
-    (SETTLE-26).
+    (SETTLE-26). `cancels_seen` is how many cancelled bills of the card the box knew of: a box
+    opened before a cancel settles nothing, whatever its key, and so does a key whose bill was
+    cancelled since (SETTLE-63).
     """
     with transaction.atomic():
         card = lock_job_card(workshop, branch, card_key)
@@ -138,10 +154,14 @@ def settle_bill(workshop, branch, card_key, bill_key, by, *, paid_on, payments, 
             # A key is the bill of one card only; any other card's send is not found.
             if saved.job_card_id != card.pk:
                 raise Http404
+            if saved.is_cancelled:
+                raise BillCancelled(saved)
             return saved
         # Open or completed: a card still open is completed with its settle (COMPLETED-13).
         if card.has_ended:
             raise NotOpen(card)
+        if (gone := cancelled_since(workshop, branch, card, cancels_seen)) is not None:
+            raise BillCancelled(gone)
         discount = check_settle(
             workshop,
             by,
@@ -179,6 +199,7 @@ def settle_bill(workshop, branch, card_key, bill_key, by, *, paid_on, payments, 
                 customer_name=customer_name,
                 brand=brand,
                 car_model=car_model,
+                plate=card.plate,
             ),
             parent="job_card",
         )
@@ -280,6 +301,7 @@ def change_payments(
     change_key,
     by,
     *,
+    bill_key,
     paid_on,
     payments,
     opening,
@@ -291,6 +313,10 @@ def change_payments(
     SETTLE-42, SETTLE-44 to SETTLE-46, SETTLE-52, SETTLE-54). It answers with the bill and
     what the send did, or None for a repeat of a change kept already.
 
+    `bill_key` is the key of the bill the box opened on. A send for a bill cancelled since is
+    refused, even when the card's new bill has the same payments and date paid, which the
+    opening values alone would let through (SETTLE-63).
+
     The card's lock comes first and the bill's after it, the same order as every save of a
     card and its bill, so two saves never wait for each other in a circle. Both join nothing,
     and the payments are read after them. The question whether the key is kept comes after
@@ -301,9 +327,13 @@ def change_payments(
     with transaction.atomic():
         card = lock_job_card(workshop, branch, card_key)
         bill = get_object_or_404(
+            # with cancelled: the bill the box opened on, which may have been cancelled since.
             Bill.objects.for_workshop(workshop).for_branch(branch).select_for_update(),
+            pk=bill_key,
             job_card=card,
         )
+        if bill.is_cancelled:
+            raise BillCancelled(bill)
         if (kept := kept_change(workshop, branch, change_key)) is not None:
             # A key is the change of one bill only; any other bill's send is not found.
             if kept.record_key != bill.pk:
@@ -346,7 +376,7 @@ def _apply(workshop, bill, after):
     bill.save(update_fields=["date", "discount"])
     saved = {
         payment.method: payment
-        for payment in Payment.objects.for_workshop(workshop).filter(bill=bill)
+        for payment in Payment.objects.for_workshop(workshop).not_cancelled().filter(bill=bill)
     }
     for method in PaymentMethod.values:
         amount, payment = after[method], saved.get(method)
@@ -357,3 +387,44 @@ def _apply(workshop, bill, after):
         elif payment is not None and payment.amount != amount:
             payment.amount = amount
             payment.save(update_fields=["amount"])
+
+
+#: The words for a cancel's reason left empty (SETTLE-61, CHANGE-5).
+CANCEL_NEEDS_A_REASON = gettext_lazy("Type why this bill is cancelled.")
+
+
+def cancel_bill(workshop, branch, card_key, bill_key, by, *, reason):
+    """Cancels a bill settled by mistake (SETTLE-56 to SETTLE-65). It keeps its number and every
+    figure, and shows as Cancelled with who cancelled it, when and why; it counts in nothing;
+    and its job card goes back to the Completed list, to be settled again under a new number.
+    It answers with the bill, and whether it changed: a bill cancelled already changes nothing
+    (SETTLE-62).
+
+    The card's lock comes first and the bill's after it, the same order as every save of a card
+    and its bill, so two saves never wait for each other in a circle; both join nothing. The
+    cancel names its bill by its key, so a late send never cancels the bill made after it
+    (SETTLE-62). Office past the edit window is refused (SETTLE-60), and so is a blank reason
+    (SETTLE-61). Nothing goes into the change history: the bill keeps it all, and it never
+    changes again (SETTLE-64).
+    """
+    with transaction.atomic():
+        card = lock_job_card(workshop, branch, card_key)
+        bill = get_object_or_404(
+            # with cancelled: the bill this cancel names, which may be cancelled already.
+            Bill.objects.for_workshop(workshop).for_branch(branch).select_for_update(),
+            pk=bill_key,
+            job_card=card,
+        )
+        if bill.is_cancelled:
+            return bill, False
+        if (refusal := change_refusal(workshop, by, bill)) is not None:
+            raise PastTheWindow(refusal)
+        reason = tidy_spaces(reason)
+        if not reason:
+            raise ValidationError({"reason": [CANCEL_NEEDS_A_REASON]})
+        bill.cancelled_at = timezone.now()
+        bill.cancelled_by = by
+        bill.cancel_reason = reason
+        bill.save(update_fields=["cancelled_at", "cancelled_by", "cancel_reason"])
+        back_to_completed(card, by)
+    return bill, True

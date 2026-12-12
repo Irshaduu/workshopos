@@ -31,6 +31,7 @@ from apps.accounts.tests.factories import (
     UserFactory,
     signed_in_device,
 )
+from apps.billing.models import Bill
 from apps.billing.tests.factories import BillFactory
 from apps.jobs.models import HoldReason, JobCardStatus
 from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
@@ -185,6 +186,9 @@ MATRIX = {
     # Office and owners change a settled bill's payments; past the edit window the page
     # refuses Office in words, not by role (SETTLE-38, CHANGE-12). A GET shows the bill page.
     "billing:change_payments": OFFICE_AND_OWNERS,
+    # Office and owners cancel a bill settled by mistake; past the edit window the page refuses
+    # Office in words, not by role (SETTLE-60). A GET shows the bill with its question open.
+    "billing:cancel_bill": OFFICE_AND_OWNERS,
     # Only owners open the Workshop profile and save it; a GET of the saving address goes to
     # the page (PROFILE-1, SIGN-38). The logo's picture is for whoever sees a bill too
     # (PROFILE-17).
@@ -292,6 +296,8 @@ RECORD_PAGES = {
     "billing:settle": JobCardFactory,
     # A settled card, with its bill.
     "billing:change_payments": lambda **more: BillFactory(**more).job_card,
+    # The bill a cancel names, under its settled card (RECORD_UNDER_A_CARD).
+    "billing:cancel_bill": BillFactory,
     # A letterhead with a logo, whose picture the address gives.
     "billing:logo": partial(
         LetterheadFactory, logo=b"\x89PNG", logo_kind="png", logo_width=1, logo_height=1
@@ -336,8 +342,20 @@ SECOND_NEW_KEY = {
 }
 
 
+#: Each page whose record is named by a second key, under its job card's key: that key's name.
+RECORD_UNDER_A_CARD = {
+    "billing:cancel_bill": "bill_key",
+}
+
+
 def keys_of(name, key):
-    """The address's keys: the record's, and a new record's when the page has one."""
+    """The address's keys: the record's, and a new record's when the page has one. A record
+    under a job card is named by its own key, after its card's: a key that names no record
+    gets a card key that names none either."""
+    if name in RECORD_UNDER_A_CARD:
+        bill = Bill.objects.filter(pk=key).first()
+        card_key = bill.job_card_id if bill is not None else uuid.uuid7()
+        return {"key": card_key, RECORD_UNDER_A_CARD[name]: key}
     keys = {"key": key}
     if name in SECOND_NEW_KEY:
         keys[SECOND_NEW_KEY[name]] = uuid.uuid7()

@@ -96,6 +96,83 @@
     margin-top: 0.15em;
   }
 
+  /* A cancelled bill of this job card (SETTLE-66): one line, the bill-late box's shape in the
+     danger colours, and what it said behind a tap, as the check's sum. A <details>, so it works
+     with no script. Its words name a login an owner typed, so a long name breaks. */
+  .bill-cancelled {
+    margin: calc(var(--space-2) * -1) 0 var(--space-4);
+    border: 1px solid var(--color-danger-edge);
+    border-radius: var(--radius-md);
+    background: var(--color-danger-soft);
+    font-size: var(--text-sm);
+  }
+
+  .bill-cancelled + .bill-cancelled {
+    margin-top: 0;
+  }
+
+  .bill-cancelled__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-1) var(--space-2);
+    min-height: var(--tap-min);
+    padding: var(--space-3) var(--space-4);
+    color: var(--color-danger-text);
+    font-weight: var(--weight-semibold);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .bill-cancelled__line::-webkit-details-marker {
+    display: none;
+  }
+
+  .bill-cancelled__line > .icon {
+    flex: none;
+    margin-top: 0.15em;
+  }
+
+  .bill-cancelled__words {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* On its own row, at the right, so the words keep the whole width on a phone. */
+  .bill-cancelled__more {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    text-decoration: underline;
+    white-space: nowrap;
+  }
+
+  .bill-cancelled[open] .bill-cancelled__more .icon {
+    rotate: 180deg;
+  }
+
+  /* The check's sum (.bill-sum, below) with no space of its own around it, so no band of the
+     line's colour shows between the sum and who settled it. */
+  .bill-cancelled .bill-cancelled__said {
+    margin: 0;
+    padding: 0 var(--space-4);
+    background: var(--color-surface);
+    font-size: var(--text-base);
+  }
+
+  .bill-cancelled__who {
+    margin: 0;
+    padding: var(--space-2) var(--space-4) var(--space-3);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    overflow-wrap: anywhere;
+    color: var(--color-text-muted);
+  }
+
   /* ---------- Before you settle: one row for each thing not filled (v1's pf-gap) ---------- */
   .bill-unfilled__list {
     display: grid;
@@ -238,6 +315,7 @@
     .bill-share-failed,
     .bill-who,
     .bill-late,
+    .bill-cancelled,
     dialog {
       display: none;
     }

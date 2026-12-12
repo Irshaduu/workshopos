@@ -14,7 +14,7 @@ from apps.accounts.tests.factories import MembershipFactory
 from apps.audit.models import Change
 from apps.billing.models import Bill, Payment
 from apps.billing.selectors import BOXES, bill_figures
-from apps.billing.services import change_payments, settle_bill
+from apps.billing.services import cancel_bill, change_payments, settle_bill
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.workshops.models import Branch
@@ -53,12 +53,17 @@ class Place:
     def concern(self, card, **more):
         return ConcernFactory(workshop=self.workshop, job_card=card, **more)
 
-    def settle(self, job_card, total_seen=None, key=None, paid_on=None, **payments):
+    def settle(
+        self, job_card, total_seen=None, key=None, paid_on=None, cancels_seen=None, **payments
+    ):
         """Settles through the service, as the settle box does, with Cash 40000 unless told.
-        Each payment is named by its method, like cash="20000"."""
+        Each payment is named by its method, like cash="20000". The box knew of the card's
+        cancelled bills, as one opened now does, unless told (SETTLE-63)."""
         payments = {method: Decimal(amount) for method, amount in payments.items()} or {
             "cash": Decimal("40000")
         }
+        if cancels_seen is None:
+            cancels_seen = Bill.objects.filter(job_card=job_card).cancelled().count()
         return settle_bill(
             self.workshop,
             job_card.branch,
@@ -68,10 +73,12 @@ class Place:
             paid_on=paid_on or timezone.localdate(),
             payments=payments,
             total_seen=job_card.labour if total_seen is None else Decimal(total_seen),
+            cancels_seen=cancels_seen,
         )
 
     def bill_of(self, job_card):
-        return Bill.objects.for_workshop(self.workshop).get(job_card=job_card)
+        """The card's bill that is not cancelled."""
+        return Bill.objects.for_workshop(self.workshop).not_cancelled().get(job_card=job_card)
 
     def change(
         self,
@@ -81,24 +88,35 @@ class Place:
         paid_on=None,
         total_seen=None,
         key=None,
+        bill_key=None,
         **payments,
     ):
         """Changes the card's settled bill through the service, as the change box does: with a
-        new change key, and with the bill as saved for what the box opened with, unless told.
-        Each payment is named by its method, like upi="2000"; a method not named is left
-        empty."""
-        saved = bill_figures(self.workshop, self.bill_of(job_card))
+        new change key, and with the bill as saved for what the box opened with, and its key,
+        unless told. Each payment is named by its method, like upi="2000"; a method not named
+        is left empty."""
+        bill = self.bill_of(job_card)
+        saved = bill_figures(self.workshop, bill)
         return change_payments(
             self.workshop,
             job_card.branch,
             job_card.pk,
             key or uuid.uuid7(),
             self.by,
+            bill_key=bill.pk if bill_key is None else bill_key,
             paid_on=saved["paid_on"] if paid_on is None else paid_on,
             payments={method: Decimal(amount) for method, amount in payments.items()},
             opening={box: saved[box] for box in BOXES} if opening is None else opening,
             reason=reason,
             total_seen=job_card.labour if total_seen is None else Decimal(total_seen),
+        )
+
+    def cancel(self, job_card, reason="Settled the wrong car", bill=None):
+        """Cancels the card's bill through the service, as the cancel question does: the bill
+        that is not cancelled, unless told. It answers with the bill and whether it changed."""
+        bill = bill or self.bill_of(job_card)
+        return cancel_bill(
+            self.workshop, job_card.branch, job_card.pk, bill.pk, self.by, reason=reason
         )
 
 

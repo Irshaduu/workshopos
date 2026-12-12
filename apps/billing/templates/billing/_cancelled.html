@@ -1,0 +1,26 @@
+{% load i18n static %}
+{% comment %}
+One cancelled bill of this job card (SETTLE-66): one line with who cancelled it, when and why,
+and behind a tap what it said, read from its own rows, never from the job card, which may have
+changed since (SETTLE-65). A cancelled bill has no page of its own and no PDF. A row of Paid
+bills opens this page at its line (PAID-25).
+{% endcomment %}
+<details class="bill-cancelled" id="cancelled-{{ row.bill.number }}">
+  <summary class="bill-cancelled__line">
+    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg>
+    <span class="bill-cancelled__words">{% blocktranslate with number=row.bill.number who=row.bill.cancelled_by.shown_name when=row.bill.cancelled_at reason=row.bill.cancel_reason %}{{ number }} was cancelled by {{ who }} on {{ when }}: {{ reason }}{% endblocktranslate %}</span>
+    <span class="bill-cancelled__more">{% translate "What it said" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg></span>
+  </summary>
+  <dl class="bill-sum bill-cancelled__said">
+    <div class="bill-sum__row"><dt>{% translate "Date paid" %}</dt><dd>{{ row.bill.date }}</dd></div>
+    <div class="bill-sum__row"><dt>{% translate "Total" %}</dt><dd>&#8377; {{ row.total|floatformat:"2g" }}</dd></div>
+    {% for payment in row.payments %}
+      <div class="bill-sum__row bill-sum__row--paid"><dt>{{ payment.get_method_display }}</dt><dd>&#8377; {{ payment.amount|floatformat:"2g" }}</dd></div>
+    {% endfor %}
+    {% if row.bill.discount %}
+      <div class="bill-sum__row"><dt>{% translate "Discount" %}</dt><dd>&#8377; {{ row.bill.discount|floatformat:"2g" }}</dd></div>
+    {% endif %}
+    <div class="bill-sum__row bill-sum__row--net"><dt>{% translate "Net" %}</dt><dd>&#8377; {{ row.net|floatformat:"2g" }}</dd></div>
+  </dl>
+  <p class="bill-cancelled__who">{% blocktranslate with who=row.bill.settled_by.shown_name when=row.bill.settled_at %}Settled by {{ who }}, {{ when }}.{% endblocktranslate %}</p>
+</details>
