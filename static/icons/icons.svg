@@ -208,6 +208,13 @@
     <path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z" />
     <path d="M20.054 15.987H3.946" />
   </symbol>
+  <symbol id="list-todo" viewBox="0 0 24 24">
+    <path d="M13 5h8" />
+    <path d="M13 12h8" />
+    <path d="M13 19h8" />
+    <path d="m3 17 2 2 4-4" />
+    <rect x="3" y="4" width="6" height="6" rx="1" />
+  </symbol>
   <symbol id="log-out" viewBox="0 0 24 24">
     <path d="m16 17 5-5-5-5" />
     <path d="M21 12H9" />
@@ -330,6 +337,12 @@
     <circle cx="9" cy="7" r="4" />
     <line x1="19" x2="19" y1="8" y2="14" />
     <line x1="22" x2="16" y1="11" y2="11" />
+  </symbol>
+  <symbol id="user-round-x" viewBox="0 0 24 24">
+    <path d="m16.5 16.5 5 5" />
+    <path d="M2 21a8 8 0 0 1 11.531-7.18" />
+    <path d="m21.5 16.5-5 5" />
+    <circle cx="10" cy="8" r="5" />
   </symbol>
   <symbol id="users" viewBox="0 0 24 24">
     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />

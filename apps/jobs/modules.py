@@ -14,4 +14,7 @@ MODULES = (
     # A visit that ends with nothing to pay, from the job card's menu, and its undo
     # (NOCHARGE-1). The bill of 0 points to it.
     Module("no_charge", _("No charge")),
+    # The jobs a visit left not done: the note on the car's next card, and the list of the cars
+    # that have not come back (FOLLOW-1).
+    Module("follow_up", _("Follow-up")),
 )

@@ -8,9 +8,10 @@ bill (COMPLETED-20), newest first, 45 to a page, each a card like the board's
 search, a plain form, so it works with no script (COMPLETED-23, COMPLETED-24).
 The search finds as the person types (COMPLETED-25): htmx asks for list_answer, the list under
 its head with the words of the status line, and puts them in place; the head stays.
-Undo Completion asks first, on the one card over the page (COMPLETED-15): the list's script fills
-it for the car whose menu row was tapped, and the undo page sends it open, so it works with no
-script too (COMPLETED-29). A refusal names the car's other open card in it (COMPLETED-16).
+Undo Completion asks first, on the one card over the page (COMPLETED-15): the shared question
+script (static/js/list-question.js) fills it for the car whose menu row was tapped, and the undo
+page sends it open, so it works with no script too (COMPLETED-29). A refusal names the car's other
+open card in it (COMPLETED-16).
 {% endcomment %}
 {% block title %}{% translate "Completed" %}{% endblock %}
 
@@ -21,7 +22,7 @@ script too (COMPLETED-29). A refusal names the car's other open card in it (COMP
   {% if listing.count %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
   <script src="{% static 'js/paint.js' %}" type="module"></script>
   <script src="{% static 'js/card-menu.js' %}" type="module"></script>
-  <script src="{% static 'jobs/completed-list.js' %}" type="module"></script>
+  <script src="{% static 'js/list-question.js' %}" type="module"></script>
 {% endblock %}
 
 {% block content %}
@@ -34,12 +35,12 @@ line's words, which htmx puts into the line already on the page, so a screen rea
 {% partialdef list_answer %}{% partial list_body %}
 <p id="completed-found" hx-swap-oob="innerHTML">{% partial found %}</p>{% endpartialdef %}
 {% if perms.jobs.undo_completion %}
-  <dialog class="confirm confirm--warning completed-undo-card" id="completed-undo" aria-labelledby="completed-undo-title"{% if undo_card %} open{% endif %}>
+  <dialog class="confirm confirm--warning list-question" id="completed-undo" aria-labelledby="completed-undo-title"{% if undo_card %} open{% endif %}>
     <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw"></use></svg></div>
     <h2 class="confirm__title" id="completed-undo-title">{% translate "Back onto the floor?" %}</h2>
-    <p class="confirm__text" data-undo-text>{% if undo_card %}{% blocktranslate with car=undo_card.car.name plate=undo_card.plate %}{{ car }}, {{ plate }} goes back on the live board, and leaves this list.{% endblocktranslate %}{% endif %}</p>
+    <p class="confirm__text" data-ask-text>{% if undo_card %}{% blocktranslate with car=undo_card.car.name plate=undo_card.plate %}{{ car }}, {{ plate }} goes back on the live board, and leaves this list.{% endblocktranslate %}{% endif %}</p>
     {% if open_card %}
-      <p class="completed-undo-card__refused" role="alert" data-undo-refused>
+      <p class="list-question__refused" role="alert" data-ask-refused>
         {% blocktranslate with number=open_card.number %}This car already has an open job card, {{ number }}, so this one stays completed.{% endblocktranslate %}
         {% if open_card_here %}<a href="{% url 'jobs:edit' open_card.pk %}">{% blocktranslate with number=open_card.number %}Open {{ number }}{% endblocktranslate %}</a>{% endif %}
       </p>
@@ -47,7 +48,7 @@ line's words, which htmx puts into the line already on the page, so a screen rea
     <form method="post"{% if undo_card %} action="{% url 'jobs:undo_completion' undo_card.pk %}{{ listing.query }}"{% endif %}>
       {% csrf_token %}
       <div class="confirm__actions">
-        <a class="btn" href="{% url 'jobs:completed_list' %}{{ listing.query }}" data-undo-keep>{% translate "Keep completed" %}</a>
+        <a class="btn" href="{% url 'jobs:completed_list' %}{{ listing.query }}" data-ask-keep>{% translate "Keep completed" %}</a>
         <button class="btn btn--warning" type="submit">{% translate "Move it back" %}</button>
       </div>
     </form>
@@ -56,10 +57,10 @@ line's words, which htmx puts into the line already on the page, so a screen rea
 
 <section class="completed" aria-labelledby="completed-title">
   <div class="list-head">
-    <h1 class="completed-title" id="completed-title"><svg class="icon completed-title__tick" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>{% translate "Completed" %} <span class="title-count num">{{ listing.count }}</span></h1>
+    <h1 class="list-title" id="completed-title"><svg class="icon completed-title__tick" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>{% translate "Completed" %} <span class="title-count num">{{ listing.count }}</span></h1>
     {% comment %}With no completed card there is no search, as on the board (COMPLETED-25).{% endcomment %}
     {% if listing.count %}
-      <form class="search completed-search" role="search" action="{% url 'jobs:completed_list' %}">
+      <form class="search list-search" role="search" action="{% url 'jobs:completed_list' %}">
         <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
         {{ search_form.search }}
         <a class="search__clear" href="{% url 'jobs:completed_list' %}" aria-label="{% translate 'Clear the search' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>

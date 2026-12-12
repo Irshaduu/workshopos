@@ -33,7 +33,7 @@ from apps.accounts.tests.factories import (
 )
 from apps.billing.tests.factories import BillFactory
 from apps.jobs.models import HoldReason, JobCardStatus
-from apps.jobs.tests.factories import JobCardFactory
+from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.workshops.models import Branch
 from apps.workshops.modules import MODULES
@@ -158,6 +158,13 @@ MATRIX = {
         STAFF: 403,
         SUPERUSER: 403,
     },
+    # The Follow-up list, its Not coming back, and the follow-up note's two buttons are Office's
+    # and owners', because they name the customer (FOLLOW-14). A GET of Not coming back shows
+    # the list with its question open; a GET of a note's button shows the job card (SIGN-38).
+    "jobs:follow_up_list": OFFICE_AND_OWNERS,
+    "jobs:not_coming_back": OFFICE_AND_OWNERS,
+    "jobs:close_follow_up": OFFICE_AND_OWNERS,
+    "jobs:add_inspection": OFFICE_AND_OWNERS,
     # Office and owners see a bill and settle it; Floor never sees a bill (SETTLE-47). A GET
     # on the settle address shows the bill page (SIGN-38).
     "billing:bill": OFFICE_AND_OWNERS,
@@ -261,6 +268,14 @@ def a_floor_login(workshop=None):
     return MembershipFactory(**({"workshop": workshop} if workshop else {}))
 
 
+def a_follow_up(**more):
+    """A visit that ended settled with a job not done, so its car is on the Follow-up list
+    (FOLLOW-8): Not coming back's key. To choose the branch, give the workshop too."""
+    card = JobCardFactory(status=JobCardStatus.SETTLED, **more)
+    JobLineFactory(workshop=card.workshop, job_card=card)
+    return card
+
+
 def a_signed_in_device(workshop=None):
     """The code a Floor login's device signed in with: Remove's key (SIGN-63)."""
     login = a_floor_login(workshop)
@@ -290,6 +305,10 @@ RECORD_PAGES = {
     "jobs:off_hold": partial(JobCardFactory, hold=HoldReason.PARTS),
     "jobs:mark_completed": JobCardFactory,
     "jobs:undo_completion": partial(JobCardFactory, status=JobCardStatus.COMPLETED),
+    "jobs:not_coming_back": a_follow_up,
+    # The job card whose follow-up note the button is on.
+    "jobs:close_follow_up": JobCardFactory,
+    "jobs:add_inspection": JobCardFactory,
     "staff:edit": StaffMemberFactory,
     "staff:turn_off": StaffMemberFactory,
     "staff:turn_on": partial(StaffMemberFactory, is_active=False),

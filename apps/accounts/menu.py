@@ -72,6 +72,12 @@ OFFICE_SECTIONS = (
             ),
         ),
     ),
+    # v1's Records section; its other rows come with their pages (ROLE-32). No count on the
+    # Follow-up row, because a count would ask the database on every page (FOLLOW-12).
+    Section(
+        _("Records"),
+        groups=((Link("jobs:follow_up_list", _("Follow-up"), "list-todo"),),),
+    ),
     Section(
         _("Administration"),
         groups=(

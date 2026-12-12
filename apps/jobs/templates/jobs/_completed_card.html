@@ -7,7 +7,7 @@ it opens its job card, and its menu has Bill, then Undo Completion (COMPLETED-27
 colour is painted by static/js/paint.js.
 {% endcomment %}
 <article class="car-card completed-card paint-{{ card.car.paint }}"{% if card.car.colour_other %} data-paint="{{ card.car.colour_other }}"{% endif %}>
-  <div class="completed-card__top">
+  <div class="car-card__top">
     <h2 class="car-card__car"><a href="{% url 'jobs:edit' card.pk %}">{{ card.car.name }}</a></h2>
     {% if perms.billing.see_bill or perms.jobs.undo_completion %}
       <details class="card-menu">
@@ -17,7 +17,7 @@ colour is painted by static/js/paint.js.
             <a class="card-menu__item" href="{% url 'billing:bill' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Bill" %}</a>
           {% endif %}
           {% if perms.jobs.undo_completion %}
-            <a class="card-menu__item card-menu__warn" href="{% url 'jobs:undo_completion' card.pk %}{{ listing.query }}" data-undo data-undo-words="{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }} goes back on the live board, and leaves this list.{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw"></use></svg>{% translate "Undo Completion" %}</a>
+            <a class="card-menu__item card-menu__warn" href="{% url 'jobs:undo_completion' card.pk %}{{ listing.query }}" data-ask="completed-undo" data-ask-words="{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }} goes back on the live board, and leaves this list.{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw"></use></svg>{% translate "Undo Completion" %}</a>
           {% endif %}
         </div>
       </details>

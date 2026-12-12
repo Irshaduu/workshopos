@@ -1,0 +1,30 @@
+{% load i18n static %}
+{% comment %}
+One car on the Follow-up list (FOLLOW-10), a car card (components.css): tinted with its colour,
+with a dot of it by its name; its plate and its last visit's job card number; the customer and
+their number when there are; the day the visit ended; its reason when it ended No charge; and each
+job it left not done. A tap anywhere on it opens that visit's job card, and its menu has Not
+coming back. Other's own colour is painted by static/js/paint.js.
+{% endcomment %}
+<article class="car-card follow-card paint-{{ visit.car.paint }}"{% if visit.car.colour_other %} data-paint="{{ visit.car.colour_other }}"{% endif %}>
+  <div class="car-card__top">
+    <h2 class="car-card__car"><a href="{% url 'jobs:edit' visit.pk %}">{{ visit.car.name }}</a></h2>
+    {% if perms.jobs.close_follow_up %}
+      <details class="card-menu">
+        <summary aria-label="{% blocktranslate with car=visit.car.name plate=visit.plate %}Actions for {{ car }}, {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+        <div class="card-menu__list">
+          <a class="card-menu__item" href="{% url 'jobs:not_coming_back' visit.pk %}{{ listing.query }}" data-ask="follow-up-close" data-ask-words="{% blocktranslate with car=visit.car.name plate=visit.plate %}{{ car }}, {{ plate }} leaves this list for good. Its jobs not done stay on its job card.{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user-round-x"></use></svg>{% translate "Not coming back" %}</a>
+        </div>
+      </details>
+    {% endif %}
+  </div>
+  <div class="car-card__ids"><span class="plate">{{ visit.plate }}</span><span class="car-card__number num">{{ visit.number }}</span></div>
+  <p class="car-card__meta">
+    {% if visit.customer.name %}<span class="car-card__who"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user"></use></svg><span class="car-card__customer">{{ visit.customer.name }}</span></span>{% endif %}
+    {% if visit.customer.contact_number %}<span class="car-card__who"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#phone"></use></svg><span class="sr-only">{% translate "Phone" %} </span><span class="car-card__customer">{{ visit.customer.contact_number }}</span></span>{% endif %}
+    {% if visit.ended_at %}<span class="car-card__when"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg><span class="sr-only">{% translate "Visit ended on" %} </span>{{ visit.ended_at|date }}</span>{% endif %}
+  </p>
+  {% if visit.no_charge_reason %}<p class="follow-card__reason">{% blocktranslate with reason=visit.no_charge_reason %}No charge: {{ reason }}{% endblocktranslate %}</p>{% endif %}
+  <p class="follow-card__jobs-label">{% translate "Not done" %}</p>
+  {% include "jobs/_jobs_not_done.html" with jobs=visit.jobs_not_done %}
+</article>

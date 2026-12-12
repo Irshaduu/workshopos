@@ -1,62 +1,14 @@
 /* The Completed list (docs/rules/completed-list.md), in our look (ADR-0036,
    docs/design/completed-list.jpg): v1's cards, as the live board has them. A card is the shared
-   car card (components.css), with its menu at the top right; the head, the cards' grid, the
-   title's count, the pages and the words for a screen reader are shared too. The card's menu is
-   the shared card menu, so it works with no script. */
+   car card (components.css), with its menu at the top right; the head, its title and search, the
+   cards' grid, the title's count, the pages, the question card and the words for a screen reader
+   are shared too. The card's menu is the shared card menu, so it works with no script. */
 
 @layer page {
-  /* The head is the shared list head: v1's green tick, the title with its count, then the
-     search. One row on a tablet and a laptop, with the search at its end; on a phone the search
-     takes a row of its own. */
-  .completed-title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin: 0;
-  }
-
   /* A green disc with a white tick, as v1's (COMPLETED-23): green, because every car on the
      list is done, so it is a status, never decoration. */
   .completed-title__tick {
-    width: 0.95em;
-    height: 0.95em;
     fill: var(--color-success);
     stroke: var(--color-text-on-strong);
-  }
-
-  /* As wide as the board's search when there is room, so it shares the title's row from a
-     tablet up, and takes its own row on a phone. */
-  .completed-search {
-    flex: 1 1 var(--board-search-max-width);
-    max-width: var(--board-search-max-width);
-    margin-left: auto;
-  }
-
-  /* An open menu sits above the cards after it. */
-  .completed-card:has(.card-menu[open]) {
-    z-index: 3;
-  }
-
-  /* The car's name, then its menu at the right. */
-  .completed-card__top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  /* Undo Completion refused for the car's other open card (COMPLETED-16): its words in the
-     card, with the link to that card. */
-  .completed-undo-card__refused {
-    margin: 0 0 var(--space-4);
-    color: var(--color-danger-text);
-    font-size: var(--text-sm);
-  }
-
-  /* With no script, the undo page sends the card open, and it sits at the top of the list
-     instead of over it, as the board's hold card does (COMPLETED-29). */
-  .completed-undo-card:not(:modal) {
-    position: static;
-    margin: 0 auto var(--space-4);
   }
 }

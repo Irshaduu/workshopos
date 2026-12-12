@@ -29,4 +29,8 @@ PERMISSIONS = {
     # list is Office's and owners' (COMPLETED-21).
     "undo_completion": {Role.OWNER, Role.OFFICE},
     "see_completed_list": {Role.OWNER, Role.OFFICE},
+    # The follow-up note and the Follow-up list name the customer, so Floor sees neither
+    # (FOLLOW-14, ROLE-17). Close, Add the inspection and Not coming back each close one.
+    "see_follow_up": {Role.OWNER, Role.OFFICE},
+    "close_follow_up": {Role.OWNER, Role.OFFICE},
 }

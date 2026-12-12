@@ -1,0 +1,5 @@
+{% load static %}
+{% comment %}The jobs a visit left not done, in its own order, each after an empty circle, as the job card's tick shows a job not done (FOLLOW-4, FOLLOW-10): on the follow-up note and on the Follow-up list.{% endcomment %}
+<ul class="follow-jobs">
+  {% for job in jobs %}<li><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle"></use></svg>{{ job.text }}</li>{% endfor %}
+</ul>

@@ -21,6 +21,8 @@ from apps.jobs.forms import (
     CancelForm,
     CardForms,
     CompletedSearchForm,
+    FollowUpForm,
+    FollowUpSearchForm,
     HoldForm,
     NoChargeForm,
 )
@@ -33,14 +35,17 @@ from apps.jobs.selectors import (
     board_query,
     cancelled_step,
     completed_list_for,
-    completed_query,
     completed_step,
+    follow_up_list_for,
+    follow_up_of,
     held,
     job_card,
     known_car,
+    list_query,
     live_board_for,
     no_charge_step,
     nothing_to_settle,
+    on_the_follow_up_list,
     own_tab_of,
     saved_job_card,
     settled_step,
@@ -49,11 +54,14 @@ from apps.jobs.services import (
     CarHasOpenCard,
     Question,
     RowRefused,
+    add_inspection,
     cancel_job_card,
     change_job_card,
+    close_follow_up,
     end_as_no_charge,
     make_job_card,
     mark_completed,
+    not_coming_back,
     not_open_words,
     put_on_hold,
     take_off_hold,
@@ -73,8 +81,7 @@ def live_board(request):
     search (BOARD-17, BOARD-31). An ask from inside the page, the search as it is typed, gets
     only the board under its head (BOARD-32). htmx's own ask to show a page again after Back
     gets the whole page."""
-    asks_for_the_part = "HX-History-Restore-Request" not in request.headers
-    if request.headers.get("HX-Request") == "true" and asks_for_the_part:
+    if _asks_for_the_part(request):
         return _board_answer(request, *_asked(request))
     return _board_page(request, *_asked(request))
 
@@ -162,10 +169,11 @@ def completed_list(request):
     search and the page (COMPLETED-25). An ask from inside the page, the search as it is typed,
     gets only the list under its head; htmx's own ask to show a page again after Back gets the
     whole page."""
-    asks_for_the_part = "HX-History-Restore-Request" not in request.headers
-    if request.headers.get("HX-Request") == "true" and asks_for_the_part:
-        return _completed_answer(request, *_asked_list(request))
-    return _completed_page(request, *_asked_list(request))
+    asked = _asked_list(request, CompletedSearchForm)
+    if _asks_for_the_part(request):
+        listing = completed_list_for(request.workshop, request.branch, *asked)
+        return _list_answer(request, listing, "jobs/completed_list.html", COMPLETED_LIST)
+    return _completed_page(request, *asked)
 
 
 @page("completed_list", "jobs.undo_completion")
@@ -176,10 +184,10 @@ def job_card_undo_completion(request, key):
     refusal, for the car's other open card, shows in the question, naming that card
     (COMPLETED-16). Then the list, with its search and page, and a notice (COMPLETED-17)."""
     card = job_card(request.workshop, request.branch, key)
-    asked = _asked_list(request)
+    asked = _asked_list(request, CompletedSearchForm)
     if request.method == "GET":
         if not card.is_completed:
-            return _back_to_the_list(*asked)
+            return _back_to_list(COMPLETED_LIST, *asked)
         return _completed_page(request, *asked, undo_card=card)
     try:
         undone, changed = undo_completion(request.workshop, request.branch, key, request.user)
@@ -193,34 +201,99 @@ def job_card_undo_completion(request, key):
             messages.success(request, _("%(plate)s moved back to the workshop floor.") % words)
         else:
             messages.warning(request, _("%(plate)s is already on the live board.") % words)
-    return _back_to_the_list(*asked)
+    return _back_to_list(COMPLETED_LIST, *asked)
 
 
-def _asked_list(request):
-    """The search and the page the Completed list's address asks for (COMPLETED-25). A search
+#: The Follow-up list's page (FOLLOW-8).
+FOLLOW_UP_LIST = "jobs:follow_up_list"
+
+
+@page("follow_up", "jobs.see_follow_up")
+@require_GET
+def follow_up_list(request):
+    """The Follow-up list (FOLLOW-8): the cars whose last visit left a job not done, until they
+    come back. Its address keeps the search and the page (FOLLOW-11). An ask from inside the
+    page, the search as it is typed, gets only the list under its head; htmx's own ask to show a
+    page again after Back gets the whole page."""
+    asked = _asked_list(request, FollowUpSearchForm)
+    if _asks_for_the_part(request):
+        listing = follow_up_list_for(request.workshop, request.branch, *asked)
+        return _list_answer(request, listing, "jobs/follow_up_list.html", FOLLOW_UP_LIST)
+    return _follow_up_page(request, *asked)
+
+
+@page("follow_up", "jobs.close_follow_up")
+@require_http_methods(["GET", "POST"])
+def follow_up_not_coming_back(request, key):
+    """Takes a car off the Follow-up list for good, after asking (FOLLOW-10). A GET shows the
+    list with the question open for this car, so it works with no script (FOLLOW-14); a car no
+    longer on the list goes back to the list. Then the list, with its search and page, and a
+    notice."""
+    visit = job_card(request.workshop, request.branch, key)
+    asked = _asked_list(request, FollowUpSearchForm)
+    if request.method == "GET":
+        if not on_the_follow_up_list(request.workshop, request.branch, visit):
+            return _back_to_list(FOLLOW_UP_LIST, *asked)
+        return _follow_up_page(request, *asked, asking=visit)
+    try:
+        closed, changed = not_coming_back(request.workshop, request.branch, key, request.user)
+    except ValidationError as refused:
+        messages.error(request, refused.messages[0])
+    else:
+        words = {"plate": closed.plate}
+        if changed:
+            messages.success(request, _("%(plate)s is off the Follow-up list.") % words)
+        else:
+            messages.warning(request, _("%(plate)s is already off the Follow-up list.") % words)
+    return _back_to_list(FOLLOW_UP_LIST, *asked)
+
+
+def _follow_up_page(request, search, page_number, *, asking=None):
+    """The Follow-up list, with Not coming back's question open for a car when one is given
+    (FOLLOW-10)."""
+    listing = follow_up_list_for(request.workshop, request.branch, search, page_number)
+    context = {
+        "listing": listing,
+        "search_form": FollowUpSearchForm(initial={"search": listing.search}),
+        "asking": asking,
+    }
+    return render(request, "jobs/follow_up_list.html", context)
+
+
+def _asks_for_the_part(request):
+    """Whether htmx asks for only the part under a list's head, for its search as it is typed
+    (BOARD-32, COMPLETED-25, FOLLOW-11). Its own ask to show a page again after Back gets the
+    whole page."""
+    return (
+        request.headers.get("HX-Request") == "true"
+        and "HX-History-Restore-Request" not in request.headers
+    )
+
+
+def _asked_list(request, search_form):
+    """The search and the page a list's address asks for (COMPLETED-25, FOLLOW-11). A search
     longer than its box takes is no search; the selector reads the page."""
-    form = CompletedSearchForm(request.GET)
+    form = search_form(request.GET)
     search = form.cleaned_data["search"] if form.is_valid() else ""
     return search, request.GET.get(PAGE, 1)
 
 
-def _back_to_the_list(search, page_number):
-    """The Completed list, on the search and the page it was on (COMPLETED-17, COMPLETED-25).
+def _back_to_list(list_page, search, page_number):
+    """A list, on the search and the page it was on (COMPLETED-17, COMPLETED-25, FOLLOW-11).
     The list itself shows its last page when this one is gone."""
     try:
         number = max(int(page_number), 1)
     except TypeError, ValueError:
         number = 1
-    return redirect(reverse("jobs:completed_list") + completed_query(search, number))
+    return redirect(reverse(list_page) + list_query(search, number))
 
 
-def _completed_answer(request, search, page_number):
-    """The list under its head and the words a screen reader hears, for the search as it is
+def _list_answer(request, listing, template, list_page):
+    """A list under its head and the words a screen reader hears, for the search as it is
     typed. htmx puts them in place, and shows the list's address, tidy, with no new step for
-    Back (COMPLETED-25). The head and the question card stay as the page has them."""
-    listing = completed_list_for(request.workshop, request.branch, search, page_number)
-    response = render(request, "jobs/completed_list.html#list_answer", {"listing": listing})
-    response["HX-Replace-Url"] = reverse("jobs:completed_list") + listing.query
+    Back (COMPLETED-25, FOLLOW-11). The head and the question card stay as the page has them."""
+    response = render(request, f"{template}#list_answer", {"listing": listing})
+    response["HX-Replace-Url"] = reverse(list_page) + listing.query
     return response
 
 
@@ -508,6 +581,61 @@ def job_card_undo_no_charge(request, key):
     return _open(card)
 
 
+@page("follow_up", "jobs.close_follow_up")
+@require_http_methods(["GET", "POST"])
+def job_card_close_follow_up(request, key):
+    """Close, on a job card's follow-up note: hides its car's follow-up for good (FOLLOW-7). A
+    GET shows the job card. Then the card, with a notice."""
+    return _note_button(
+        request,
+        key,
+        close_follow_up,
+        done=_("The follow-up of %(number)s is closed."),
+        already=_("The follow-up of %(number)s is closed already."),
+    )
+
+
+@page("follow_up", "jobs.close_follow_up")
+@require_http_methods(["GET", "POST"])
+def job_card_add_inspection(request, key):
+    """Add the inspection to this card, on a job card's follow-up note (FOLLOW-6). A GET shows the
+    job card. Then the card, with a notice that its charge is typed as the owners say."""
+    return _note_button(
+        request,
+        key,
+        add_inspection,
+        done=_(
+            "The inspection of %(number)s is on this card. Type its charge in the labour charge, "
+            "as the owners say."
+        ),
+        already=_("The inspection of %(number)s is on this card already."),
+    )
+
+
+def _note_button(request, key, act, *, done, already):
+    """A button of a job card's follow-up note (FOLLOW-6, FOLLOW-7). A GET shows the job card, so
+    a session that ended in between comes back to a real page (SIGN-38). A send names the visit
+    whose follow-up it closes, and the service refuses one that changed in between, so a send
+    with no visit is refused there too (FOLLOW-3)."""
+    card = job_card(request.workshop, request.branch, key)
+    if request.method == "GET":
+        forms = CardForms.of(request.user, request.workshop, request.branch, card=card)
+        return _card_page(request, forms, card=card)
+    form = FollowUpForm(request.POST)
+    visit = form.cleaned_data["visit"] if form.is_valid() else None
+    try:
+        closed, changed = act(request.workshop, request.branch, key, request.user, visit=visit)
+    except ValidationError as refused:
+        messages.error(request, refused.messages[0])
+    else:
+        words = {"number": closed.number}
+        if changed:
+            messages.success(request, done % words)
+        else:
+            messages.warning(request, already % words)
+    return _open(card)
+
+
 def _open(card):
     return redirect("jobs:edit", key=card.pk)
 
@@ -600,6 +728,11 @@ def _card_page(
     bound = forms.main.is_bound
     problems = forms.problems() if bound else []
     menu = _card_menu(request, card)
+    follow_up = (
+        follow_up_of(request.workshop, card)
+        if card is not None and request.user.has_perm("jobs.see_follow_up")
+        else None
+    )
     context = {
         "card": card,
         "new_key": new_key,
@@ -664,6 +797,10 @@ def _card_page(
         else None,
         # A car on hold says why and for how long, as the board does (JOB-67).
         "held": held(request.workshop, card) if card is not None else None,
+        # The car's follow-up, at the card's top, for Office and owners (FOLLOW-4, FOLLOW-14),
+        # with a link to its visit when that is in this branch.
+        "follow_up": follow_up,
+        "follow_up_here": follow_up is not None and follow_up.visit.branch_id == request.branch.pk,
         "locked": card is not None and card.has_ended,
         # A completed card's page lights the Completed tab, for a role that has it (JOB-63).
         "own_tab": own_tab_of(card) if card is not None else None,

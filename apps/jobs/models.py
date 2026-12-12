@@ -90,6 +90,17 @@ def a_note_only_for_other():
     )
 
 
+class FollowUpClosed(models.TextChoices):
+    """How a visit's follow-up was closed (FOLLOW-3). Close on the note hides it for good. Not
+    coming back takes the car off the Follow-up list for good, and the car's next card still shows
+    the note. Add the inspection closes it while its inspection job is on a card that is not
+    cancelled."""
+
+    CLOSED = "closed", _("Closed")
+    INSPECTION_ADDED = "inspection_added", _("Inspection added")
+    NOT_COMING_BACK = "not_coming_back", _("Not coming back")
+
+
 class JobCard(BranchModel):
     """One visit of one car to one branch (JOB-1). It is never deleted (JOB-49).
 
@@ -149,6 +160,30 @@ class JobCard(BranchModel):
     # The card's last change (BOARD-3): it was made, a box, a concern or a job changed, or it
     # went on hold or came off. The live board puts the card changed last first.
     changed_at = models.DateTimeField(_("last change"), default=timezone.now, editable=False)
+    # How this visit's follow-up was closed, who closed it and when (FOLLOW-3). Empty while it is
+    # open, and on a card that has left no follow-up. Only a service changes them. Their defaults
+    # in the database let code that does not know them yet still save a card, as during a deploy.
+    follow_up_closed = models.CharField(
+        _("follow-up closed"),
+        max_length=20,
+        choices=FollowUpClosed,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+    )
+    follow_up_closed_at = models.DateTimeField(
+        _("follow-up closed at"), null=True, blank=True, editable=False
+    )
+    follow_up_closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=_("follow-up closed by"),
+    )
 
     class Meta(BranchModel.Meta):
         verbose_name = _("job card")
@@ -205,6 +240,25 @@ class JobCard(BranchModel):
             ),
             models.CheckConstraint(
                 condition=a_note_only_for_other(), name="jobs_jobcard_hold_note_only_for_other"
+            ),
+            models.CheckConstraint(
+                condition=Q(follow_up_closed="") | Q(follow_up_closed__in=FollowUpClosed.values),
+                name="jobs_jobcard_follow_up_closed_known",
+            ),
+            # How, who and when are kept together, or none of them (FOLLOW-3).
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        follow_up_closed="",
+                        follow_up_closed_at__isnull=True,
+                        follow_up_closed_by__isnull=True,
+                    )
+                    | (
+                        ~Q(follow_up_closed="")
+                        & Q(follow_up_closed_at__isnull=False, follow_up_closed_by__isnull=False)
+                    )
+                ),
+                name="jobs_jobcard_follow_up_closed_whole",
             ),
         ]
 
@@ -316,6 +370,19 @@ class JobLine(WorkshopModel):
     # Its Done tick. A new job is not done until someone ticks it, so a bill never shows work
     # that was not done (JOB-68, JOB-69, ADR-0042).
     done = models.BooleanField(_("done"), default=False, db_default=False)
+    # The visit whose inspection this job is, when Add the inspection wrote it (FOLLOW-6). While
+    # it is on a card that is not cancelled, that visit's follow-up stays closed, and its No
+    # charge is never undone (FOLLOW-3, NOCHARGE-12). Only a service sets it, and new words keep
+    # it.
+    inspection_of = models.ForeignKey(
+        JobCard,
+        on_delete=models.PROTECT,
+        related_name="inspections",
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=_("inspection of"),
+    )
 
     class Meta(WorkshopModel.Meta):
         ordering = ["id"]
@@ -324,6 +391,7 @@ class JobLine(WorkshopModel):
         constraints = [
             *WorkshopModel.Meta.constraints,
             SameWorkshop("job_card", name="jobs_jobline_job_card_same_workshop"),
+            SameWorkshop("inspection_of", name="jobs_jobline_inspection_of_same_workshop"),
             models.UniqueConstraint(Lower("text"), "job_card", name="jobs_jobline_text_once"),
             models.CheckConstraint(condition=Q(text__regex=r"\S"), name="jobs_jobline_text_given"),
         ]

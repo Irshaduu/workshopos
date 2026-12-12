@@ -10,6 +10,7 @@ say here whether it shows rows.
 
 import itertools
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -18,6 +19,7 @@ from django.db import connection
 from django.http import HttpResponse
 from django.test.utils import CaptureQueriesContext
 from django.urls import path, reverse
+from django.utils import timezone
 from test_permissions import PAGES
 
 from apps.accounts.tests.factories import DeviceCodeFactory, MembershipFactory, signed_in_device
@@ -59,6 +61,10 @@ NO_ROWS = {
     "jobs:create",
     # It shows the job card's page, through the same selector as jobs:edit.
     "jobs:cancel",
+    # These two answer a GET with the job card's page, through the same selector as jobs:edit,
+    # and a send goes there.
+    "jobs:close_follow_up",
+    "jobs:add_inspection",
     # These two answer a GET by going to the board. Their sends go there too.
     "jobs:off_hold",
     "jobs:mark_completed",
@@ -139,6 +145,42 @@ def undo_page_rows(member):
     return reverse("jobs:undo_completion", kwargs={"key": card.pk}), completed_cars(member)
 
 
+def follow_up_cars(member):
+    """What adds one car to the Follow-up list, with all a row brings: its car's model and brand,
+    a customer with a number, its No charge step with the reason, and two jobs not done
+    (FOLLOW-10, FOLLOW-16)."""
+    workshop = member.workshop
+
+    def add_car():
+        card = JobCardFactory(
+            workshop=workshop,
+            status=JobCardStatus.NO_CHARGE,
+            customer=CustomerFactory(workshop=workshop),
+        )
+        JobCardStepFactory(
+            workshop=workshop,
+            job_card=card,
+            kind=StepKind.NO_CHARGE,
+            reason="Free check. Charge 1,000 on the next visit",
+        )
+        JobLineFactory(workshop=workshop, job_card=card)
+        JobLineFactory(workshop=workshop, job_card=card)
+
+    return add_car
+
+
+def follow_up_list_rows(member):
+    return reverse("jobs:follow_up_list"), follow_up_cars(member)
+
+
+def not_coming_back_rows(member):
+    """Not coming back's page shows the Follow-up list, with its question open for one car
+    (FOLLOW-14)."""
+    card = JobCardFactory(workshop=member.workshop, status=JobCardStatus.SETTLED)
+    JobLineFactory(workshop=member.workshop, job_card=card)
+    return reverse("jobs:not_coming_back", kwargs={"key": card.pk}), follow_up_cars(member)
+
+
 def logins_rows(member):
     """Logins and devices, with a Floor login and its device, with an owner's device code,
     for each row (SIGN-62)."""
@@ -194,9 +236,10 @@ def settled_bill_rows(member):
 def card_rows(name, whole=False):
     """A job card's page, or its bill's, with its rows: its job lines, and the concerns. A
     labour charge, so the bill page offers its settle box and names each concern not fixed in
-    Before you settle (SETTLE-10). With whole, the car is on hold with its step, and has a VIN,
-    so the hold and Copy of the job card's page are counted here, and measured by the
-    accessibility test, which makes its pages this way (JOB-66, JOB-67)."""
+    Before you settle (SETTLE-10). With whole, the car is on hold with its step, has a VIN, and
+    its last visit ended No charge with a job not done, so the hold, Copy and the follow-up note
+    with both its buttons are counted here, and measured by the accessibility test, which makes
+    its pages this way (JOB-66, JOB-67, FOLLOW-4, FOLLOW-6)."""
 
     def rows(member):
         card = JobCardFactory(
@@ -212,6 +255,7 @@ def card_rows(name, whole=False):
                 kind=StepKind.ON_HOLD,
                 hold=HoldReason.PARTS,
             )
+            a_last_visit(member, card.car)
 
         def add_row():
             ConcernFactory(workshop=member.workshop, job_card=card)
@@ -221,6 +265,25 @@ def card_rows(name, whole=False):
         return reverse(name, kwargs={"key": card.pk}), add_row
 
     return rows
+
+
+def a_last_visit(member, car, days_ago=30):
+    """The car's last visit, ended No charge with its reason, and a job it left not done, so
+    the car's next card shows the follow-up note (FOLLOW-4)."""
+    last = JobCardFactory(
+        workshop=member.workshop,
+        car=car,
+        status=JobCardStatus.NO_CHARGE,
+        admitted_date=timezone.localdate() - timedelta(days=days_ago),
+    )
+    JobCardStepFactory(
+        workshop=member.workshop,
+        job_card=last,
+        kind=StepKind.NO_CHARGE,
+        reason="Free check. Charge 1,000 on the next visit",
+    )
+    JobLineFactory(workshop=member.workshop, job_card=last, text="Front brake disc replacement")
+    return last
 
 
 def no_charge_rows(member):
@@ -264,6 +327,8 @@ WITH_ROWS = {
     "jobs:hold": hold_page_rows,
     "jobs:completed_list": completed_list_rows,
     "jobs:undo_completion": undo_page_rows,
+    "jobs:follow_up_list": follow_up_list_rows,
+    "jobs:not_coming_back": not_coming_back_rows,
     "jobs:edit": card_rows("jobs:edit", whole=True),
     "jobs:no_charge": no_charge_rows,
     "jobs:undo_no_charge": undo_no_charge_rows,
@@ -364,6 +429,53 @@ def test_the_completed_lists_answer_to_a_search_as_it_is_typed_makes_no_more_que
     address = reverse("jobs:completed_list") + "?search=kl00aa"
 
     assert_same_queries(client, address, completed_cars(member), headers={"HX-Request": "true"})
+
+
+@pytest.mark.django_db
+def test_the_follow_up_list_with_a_search_makes_no_more_queries(client):
+    """A search reads the same list (FOLLOW-11, FOLLOW-16). Every car the rows function adds has
+    a plate of the factory's, KL00AA and four digits, so the search finds them all."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+
+    address = reverse("jobs:follow_up_list") + "?search=kl00aa"
+
+    assert_same_queries(client, address, follow_up_cars(member))
+
+
+@pytest.mark.django_db
+def test_the_follow_up_lists_answer_to_a_search_as_it_is_typed_makes_no_more_queries(client):
+    """The list under its head, which htmx asks for as the search is typed (FOLLOW-11,
+    FOLLOW-16)."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+
+    address = reverse("jobs:follow_up_list") + "?search=kl00aa"
+
+    assert_same_queries(client, address, follow_up_cars(member), headers={"HX-Request": "true"})
+
+
+@pytest.mark.django_db
+def test_follow_16_the_note_costs_a_job_card_the_same_queries_whatever_the_cars_history(client):
+    """The note reads the car's last visit and the jobs it left not done, however many visits
+    the car had before and however many jobs they left (FOLLOW-16)."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+    card = JobCardFactory(workshop=member.workshop)
+    last = a_last_visit(member, card.car, days_ago=1)
+    days = itertools.count(2)
+
+    def add_row():
+        older = JobCardFactory(
+            workshop=member.workshop,
+            car=card.car,
+            status=JobCardStatus.SETTLED,
+            admitted_date=timezone.localdate() - timedelta(days=next(days)),
+        )
+        JobLineFactory(workshop=member.workshop, job_card=older)
+        JobLineFactory(workshop=member.workshop, job_card=last)
+
+    assert_same_queries(client, reverse("jobs:edit", kwargs={"key": card.pk}), add_row)
 
 
 @pytest.mark.django_db

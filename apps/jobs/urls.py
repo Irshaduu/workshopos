@@ -30,4 +30,20 @@ urlpatterns = [
         views.job_card_undo_completion,
         name="undo_completion",
     ),
+    path("follow-up/", views.follow_up_list, name="follow_up_list"),
+    path(
+        "follow-up/<uuid:key>/not-coming-back/",
+        views.follow_up_not_coming_back,
+        name="not_coming_back",
+    ),
+    path(
+        "job-cards/<uuid:key>/close-follow-up/",
+        views.job_card_close_follow_up,
+        name="close_follow_up",
+    ),
+    path(
+        "job-cards/<uuid:key>/add-inspection/",
+        views.job_card_add_inspection,
+        name="add_inspection",
+    ),
 ]
