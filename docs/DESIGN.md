@@ -25,7 +25,8 @@ Bill Sans, inside its PDF and on the bill page (ADR-0039).
   Completed list and the job card's head, is a `<details>`, so it works with no
   script, and `static/js/card-menu.js` keeps one open at a time. A row's colour
   says what it does: green for done or go on, amber for a wait or an undo, red
-  after a thin line for one that ends a card, ink for the rest. A row that asks
+  after a thin line for one that ends a card or cancels a bill, ink for the rest.
+  The bill page's three dots are the same menu. A row that asks
   first is a link to a page that sends its card open, so it works with no
   script too.
 - A pop-up, like a part's dates box or a list of suggestions, opens in the
