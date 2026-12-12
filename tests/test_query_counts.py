@@ -42,9 +42,9 @@ NO_ROWS = {
     "accounts:sign_in",
     "accounts:sign_in_code",
     "accounts:sign_out",
-    # These two answer a GET by going to Logins and devices, and a send that went through
-    # shows it through the same selector; apps/accounts/tests/test_logins_page.py opens
-    # New code's answer with its code card.
+    # These two answer a GET by going to Logins and devices, and a send that went through,
+    # or New code's refused name, shows it through the same selector;
+    # apps/accounts/tests/test_logins_page.py opens New code's answer with its code card.
     "accounts:link_device",
     "accounts:remove_device",
     # These four answer a GET by going to the list. A refused send shows the list

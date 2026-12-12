@@ -6,9 +6,6 @@ import re
 from django.urls import reverse
 from playwright.sync_api import expect
 
-from apps.accounts.models import Role
-from apps.accounts.tests.factories import MembershipFactory
-
 
 def code_in(mail):
     """The six digits in the email's subject line (SIGN-17)."""
@@ -62,15 +59,18 @@ def test_sign_3_40_role_33_an_owner_signs_in_with_the_emailed_code_and_out_throu
     expect(page.get_by_role("heading", name="Sign in")).to_be_visible()
 
 
-def test_sign_54_55_61_63_a_code_from_an_owner_signs_in_one_tablet_and_remove_signs_it_out(
-    page, new_context, sign_in, owner, workshop
+def test_sign_54_55_61_63_69_a_code_from_an_owner_signs_in_one_tablet_and_remove_signs_it_out(
+    page, new_context, sign_in, owner
 ):
-    MembershipFactory(
-        workshop=workshop, role=Role.FLOOR, user__username=f"{workshop.short_code}.floor"
-    )
     sign_in(page.context, owner)
     page.goto(reverse("accounts:logins_and_devices"))
-    page.get_by_role("button", name="New code for Floor").click()
+    # New code asks who the code is for, in a card whose box takes the keyboard (SIGN-69).
+    page.get_by_role("link", name="New code for Floor").click()
+    card = page.get_by_role("dialog", name="New code for Floor")
+    expect(card.get_by_label("Who is it for?")).to_be_focused()
+    card.get_by_label("Who is it for?").fill("Floor tablet")
+    card.get_by_role("button", name="Make code").click()
+    expect(page.get_by_role("heading", name="Code for Floor tablet")).to_be_visible()
     code = page.locator("[data-code]").inner_text()
 
     # Copy and Share show only where this browser can do them (SIGN-54).
@@ -85,7 +85,7 @@ def test_sign_54_55_61_63_a_code_from_an_owner_signs_in_one_tablet_and_remove_si
     sign_in_with(tablet, code)
     expect(tablet.get_by_role("heading", name="Live board")).to_be_visible()
     expect(
-        tablet.get_by_text("This device is now Floor. If that is wrong, tell an owner.")
+        tablet.get_by_text("This device is now Floor tablet. If that is wrong, tell an owner.")
     ).to_be_visible()
 
     # The code works once: a second device gets the one answer, and what it typed stays
@@ -99,10 +99,10 @@ def test_sign_54_55_61_63_a_code_from_an_owner_signs_in_one_tablet_and_remove_si
 
     # The tablet is on the owner's list, and Remove signs it out at its next page (SIGN-63).
     page.get_by_role("link", name="Done").click()
-    page.get_by_role("button", name=re.compile(r"^Remove Floor, ")).click()
+    page.get_by_role("button", name=re.compile(r"^Remove Floor tablet, ")).click()
     page.get_by_role("dialog", name="Remove this device?").get_by_role(
         "button", name="Remove"
     ).click()
-    expect(page.get_by_role("button", name=re.compile(r"^Remove Floor, "))).to_have_count(0)
+    expect(page.get_by_role("button", name=re.compile(r"^Remove Floor tablet, "))).to_have_count(0)
     tablet.reload()
     expect(tablet.get_by_role("heading", name="Sign in")).to_be_visible()

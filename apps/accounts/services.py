@@ -7,6 +7,8 @@ from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.core.validators import RegexValidator
 from django.db import transaction
+from django.db.models import F
+from django.http import Http404
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
@@ -35,10 +37,13 @@ from apps.accounts.selectors import (
     membership_of,
     minutes_locked,
     owner_by_email,
+    role_takes_device_code,
+    shown_name_problem,
     signs_in_by_email,
     takes_device_code,
     tries_left,
 )
+from apps.core.text import kept_as_typed, name_key
 from apps.workshops.models import Branch, Workshop
 from apps.workshops.services import save_once
 
@@ -59,26 +64,32 @@ def member_username(workshop, login_name):
 
 
 @transaction.atomic
-def create_workshop(*, name, short_code, branch_name, owner_login_name, owner_email):
-    """A new workshop with its first branch and its first owner (ADR-0006, ADR-0007, ADR-0025).
+def create_workshop(*, name, short_code, branch_name, owners):
+    """A new workshop with its first branch and every owner it has (ADR-0006, ADR-0007,
+    ADR-0025, SIGN-71).
 
-    The owner's account is made here too. Its username is the short code, a
-    dot and the owner's login name (SIGN-7); it needs an email (SIGN-4), and
-    it has no password, because an owner signs in with a code sent to that
-    email (SIGN-3). All four records are saved together, or none of them: a
-    refused part leaves nothing behind.
+    `owners` holds each owner's login name and email, like [("ravi", "ravi@example.com")].
+    No page adds an owner yet, so a workshop is made with all of them. Each owner's
+    username is the short code, a dot and the login name (SIGN-7); each needs an email
+    (SIGN-4), and has no password, because an owner signs in with a code sent to that
+    email (SIGN-3). Every record is saved together, or none of them: a refused part
+    leaves nothing behind.
     """
-    if not owner_email:
-        raise ValidationError({"email": _("An owner needs an email: it is how they sign in.")})
+    owners = list(owners)
+    if not owners:
+        raise ValidationError(_("A workshop needs an owner."))
     workshop = Workshop(name=name, short_code=short_code)
-    branch = Branch(workshop=workshop, name=branch_name)
-    owner = User(
-        username=member_username(workshop, owner_login_name),
-        email=User.objects.normalize_email(owner_email),
-    )
-    owner.set_unusable_password()
-    membership = Membership(workshop=workshop, user=owner, role=Role.OWNER)
-    for record in (workshop, branch, owner, membership):
+    records = [workshop, Branch(workshop=workshop, name=branch_name)]
+    for login_name, email in owners:
+        if not email:
+            raise ValidationError({"email": _("An owner needs an email: it is how they sign in.")})
+        owner = User(
+            username=member_username(workshop, login_name),
+            email=User.objects.normalize_email(email),
+        )
+        owner.set_unusable_password()
+        records += [owner, Membership(workshop=workshop, user=owner, role=Role.OWNER)]
+    for record in records:
         record.full_clean()
         record.save()
     return workshop
@@ -272,28 +283,57 @@ def new_device_code():
 
 @sensitive_variables()
 @transaction.atomic
-def link_device(membership, key, *, by):
-    """A new device code for this login, saved under this key (SIGN-50, SIGN-53, SIGN-54).
+def link_device(workshop, role, name, key, *, by):
+    """New code: a new login of this role with this name, and its device code, saved under
+    this key (SIGN-50, SIGN-53, SIGN-54, SIGN-70).
+
+    Every code has its own login: one code, one login, one device. A name typed again
+    makes a new login with the same name, and never finds an older one, so nothing is
+    matched and each change leads back to one code (SIGN-70). The name is kept as typed,
+    with its spaces tidied and what nobody can see dropped, and one that may not be used
+    is refused in plain words (SIGN-69).
 
     Answers the code and its record: the plain code, to be shown once, and never kept
-    (SIGN-24). None when the key is saved already: the same New code sent again, by a
-    double tap or a refresh. Its code was shown in the first answer only, so a repeat
-    never ends it and never shows a code. A key sent for another login is not found
-    (save_once()).
+    (SIGN-24). The code is None when the key is saved already: the same New code sent
+    again, by a double tap or a refresh. Its code was shown in the first answer only, so
+    a repeat makes no second login, never ends the code and never shows one. A key saved
+    for a login of another workshop is not found.
 
     `by` is the owner who made it, or None for the developer's command (SIGN-64).
     """
-    if not takes_device_code(membership):
-        raise ValueError("A device code is only for a turned-on login that signs in with one.")
-    # One new code at a time for a login: its row is locked first, so two New codes at
-    # the same moment end one another in turn, never both.
-    User.objects.select_for_update().get(pk=membership.user_id)
+    if not role_takes_device_code(role):
+        raise ValueError("A device code is only for a role that signs in with one.")
+    # One New code at a time in a workshop: its row is locked first, so the same send
+    # twice at one moment makes one login, and two codes for one name end one another in
+    # turn, never both. The lock leaves the row's links free, so no other save waits.
+    Workshop.objects.select_for_update(no_key=True).get(pk=workshop.pk)
+    # Asked first, before the name's rules, as for every form that makes a record: a
+    # repeat is a repeat even when its name would be refused by now.
+    saved = SignInCode.objects.filter(pk=key).first()
+    if saved is not None:
+        logins = Membership.objects.for_workshop(workshop).filter(user_id=saved.user_id)
+        if saved.kind != CodeKind.DEVICE or not logins.exists():
+            raise Http404
+        return None, saved
+    name = kept_as_typed(name)
+    problem = shown_name_problem(workshop, name)
+    if problem:
+        raise ValidationError(problem)
+    # Nobody types or reads this username, so its second part is the code's key: it is
+    # free, and it ties the login to its one code (SIGN-7).
+    login = User(username=member_username(workshop, key.hex), first_name=name)
+    login.set_unusable_password()
+    for record in (login, Membership(workshop=workshop, user=login, role=role)):
+        record.full_clean()
+        record.save()
     code = new_device_code()
     now = timezone.now()
-    record, made = save_once(
+    # Under the lock, and after the check above, this key is free. save_once() keeps its
+    # other guard: only a UUID7 becomes a key.
+    record, _made = save_once(
         SignInCode(
             id=key,
-            user_id=membership.user_id,
+            user=login,
             kind=CodeKind.DEVICE,
             made_by=by,
             code_hash=code_hash(code),
@@ -302,13 +342,34 @@ def link_device(membership, key, *, by):
         ),
         parent="user",
     )
-    if not made:
-        return None
-    # A new code for the same login ends the one before (SIGN-53).
-    SignInCode.objects.filter(
-        user_id=membership.user_id, kind=CodeKind.DEVICE, used_at=None, ends_at__gt=now
-    ).exclude(pk=record.pk).update(ends_at=now)
+    _end_unused_codes_for(workshop, name, now, but=record)
     return code, record
+
+
+def _end_unused_codes_for(workshop, name, now, *, but):
+    """A new code for the same name ends the one before that was not used, on any role's
+    card, so a code sent to the wrong person, or made on the wrong card, ends when it is
+    made again (SIGN-53).
+
+    The same name as a person reads it (name_key()), by each login's shown name, so a
+    login with no name of its own, like Floor, counts too. The few codes still open are
+    compared here, not in PostgreSQL, so "the same name" has one meaning. An ended code
+    ends when it was made: in the past for every clock, so a device that types it at the
+    same moment is never let in.
+    """
+    logins = Membership.objects.for_workshop(workshop).values("user_id")
+    unused = (
+        SignInCode.objects.filter(
+            user_id__in=logins, kind=CodeKind.DEVICE, used_at=None, ends_at__gt=now
+        )
+        .exclude(pk=but.pk)
+        .select_related("user")
+    )
+    key = name_key(name)
+    same = [code.pk for code in unused if name_key(code.user.shown_name()) == key]
+    if same:
+        # Still unused, asked again here: a device may have typed one since it was read.
+        SignInCode.objects.filter(pk__in=same, used_at=None).update(ends_at=F("created_at"))
 
 
 @sensitive_variables()

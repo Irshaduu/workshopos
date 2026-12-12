@@ -1,4 +1,4 @@
-"""Checks what was typed on the sign-in pages (ADR-0005)."""
+"""Checks what was typed on the sign-in pages and on Logins and devices (ADR-0005)."""
 
 import re
 
@@ -6,7 +6,11 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
-from apps.accounts.selectors import DEVICE_CODE_LENGTH, DEVICE_CODE_LETTERS
+from apps.accounts.selectors import (
+    DEVICE_CODE_LENGTH,
+    DEVICE_CODE_LETTERS,
+    role_takes_device_code,
+)
 
 #: A device code once it is tidied: 8 letters from the 20 (SIGN-51).
 DEVICE_CODE = re.compile(f"[{DEVICE_CODE_LETTERS}]{{{DEVICE_CODE_LENGTH}}}")
@@ -26,6 +30,25 @@ class WhoForm(forms.Form):
         nothing, like BCDFGHJK for " bcdf-ghjk " (SIGN-52); None when it cannot be one."""
         code = re.sub(r"[\s-]", "", self.cleaned_data["who"]).upper()
         return code if DEVICE_CODE.fullmatch(code) else None
+
+
+class NewCodeForm(forms.Form):
+    """New code's card: the role of the card it was opened on, and its one box, who the
+    code is for (SIGN-50, SIGN-69).
+
+    The role comes with the card, never typed, and it must be one that signs in with a
+    device code. The name is only held here: its rules need the workshop, so the service
+    checks them (link_device()), and the page puts its answer under the box.
+    """
+
+    role = forms.CharField()
+    name = forms.CharField(label=_("Who is it for?"), required=False)
+
+    def clean_role(self):
+        role = self.cleaned_data["role"]
+        if not role_takes_device_code(role):
+            raise ValidationError(_("No device code is made for this role."))
+        return role
 
 
 class CodeForm(forms.Form):

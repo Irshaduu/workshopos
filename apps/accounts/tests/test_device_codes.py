@@ -1,23 +1,26 @@
-"""Device codes (apps/accounts/services.py and selectors.py, ADR-0027).
+"""Device codes (apps/accounts/services.py and selectors.py, ADR-0027, ADR-0041).
 
-An owner makes a code for one login; the new device types it. The sign-in page's
-answers are tested in test_sign_in_pages.py.
+An owner makes a code and says who it is for; the code gets its own new login, and the
+new device types it. The sign-in page's answers are tested in test_sign_in_pages.py.
 """
 
 import hashlib
 import threading
+import time
 import uuid
 from datetime import timedelta
 
 import pytest
-from django.db import connection
+from django.core.exceptions import ValidationError
+from django.db import connection, transaction
 from django.http import Http404
 from django.utils import timezone
 
-from apps.accounts.models import CodeKind, Role, SignInCode, WrongDeviceCode
+from apps.accounts.models import CodeKind, Membership, Role, SignInCode, User, WrongDeviceCode
 from apps.accounts.selectors import (
     DEVICE_CODE_LETTERS,
     device_codes_paused_until,
+    role_takes_device_code,
     shown_code,
     wait_ends_at,
 )
@@ -32,24 +35,24 @@ from apps.accounts.tests.factories import DEVICE_CODE, DeviceCodeFactory, Member
 
 
 @pytest.fixture
-def floor():
-    return MembershipFactory(role=Role.FLOOR)
+def owner():
+    """An owner, shown as Ravi."""
+    return MembershipFactory(owner=True, workshop__short_code="ab", user__first_name="Ravi")
 
 
-@pytest.fixture
-def owner(floor):
-    return MembershipFactory(owner=True, workshop=floor.workshop).user
-
-
-def made(login, by):
-    """A new device code for this login, and its record."""
-    return link_device(login, uuid.uuid7(), by=by)
+def made(owner, name="Floor tablet", role=Role.FLOOR, key=None):
+    """A new device code that this owner makes for this name, and its record."""
+    return link_device(owner.workshop, role, name, key or uuid.uuid7(), by=owner.user)
 
 
 def made_minutes_ago(record, minutes):
     record.created_at -= timedelta(minutes=minutes)
     record.ends_at -= timedelta(minutes=minutes)
     record.save()
+
+
+def logins():
+    return User.objects.count()
 
 
 def test_sign_51_a_code_has_8_letters_from_the_20():
@@ -85,101 +88,390 @@ def test_sign_51_a_code_shows_in_two_groups_of_4():
 
 
 @pytest.mark.django_db
-def test_sign_50_an_owner_makes_a_code_for_one_login(floor, owner):
-    code, record = made(floor, owner)
+def test_sign_50_an_owner_makes_a_code_and_its_new_login_of_the_cards_role(owner):
+    code, record = made(owner, "Priya", Role.OFFICE)
 
-    assert (record.user, record.made_by, record.kind) == (floor.user, owner, CodeKind.DEVICE)
+    login = Membership.objects.for_workshop(owner.workshop).get(user=record.user)
+    assert (login.role, record.user.shown_name()) == (Role.OFFICE, "Priya")
+    assert (record.made_by, record.kind) == (owner.user, CodeKind.DEVICE)
     assert check_device_code(code) == record
 
 
-@pytest.mark.django_db
-def test_sign_50_a_code_is_never_made_for_a_login_that_signs_in_by_email(floor, owner):
-    owners_login = MembershipFactory._meta.model.objects.get(user=owner)
+def test_sign_50_new_code_is_for_a_role_that_does_not_sign_in_by_email():
+    assert role_takes_device_code(Role.OFFICE)
+    assert role_takes_device_code(Role.FLOOR)
+    assert not role_takes_device_code(Role.OWNER)
+    assert not role_takes_device_code("boss")
 
-    with pytest.raises(ValueError, match="only for a turned-on login"):
-        made(owners_login, owner)
+
+@pytest.mark.django_db
+def test_sign_50_a_code_is_never_made_for_a_role_that_signs_in_by_email(owner):
+    before = logins()
+
+    with pytest.raises(ValueError, match="only for a role that signs in with one"):
+        made(owner, "Anil", Role.OWNER)
+
+    assert not SignInCode.objects.exists()
+    assert logins() == before
+
+
+@pytest.mark.django_db
+def test_sign_70_every_code_has_its_own_new_login_with_no_password_and_no_email(owner):
+    key = uuid.uuid7()
+    _, first = made(owner, "Priya", Role.OFFICE, key)
+    _, second = made(owner, "Priya", Role.OFFICE)
+
+    # The same name again never finds the login before: a fresh one, with the same name.
+    assert first.user != second.user
+    assert (first.user.shown_name(), second.user.shown_name()) == ("Priya", "Priya")
+    # Nobody types this username: the short code, a dot and the code's key (SIGN-7).
+    assert first.user.username == f"ab.{key.hex}"
+    assert not first.user.has_usable_password()
+    assert first.user.email == ""
+
+
+@pytest.mark.django_db
+def test_sign_70_a_login_has_one_code_so_each_change_leads_back_to_who_let_it_in(owner):
+    _, record = made(owner, "Priya", Role.OFFICE)
+    made(owner, "Priya", Role.OFFICE)
+
+    assert SignInCode.objects.filter(user=record.user).get() == record
+    assert record.made_by == owner.user
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("typed", "kept"),
+    [
+        ("Priya", "Priya"),
+        ("  priya   k ", "priya k"),
+        ("Anu\u00a0K", "Anu K"),
+        # Its capitals stay as typed: a name for a shared device is not a person's name.
+        ("iPad reception", "iPad reception"),
+        ("priya's phone", "priya's phone"),
+        ("2nd floor tablet", "2nd floor tablet"),
+        # What nobody can see goes, like the marks a chat app puts around copied text.
+        ("\u200eFloor\u200b tablet\u202e", "Floor tablet"),
+        # The joiners that Malayalam letters need stay between letters. At an end, where
+        # one joins nothing, it goes: the menu's round letter is a name's first letter.
+        ("\u0d28\u0d4d\u200d\u0d31", "\u0d28\u0d4d\u200d\u0d31"),
+        ("\u200d Priya\u200c", "Priya"),
+    ],
+)
+def test_sign_69_a_name_is_kept_as_typed_with_its_spaces_tidied(owner, typed, kept):
+    _, record = made(owner, typed)
+
+    assert record.user.shown_name() == kept
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("typed", "why"),
+    [
+        ("", "Type a name."),
+        ("   ", "Type a name."),
+        # Nothing to read: only unseen characters, or no letter and no digit.
+        ("\u200b\u200e", "Type a name."),
+        ("\u200d", "Type a name."),
+        ("...", "Type a name."),
+        ("x" * 41, "A name has up to 40 letters."),
+        ("Ravi", "Ravi is an owner's name. Type another name."),
+        (" ravi ", "Ravi is an owner's name. Type another name."),
+        ("RAVI", "Ravi is an owner's name. Type another name."),
+        # Read as a person reads it: an unseen character never makes another name.
+        ("Ra\u200bvi", "Ravi is an owner's name. Type another name."),
+        ("Ravi\u200d", "Ravi is an owner's name. Type another name."),
+    ],
+)
+def test_sign_69_a_name_that_may_not_be_used_is_refused_and_nothing_is_made(owner, typed, why):
+    before = logins()
+
+    with pytest.raises(ValidationError) as refused:
+        made(owner, typed)
+
+    assert refused.value.messages == [why]
+    assert logins() == before
     assert not SignInCode.objects.exists()
 
 
 @pytest.mark.django_db
-def test_sign_50_a_code_is_never_made_for_a_turned_off_login(floor, owner):
-    floor.user.is_active = False
-    floor.user.save()
+def test_sign_69_a_name_of_40_letters_is_taken(owner):
+    _, record = made(owner, "x" * 40)
 
-    with pytest.raises(ValueError):
-        made(floor, owner)
+    assert record.user.shown_name() == "x" * 40
 
 
 @pytest.mark.django_db
-def test_sign_53_a_code_works_once(floor, owner):
-    code, _ = made(floor, owner)
+def test_sign_69_a_turned_off_owners_name_is_still_an_owners_name(owner):
+    MembershipFactory(
+        owner=True, workshop=owner.workshop, user__first_name="Anil", user__is_active=False
+    )
+
+    with pytest.raises(ValidationError, match="Anil is an owner's name"):
+        made(owner, "anil")
+
+
+@pytest.mark.django_db
+def test_sign_69_an_owner_with_no_name_of_their_own_is_shown_by_their_username(owner):
+    MembershipFactory(owner=True, workshop=owner.workshop, user__username="ab.suresh")
+
+    with pytest.raises(ValidationError, match="Suresh is an owner's name"):
+        made(owner, "Suresh")
+
+
+@pytest.mark.django_db
+def test_sign_69_an_owners_name_typed_with_other_spaces_is_still_that_owners_name(owner):
+    # An owner's name is typed in the admin, where nothing tidies it.
+    MembershipFactory(owner=True, workshop=owner.workshop, user__first_name="Anil  Kumar")
+
+    with pytest.raises(ValidationError, match="is an owner's name"):
+        made(owner, "anil kumar")
+
+
+@pytest.mark.django_db
+def test_sign_69_another_workshops_owner_does_not_take_a_name_here(owner):
+    MembershipFactory(owner=True, user__first_name="Anil")
+
+    _, record = made(owner, "Anil")
+
+    assert record.user.shown_name() == "Anil"
+
+
+@pytest.mark.django_db
+def test_sign_69_two_devices_may_have_the_same_name_in_any_role(owner):
+    office, _ = made(owner, "Priya", Role.OFFICE)
+    check_device_code(office)
+    again, _ = made(owner, "Priya", Role.OFFICE)
+    check_device_code(again)
+    made(owner, "Priya", Role.FLOOR)
+
+    names = [login.user.shown_name() for login in Membership.objects.exclude(pk=owner.pk)]
+    assert names == ["Priya", "Priya", "Priya"]
+
+
+@pytest.mark.django_db
+def test_sign_53_a_code_works_once(owner):
+    code, _ = made(owner)
 
     assert check_device_code(code) is not None
     assert check_device_code(code) is None
 
 
 @pytest.mark.django_db
-def test_sign_53_a_code_ends_after_10_minutes(floor, owner):
-    code, record = made(floor, owner)
+def test_sign_53_a_code_ends_after_10_minutes(owner):
+    code, record = made(owner)
     made_minutes_ago(record, 10)
 
     assert check_device_code(code) is None
 
 
 @pytest.mark.django_db
-def test_sign_53_a_code_still_works_just_before_10_minutes(floor, owner):
-    code, record = made(floor, owner)
+def test_sign_53_a_code_still_works_just_before_10_minutes(owner):
+    code, record = made(owner)
     made_minutes_ago(record, 9)
 
     assert check_device_code(code) == record
 
 
 @pytest.mark.django_db
-def test_sign_53_a_new_code_for_the_same_login_ends_the_one_before(floor, owner):
-    first, _ = made(floor, owner)
-    second, _ = made(floor, owner)
+@pytest.mark.parametrize("again", ["Priya", "priya", " PRIYA ", "Pri\u200bya"])
+def test_sign_53_a_new_code_for_the_same_name_ends_the_one_before(owner, again):
+    first, _ = made(owner, "Priya", Role.OFFICE)
+    second, _ = made(owner, again, Role.OFFICE)
 
     assert check_device_code(first) is None
     assert check_device_code(second) is not None
 
 
 @pytest.mark.django_db
-def test_sign_53_a_new_code_for_another_login_leaves_this_one_working(floor, owner):
-    office = MembershipFactory(role=Role.OFFICE, workshop=floor.workshop)
-    floors, _ = made(floor, owner)
+def test_sign_53_a_login_with_no_name_of_its_own_counts_by_its_shown_name(owner):
+    # A login made before New code asked for a name, shown as Floor.
+    old = MembershipFactory(workshop=owner.workshop, user__username="ab.floor")
+    DeviceCodeFactory(user=old.user)
 
-    made(office, owner)
+    made(owner, "floor", Role.FLOOR)
 
-    assert check_device_code(floors) is not None
+    assert check_device_code(DEVICE_CODE) is None
 
 
 @pytest.mark.django_db
-def test_sign_54_the_same_key_twice_makes_one_code_and_the_first_still_works(floor, owner):
+def test_sign_53_an_ended_code_ends_in_the_past_for_every_clock(owner, monkeypatch):
+    first, record = made(owner, "Priya", Role.OFFICE)
+    made(owner, "Priya", Role.OFFICE)
+
+    # A device that read its clock just before the new code was made, and asked
+    # PostgreSQL just after: the ended code must not look open to it.
+    just_before = record.created_at + timedelta(microseconds=1)
+    monkeypatch.setattr("apps.accounts.services.timezone.now", lambda: just_before)
+
+    assert check_device_code(first) is None
+
+
+@pytest.mark.django_db
+def test_sign_53_a_new_code_for_another_name_leaves_this_one_working(owner):
+    priyas, _ = made(owner, "Priya", Role.OFFICE)
+
+    made(owner, "Anu", Role.OFFICE)
+    made(owner, "Priya K", Role.OFFICE)
+
+    assert check_device_code(priyas) is not None
+
+
+@pytest.mark.django_db
+def test_sign_53_the_same_name_on_another_roles_card_ends_the_one_before_too(owner):
+    # Made on the wrong card, then made again on the right one.
+    on_floor, _ = made(owner, "Priya", Role.FLOOR)
+
+    on_office, _ = made(owner, "Priya", Role.OFFICE)
+
+    assert check_device_code(on_floor) is None
+    assert check_device_code(on_office) is not None
+
+
+@pytest.mark.django_db
+def test_sign_53_the_same_name_in_another_workshop_leaves_this_one_working(owner):
+    priyas, _ = made(owner, "Priya", Role.OFFICE)
+
+    made(MembershipFactory(owner=True), "Priya", Role.OFFICE)
+
+    assert check_device_code(priyas) is not None
+
+
+@pytest.mark.django_db
+def test_sign_53_a_code_that_was_used_is_left_as_it_was_by_a_new_one_for_its_name(owner):
+    first, record = made(owner, "Priya", Role.OFFICE)
+    check_device_code(first)
+    record.refresh_from_db()
+    ends_at = record.ends_at
+
+    made(owner, "Priya", Role.OFFICE)
+
+    record.refresh_from_db()
+    assert record.ends_at == ends_at
+
+
+@pytest.mark.django_db(transaction=True)
+def test_sign_53_a_code_typed_at_that_very_moment_is_left_as_it_was():
+    # A device types the code while the owner makes a new one for its name. The new code
+    # reads it as unused, then waits for the device's row: once used, it is not ended.
+    owner = MembershipFactory(owner=True)
+    _, record = made(owner, "Priya", Role.OFFICE)
+    ends_at = record.ends_at
+    typed, go_on = threading.Event(), threading.Event()
+
+    def type_it():
+        try:
+            with transaction.atomic():
+                row = SignInCode.objects.select_for_update().get(pk=record.pk)
+                row.used_at = timezone.now()
+                row.save(update_fields=["used_at"])
+                typed.set()
+                go_on.wait(timeout=10)
+        finally:
+            connection.close()
+
+    def make_again():
+        try:
+            made(owner, "Priya", Role.OFFICE)
+        finally:
+            connection.close()
+
+    device, maker = threading.Thread(target=type_it), threading.Thread(target=make_again)
+    device.start()
+    typed.wait(timeout=10)
+    maker.start()
+    # Time for the maker to read the unused codes and reach the row the device holds.
+    time.sleep(1)
+    go_on.set()
+    device.join()
+    maker.join()
+
+    record.refresh_from_db()
+    assert record.used_at is not None
+    assert record.ends_at == ends_at
+
+
+@pytest.mark.django_db
+def test_sign_54_the_same_key_twice_makes_one_code_and_one_login(owner):
     key = uuid.uuid7()
-    code, record = link_device(floor, key, by=owner)
+    code, record = made(owner, "Priya", Role.OFFICE, key)
+    before = logins()
 
-    assert link_device(floor, key, by=owner) is None
+    again = made(owner, "Priya", Role.OFFICE, key)
 
-    assert SignInCode.objects.count() == 1
+    # No code the second time: it was shown in the first answer only.
+    assert again == (None, record)
+    # The same key with another name or card, from a page the browser kept: the one
+    # saved first is the answer, and nothing more is made.
+    assert made(owner, "Anu", Role.FLOOR, key) == (None, record)
+    assert (SignInCode.objects.count(), logins()) == (1, before)
     assert check_device_code(code) == record
 
 
 @pytest.mark.django_db
-def test_sign_54_a_key_sent_again_for_another_login_is_not_found(floor, owner):
-    office = MembershipFactory(role=Role.OFFICE, workshop=floor.workshop)
+def test_sign_54_a_repeat_is_a_repeat_even_when_its_name_would_be_refused_by_now(owner):
     key = uuid.uuid7()
-    link_device(floor, key, by=owner)
+    _, record = made(owner, "Anil", Role.OFFICE, key)
+    MembershipFactory(owner=True, workshop=owner.workshop, user__first_name="Anil")
 
-    with pytest.raises(Http404):
-        link_device(office, key, by=owner)
-    assert SignInCode.objects.count() == 1
+    assert made(owner, "Anil", Role.OFFICE, key) == (None, record)
 
 
 @pytest.mark.django_db
-def test_sign_55_a_code_for_a_login_turned_off_after_it_was_made_lets_nobody_in(floor, owner):
-    code, _ = made(floor, owner)
-    floor.user.is_active = False
-    floor.user.save()
+def test_sign_54_a_key_saved_for_another_workshop_is_not_found(owner):
+    key = uuid.uuid7()
+    made(owner, "Priya", Role.OFFICE, key)
+    before = logins()
+
+    with pytest.raises(Http404):
+        made(MembershipFactory(owner=True), "Priya", Role.OFFICE, key)
+
+    assert (SignInCode.objects.count(), logins() - 1) == (1, before)
+
+
+@pytest.mark.django_db
+def test_sign_54_only_a_uuid7_becomes_a_key_and_nothing_is_left_behind(owner):
+    before = logins()
+
+    with pytest.raises(Http404):
+        made(owner, "Priya", Role.OFFICE, uuid.uuid4())
+
+    assert logins() == before
+    assert not SignInCode.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_sign_54_the_same_send_twice_at_one_moment_makes_one_login():
+    # Two connections each need a real commit, like the lockout's test.
+    owner = MembershipFactory(owner=True)
+    key = uuid.uuid7()
+    start = threading.Barrier(2)
+    answers = []
+
+    def send():
+        start.wait()
+        try:
+            answers.append(made(owner, "Priya", Role.OFFICE, key))
+        finally:
+            connection.close()
+
+    sends = [threading.Thread(target=send) for _ in range(2)]
+    for each in sends:
+        each.start()
+    for each in sends:
+        each.join()
+
+    # One got the code; the other found the key saved.
+    assert sorted(code is not None for code, _record in answers) == [False, True]
+    assert SignInCode.objects.count() == 1
+    assert Membership.objects.filter(role=Role.OFFICE).count() == 1
+
+
+@pytest.mark.django_db
+def test_sign_55_a_code_for_a_login_turned_off_after_it_was_made_lets_nobody_in(owner):
+    code, record = made(owner)
+    record.user.is_active = False
+    record.user.save()
 
     assert check_device_code(code) is None
 
@@ -187,7 +479,7 @@ def test_sign_55_a_code_for_a_login_turned_off_after_it_was_made_lets_nobody_in(
 @pytest.mark.django_db
 def test_sign_55_a_device_code_never_lets_in_a_login_that_signs_in_by_email(owner):
     # A row no page can make: a device code for an owner's login.
-    DeviceCodeFactory(user=owner)
+    DeviceCodeFactory(user=owner.user)
 
     assert check_device_code(DEVICE_CODE) is None
 
@@ -195,7 +487,7 @@ def test_sign_55_a_device_code_never_lets_in_a_login_that_signs_in_by_email(owne
 @pytest.mark.django_db
 def test_sign_55_an_emailed_code_is_never_a_device_code(owner):
     SignInCode.objects.create(
-        user=owner,
+        user=owner.user,
         code_hash=code_hash(DEVICE_CODE),
         created_at=timezone.now(),
         ends_at=timezone.now() + timedelta(minutes=10),
@@ -205,20 +497,20 @@ def test_sign_55_an_emailed_code_is_never_a_device_code(owner):
 
 
 @pytest.mark.django_db
-def test_sign_59_a_code_keeps_who_made_it_for_which_login_and_when_it_was_used(floor, owner):
+def test_sign_59_a_code_keeps_who_made_it_for_which_login_and_when_it_was_used(owner):
     before = timezone.now()
-    code, record = made(floor, owner)
+    code, record = made(owner, "Priya", Role.OFFICE)
 
     check_device_code(code)
 
     record.refresh_from_db()
-    assert (record.made_by, record.user) == (owner, floor.user)
+    assert (record.made_by, record.user.shown_name()) == (owner.user, "Priya")
     assert before <= record.created_at <= record.used_at <= timezone.now()
 
 
 @pytest.mark.django_db
-def test_sign_24_a_device_code_is_kept_only_as_a_hash_with_the_secret_key(floor, owner, settings):
-    code, record = made(floor, owner)
+def test_sign_24_a_device_code_is_kept_only_as_a_hash_with_the_secret_key(owner, settings):
+    code, record = made(owner)
 
     assert code not in record.code_hash
     assert record.code_hash != hashlib.sha256(code.encode()).hexdigest()
@@ -229,9 +521,7 @@ def test_sign_24_a_device_code_is_kept_only_as_a_hash_with_the_secret_key(floor,
 @pytest.mark.django_db(transaction=True)
 def test_sign_58_two_devices_with_one_code_at_the_same_moment_meet_at_a_lock():
     # Two connections each need a real commit, like the lockout's test.
-    floor = MembershipFactory(role=Role.FLOOR)
-    owner = MembershipFactory(owner=True, workshop=floor.workshop).user
-    code, _ = link_device(floor, uuid.uuid7(), by=owner)
+    code, _ = made(MembershipFactory(owner=True))
     start = threading.Barrier(2)
     let_in = []
 

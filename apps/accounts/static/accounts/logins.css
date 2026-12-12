@@ -1,8 +1,8 @@
-/* Logins and devices (ADR-0027, SIGN-62): the owners' page (docs/design/linked-devices.jpg).
-   v1's Account Management and its Security Hub, rebuilt as one page: a card for each
-   login, as v1's Office Account and Floor Account cards, and in it the devices signed
-   in to that login, as v1's Security Hub rows. One column, the owners first, as the
-   Security Hub listed them.
+/* Logins and devices (ADR-0027, ADR-0041, SIGN-62): the owners' page
+   (docs/design/linked-devices.jpg). v1's Account Management and its Security Hub,
+   rebuilt as one page: a card for each owner, then one for Office and one for Floor, as
+   v1's Office Account and Floor Account cards, and in each the devices signed in, as
+   v1's Security Hub rows. One column, the owners first, as the Security Hub listed them.
 
    Fixed to our rules, from v1: rows, not a table, so a phone never scrolls
    sideways; New code and Remove carry their words and a 44-pixel tap; one plain
@@ -64,8 +64,10 @@
     font-weight: var(--weight-semibold);
   }
 
+  /* It names the login, which an owner typed: a long name with no space breaks. */
   .code-card__warn {
     margin-top: var(--space-3);
+    overflow-wrap: anywhere;
     color: var(--color-warning-text);
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
@@ -100,7 +102,7 @@
     flex-basis: 100%;
   }
 
-  /* ---------- One card for each login ---------- */
+  /* ---------- One card for each owner, and for each role with device codes ---------- */
   /* One column, read top to bottom: the owners, then Office, then Floor. On a laptop
      it stays narrow, so the eyes never cross the whole screen. */
   .logins-page {
@@ -133,10 +135,10 @@
     box-shadow: var(--shadow-sm);
   }
 
-  /* The login's name, its role when the name is not the role's own word, and New
-     code. An owner's login has no New code: an owner signs in with their email.
-     Every head is as tall as one with New code, its bottom line included, so the
-     cards line up. */
+  /* An owner's name, with the role when the name is not the role's own word; or a
+     role's word, with New code. An owner's card has no New code: an owner signs in
+     with their email. Every head is as tall as one with New code, its bottom line
+     included, so the cards line up. */
   .login-card__head {
     display: flex;
     flex-wrap: wrap;
@@ -164,7 +166,7 @@
     white-space: nowrap;
   }
 
-  /* ---------- The devices signed in to a login ---------- */
+  /* ---------- The devices of a card ---------- */
   .device-list {
     padding: 0;
     list-style: none;
@@ -204,7 +206,10 @@
     min-width: 0;
   }
 
+  /* On a role's card this is the login's name, which an owner typed: a long name with
+     no space breaks, and is never cut at the card's edge. */
   .device__name {
+    overflow-wrap: anywhere;
     font-weight: var(--weight-semibold);
   }
 
