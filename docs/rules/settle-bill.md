@@ -39,7 +39,7 @@ the discount, and the bill is final.
   rows. *v1, changed: v1 stored the total beside its rows and kept the two equal by hand.*
 - **SETTLE-4** A cancelled or No charge job card has no bill, so its menu has no Bill
   (JOB-65), its bill's address opens the job card, and its PDF is not found. *New (JOB-49,
-  NOCHARGE-8). No charge comes with its module.*
+  NOCHARGE-8).*
 
 ## The bill page
 
@@ -117,8 +117,7 @@ the discount, and the bill is final.
   overpayment.*
 - **SETTLE-18** A bill whose total is 0 is never settled. The page says so: add the labour
   charge on the job card, or, if the visit is free, end it with No charge, with a button that
-  opens No charge's question on the job card (NOCHARGE-4). *New. Until No charge is built,
-  the page offers to cancel the job card.*
+  opens No charge's question on the job card (NOCHARGE-4). *New.*
 - **SETTLE-19** The discount is the total less the payments. It is saved on the bill as
   its own amount, before tax, and it may be 0. *v1: `discount_amount`.*
 - **SETTLE-20** The discount is shown before it is saved. A settle with a discount answers

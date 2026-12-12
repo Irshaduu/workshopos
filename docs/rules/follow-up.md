@@ -20,23 +20,26 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 - **FOLLOW-2** A car's follow-up is its last visit's: its newest card that ended settled or No
   charge, the one that came in last, and of one day the one made last. A cancelled card is
   not a visit (JOB-49). A job not done on an older visit is not shown again, so a job still
-  left after a newer visit is written on that visit's card again, not done. *New.*
+  left after a newer visit is written on that visit's card again, not done. A visit ended on
+  the day of its Settled or No charge step (JOB-39). *New.*
 - **FOLLOW-3** A follow-up is closed for good by Close on the note (FOLLOW-7), by Add the
   inspection (FOLLOW-6), or by Not coming back on the list (FOLLOW-10), and it keeps who closed
-  it and when. *New.*
+  it, when and how. One closed by Add the inspection opens again when the card it was added to
+  is cancelled, in the same step, because the check was never charged: the car's next card
+  shows the note again. *New.*
 
 ## On the car's next card
 
 - **FOLLOW-4** A job card that has not ended, open or completed, shows its car's follow-up at
-  its top, for Office and owners: the last visit's date and job card number, with a link to
-  that card when it is in this branch, its customer, its reason when it ended No charge, and
+  its top, for Office and owners: the day the last visit ended and its job card number, with a
+  link to that card when it is in this branch, its customer, its reason when it ended No charge, and
   each job not done. *New: the client asked that a free scan be charged when the car comes
   back, and a customer often asks what was left last time.*
 - **FOLLOW-5** The note names the last visit's customer, so a car sold since is seen, and its
   work is not offered to the new owner by mistake. *New.*
 - **FOLLOW-6** When the last visit ended No charge, the note also has Add the inspection to
-  this card. It adds the job Inspection on 12 Nov 2026, with that visit's date, ticked done,
-  so it prints on the bill, and closes the follow-up. Office types the labour charge as the
+  this card. It adds the job Inspection on 12 Nov 2026, with the day that visit ended, ticked
+  done, so it prints on the bill, and closes the follow-up. Office types the labour charge as the
   owners say (JOB-31): no amount is ever added for it. *New: the owners name the amount each
   time, and may decide not to charge.*
 - **FOLLOW-7** Close hides the note for good, keeping who and when (FOLLOW-3). A follow-up not
