@@ -22,12 +22,14 @@ from apps.jobs.forms import (
     CardForms,
     CompletedSearchForm,
     HoldForm,
+    NoChargeForm,
 )
 from apps.jobs.selectors import (
     CHIP,
     COMPLETED_LIST,
     NO_MECHANIC,
     PAGE,
+    bill_total,
     board_query,
     cancelled_step,
     completed_list_for,
@@ -37,6 +39,8 @@ from apps.jobs.selectors import (
     job_card,
     known_car,
     live_board_for,
+    no_charge_step,
+    nothing_to_settle,
     own_tab_of,
     saved_job_card,
     settled_step,
@@ -47,12 +51,14 @@ from apps.jobs.services import (
     RowRefused,
     cancel_job_card,
     change_job_card,
+    end_as_no_charge,
     make_job_card,
     mark_completed,
     not_open_words,
     put_on_hold,
     take_off_hold,
     undo_completion,
+    undo_no_charge,
 )
 from apps.vehicles.models import plate_problem, tidy_plate
 
@@ -431,11 +437,74 @@ def job_card_cancel(request, key):
     ended = cancel_job_card(
         request.workshop, request.branch, key, request.user, cancel_form.cleaned_data["reason"]
     )
-    if ended.is_settled:
-        # A settle took the card's lock first, so nothing was cancelled (SETTLE-37).
-        messages.warning(request, not_open_words(ended))
-    else:
+    if ended.is_cancelled:
         messages.success(request, _("%(number)s cancelled.") % {"number": card.number})
+    else:
+        # A settle or a No charge took the card's lock first, so nothing was cancelled
+        # (SETTLE-37, NOCHARGE-1).
+        messages.warning(request, not_open_words(ended))
+    return _open(card)
+
+
+@page("no_charge", "jobs.end_as_no_charge")
+@require_http_methods(["GET", "POST"])
+def job_card_no_charge(request, key):
+    """Ends a job card as No charge, after asking, with a reason (NOCHARGE-5). A GET shows the
+    job card with that question open, so the menu's row and the bill page's button work with no
+    script (NOCHARGE-4); a card that may not end so opens as it is. A refused reason comes back
+    in the question. Then the card, with a notice (NOCHARGE-7, NOCHARGE-13)."""
+    card = job_card(request.workshop, request.branch, key)
+    forms = CardForms.of(request.user, request.workshop, request.branch, card=card)
+    offered = _no_charge_offered(request.workshop, card)
+    if request.method == "GET":
+        if not offered:
+            return _open(card)
+        return _card_page(request, forms, card=card, asking_no_charge=True)
+    no_charge_form = NoChargeForm(request.POST)
+    if not no_charge_form.is_valid() and offered:
+        return _card_page(request, forms, card=card, no_charge_form=no_charge_form)
+    # A card that may no longer end so is refused by the service before any reason is read.
+    reason = no_charge_form.cleaned_data.get("reason", "")
+    try:
+        ended, changed = end_as_no_charge(
+            request.workshop, request.branch, key, request.user, reason
+        )
+    except ValidationError as refused:
+        messages.error(request, refused.messages[0])
+    else:
+        words = {"number": ended.number}
+        if changed:
+            messages.success(request, _("%(number)s ended as No charge.") % words)
+        else:
+            messages.warning(request, _("%(number)s already ended as No charge.") % words)
+    return _open(card)
+
+
+@page("no_charge", "jobs.undo_no_charge")
+@require_http_methods(["GET", "POST"])
+def job_card_undo_no_charge(request, key):
+    """Puts a No charge card back to Completed, after asking (NOCHARGE-11). A GET shows the job
+    card with that question open, so it works with no script; any other card opens as it is.
+    Then the card, with a notice (NOCHARGE-13)."""
+    card = job_card(request.workshop, request.branch, key)
+    if request.method == "GET":
+        if not card.is_no_charge:
+            return _open(card)
+        forms = CardForms.of(request.user, request.workshop, request.branch, card=card)
+        return _card_page(request, forms, card=card, asking_to_undo_no_charge=True)
+    try:
+        undone, changed = undo_no_charge(request.workshop, request.branch, key, request.user)
+    except ValidationError as refused:
+        messages.error(request, refused.messages[0])
+    else:
+        words = {"number": undone.number}
+        if changed:
+            messages.success(
+                request,
+                _("%(number)s is back on the Completed list, waiting for its bill.") % words,
+            )
+        else:
+            messages.warning(request, _("%(number)s is already on the Completed list.") % words)
     return _open(card)
 
 
@@ -443,15 +512,28 @@ def _open(card):
     return redirect("jobs:edit", key=card.pk)
 
 
-def _card_menu(user, card):
+def _no_charge_offered(workshop, card):
+    """Whether this card may end as No charge now: it has not ended, and it comes to 0, worked
+    out as its bill's total is, so No charge never shows beside Settle (NOCHARGE-3). The
+    service asks the same again under the card's lock."""
+    return not card.has_ended and nothing_to_settle(bill_total(workshop, card))
+
+
+def _card_menu(request, card):
     """The rows of a job card's menu, each only for a role that may do it (JOB-65): Mark
-    Completed while the card is open, Bill unless it is cancelled, and Cancel job card while it
-    has not ended. None when no row is left, like Floor on a completed card, or a new card."""
+    Completed while the card is open; Bill unless it has no bill (SETTLE-4); No charge while it
+    has not ended and comes to 0 (NOCHARGE-3); Undo No charge on a No charge card (NOCHARGE-11);
+    and Cancel job card while it has not ended. None when no row is left, like Floor on a
+    completed card, Office on a No charge card, or a new card."""
     if card is None:
         return None
+    user = request.user
     rows = {
         "complete": card.is_open and user.has_perm("jobs.mark_completed"),
-        "bill": not card.is_cancelled and user.has_perm("billing.see_bill"),
+        "bill": not card.has_no_bill and user.has_perm("billing.see_bill"),
+        "no_charge": user.has_perm("jobs.end_as_no_charge")
+        and _no_charge_offered(request.workshop, card),
+        "undo_no_charge": card.is_no_charge and user.has_perm("jobs.undo_no_charge"),
         "cancel": not card.has_ended and user.has_perm("jobs.cancel_job_card"),
     }
     return rows if any(rows.values()) else None
@@ -509,11 +591,15 @@ def _card_page(
     completing=False,
     cancel_form=None,
     asking_to_cancel=False,
+    no_charge_form=None,
+    asking_no_charge=False,
+    asking_to_undo_no_charge=False,
 ):
-    """The one page of a job card, new, saved, refused, asking, cancelled or settled."""
+    """The one page of a job card, new, saved, refused, asking, cancelled, No charge or
+    settled."""
     bound = forms.main.is_bound
     problems = forms.problems() if bound else []
-    menu = _card_menu(request.user, card)
+    menu = _card_menu(request, card)
     context = {
         "card": card,
         "new_key": new_key,
@@ -541,6 +627,22 @@ def _card_page(
         # COMPLETED-12).
         "enter_saves": question is not None or bool(menu and menu["complete"]),
         "asking_to_cancel": asking_to_cancel,
+        "no_charge_form": no_charge_form or NoChargeForm(),
+        "asking_no_charge": asking_no_charge,
+        "asking_to_undo_no_charge": asking_to_undo_no_charge,
+        # No charge's question names the jobs not done that stay, from the card as saved
+        # (NOCHARGE-5, NOCHARGE-9): the saved rows' ticks, with no query of their own.
+        "jobs_not_done": (
+            sum(1 for row in forms.job_lines.saved if not row.initial["done"])
+            if menu and menu["no_charge"]
+            else 0
+        ),
+        # Why it ended so, who ended it and when (NOCHARGE-7).
+        "no_charge": (
+            no_charge_step(request.workshop, card)
+            if card is not None and card.is_no_charge
+            else None
+        ),
         # A page that comes back keeps what the plate found (KNOWN-5, KNOWN-7, KNOWN-9).
         "known": _known_for(request, forms.main["plate"].value()) if new_key and bound else None,
         "open_card": open_card,

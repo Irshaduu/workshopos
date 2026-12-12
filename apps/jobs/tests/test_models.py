@@ -114,6 +114,28 @@ def test_job_50_a_cancelled_card_has_a_reason_and_an_open_card_has_none():
     refused_by_postgresql(lambda: JobCardFactory(cancel_reason="No work done"))
 
 
+def test_nocharge_11_only_a_no_charge_step_keeps_a_reason_and_it_always_has_one():
+    JobCardStepFactory(kind=StepKind.NO_CHARGE, reason="Free check")
+
+    refused_by_postgresql(lambda: JobCardStepFactory(kind=StepKind.NO_CHARGE))
+    refused_by_postgresql(lambda: JobCardStepFactory(kind=StepKind.NO_CHARGE, reason="  "))
+    refused_by_postgresql(
+        lambda: JobCardStepFactory(kind=StepKind.NO_CHARGE_UNDONE, reason="Free check")
+    )
+    refused_by_postgresql(lambda: JobCardStepFactory(kind=StepKind.CANCELLED, reason="Left"))
+
+
+def test_nocharge_1_a_no_charge_card_keeps_no_cancel_reason_and_is_never_on_hold():
+    JobCardFactory(status=JobCardStatus.NO_CHARGE)
+
+    refused_by_postgresql(
+        lambda: JobCardFactory(status=JobCardStatus.NO_CHARGE, cancel_reason="Free check")
+    )
+    refused_by_postgresql(
+        lambda: JobCardFactory(status=JobCardStatus.NO_CHARGE, hold=HoldReason.PARTS)
+    )
+
+
 def test_job_3_a_status_is_known():
     refused_by_postgresql(lambda: JobCardFactory(status="lost"))
 

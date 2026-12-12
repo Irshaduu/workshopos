@@ -14,6 +14,7 @@ save (ROLE-5). A form never hides a field a role may not change (ROLE-13).
 """
 
 import uuid
+from decimal import Decimal
 from functools import partial
 from urllib.parse import urlsplit
 
@@ -146,6 +147,17 @@ MATRIX = {
         STAFF: 403,
         SUPERUSER: 403,
     },
+    # Office and owners end a card as No charge, and only owners undo it (NOCHARGE-15). A GET
+    # of each address shows the job card with its question open, for no script.
+    "jobs:no_charge": OFFICE_AND_OWNERS,
+    "jobs:undo_no_charge": {
+        SIGNED_OUT: TO_SIGN_IN,
+        OWNER: 200,
+        OFFICE: 403,
+        FLOOR: 403,
+        STAFF: 403,
+        SUPERUSER: 403,
+    },
     # Office and owners see a bill and settle it; Floor never sees a bill (SETTLE-47). A GET
     # on the settle address shows the bill page (SIGN-38).
     "billing:bill": OFFICE_AND_OWNERS,
@@ -271,6 +283,9 @@ RECORD_PAGES = {
     ),
     "jobs:edit": JobCardFactory,
     "jobs:cancel": JobCardFactory,
+    # A card that comes to 0, so its No charge question opens (NOCHARGE-3).
+    "jobs:no_charge": partial(JobCardFactory, labour=Decimal("0")),
+    "jobs:undo_no_charge": partial(JobCardFactory, status=JobCardStatus.NO_CHARGE),
     "jobs:hold": JobCardFactory,
     "jobs:off_hold": partial(JobCardFactory, hold=HoldReason.PARTS),
     "jobs:mark_completed": JobCardFactory,

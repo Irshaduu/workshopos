@@ -40,11 +40,9 @@ from apps.billing.selectors import (
     PAID_BILLS_PERIODS,
     bill_of,
     bill_sheet,
-    bill_total,
     change_refusal,
     discount_audit_for,
     file_name,
-    nothing_to_settle,
     paid_bills_for,
     saved_bill,
 )
@@ -59,7 +57,15 @@ from apps.billing.services import (
 )
 from apps.core.forms import PeriodForm
 from apps.core.periods import Period
-from apps.jobs.selectors import PAGE, SEARCH, job_card, own_tab_of, unfilled
+from apps.jobs.selectors import (
+    PAGE,
+    SEARCH,
+    bill_total,
+    job_card,
+    nothing_to_settle,
+    own_tab_of,
+    unfilled,
+)
 from apps.jobs.services import not_open_words
 from apps.vehicles.selectors import whatsapp_chat_url
 from apps.workshops.models import LOGO_CONTENT_TYPES
@@ -229,9 +235,10 @@ def bill(request, key):
 def bill_pdf(request, key):
     """The bill as one A4 PDF, the same on every device, named after the car (PRINT-1 to
     PRINT-5). It opens in the browser, so a phone shows it with its own Share and a laptop
-    prints it at its true size (PRINT-7). A cancelled card has no bill (SETTLE-4)."""
+    prints it at its true size (PRINT-7). A cancelled or No charge card has no bill (SETTLE-4,
+    NOCHARGE-8)."""
     card = job_card(request.workshop, request.branch, key)
-    if card.is_cancelled:
+    if card.has_no_bill:
         raise Http404
     sheet = bill_sheet(request.workshop, request.branch, card)
     name = file_name(sheet, card)
@@ -564,8 +571,8 @@ def _settled(request, saved, card):
 
 
 def _ended(request, card):
-    """A send to a card that was settled or cancelled first: nothing is saved, and the page
-    says so, with who settled it and when (SETTLE-25)."""
+    """A send to a card that was settled, ended as No charge or cancelled first: nothing is
+    saved, and the page says so, with who settled it and when (SETTLE-25, NOCHARGE-8)."""
     if not card.is_settled:
         messages.warning(request, not_open_words(card))
         return redirect("jobs:edit", key=card.pk)
@@ -582,8 +589,9 @@ def _ended(request, card):
 
 
 def _bill_or_card(request, card, *, new_key):
-    """A cancelled card has no bill, so its bill's address opens the card (SETTLE-4)."""
-    if card.is_cancelled:
+    """A cancelled or No charge card has no bill, so its bill's address opens the card
+    (SETTLE-4, NOCHARGE-8)."""
+    if card.has_no_bill:
         return redirect("jobs:edit", key=card.pk)
     return _bill_page(request, card, new_key=new_key)
 

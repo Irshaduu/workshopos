@@ -188,3 +188,9 @@ class MoneyFormField(forms.DecimalField):
         if self._empty_means_zero and not value:
             return ""
         return floatformat(value, "-2u")
+
+
+def paise_always(amount):
+    """An amount as words name it, in the style a bill shows it: paise always, like 17,800.00
+    (docs/DESIGN.md, Numbers and dates). For a message or a refusal that names an amount."""
+    return floatformat(amount, "2g")

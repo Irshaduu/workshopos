@@ -223,7 +223,8 @@ def test_completed_12_a_role_that_may_not_mark_completed_has_no_row_and_its_send
 ):
     # A planted role's list: Office may change job cards, and may not mark one completed.
     monkeypatch.setitem(PERMISSIONS, "jobs.mark_completed", frozenset({Role.OWNER, Role.FLOOR}))
-    card = JobCardFactory(workshop=office.workshop)
+    # A priced card, so its menu has no No charge (NOCHARGE-3).
+    card = JobCardFactory(workshop=office.workshop, labour=Decimal("3000"))
     edit = address("jobs:edit", card)
     html = client.get(edit).text
 

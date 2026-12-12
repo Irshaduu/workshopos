@@ -1,7 +1,7 @@
 {% extends "app.html" %}
 {% load i18n static %}
 {% comment %}
-A job card's one page, new, saved, refused, cancelled or settled (docs/rules/job-card.md): v1's job
+A job card's one page, new, saved, refused, cancelled, No charge or settled (docs/rules/job-card.md): v1's job
 card, in its order. What a role may not see is left out of its form, so it is nowhere in its
 page (JOB-54). Parts come in their place in Phase 6.
 {% endcomment %}
@@ -65,9 +65,12 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
     {% if card_menu %}
       {% comment %}
       What can be done to the card (JOB-65). Mark Completed sends the card's form, so what was
-      typed is saved first (COMPLETED-12). A cancelled card has no bill (SETTLE-4), and Floor never
-      sees one (SETTLE-47). Cancel job card's row opens its card over the page; with no script,
-      its address sends the page with that card open (JOB-50).
+      typed is saved first (COMPLETED-12). A cancelled or No charge card has no bill (SETTLE-4),
+      and Floor never sees one (SETTLE-47). No charge, in ink, only while the card comes to 0: it
+      ends the card as Cancel does, but it is no mistake, so it stays above the thin line
+      (NOCHARGE-3). Undo No charge, in amber like every undo, for owners (NOCHARGE-11). Each row
+      that asks first opens its card over the page; with no script, its address sends the page
+      with that card open (JOB-50, NOCHARGE-5).
       {% endcomment %}
       <details class="card-menu job-head__menu">
         <summary aria-label="{% blocktranslate with car=card.car.name plate=card.plate %}Actions for {{ car }}, {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
@@ -78,8 +81,14 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
           {% if card_menu.bill %}
             <a class="card-menu__item" href="{% url 'billing:bill' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Bill" %}</a>
           {% endif %}
+          {% if card_menu.no_charge %}
+            <a class="card-menu__item" href="{% url 'jobs:no_charge' card.pk %}" data-dialog-open="job-no-charge-card"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#gift"></use></svg>{% translate "No charge" %}</a>
+          {% endif %}
+          {% if card_menu.undo_no_charge %}
+            <a class="card-menu__item card-menu__warn" href="{% url 'jobs:undo_no_charge' card.pk %}" data-dialog-open="job-undo-no-charge"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw"></use></svg>{% translate "Undo No charge" %}</a>
+          {% endif %}
           {% if card_menu.cancel %}
-            {% if card_menu.complete or card_menu.bill %}<hr class="card-menu__line">{% endif %}
+            {% if card_menu.complete or card_menu.bill or card_menu.no_charge %}<hr class="card-menu__line">{% endif %}
             <a class="card-menu__item card-menu__danger" href="{% url 'jobs:cancel' card.pk %}" data-dialog-open="job-cancel-card"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg>{% translate "Cancel job card" %}</a>
           {% endif %}
         </div>
@@ -117,6 +126,16 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
     <p>{{ card.cancel_reason }}</p>
     <p class="job-state__who">{% blocktranslate with who=cancelled.by.shown_name when=cancelled.at number=card.number %}{{ who }}, {{ when }}. The number {{ number }} stays with this card.{% endblocktranslate %}</p>
   </div>
+{% elif no_charge %}
+  {% comment %}Who ended it as No charge and when, in ink, as Cancelled has its own card; the reason only for a role that may see it, because it may name an amount and Floor never sees a price (NOCHARGE-7, ROLE-16).{% endcomment %}
+  <div class="card card--info job-state">
+    <h2 class="job-no-charge__title">
+      <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#gift"></use></svg>
+      {% translate "No charge" %}
+    </h2>
+    {% if perms.jobs.see_no_charge_reason %}<p>{{ no_charge.reason }}</p>{% endif %}
+    <p class="job-state__who">{% blocktranslate with who=no_charge.by.shown_name when=no_charge.at number=card.number %}{{ who }}, {{ when }}. The number {{ number }} stays with this card.{% endblocktranslate %}</p>
+  </div>
 {% elif completed %}
   {% comment %}Who marked it and when, and what comes next. It asks nothing: filling in what is left is the everyday work before the bill (COMPLETED-5).{% endcomment %}
   <div class="card card--success job-state">
@@ -138,12 +157,49 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
   </div>
 {% endif %}
 
+{% if card_menu.no_charge %}
+  {% comment %}No charge's question, grey and ink like any question with no tone, naming what stays: the number, the reason and the jobs not done (NOCHARGE-5, NOCHARGE-9). Sent open when its address asked, or its reason was refused: it shows with no script, here above the form, and static/js/dialog.js opens it again over the page.{% endcomment %}
+  <dialog class="confirm" id="job-no-charge-card" aria-labelledby="job-no-charge-title"{% if asking_no_charge or no_charge_form.is_bound %} open{% endif %}>
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#gift"></use></svg></div>
+    <h2 class="confirm__title" id="job-no-charge-title">{% blocktranslate with number=card.number %}No charge for {{ number }}?{% endblocktranslate %}</h2>
+    <p class="confirm__text">{% if jobs_not_done %}{% blocktranslate with car=card.car.name plate=card.plate count jobs=jobs_not_done %}{{ car }}, {{ plate }}. The customer pays nothing. The card and its number stay, with the reason, and its {{ jobs }} job not done stays for the car's next visit.{% plural %}{{ car }}, {{ plate }}. The customer pays nothing. The card and its number stay, with the reason, and its {{ jobs }} jobs not done stay for the car's next visit.{% endblocktranslate %}{% else %}{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}. The customer pays nothing. The card and its number stay, with the reason.{% endblocktranslate %}{% endif %}</p>
+    <form action="{% url 'jobs:no_charge' card.pk %}" method="post">
+      {% csrf_token %}
+      <div class="field confirm__reason">
+        <label class="field__label" for="{{ no_charge_form.reason.id_for_label }}">{{ no_charge_form.reason.label }}</label>
+        {{ no_charge_form.reason }}
+        {% if no_charge_form.reason.errors %}<p class="field__error" id="{{ no_charge_form.reason.auto_id }}_error">{{ no_charge_form.reason.errors.0 }}</p>{% endif %}
+      </div>
+      <div class="confirm__actions">
+        <a class="btn" href="{% url 'jobs:edit' card.pk %}" data-dialog-close>{% translate "Keep job card" %}</a>
+        <button class="btn btn--primary" type="submit">{% translate "No charge" %}</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
+
+{% if card_menu.undo_no_charge %}
+  {% comment %}The undo's question, amber like every undo (NOCHARGE-11). Sent open when its address asked: it shows with no script, here above the form, and static/js/dialog.js opens it again over the page.{% endcomment %}
+  <dialog class="confirm confirm--warning" id="job-undo-no-charge" aria-labelledby="job-undo-no-charge-title"{% if asking_to_undo_no_charge %} open{% endif %}>
+    <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw"></use></svg></div>
+    <h2 class="confirm__title" id="job-undo-no-charge-title">{% translate "Undo the No charge?" %}</h2>
+    <p class="confirm__text">{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }} goes back to Completed, and waits for its bill.{% endblocktranslate %}</p>
+    <form action="{% url 'jobs:undo_no_charge' card.pk %}" method="post">
+      {% csrf_token %}
+      <div class="confirm__actions">
+        <a class="btn" href="{% url 'jobs:edit' card.pk %}" data-dialog-close>{% translate "Keep No charge" %}</a>
+        <button class="btn btn--warning" type="submit">{% translate "Undo No charge" %}</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
+
 {% if card_menu.cancel %}
-  {% comment %}Sent open when its address asked, or its reason was refused: it shows with no script, here above the form, and static/js/dialog.js opens it again over the page.{% endcomment %}
+  {% comment %}Sent open when its address asked, or its reason was refused: it shows with no script, here above the form, and static/js/dialog.js opens it again over the page. Its words say what Cancel is for (JOB-50).{% endcomment %}
   <dialog class="confirm confirm--danger" id="job-cancel-card" aria-labelledby="job-cancel-title"{% if asking_to_cancel or cancel_form.is_bound %} open{% endif %}>
     <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg></div>
     <h2 class="confirm__title" id="job-cancel-title">{% blocktranslate with number=card.number %}Cancel {{ number }}?{% endblocktranslate %}</h2>
-    <p class="confirm__text">{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}. The card and its number stay, with the reason. It cannot be brought back.{% endblocktranslate %}</p>
+    <p class="confirm__text">{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}. For a card made by mistake, or a car that left before anyone looked at it. The card and its number stay, with the reason. It cannot be brought back.{% endblocktranslate %}</p>
     <form action="{% url 'jobs:cancel' card.pk %}" method="post">
       {% csrf_token %}
       <div class="field confirm__reason">

@@ -1,8 +1,8 @@
 """A job card, in a real browser (docs/rules/job-card.md, docs/rules/known-plate.md): the known
 plate's fill, Copy beside the VIN (JOB-66), the form that is sent once, and the card's menu in
 its head (JOB-65): whole on the page, Cancel job card's card over it, Mark Completed sending what
-was typed (COMPLETED-12), Enter, which only saves, and a tick on the open row, which opens no
-new row (JOB-35, JOB-68)."""
+was typed (COMPLETED-12), Enter, which only saves, a tick on the open row, which opens no new
+row (JOB-35, JOB-68), and No charge asking on its card over the page (NOCHARGE-3, NOCHARGE-5)."""
 
 import re
 from urllib.parse import parse_qs
@@ -12,7 +12,7 @@ from django.urls import reverse
 from playwright.sync_api import expect
 
 from apps.jobs.models import JobCard
-from apps.jobs.tests.factories import JobCardFactory
+from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
 from apps.vehicles.models import Colour
 from apps.vehicles.tests.factories import (
     CarBrandFactory,
@@ -297,6 +297,8 @@ def test_job_65_completed_12_the_menu_shows_whole_and_mark_completed_sends_what_
     for role, name in [
         ("button", "Mark Completed"),
         ("link", "Bill"),
+        # The card comes to 0, so No charge is a row too (NOCHARGE-3).
+        ("link", "No charge"),
         ("link", "Cancel job card"),
     ]:
         row = page.get_by_role(role, name=name, exact=True)
@@ -326,6 +328,38 @@ def test_job_65_completed_12_the_menu_shows_whole_and_mark_completed_sends_what_
     card = JobCard.objects.get(pk=card.pk)
     assert card.is_completed
     assert card.job_lines.get().text == "Brake pads replaced"
+
+
+def test_nocharge_3_5_no_charge_asks_on_a_card_over_the_page_then_ends_the_card(
+    page, sign_in, office, workshop
+):
+    card = JobCardFactory(workshop=workshop)
+    JobLineFactory(workshop=workshop, job_card=card, text="Coolant hose replacement")
+    sign_in(page.context, office)
+    edit = reverse("jobs:edit", args=[card.pk])
+    page.goto(edit)
+    menu = page.get_by_label(f"Actions for {card.car.name}, {card.plate}")
+
+    # It asks on a card over the page, with no trip to another page, naming the job not done
+    # that stays; Keep job card only closes it.
+    menu.click()
+    page.get_by_role("link", name="No charge", exact=True).click()
+    asked = page.get_by_role("dialog", name=f"No charge for {card.number}?")
+    expect(asked).to_be_visible()
+    expect(asked).to_contain_text("its 1 job not done stays for the car's next visit.")
+    assert page.url.endswith(edit)
+    asked.get_by_role("link", name="Keep job card").click()
+    expect(asked).to_be_hidden()
+
+    menu.click()
+    page.get_by_role("link", name="No charge", exact=True).click()
+    asked.get_by_label("Reason").fill("Free check, normal for this model")
+    asked.get_by_role("button", name="No charge", exact=True).click()
+
+    expect(page.get_by_text(f"{card.number} ended as No charge.")).to_be_visible()
+    expect(page.get_by_role("heading", name="No charge", exact=True)).to_be_visible()
+    expect(page.get_by_text("Free check, normal for this model")).to_be_visible()
+    assert JobCard.objects.get(pk=card.pk).is_no_charge
 
 
 def test_completed_12_enter_in_a_box_only_saves_and_never_completes(page, sign_in, floor, workshop):

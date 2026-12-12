@@ -169,8 +169,8 @@ def test_settle_18_a_bill_of_zero_is_never_settled(office):
     words = refused(lambda: office.settle(card, cash="100"))
 
     assert words == [
-        "This bill comes to 0.00, so there is nothing to settle. Add the labour charge, or "
-        "cancel the job card with its reason."
+        "This bill comes to 0.00, so there is nothing to settle. To charge the customer, add the "
+        "labour charge on the job card. If the visit is free, end it with No charge."
     ]
 
 

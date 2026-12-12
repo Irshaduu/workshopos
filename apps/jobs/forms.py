@@ -354,6 +354,18 @@ class CancelForm(forms.Form):
     )
 
 
+class NoChargeForm(forms.Form):
+    """Why the customer pays nothing for this visit (NOCHARGE-5), with any amount an owner names
+    for the check at the car's next visit. Its step keeps it (NOCHARGE-11)."""
+
+    reason = forms.CharField(
+        label=_("Reason"),
+        max_length=255,
+        error_messages={"required": _("Type why the customer pays nothing.")},
+        widget=forms.TextInput(attrs={"class": "field__input", "autocomplete": "off"}),
+    )
+
+
 class HoldForm(forms.Form):
     """Why a car goes on hold (BOARD-19, BOARD-21). Put On Hold: Parts sends its reason from its
     menu row and asks nothing. Put On Hold: Other sends its note from the card over the board,

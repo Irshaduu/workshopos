@@ -15,6 +15,7 @@ from apps.jobs.forms import (
     CardForms,
     JobCardForm,
     MileageField,
+    NoChargeForm,
     OfficeJobCardForm,
     form_for,
     initial_of,
@@ -778,3 +779,14 @@ def test_job_50_a_reason_must_be_typed():
     assert "reason" in CancelForm({"reason": "   "}).errors
     assert CancelForm({"reason": "Customer left"}).is_valid()
     assert "reason" in CancelForm({"reason": "x" * 256}).errors
+
+
+# No charge.
+
+
+def test_nocharge_5_a_reason_must_be_typed_up_to_255_characters():
+    assert NoChargeForm({"reason": "   "}).errors["reason"] == [
+        "Type why the customer pays nothing."
+    ]
+    assert NoChargeForm({"reason": "x" * 255}).is_valid()
+    assert "reason" in NoChargeForm({"reason": "x" * 256}).errors

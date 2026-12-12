@@ -47,6 +47,9 @@ settle box, and a settled bill the change box (SETTLE-38).
     {% endif %}
     {% if form %}
       <button class="btn btn--primary" type="button" data-dialog-open="{% if unfilled %}settle-unfilled{% else %}settle-box{% endif %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg>{% translate "Settle bill" %}</button>
+    {% elif nothing_to_bill and perms.jobs.end_as_no_charge %}
+      {% comment %}A bill of 0.00 is never settled, so No charge takes Settle's place: it opens the job card with No charge's question open (NOCHARGE-4).{% endcomment %}
+      <a class="btn" href="{% url 'jobs:no_charge' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#gift"></use></svg>{% translate "No charge" %}</a>
     {% endif %}
   </div>
   {% comment %}The bill's menu behind three dots, the card menu of the board and the job card's head (his idea, 2026-12-12): what is done less. Open PDF shows only where Share has taken PDF's place (PRINT-7); Download PDF saves the file (PRINT-26). In an app installed on an iPhone, bill.js takes away PDF, Open PDF and Download PDF, because a PDF opened there has no way back (PRINT-26). Change payments, for who may change the bill now, opens its box over the page; with no script, its address sends the page with the box open (SETTLE-38).{% endcomment %}
@@ -65,7 +68,7 @@ settle box, and a settled bill the change box (SETTLE-38).
 {% comment %}A share that failed says so here, and Share stays for another try: it never opens the PDF in its place (PRINT-8). Empty, and so unseen, until then; a screen reader hears the words.{% endcomment %}
 <p class="bill-share-failed" role="status" data-share-failed="{% translate 'This phone could not share the bill. Please try again.' %}"></p>
 {% if nothing_to_bill %}
-  {% comment %}A bill of 0.00 is never settled, so it offers no button that could only be refused (SETTLE-18, ROLE-12).{% endcomment %}
+  {% comment %}A bill of 0.00 is never settled, so it offers no Settle that could only be refused, and its words point to No charge (SETTLE-18, NOCHARGE-4, ROLE-12).{% endcomment %}
   <p class="bill-who">{{ nothing_to_bill }}</p>
 {% endif %}
 {% if sheet.settled %}

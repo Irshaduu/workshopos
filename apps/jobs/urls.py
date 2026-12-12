@@ -11,6 +11,12 @@ urlpatterns = [
     path("job-cards/new/<uuid:key>/", views.job_card_create, name="create"),
     path("job-cards/<uuid:key>/", views.job_card_edit, name="edit"),
     path("job-cards/<uuid:key>/cancel/", views.job_card_cancel, name="cancel"),
+    path("job-cards/<uuid:key>/no-charge/", views.job_card_no_charge, name="no_charge"),
+    path(
+        "job-cards/<uuid:key>/undo-no-charge/",
+        views.job_card_undo_no_charge,
+        name="undo_no_charge",
+    ),
     path("job-cards/<uuid:key>/hold/", views.job_card_hold, name="hold"),
     path("job-cards/<uuid:key>/off-hold/", views.job_card_off_hold, name="off_hold"),
     path("completed/", views.completed_list, name="completed_list"),

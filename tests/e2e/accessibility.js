@@ -167,7 +167,9 @@ function contrastFindings() {
     }
   }
   for (const field of document.querySelectorAll("input[placeholder], textarea[placeholder]")) {
-    if (!shown(field) || field.value) continue;
+    // A placeholder of spaces alone, like the job card's mark for an empty box, draws nothing,
+    // so there is no text to read; a locked card's box measured it all the same.
+    if (!shown(field) || field.value || !field.placeholder.trim()) continue;
     const style = getComputedStyle(field, "::placeholder");
     const ink = colourOf(style.color);
     if (!ink) continue;

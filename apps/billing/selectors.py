@@ -20,7 +20,7 @@ from apps.audit.selectors import money_change_refusal
 from apps.billing.models import Bill, BillingSettings, Payment, PaymentMethod
 from apps.core.periods import PERIOD, Period, chosen_period
 from apps.jobs.models import JobLine
-from apps.jobs.selectors import PAGE, SEARCH
+from apps.jobs.selectors import PAGE, SEARCH, bill_total
 from apps.vehicles.models import tidy_plate
 from apps.workshops.selectors import letterhead_at
 
@@ -78,18 +78,6 @@ def change_refusal(workshop, user, bill):
     return money_change_refusal(workshop, user, bill.settled_at, happened=SETTLED_AGO)
 
 
-def bill_total(workshop, card):
-    """What the bill adds up to, worked out from its rows each time it is read: the labour
-    charge today, and the parts with Phase 6 (SETTLE-3). Never typed, never stored."""
-    return card.labour
-
-
-def nothing_to_settle(total):
-    """A bill of 0.00 is never settled (SETTLE-18). The bill page asks this before it offers
-    the settle box, and the service asks it again, so the two never disagree."""
-    return total <= 0
-
-
 def printed_names(card):
     """What a bill prints about the customer and the car: the customer's name, the brand and
     the model (SETTLE-34). A preview reads them from the records each time, and settling
@@ -140,9 +128,9 @@ def bill_figures(workshop, bill):
 
 
 def bill_totals_sum():
-    """What bill_total() adds up, as the database sums it over many bills: the labour charge
-    today, and the parts with Phase 6 (SETTLE-3). The two change together; a test holds the
-    owners' figures equal to the rows (PAID-8)."""
+    """What bill_total() (apps/jobs/selectors.py) adds up, as the database sums it over many
+    bills: the labour charge today, and the parts with Phase 6 (SETTLE-3). The two change
+    together; a test holds the owners' figures equal to the rows (PAID-8)."""
     return Sum("job_card__labour")
 
 
