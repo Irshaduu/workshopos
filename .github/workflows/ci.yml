@@ -127,8 +127,9 @@ jobs:
         run: sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - name: Browser tests in both engines (ADR-0033)
         # About 3 times the step's slowest run when last checked, so a slow suite fails
-        # loudly (ADR-0035).
-        timeout-minutes: 2
+        # loudly (ADR-0035). Checked on 2026-12-12: the last 14 runs took 91 to 119 seconds,
+        # the suite having grown with each module, so 2 minutes was one second away.
+        timeout-minutes: 6
         run: uv run pytest tests/e2e --browser chromium --browser webkit --tracing retain-on-failure
       # Fake data only, so a trace is safe in public.
       - name: Keep the traces of the tests that failed
