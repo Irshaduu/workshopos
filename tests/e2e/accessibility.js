@@ -247,6 +247,21 @@ function reflowFindings() {
   return [`sideways scroll: ${page.scrollWidth - page.clientWidth} pixels, from ${sticking.join(", ")}`];
 }
 
+/** Ids that more than one element has. A label names the first element with its id, so a
+ * second form with a box of the same name would leave its box with no name for a screen
+ * reader; a link by id, like aria-describedby, finds the first one too. A card over the page
+ * counts while it is closed: its boxes are on the page, only hidden. Ids do not change with
+ * the width, so this is measured once for each page. */
+export function idFindings() {
+  const found = new Map();
+  for (const element of document.querySelectorAll("[id]")) {
+    if (element.id) found.set(element.id, [...(found.get(element.id) ?? []), element]);
+  }
+  return [...found.values()]
+    .filter((elements) => elements.length > 1)
+    .map((elements) => `id used ${elements.length} times: ${elements.map(named).join("; ")}`);
+}
+
 /** The longest wait for the page to settle, in milliseconds: a change held paused would
  * otherwise keep the test waiting until the step's time limit. */
 const SETTLE_LIMIT = 2000;
