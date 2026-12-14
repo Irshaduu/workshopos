@@ -233,7 +233,9 @@ The target is WCAG 2.2, level AA.
   heading, and in a list of rows the section title. Two exceptions, both
   v1's: the list search (its search icon and hint say what it is) and the
   payment row's date (its calendar icon and the date itself). A screen
-  reader hears a label on every box.
+  reader hears a label on every box. A label names the first box with its
+  id, so no two boxes on a page share an id: a second form with a box of
+  the same name takes ids of its own (`auto_id`, like `cancel-reason`).
 - Focus: a box that gets the keyboard focus is never hidden under a
   pinned header or column; scroll padding keeps it clear.
 - Reflow: no sideways page scroll at 320 pixels wide. A wide table
@@ -242,8 +244,9 @@ The target is WCAG 2.2, level AA.
   768, 1,232 and 1,280 pixels wide, in Chrome's engine
   (`tests/e2e/test_accessibility.py`): the contrast of text and of a
   field's edge, every tap 44 pixels where a finger lands (an invisible band
-  counts), and no sideways scroll. From 1,232 pixels a mouse gets the
-  sidebar, so the page beside it is measured where it is narrowest.
+  counts), no sideways scroll, and no id used twice. From 1,232 pixels a
+  mouse gets the sidebar, so the page beside it is measured where it is
+  narrowest.
 - Checked by hand: every lab page and every new screen at those widths,
   with the keyboard, and what shows only after a tap, like a card over the
   page. Not tried yet: a screen reader, and the real devices (in the
