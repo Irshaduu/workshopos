@@ -344,7 +344,9 @@ NewJobLines = formset_factory(JobLineForm, extra=1)
 
 
 class CancelForm(forms.Form):
-    """The reason a job card ends with no bill (JOB-50)."""
+    """The reason a job card ends with no bill (JOB-50). Its box has an id of its own, because
+    No charge's question on the same page has a reason box too, and a label names the first box
+    with its id."""
 
     reason = forms.CharField(
         label=_("Reason"),
@@ -352,6 +354,10 @@ class CancelForm(forms.Form):
         error_messages={"required": _("Type why this job card is cancelled.")},
         widget=forms.TextInput(attrs={"class": "field__input", "autocomplete": "off"}),
     )
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("auto_id", "cancel-%s")
+        super().__init__(*args, **kwargs)
 
 
 class NoChargeForm(forms.Form):

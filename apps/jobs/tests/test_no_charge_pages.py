@@ -344,3 +344,30 @@ def test_job_50_the_cancel_question_says_what_cancel_is_for(client, office):
         "anyone looked at it. The card and its number stay, with the reason. It cannot be "
         "brought back."
     ) in question
+
+
+def test_job_50_the_cancel_box_has_an_id_of_its_own_beside_the_no_charge_box(client, office):
+    # A label names the first box with its id, so two reason boxes with one id would leave the
+    # cancel question's box with no name for a screen reader.
+    card = card_of(office)
+
+    html = client.get(address("jobs:edit", card)).text
+
+    assert html.count('id="id_reason"') == 1
+    assert html.count('id="cancel-reason"') == 1
+    no_charge = question_of(html, "job-no-charge-card")
+    assert '<label class="field__label" for="id_reason">Reason</label>' in no_charge
+    cancel = question_of(html, "job-cancel-card")
+    assert '<label class="field__label" for="cancel-reason">Reason</label>' in cancel
+
+
+def test_job_50_a_refused_cancel_reason_is_tied_to_its_own_box(client, office):
+    card = card_of(office)
+
+    html = client.post(address("jobs:cancel", card), {"reason": "  "}).text
+
+    cancel = question_of(html, "job-cancel-card")
+    assert (
+        'aria-invalid="true" aria-describedby="cancel-reason_error" id="cancel-reason">' in cancel
+    )
+    assert '<p class="field__error" id="cancel-reason_error">' in cancel
