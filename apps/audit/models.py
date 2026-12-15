@@ -76,6 +76,7 @@ class ChangedRecord(models.TextChoices):
     with its module (CHANGE-8)."""
 
     BILL = "bill", _("Bill")
+    SHOP_PART = "shop_part", _("Shop part")
 
 
 class ChangeQuerySet(BranchQuerySet):
@@ -89,8 +90,9 @@ class ChangeQuerySet(BranchQuerySet):
 
 
 class Change(BranchModel):
-    """One change to money after it was recorded, kept for good: what it was about, each
-    figure that moved before and after, who, when and why (CHANGE-1 to CHANGE-6).
+    """One change to money after it was recorded, or its delete, kept for good: what it was
+    about, each figure that moved before and after, who, when and why (CHANGE-1 to CHANGE-6,
+    CHANGE-8).
 
     It keeps its record's key with no link to it, and names it in words frozen when it was
     kept, so it outlives the record (CHANGE-2). It belongs to its record's branch, like the
@@ -111,6 +113,9 @@ class Change(BranchModel):
     #: Each figure that moved: its name, its kind (money or date), and its value before and
     #: after, as saved (CHANGE-4).
     figures = models.JSONField(_("figures"), encoder=DjangoJSONEncoder)
+    #: The record itself was deleted, so each figure has nothing after it (CHANGE-8). Its default
+    #: in the database lets older code still keep a change, as during a deploy.
+    deleted = models.BooleanField(_("deleted"), default=False, db_default=False)
     reason = models.CharField(_("reason"), max_length=255)
     by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

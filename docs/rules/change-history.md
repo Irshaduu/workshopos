@@ -41,9 +41,10 @@ keep that for every money record, in one place.
   and changing it does. *v1: `test_a_first_settlement_is_not_an_edit`.*
 - **CHANGE-8** The first changes kept are those of a settled bill (SETTLE-41). Each later
   money record, like the cashbook or a payment to a shop, adds its own with its module. A
-  delete of money is kept the same way, with the first one. A cancelled bill is not deleted:
-  it keeps its cancel on itself, and the page reads it from there (SETTLE-64). *v1: `EditLog`
-  and `DeletionLog`, here in one table.*
+  deleted record is kept the same way, marked as a delete, with each of its figures and nothing
+  after: first a shop part (SHOP-31), then a payment to a shop (SHOP-62). A cancelled bill is
+  not deleted: it keeps its cancel on itself, and the page reads it from there (SETTLE-64).
+  *v1: `EditLog` and `DeletionLog`, here in one table.*
 
 ## The edit window
 
