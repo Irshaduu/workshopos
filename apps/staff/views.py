@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
+from apps.core.forms import old_form_words
 from apps.core.text import tidy_name
 from apps.staff.forms import StaffMemberForm
 from apps.staff.models import Designation
@@ -114,11 +115,7 @@ def _repeat(request, saved):
     typed = tidy_name(request.POST.get("name", ""))
     if not typed or typed.lower() == saved.name.lower():
         return _added(request, saved)
-    messages.warning(
-        request,
-        _("This form already added %(saved)s, so %(typed)s was not saved. Add %(typed)s again.")
-        % {"saved": saved.name, "typed": typed},
-    )
+    messages.warning(request, old_form_words(saved.name, typed))
     return redirect("staff:list")
 
 

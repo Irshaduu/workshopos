@@ -51,7 +51,7 @@ address holds the next version's key (PROFILE-15). It has no back control: the m
         <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#image"></use></svg>
         {% translate "Logo" %}
       </h2>
-      {% include "billing/_profile_field.html" with field=form.logo %}
+      {% include "components/field.html" with field=form.logo %}
       {% comment %}Its error shows even without the tick: another owner may have removed the logo since this page opened.{% endcomment %}
       {% if form.has_logo or form.remove_logo.errors %}
         <div class="field">
@@ -66,9 +66,9 @@ address holds the next version's key (PROFILE-15). It has no back control: the m
         <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#building"></use></svg>
         {% translate "Address and phone" %}
       </h2>
-      {% include "billing/_profile_field.html" with field=form.address %}
-      {% include "billing/_profile_field.html" with field=form.phone %}
-      {% include "billing/_profile_field.html" with field=form.email %}
+      {% include "components/field.html" with field=form.address %}
+      {% include "components/field.html" with field=form.phone %}
+      {% include "components/field.html" with field=form.email %}
     </section>
 
     <section class="card profile-card" aria-labelledby="profile-contact-title">
@@ -77,8 +77,8 @@ address holds the next version's key (PROFILE-15). It has no back control: the m
         {% translate "Who customers call" %}
       </h2>
       <p class="profile-note">{% translate "The bill's foot names them, under \"Should you have any enquiries concerning this bill please contact:\"." %}</p>
-      {% include "billing/_profile_field.html" with field=form.contact_name %}
-      {% include "billing/_profile_field.html" with field=form.contact_phone %}
+      {% include "components/field.html" with field=form.contact_name %}
+      {% include "components/field.html" with field=form.contact_phone %}
     </section>
 
     <button class="btn btn--primary profile-save" type="submit">{% translate "Save" %}</button>
