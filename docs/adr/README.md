@@ -40,7 +40,7 @@ costs.
 | [0033](0033-browser-tests.md) | Browser tests: Playwright for Python, in Chrome's and Safari's engines | Accepted; its time limit for Browser tests is replaced by 0035 |
 | [0034](0034-sign-in-answers.md) | Sign-in: the email step tells an owner's email from any other | Accepted |
 | [0035](0035-browser-time-limits.md) | Browser tests: a time limit on the tests, a loose one on the job | Accepted; its test step's limit is 6 minutes now |
-| [0036](0036-our-own-look.md) | Our own look: ink, warm white and gold; v1 sets what a screen holds, not how it looks | Accepted; its two gold lines are one with 0038 |
+| [0036](0036-our-own-look.md) | Our own look: ink, warm white and gold; v1 sets what a screen holds, not how it looks | Accepted; its two gold lines are one with 0038; its line on v1's layout is replaced by 0045 |
 | [0037](0037-anek-malayalam-for-headings.md) | Headings in Anek Malayalam, one font file kept in the repo | Accepted |
 | [0038](0038-one-gold-line.md) | The frame: one gold line across the top | Accepted |
 | [0039](0039-the-bill-pdf-made-by-the-server.md) | The bill's PDF, made by the server with WeasyPrint | Accepted |
@@ -48,6 +48,8 @@ costs.
 | [0041](0041-every-device-code-makes-its-own-login.md) | Staff logins: every device code makes its own login | Accepted |
 | [0042](0042-a-done-tick-on-each-job.md) | A Done tick on each job: only done jobs go on the bill | Accepted |
 | [0043](0043-cancel-bill-and-one-sales-register.md) | Cancel bill, and one sales register | Accepted |
+| [0044](0044-one-set-of-shop-records.md) | One set of shop records, and one record for a shop part | Accepted |
+| [0045](0045-each-lab-starts-from-v1s-layout.md) | Each lab starts from v1's layout, in our look | Accepted |
 
 ## Rules
 

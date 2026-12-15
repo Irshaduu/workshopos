@@ -59,6 +59,13 @@ keep that for every money record, in one place.
   owner." It counts in hours for two days, then in days. A page that knows in advance
   says this in place of the button (ROLE-12). *v1: `refusal`, `_how_long_ago`,
   `is_past_window`.*
+- **CHANGE-19** A shop part's price, and the part itself, are a purchase, not money that
+  moved, so the edit window does not hold them: whoever may change a part may change or
+  delete it at any time. Each change that moves its amount, and each delete, is kept like any
+  other change (SHOP-30, SHOP-31). A payment to a shop and a shop's discount keep the window
+  (SHOP-61). *New (his yes, 2026-12-15): parts are priced, and checked against the shop's
+  paper, days later. v1 changed a part with no window, and kept no trail of a changed price.
+  Built with shop parts.*
 
 ## Money dates and the back-date limit
 

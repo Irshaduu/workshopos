@@ -1,6 +1,8 @@
 # 0036: Our own look: ink, warm white and gold; v1 sets what a screen holds, not how it looks
 
-**Status:** Accepted (2026-12-10). Its two gold lines are one line with ADR-0038.
+**Status:** Accepted (2026-12-10). Its two gold lines are one line with ADR-0038. Its line that
+v1 is not the specification for a screen's layout is replaced by ADR-0045: each lab starts from
+v1's layout, in this look.
 
 ## Context
 

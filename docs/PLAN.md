@@ -17,7 +17,8 @@ looked at the car, and the customer pays nothing, ends as No charge, from the jo
 The jobs a visit left not done show on the car's next job card, and on the Follow-up list until
 it comes back. A bill settled by mistake is cancelled: it keeps its number, counts in nothing,
 and its job card is settled again with a new one; every report reads the one sales register
-(ADR-0043). Next: the spare shops, unassigned spares and payments. The read-only Job card view
+(ADR-0043). In progress: the spare shops, Parts in hand and payments, on one set of shop records
+for every kind of shop (ADR-0044). The read-only Job card view
 comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -204,8 +205,10 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built, as a rule: one sales register: every settled sale is in the
     reports and in the accountant's export, and every query on bills says
     which bills it reads (ADR-0043); the export comes with the reports or GST
-- [ ] Spare shops, unassigned spares and payments
-- [ ] Supplies shops, inventory and stock costing
+- [~] Spare shops, Parts in hand and payments, with the discount, Cash purchase
+      and the statement: one set of shop records for every kind of shop, and
+      one record for a shop part (ADR-0044, `docs/rules/shops.md`)
+- [ ] Stock shops, inventory and stock costing, on the same shop records
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received

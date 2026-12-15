@@ -143,11 +143,11 @@ Built with Parts on the job card (Phase 6).
   charged part never prints as an empty row. *v1: `part_display_name()`,
   `item_display_name()`.*
 - **PRINT-24** A part of quantity 1 prints no QTY and no UNIT PRICE, only its amount. Any
-  other quantity, a half included, prints both. Its unit price is its amount divided by its
-  quantity, rounded half up to the paisa, and never its cost. A blank quantity counts as 1.
-  *v1: `_part_line()`, `derive_unit_price()`. v1's comment says the quantity times the unit
-  price always gives the amount; after rounding, 100.00 over 3 prints 33.33, so the amount is
-  the figure that counts.*
+  other quantity, a half included, prints both: the customer's price each, as typed, never its
+  shop price, and the amount, which is the quantity times it, rounded half up to the paisa
+  (ADR-0044). *v1: `_part_line()`. v1, changed: v1 worked the unit price out of the amount,
+  `derive_unit_price()`, so 100.00 for 3 printed 33.33 each, and 3 times 33.33 is not 100.00.
+  Now the price each is typed and the amount is worked out from it, so the two always agree.*
 - **PRINT-25** A part with no price yet prints an empty amount, and a part given free prints
   0.00. A settled bill always has every price (SETTLE-55). *v1: `priced`.*
 
