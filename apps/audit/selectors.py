@@ -89,6 +89,19 @@ def kept_change(workshop, branch, key):
     return Change.objects.for_workshop(workshop).for_branch(branch).filter(pk=key).first()
 
 
+def kept_delete(workshop, branch, record_key):
+    """The change that kept this record's delete, with who deleted it; None when no delete of it
+    is kept. A card that was open meanwhile asks this, so its page can say who deleted the record,
+    and when (CHANGE-8, SHOP-82)."""
+    return (
+        Change.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(record_key=record_key, deleted=True)
+        .select_related("by")
+        .first()
+    )
+
+
 def how_long_ago(age):
     """How long ago, in words: in hours for two days, then in days, like "30 hours ago" or
     "5 days ago" (CHANGE-12, v1's _how_long_ago)."""

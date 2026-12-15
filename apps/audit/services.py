@@ -18,7 +18,8 @@ DATE = "date"
 def keep_change(workshop, branch, by, *, key, what, record_key, label, before, after, reason):
     """Keeps one change to money, with only the figures that moved, in the caller's own
     transaction (CHANGE-1 to CHANGE-5). Nothing moved: nothing is kept, and the answer is
-    None.
+    None. A deleted record has no `after` (None): each of its figures is kept with nothing after
+    it, marked as a delete (CHANGE-8).
 
     `key` is the change's own key, made when its box opened, like every new record's
     (CONTRIBUTING.md), so a caller asks kept_change() first and a double tap keeps one
@@ -31,6 +32,8 @@ def keep_change(workshop, branch, by, *, key, what, record_key, label, before, a
     # An address can be typed by hand, and only a UUID7 may become a key (ADR-0022).
     if key.version != 7:
         raise Http404
+    deleted = after is None
+    after = after or {}
     figures = [
         _figure(name, before.get(name), after.get(name))
         for name in dict.fromkeys([*before, *after])
@@ -46,6 +49,7 @@ def keep_change(workshop, branch, by, *, key, what, record_key, label, before, a
         record_key=record_key,
         label=label,
         figures=figures,
+        deleted=deleted,
         reason=tidy_spaces(reason),
         by=by,
     )

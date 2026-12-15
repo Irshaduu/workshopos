@@ -13,9 +13,11 @@ from django.http import Http404
 
 from apps.accounts.tests.factories import MembershipFactory
 from apps.audit.models import Change, ChangedRecord
+from apps.audit.selectors import kept_delete
 from apps.audit.services import keep_change
 from apps.audit.tests.factories import ChangeFactory
 from apps.workshops.models import Branch
+from apps.workshops.tests.factories import BranchFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -34,7 +36,7 @@ def member():
 
 def keep(member, after, reason="UPI was part of it", before=BEFORE, **more):
     """Keeps a change to one bill of the member's first branch, under a new key, inside a
-    transaction of its own, as a service would."""
+    transaction of its own, as a service would. With no `after`, its delete."""
     with transaction.atomic():
         return keep_change(
             member.workshop,
@@ -226,9 +228,56 @@ def test_change_6_the_change_history_is_never_in_the_admin():
 
 def test_change_8_a_change_is_about_one_kind_of_money_record():
     # Each later money record adds its own kind with its module.
-    assert ChangedRecord.values == ["bill"]
+    assert ChangedRecord.values == ["bill", "shop_part"]
     with pytest.raises(IntegrityError), transaction.atomic():
         ChangeFactory(what="cashbook")
+
+
+def test_change_8_a_delete_is_kept_with_each_figure_and_nothing_after(member):
+    change = keep(member, None, reason="Given back to the shop")
+
+    change.refresh_from_db()
+    assert change.deleted is True
+    assert change.figures == [
+        {"figure": "date", "kind": "date", "before": "2026-11-17", "after": None},
+        {"figure": "cash", "kind": "money", "before": "40000.00", "after": None},
+        {"figure": "discount", "kind": "money", "before": "3000.00", "after": None},
+    ]
+
+
+def test_change_8_a_change_that_empties_a_figure_is_not_a_delete(member):
+    assert keep(member, {**BEFORE, "cash": None}).deleted is False
+
+
+def test_change_8_a_delete_is_found_by_its_record_with_who_deleted_it(member):
+    key = uuid.uuid7()
+    branch = Branch.objects.for_workshop(member.workshop).first()
+    keep(member, {**BEFORE, "cash": Decimal("1.00")}, record_key=key)
+    # Changed, and still there.
+    assert kept_delete(member.workshop, branch, key) is None
+
+    deleted = keep(member, None, record_key=key)
+
+    found = kept_delete(member.workshop, branch, key)
+    assert found == deleted
+    assert found.by == member.user
+
+
+def test_change_8_a_delete_in_another_workshop_or_branch_is_not_found(member):
+    key = uuid.uuid7()
+    keep(member, None, record_key=key)
+    here = Branch.objects.for_workshop(member.workshop).first()
+    there = BranchFactory(workshop=member.workshop)
+    other = MembershipFactory(owner=True).workshop
+
+    assert kept_delete(member.workshop, there, key) is None
+    assert kept_delete(other, Branch.objects.for_workshop(other).first(), key) is None
+    assert kept_delete(member.workshop, here, key) is not None
+
+
+def test_change_8_older_code_that_does_not_know_a_delete_still_keeps_a_change():
+    # During a deploy, the old code inserts with no "deleted" at all.
+    assert Change._meta.get_field("deleted").db_default is False
 
 
 def test_change_1_the_figures_are_frozen_text_never_money_columns():
