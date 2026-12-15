@@ -1,4 +1,4 @@
-"""Checks what was typed about a shop and about a part bought from one (ADR-0005,
+"""Checks what was typed about a shop, a part bought from one, and a payment to one (ADR-0005,
 docs/rules/shops.md).
 
 A part's form holds only what its role may change: Floor's has no price box at all (SHOP-32,
@@ -14,14 +14,18 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.audit.selectors import earliest_money_date
 from apps.core.forms import opened_with
-from apps.core.money import MoneyFormField, check_typed
+from apps.core.money import MoneyFormField, PaymentMethod, check_typed
 from apps.core.text import kept_as_typed
 from apps.suppliers.models import (
     ADDRESS_MAX_LENGTH,
     MONEY_BOXES,
     NAME_MAX_LENGTH,
+    NOTE_MAX_LENGTH,
     ORDERED_FOR_MAX_LENGTH,
+    PAID_BY,
+    PART_BOXES,
     PART_NAME_MAX_LENGTH,
     PHONE_MAX_LENGTH,
     QUANTITY_ABOVE_ZERO,
@@ -37,8 +41,8 @@ from apps.suppliers.models import (
     days_problems,
     quantity_words,
 )
-from apps.suppliers.selectors import shops_to_choose
-from apps.suppliers.services import WHY_DELETED
+from apps.suppliers.selectors import has_cash_purchase, shops_to_choose
+from apps.suppliers.services import WHY_DELETED, TypedPay
 
 
 class WordsField(forms.CharField):
@@ -158,7 +162,49 @@ def sum_parts(quantity, shop_price):
     }
 
 
-class PartForm(forms.Form):
+class PaidByField(forms.ChoiceField):
+    """How a part at Cash purchase is paid, as it is saved: in cash unless another way is chosen
+    (SHOP-69). A send with no such box, like one from a page opened before the workshop had Cash
+    purchase, is cash too."""
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            label=_("Paid by"),
+            choices=PaymentMethod,
+            initial=PaymentMethod.CASH,
+            required=False,
+            widget=forms.Select(attrs={"class": "field__input"}),
+            **kwargs,
+        )
+
+    def clean(self, value):
+        return super().clean(value) or PaymentMethod.CASH.value
+
+
+class RowForm(forms.Form):
+    """Boxes in one row that scrolls sideways on a phone, in the order they are filled (SHOP-37,
+    SHOP-50), so a refused box may be out of view."""
+
+    def refuse(self, refusal):
+        """Shows why a service refused, beside the box it is about, or under the row when this form
+        has no such box, as one its role may not change."""
+        if not hasattr(refusal, "error_dict"):
+            self.add_error(None, refusal)
+            return
+        for box, reasons in refusal.error_dict.items():
+            self.add_error(box if box in self.fields else None, reasons)
+
+    def point_at_the_problem(self):
+        """The first box with an error takes the keyboard when a refused form comes back, which
+        brings it into view."""
+        for field in self.fields.values():
+            field.widget.attrs.pop("autofocus", None)
+        first = next((name for name in self.fields if name in self.errors), None)
+        if first is not None:
+            self.fields[first].widget.attrs["autofocus"] = True
+
+
+class PartForm(RowForm):
     """The boxes of a shop part, in the order they are filled (SHOP-20, SHOP-37). The two boxes
     that are money ask the server for their sum while someone types (SHOP-24)."""
 
@@ -239,15 +285,6 @@ class PartForm(forms.Form):
             "hx-sync": "closest form:replace",
         }
 
-    def point_at_the_problem(self):
-        """The first box with an error takes the keyboard when a refused form comes back, so a box
-        out of view in a row that scrolls is seen (SHOP-37)."""
-        for field in self.fields.values():
-            field.widget.attrs.pop("autofocus", None)
-        first = next((name for name in self.fields if name in self.errors), None)
-        if first is not None:
-            self.fields[first].widget.attrs["autofocus"] = True
-
     def clean(self):
         cleaned = super().clean()
         problems = days_problems(cleaned.get("ordered_on"), cleaned.get("received_on"))
@@ -260,11 +297,34 @@ class PartForm(forms.Form):
         return cleaned
 
 
+class ShopSelect(forms.Select):
+    """The list of shops, with a mark on Cash purchase, so the page shows Paid by only there
+    (SHOP-69)."""
+
+    def create_option(self, name, value, *args, **kwargs):
+        option = super().create_option(name, value, *args, **kwargs)
+        if value and value.instance.is_cash_purchase:
+            option["attrs"]["data-paid-on-the-spot"] = True
+        return option
+
+
+class ShopChoiceField(forms.ModelChoiceField):
+    """The shop a part was bought from, by its name."""
+
+    widget = ShopSelect(attrs={"class": "field__input"})
+
+    def label_from_instance(self, shop):
+        if shop.is_cash_purchase:
+            return _("Cash purchase, paid on the spot")
+        return shop.shown_name()
+
+
 class AddPartForm(PartForm):
     """Add a part's row on Parts in hand (SHOP-37): the shop first, among those turned on
-    (SHOP-14), a quantity of 1, and both days today, as v1's (SHOP-26)."""
+    (SHOP-14), a quantity of 1, and both days today, as v1's (SHOP-26). Paid by is there for a role
+    that types a price, once the workshop has Cash purchase (SHOP-69)."""
 
-    shop = forms.ModelChoiceField(
+    shop = ShopChoiceField(
         label=_("Shop"),
         queryset=Shop.objects.none(),
         empty_label=_("Choose"),
@@ -272,14 +332,15 @@ class AddPartForm(PartForm):
             "required": _("Choose the shop."),
             "invalid_choice": _("This shop can no longer be chosen. Choose another."),
         },
-        widget=forms.Select(attrs={"class": "field__input"}),
     )
+    method = PaidByField()
     field_order = (
         "shop",
         "name",
         "ordered_for",
         "quantity",
         "shop_price",
+        "method",
         "ordered_on",
         "received_on",
     )
@@ -288,6 +349,8 @@ class AddPartForm(PartForm):
         kwargs.setdefault("auto_id", "add-%s")
         super().__init__(*args, **kwargs)
         self.fields["shop"].queryset = shops_to_choose(workshop)
+        if "shop_price" not in self.fields or not has_cash_purchase(workshop):
+            del self.fields["method"]
         # An example, as v1's, because the box is for words, never a picker.
         self.fields["ordered_for"].widget.attrs["placeholder"] = _("BMW 320d")
         today = timezone.localdate()
@@ -304,16 +367,22 @@ class AddPartForm(PartForm):
         return self.fields["shop"].queryset.exists()
 
 
-#: The boxes of a part's card, in their order. Its shop is never one of them (SHOP-29).
-PART_BOXES = ("name", "ordered_for", "quantity", "shop_price", "ordered_on", "received_on")
+#: The boxes a part's card may open without.
+NOT_ON_EVERY_CARD = ("quantity", "shop_price", "ordered_on", PAID_BY, "reason")
 
 
 class ChangePartForm(PartForm):
     """A part's card, from its pencil (SHOP-29): each box keeps the value the card opened with, so
-    changes() gives only what this person changed, and a price someone else changed first is never
-    written over (SHOP-82). A priced part's card also asks why, for a change that moves its amount
-    (SHOP-30); only the service knows whether it did."""
+    only what this person changed is saved, and a price someone else changed first is never written
+    over (SHOP-82). A priced part's card also asks why, for a change that moves its amount
+    (SHOP-30); only the service knows whether it did.
 
+    At Cash purchase the price is what is paid, so the card asks how (SHOP-69). A part paid there,
+    with its `payment`, keeps its day, and while Office may not change that money any more,
+    `refusal` says why in place of its boxes (SHOP-71).
+    """
+
+    method = PaidByField(help_text=_("Saved as paid on the day it was ordered."))
     reason = forms.CharField(
         label=_("Why does the amount change?"),
         required=False,
@@ -322,49 +391,85 @@ class ChangePartForm(PartForm):
         widget=text_box(),
     )
 
-    def __init__(self, *args, part, **kwargs):
+    def __init__(self, *args, part, payment=None, refusal=None, **kwargs):
         kwargs.setdefault("auto_id", "part-%s")
         super().__init__(*args, **kwargs)
-        self.part = part
+        self.part, self.payment, self.refusal = part, payment, refusal
         for box in PART_BOXES:
             self.fields[box].initial = getattr(part, box)
+        if payment is not None:
+            self.fields[PAID_BY].initial = payment.method
+            self.fields[PAID_BY].help_text = ""
+            self.fields["reason"].label = _("Why does it change?")
+            self.fields["reason"].help_text = _(
+                "Kept in the change history, with what was paid before and after."
+            )
+        for box in (*PART_BOXES, PAID_BY):
             self.fields[box].show_hidden_initial = True
-        if not part.is_priced:
-            # Typing the first price is no change, so nothing asks why (CHANGE-7).
-            del self.fields["reason"]
-        self.fields["shop_price"].widget.attrs["autofocus"] = True
+        for box in self._left_out():
+            del self.fields[box]
+        if "shop_price" in self.fields:
+            self.fields["shop_price"].widget.attrs["autofocus"] = True
 
-    def changes(self):
-        """The boxes this person changed since the card opened (SHOP-82)."""
-        return {box: self.cleaned_data[box] for box in self.changed_data if box in PART_BOXES}
+    def _left_out(self):
+        """The boxes this card has not. A card that was sent is read with the boxes it was opened
+        with, even when the part was paid or its edit window passed meanwhile: so what was typed in
+        them is refused in words by the service, never dropped in silence."""
+        if self.is_bound:
+            left_out = {box for box in NOT_ON_EVERY_CARD if box not in self.data}
+            if self.part.is_priced and "shop_price" in self.data:
+                # A price always comes with its why, so a send without one is asked for it.
+                left_out.discard("reason")
+            return left_out
+        left_out = set()
+        if not self.part.is_priced:
+            # Typing the first price is no change, so nothing asks why (CHANGE-7).
+            left_out.add("reason")
+        if self.payment is not None:
+            left_out.add("ordered_on")
+        if not self.part.shop.is_cash_purchase:
+            left_out.add(PAID_BY)
+        if self.refusal is not None:
+            left_out |= {*MONEY_BOXES, PAID_BY, "reason"}
+        return left_out
+
+    def typed(self):
+        """Every box this card has but its reason, as it was typed, once the card is valid."""
+        return {box: self.cleaned_data[box] for box in (*PART_BOXES, PAID_BY) if box in self.fields}
 
     def opened(self):
-        """The quantity and the price the card opened with, for the service to compare with the
-        part as it is now (SHOP-82). One the send does not hold, or that cannot be read, is left
-        out, so it never matches a saved quantity."""
+        """What each of them held as the card opened, for the service to tell what this person
+        changed, and what someone else did meanwhile (SHOP-82). One the send does not hold, or that
+        cannot be read, is left out, so it never matches a saved value."""
         found = {}
-        for box in MONEY_BOXES:
+        for box in (*PART_BOXES, PAID_BY):
+            if box not in self.fields or (held := opened_with(self, box)) is None:
+                continue
             try:
-                found[box] = self.fields[box].to_python(opened_with(self, box))
+                found[box] = self.fields[box].to_python(held)
             except ValidationError:
                 continue
         return found
 
+    def nothing_typed(self):
+        """Whether this person changed no box. Paid by is none for a part that is not paid: it says
+        how, and the price pays."""
+        changed = set(self.changed_data) & {*PART_BOXES, PAID_BY}
+        return not (changed if self.payment is not None else changed - {PAID_BY})
 
-class DeletePartForm(forms.Form):
-    """Why a part is deleted (SHOP-31). Its box has an id of its own, because a part's card may be
-    on the same page."""
+
+class DeleteForm(forms.Form):
+    """Why a part, a payment or a discount is deleted (SHOP-31, SHOP-62): `model` is which. Its box
+    has an id of its own, because another card's reason box may be on the same page."""
 
     reason = forms.CharField(
-        label=_("Why is it deleted?"),
-        max_length=REASON_MAX_LENGTH,
-        error_messages={"required": WHY_DELETED},
-        widget=text_box(),
+        label=_("Why is it deleted?"), max_length=REASON_MAX_LENGTH, widget=text_box()
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, model, **kwargs):
         kwargs.setdefault("auto_id", "delete-%s")
         super().__init__(*args, **kwargs)
+        self.fields["reason"].error_messages["required"] = WHY_DELETED[model]
 
 
 class SumForm(forms.Form):
@@ -372,3 +477,57 @@ class SumForm(forms.Form):
 
     quantity = QuantityFormField()
     shop_price = MoneyFormField(allow_zero=True, required=False)
+
+
+# ---------------------------------------------------------------------------------------
+# Paying a shop (SHOP-50 to SHOP-57)
+# ---------------------------------------------------------------------------------------
+
+
+class PayForm(RowForm):
+    """Record a payment (SHOP-50, SHOP-56): one row, in the order it is filled. Its day opens on
+    today, and offers the days this person may date money, though only the server decides
+    (CHANGE-13 to CHANGE-16). The rules that need what is to pay are the service's (check_pay)."""
+
+    paid_on = forms.DateField(
+        label=_("Day"),
+        error_messages={
+            "required": _("Pick the day it was paid."),
+            "invalid": _("Pick the day it was paid."),
+        },
+        widget=forms.DateInput(
+            attrs={"type": "date", "aria-label": _("The day it was paid")}, format="%Y-%m-%d"
+        ),
+    )
+    amount = MoneyFormField(label=_("Amount"), required=False)
+    discount = MoneyFormField(label=_("Discount"), required=False)
+    method = forms.ChoiceField(
+        label=_("Method"),
+        choices=PaymentMethod,
+        initial=PaymentMethod.CASH,
+        widget=forms.Select(attrs={"class": "field__input"}),
+    )
+    note = WordsField(
+        label=_("Note (optional)"),
+        required=False,
+        max_length=NOTE_MAX_LENGTH,
+        widget=text_box(),
+    )
+
+    def __init__(self, *args, workshop, user, **kwargs):
+        kwargs.setdefault("auto_id", "pay-%s")
+        super().__init__(*args, **kwargs)
+        today = timezone.localdate()
+        self.fields["paid_on"].initial = today
+        days = {"max": today.isoformat()}
+        if (earliest := earliest_money_date(workshop, user, today)) is not None:
+            days["min"] = earliest.isoformat()
+        self.fields["paid_on"].widget.attrs.update(days)
+        for box in ("amount", "discount"):
+            self.fields[box].widget.attrs.update(
+                {"class": "field__input pay__amount num", "autocomplete": "off"}
+            )
+
+    def typed(self):
+        """What was typed, once it is valid, for the service."""
+        return TypedPay(**self.cleaned_data)

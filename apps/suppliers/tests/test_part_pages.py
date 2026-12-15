@@ -124,7 +124,7 @@ def row_of(html, part):
 
 def card_in(html):
     """The part's card on a page."""
-    end = html.index('id="part-dialog"')
+    end = html.index('id="asked-dialog"')
     begin = html.rindex("<dialog", 0, end)
     return html[begin : html.index("</dialog>", begin)]
 
@@ -145,7 +145,12 @@ def test_shop_44_a_shops_page_shows_its_figures_for_all_time(client, office):
 
     tiles = part_of(content(client.get(page_of(shop))), '<dl class="tiles">', "</dl>")
 
-    assert re.findall(r"<dt>([^<]+)</dt>", tiles) == ["Items", "Total purchased", "To pay"]
+    assert re.findall(r"<dt>([^<]+)</dt>", tiles) == [
+        "Items",
+        "Total purchased",
+        "Total paid",
+        "To pay",
+    ]
     assert '<dd class="num">3</dd>' in tiles
     assert tiles.count("&#8377; 24,900.50") == 2
     assert "tile--owed" in tiles
@@ -211,7 +216,7 @@ def test_shop_46_the_history_shows_each_part_with_its_price_each_and_its_amount(
 
     html = content(client.get(page_of(shop)))
 
-    assert row_of(html, coming) == ["1", "Wiper blades", "1", "Not priced", "On the way"]
+    assert row_of(html, coming) == ["1", "Wiper blades", "1", "On the way", "Not priced"]
     assert row_of(html, priced) == [
         "2",
         "Audi A4",
@@ -220,6 +225,7 @@ def test_shop_46_the_history_shows_each_part_with_its_price_each_and_its_amount(
         "1,450",
         "&#8377; 5,800",
         date_format(priced.received_on),
+        "Not paid",
     ]
     assert 'title-count--card num">2</span>' in html
 
@@ -240,7 +246,7 @@ def test_shop_28_the_switch_and_the_period_live_in_the_address_and_keep_each_oth
     assert '<input type="hidden" name="by" value="received">' in html
 
 
-def test_shop_28_the_last_column_is_the_day_the_history_is_not_seen_by(client, office):
+def test_shop_28_a_column_shows_the_day_the_history_is_not_seen_by(client, office):
     shop = a_shop(office)
     a_part(shop)
 
@@ -248,8 +254,8 @@ def test_shop_28_the_last_column_is_the_day_the_history_is_not_seen_by(client, o
         head = part_of(content(client.get(page_of(shop) + query)), "<thead>", "</thead>")
         return re.findall(r"<th[^>]*>([^<]+)</th>", head)
 
-    assert headings("")[-1] == "Received"
-    assert headings("?by=received")[-1] == "Ordered"
+    assert headings("")[-2:] == ["Received", "Status"]
+    assert headings("?by=received")[-2:] == ["Ordered", "Status"]
 
 
 @pytest.mark.parametrize("query", ["?by=shop&period=soon&page=x", "?by=&page=-2"])
@@ -389,7 +395,7 @@ def test_shop_38_each_part_has_its_pencil_and_its_bin(client, office):
 
     for word, address in (("Change", "change"), ("Delete", "delete")):
         link = tag(html, f'href="/shop-parts/{part.pk}/{address}/')
-        assert f'aria-label="{word} Horn" data-part-link' in link
+        assert f'aria-label="{word} Horn" data-card-link' in link
 
 
 def test_shop_32_floors_page_holds_no_price_not_even_in_its_code(client, floor):
@@ -407,7 +413,7 @@ def test_shop_32_floors_page_holds_no_price_not_even_in_its_code(client, floor):
     for word in ("Price", "price", "Amount", "Not priced", "Total"):
         assert word not in content(response), word
     # No door to a shop's page, no pencil, no bin, and not even the script behind them.
-    for door in (LIST, "cell-edit", "/shop-parts/", "part-card", "htmx.min.js", "hx-get"):
+    for door in (LIST, "cell-edit", "/shop-parts/", "asked-card", "htmx.min.js", "hx-get"):
         assert door not in html
 
 
@@ -465,6 +471,11 @@ def test_shop_33_a_double_tap_adds_one_part_and_gets_the_same_answer(client, off
             {"quantity": "four"},
             "This form already added Wiper blades, so what you changed in it was not saved.",
         ),
+        # A price nobody can read is not an empty one.
+        (
+            {"shop_price": "2,950"},
+            "This form already added Wiper blades, so what you changed in it was not saved.",
+        ),
     ],
 )
 def test_shop_33_an_old_form_sent_again_says_what_was_not_saved(client, office, changed, words):
@@ -481,6 +492,19 @@ def test_shop_33_an_old_form_sent_again_says_what_was_not_saved(client, office, 
     assert words in repeat.text
 
 
+def test_shop_33_an_old_form_sent_again_with_another_shop_is_never_answered_as_added(
+    client, office
+):
+    key = uuid.uuid7()
+    client.post(add_address(key), typed(a_shop(office)))
+    client.get(HAND)
+
+    repeat = client.post(add_address(key), typed(a_shop(office, "Kochi Spares")), follow=True)
+
+    assert parts(office).get().shop.name == "Bosch Kochi"
+    assert "so what you changed in it was not saved." in repeat.text
+
+
 def test_shop_33_floor_sending_again_after_office_priced_the_part_gets_the_same_answer(
     client, floor
 ):
@@ -493,6 +517,34 @@ def test_shop_33_floor_sending_again_after_office_priced_the_part_gets_the_same_
 
     assert "Wiper blades added." in repeat.text
     assert "already added" not in repeat.text
+
+
+def test_shop_33_a_repeat_after_the_shop_was_turned_off_gets_the_same_answer(client, office):
+    shop = a_shop(office)
+    key = uuid.uuid7()
+    client.post(add_address(key), typed(shop))
+    Shop.objects.filter(pk=shop.pk).update(is_active=False)
+
+    repeat = client.post(add_address(key), typed(shop), follow=True)
+
+    assert "Wiper blades added to Bosch Kochi." in repeat.text
+    assert "already added" not in repeat.text
+
+
+def test_shop_33_a_form_whose_part_was_deleted_since_comes_again_under_a_new_key(client, office):
+    shop = a_shop(office)
+    key = uuid.uuid7()
+    client.post(add_address(key), typed(shop))
+    client.post(card_address("delete_part", parts(office).get()), {"reason": "Typed twice"})
+
+    html = content(client.post(add_address(key), typed(shop, name="Horn")))
+
+    assert "This form was used already, so nothing was saved. Check it, then save it again." in html
+    assert 'value="Horn"' in tag(html, '<input type="text" name="name"')
+    fresh = re.search(r'action="(/parts-in-hand/add/[^"]+)"', html)[1]
+    assert fresh != add_address(key)
+    client.post(fresh, typed(shop, name="Horn"))
+    assert parts(office).get().name == "Horn"
 
 
 def test_shop_37_a_refused_part_opens_the_card_again_with_why_under_the_row(client, office):
@@ -696,6 +748,56 @@ def test_shop_33_another_price_from_a_saved_card_is_shown_again_with_a_new_key(c
     assert (part.shop_price, Change.objects.count()) == (4800, 2)
 
 
+def test_a_refusal_on_a_box_the_send_has_not_is_said_under_the_card(client, office):
+    part = a_part(a_shop(office), "100000")
+    address = card_address("change_part", part)
+    sent = card_of(part, quantity="999999.99", reason="Sent by hand")
+    del sent["shop_price"], sent["initial-shop_price"]
+
+    response = client.post(address, sent)
+
+    assert response.status_code == 200
+    assert "This part changed after the card opened." in card_in(response.text)
+
+
+def test_shop_33_an_old_card_with_a_box_put_back_after_its_first_price_is_shown_again(
+    client, office
+):
+    # A first price keeps no change, so nothing says that this card was saved.
+    part = a_part(a_shop(office), None, name="Horn")
+    address = card_address("change_part", part)
+    sent = card_of(part, shop_price="240", name="Horn, left")
+    client.get(client.post(address, sent).url)
+
+    for back in ({"shop_price": ""}, {"name": "Horn"}):
+        response = client.post(address, sent | back)
+        assert "This part changed after the card opened." in card_in(response.text)
+
+    part.refresh_from_db()
+    assert (part.name, part.shop_price) == ("Horn, left", 240)
+
+
+@pytest.mark.parametrize(
+    "again",
+    [{"reason": "Read it again"}, {"shop_price": "690"}, {"shop_price": "690", "name": "Z"}],
+)
+def test_shop_33_a_saved_card_with_another_reason_or_its_price_put_back_is_shown_again(
+    client, office, again
+):
+    part = a_part(a_shop(office), "690", name="Horn")
+    address = card_address("change_part", part)
+    sent = card_of(part, shop_price="700", reason="The bill says so")
+    client.get(client.post(address, sent).url)
+
+    response = client.post(address, sent | again)
+
+    card = card_in(response.text)
+    assert "This part changed after the card opened." in card
+    assert f'action="{address}"' not in card
+    part.refresh_from_db()
+    assert (part.shop_price, part.name) == (700, "Horn")
+
+
 def test_shop_38_the_pencils_on_a_shops_page_name_it_with_its_period_and_the_page_that_shows(
     client, office
 ):
@@ -705,9 +807,10 @@ def test_shop_38_the_pencils_on_a_shops_page_name_it_with_its_period_and_the_pag
     # Page 9 is past the end, so the page that really shows is the first.
     html = content(client.get(page_of(shop) + "?by=received&period=all_time&page=9"))
 
-    address = re.search(rf'href="(/shop-parts/{part.pk}/change/[^"]+)"', html)[1]
+    address = re.search(rf'hx-get="(/shop-parts/{part.pk}/change/[^"]+)"', html)[1]
     assert address.endswith(f"?back={shop.pk}&amp;period=all_time&amp;by=received")
-    assert f'hx-get="{address}"' in html
+    # The same address works with no script.
+    assert f'href="{address}"' in html
 
 
 @pytest.mark.parametrize("back", ["", "?back=soon", f"?back={uuid.uuid7()}", "?back=//evil.test"])
@@ -823,8 +926,9 @@ def test_shop_26_wrong_days_are_refused_beside_their_boxes(client, office):
 # Delete.
 
 
-def test_shop_31_the_bins_card_says_what_goes_and_what_it_does_to_the_money(client, office):
+def test_shop_31_the_bins_card_says_what_goes_and_what_will_then_be_to_pay(client, office):
     shop = a_shop(office)
+    a_part(shop, "500")
     priced = a_part(shop, "690", name="Oil filter", quantity=3)
     not_priced = a_part(shop, None, name="Horn")
     free = a_part(shop, "0", name="Bulb")
@@ -834,7 +938,7 @@ def test_shop_31_the_bins_card_says_what_goes_and_what_it_does_to_the_money(clie
         return part_of(html, '<p class="confirm__text">', "</p>")
 
     assert "Oil filter: 3 x 690, ordered" in words(priced)
-    assert "What is to pay to Bosch Kochi goes down by 2,070." in words(priced)
+    assert "What is to pay to Bosch Kochi will then be 500." in words(priced)
     assert "Horn: quantity 1, not priced, ordered" in words(not_priced)
     assert "Bulb: quantity 1, free, ordered" in words(free)
     for part in (not_priced, free):
@@ -980,7 +1084,7 @@ def test_shop_24_an_ask_with_no_price_at_all_answers_nothing(client, office):
 def test_shop_78_a_read_only_role_sees_the_money_with_nothing_that_saves(
     client, office, monkeypatch
 ):
-    for permission in ("save_shop", "save_shop_price", "save_part_in_hand"):
+    for permission in ("save_shop", "save_shop_price", "save_part_in_hand", "pay_shop"):
         monkeypatch.setitem(PERMISSIONS, f"suppliers.{permission}", frozenset({Role.OWNER}))
     shop = a_shop(office)
     part = a_part(shop, "690")
@@ -1004,12 +1108,13 @@ def test_shop_79_office_with_no_shop_prices_gets_floors_page_and_floors_form(
     for permission in ("see_shops", "save_shop", "save_shop_price"):
         monkeypatch.setitem(PERMISSIONS, f"suppliers.{permission}", frozenset({Role.OWNER}))
     shop = a_shop(office)
-    a_part(shop, "690.25")
+    a_part(shop, "98765.25")
 
     html = content(client.get(HAND))
     client.post(add_address(), typed(shop, name="Horn", shop_price="5"))
 
-    assert "690" not in html
+    # Too many figures for a key in an address to hold them by luck.
+    assert "98765" not in html and "98,765" not in html
     assert "shop_price" not in html
     assert parts(office).get(name="Horn").shop_price is None
 

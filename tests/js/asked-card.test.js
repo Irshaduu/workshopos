@@ -1,4 +1,4 @@
-// Tests for apps/suppliers/static/suppliers/part-card.js, with Node's own test runner (ADR-0020):
+// Tests for apps/suppliers/static/suppliers/asked-card.js, with Node's own test runner (ADR-0020):
 //
 //     node --test "tests/js/*.test.js"
 //
@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { differs } from "../../apps/suppliers/static/suppliers/part-card.js";
+import { differs } from "../../apps/suppliers/static/suppliers/asked-card.js";
 
 const boxes = (quantity, price) => [
   { typed: quantity, opened: "2" },

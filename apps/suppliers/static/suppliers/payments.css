@@ -1,0 +1,94 @@
+/* A shop's payments and discounts, on the card its top block's button opens (docs/rules/shops.md,
+   SHOP-47), v1's panel, as the Spare shops lab chose it; and the room under Record a payment, whose
+   own look is the payment row's (static/css/components.css). Every size is a token. */
+
+@layer page {
+  .card.pay {
+    margin-bottom: var(--space-4);
+  }
+
+  /* Whose payments these are, and the period they are from. */
+  .money-list__line,
+  .money-list__none {
+    overflow-wrap: anywhere;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .money-list__none {
+    padding: var(--space-6) 0;
+    text-align: center;
+  }
+
+  .money-list__none a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-min);
+    font-weight: var(--weight-semibold);
+  }
+
+  .money-list {
+    padding: 0;
+    list-style: none;
+  }
+
+  /* One payment or discount: its amount and what it was, then its day, its note and who typed it,
+     with its Delete at the right of both lines. */
+  .money-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .money-row:last-child {
+    border-bottom: 0;
+  }
+
+  .money-row__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .money-row__amount {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-display);
+    white-space: nowrap;
+  }
+
+  .money-row__what {
+    font-weight: var(--weight-semibold);
+  }
+
+  .money-row__more {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1;
+    gap: var(--space-1) var(--space-3);
+    overflow-wrap: anywhere;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .money-row > .btn {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  /* Why it cannot be deleted now, in place of Delete (CHANGE-12): words, never a control, on a line
+     of their own, so they never squeeze the amount on a phone. */
+  .money-row__refusal {
+    grid-column: 1 / -1;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .money-list__pages {
+    margin-top: var(--space-3);
+  }
+}

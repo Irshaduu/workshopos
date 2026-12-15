@@ -1,0 +1,35 @@
+{% load date_chip i18n static %}
+{% comment %}
+Record a payment (SHOP-50 to SHOP-57): the payment row, with the discount beside the amount, and Pay
+as its last box, one swipe away on a phone. Its send is first answered with the question
+(suppliers/_pay_question.html). The row is narrow, so what is wrong with a box shows under it, named
+by its box; static/js/box-row.js brings both into view. The gold light goes round its line only while
+something is to pay.
+{% endcomment %}
+{% with form=pay.form %}
+<section class="card pay" aria-labelledby="pay-title">
+  {% if money.to_pay %}<span class="pay__light" aria-hidden="true"></span>{% endif %}
+  <div class="pay__head">
+    <h2 class="pay__title" id="pay-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg>{% translate "Record a payment" %}</h2>
+    <span class="pay__name">{{ shop.shown_name }}</span>
+  </div>
+  <form action="{% url 'suppliers:pay_shop' shop.pk pay.key %}{{ page_query }}" method="post" data-box-row>
+    {% csrf_token %}
+    <div class="pay__scroll">
+      <div class="pay__row">
+        {% date_chip form.paid_on %}
+        <div class="pay__amount-field"><label class="pay__label" for="{{ form.amount.auto_id }}">{{ form.amount.label }}</label><div class="pay__money">{{ form.amount }}</div></div>
+        <div class="pay__amount-field"><label class="pay__label" for="{{ form.discount.auto_id }}">{{ form.discount.label }}</label><div class="pay__money">{{ form.discount }}</div></div>
+        <div class="pay__method-field"><label class="pay__label" for="{{ form.method.auto_id }}">{{ form.method.label }}</label>{{ form.method }}</div>
+        <div class="pay__note-field"><label class="pay__label" for="{{ form.note.auto_id }}">{{ form.note.label }}</label>{{ form.note }}</div>
+        <button class="btn btn--primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-arrow-up"></use></svg>{% translate "Pay" %}</button>
+      </div>
+    </div>
+    {% for box in form %}
+      {% if box.errors %}<p class="field__error" id="{{ box.auto_id }}_error">{{ box.label }}: {{ box.errors.0 }}</p>{% endif %}
+    {% endfor %}
+    {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
+  </form>
+  <p class="pay__foot"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>{% translate "Payments cover the oldest parts first." %}</p>
+</section>
+{% endwith %}

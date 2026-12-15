@@ -164,13 +164,16 @@ the code (models, functions, files, URLs) and in the docs.
 | On the way | `on_the_way` | pending, in transit | A shop part ordered and not received yet: its Received is empty |
 | Not priced | `is_priced` | unpriced, 0 | A shop part whose shop price is not typed yet. It adds nothing to what is to pay, and never shows as 0 |
 | To pay | `ShopMoney.to_pay`, `to_pay_everywhere()` | balance owed, owed, outstanding, payable | What the workshop still owes a shop: what was bought, less the payments and the discounts. At zero it reads Nothing to pay |
-| Advance | | paid ahead, credit, negative balance | Money paid to a shop beyond what was to pay. It shows as Advance 2,850, never with a minus |
-| Shop payment | `ShopPayment` | reverse, for its delete | Money paid to a shop on its running balance, never tied to a part: its amount, day, method and note |
-| Shop discount | `ShopDiscount` | write-off, rebate | What a shop lets the workshop off, typed in the Pay card beside the amount paid, and kept as its own record. Never in Paid |
-| Pay, for a shop | `pay_shop()` | settle, for a shop | The card on a shop's page that saves a payment, a discount, or both |
-| Paid mark | `paid_marks()` | | A part's mark on its shop's page: Paid, Part paid, Not paid, Not priced or Free. Payments and discounts cover the oldest parts first. Worked out when the page is read, never saved |
+| Advance | `ShopMoney.advance` | paid ahead, credit, negative balance | Money paid to a shop beyond what was to pay. It shows as Advance 2,850, never with a minus |
+| Shop payment | `ShopPayment` | reverse, for its delete | Money paid to a shop on its running balance: its amount, day, method and note. Only one made on the spot, at Cash purchase, is tied to a part |
+| Shop discount | `ShopDiscount` | write-off, rebate | What a shop lets the workshop off, typed in Record a payment beside the amount paid, and kept as its own record. Never in Paid |
+| Record a payment | `PayForm`, `pay_shop()` | settle, for a shop | The row on a shop's page that saves a payment, a discount, or both, after its question. Its button is Pay |
+| Paid, Total paid, of a shop | `ShopMoney.paid` | | The payments to a shop, added up. A discount is never in it, and shows under it |
+| Payments and discounts | `ShopPayments`, `payments_of()` | payment history, ledger | A shop's payments and discounts of a period, on the card its page's Payments button opens |
+| Paid mark | `PaidMark`, `reach_of()` | | A part's mark on its shop's page: Paid, Part paid, Not paid, Not priced or Free. Payments and discounts cover the oldest parts first. Worked out when the page is read, never saved |
 | Statement | `statement` | Purchase Report, ledger print | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF. It goes to the shop, so it never shows a plate or a customer |
-| Cash purchase | `Shop.is_cash_purchase` | cash shop, petty purchase | The ready-made shop for parts paid on the spot at any shop. A part saved there with a price is paid when it is saved |
+| Cash purchase | `Shop.is_cash_purchase`, `add_cash_purchase()` | cash shop, petty purchase | The ready-made shop for parts paid on the spot at any shop. A part saved there with a price is paid when it is saved, and its payment follows it, so nothing is ever to pay there. It stands on the Spare shops list under Paid on the spot |
+| Paid by | `PaidByField`, the payment's `method` | mode | How a part at Cash purchase is paid, on Add a part and on its card: in cash unless another method is chosen |
 | Product | `Product` | item | Something the workshop keeps in stock |
 | Fits | `Product.fits` | compatibility, fitment | The chassis codes a product fits, like B9 or F30 F31, in one box. Empty means any car. Not built yet |
 | Money column | `MoneyField` | | A database column for an amount of rupees and paise. All have one size, and each says whether zero is allowed |

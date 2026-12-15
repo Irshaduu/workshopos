@@ -26,8 +26,9 @@ from apps.suppliers.services import (
     turn_off,
     turn_on,
 )
-from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory
+from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory, card_as
 from apps.workshops.models import Branch
+from apps.workshops.services import KeyUsed
 from apps.workshops.tests.factories import BranchFactory
 
 
@@ -57,15 +58,15 @@ def a_part(member, shop, **values):
 
 
 def changed(member, part, change_key=None, *, opened=None, reason="", **changes):
-    """Changes a part from a card that opened with what it holds now, unless told otherwise."""
-    opened = opened or {"quantity": part.quantity, "shop_price": part.shop_price}
+    """Changes a part from a card that opened with what `part` holds, or with what it is told."""
+    opened = card_as(part) | (opened or {})
     return change_part(
         member.workshop,
         here(member),
         part.pk,
         change_key or uuid.uuid7(),
         member.user,
-        changes=changes,
+        typed=opened | changes,
         opened=opened,
         reason=reason,
     )
@@ -133,8 +134,39 @@ def test_shop_33_a_part_sent_twice_is_added_once_and_gets_the_one_saved_first(of
     key = uuid.uuid7()
     first = added(office, shop, key)
 
-    assert added(office, shop, key, name="Typed again") == first
-    assert ShopPart.objects.get().name == "Wiper blades"
+    assert added(office, shop, key, name=" Wiper  blades ") == first
+    assert ShopPart.objects.get() == first
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"name": "Horn"},
+        {"quantity": Decimal("4")},
+        {"shop_price": Decimal("850")},
+        {"received_on": timezone.localdate()},
+        {"ordered_for": "BMW X5"},
+    ],
+)
+def test_shop_33_a_used_key_with_something_else_is_never_answered_as_added(office, shop, other):
+    # As two sends of one form at one moment, which the page's own question first cannot tell.
+    key = uuid.uuid7()
+    first = added(office, shop, key)
+
+    with pytest.raises(KeyUsed):
+        added(office, shop, key, **other)
+
+    assert ShopPart.objects.get() == first
+
+
+def test_shop_33_the_key_of_a_part_deleted_since_never_adds_another(office, shop):
+    key = uuid.uuid7()
+    deleted(office, added(office, shop, key))
+
+    with pytest.raises(KeyUsed):
+        added(office, shop, key)
+
+    assert not ShopPart.objects.exists()
 
 
 def test_shop_14_a_turned_off_shop_takes_no_part(office, shop):
@@ -347,6 +379,31 @@ def test_shop_33_another_price_under_a_key_already_kept_is_refused_never_lost(of
 
     assert refused.value.part.shop_price == 4700
     assert Change.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        pytest.param({"shop_price": Decimal("4700")}, "Read it again", id="another reason"),
+        pytest.param({"name": "Horn, left"}, "Typed wrong", id="the price put back"),
+        pytest.param({}, "Typed wrong", id="all put back"),
+    ],
+)
+def test_shop_33_a_saved_card_sent_again_with_something_else_is_refused_never_answered_as_saved(
+    office, shop, changes, reason
+):
+    part = a_part(office, shop, shop_price=Decimal("4200"), name="Horn")
+    key = uuid.uuid7()
+    opened = {"quantity": part.quantity, "shop_price": part.shop_price}
+    first = {"shop_price": Decimal("4700"), "name": "Horn, left"}
+    changed(office, part, key, opened=opened, reason="Typed wrong", **first)
+
+    with pytest.raises(PartChanged):
+        changed(office, part, key, opened=opened, reason=reason, **changes)
+
+    assert Change.objects.get().reason == "Typed wrong"
+    part.refresh_from_db()
+    assert (part.shop_price, part.name) == (4700, "Horn, left")
 
 
 def test_shop_33_a_first_price_sent_twice_is_saved_once_and_gets_the_same_answer(office, shop):

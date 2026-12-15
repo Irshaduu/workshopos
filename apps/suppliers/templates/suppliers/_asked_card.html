@@ -1,0 +1,9 @@
+{% comment %}
+Where a card that is asked for comes, on a shop's page and on Parts in hand (SHOP-38, SHOP-47): from
+the server with the page, or alone through htmx, and asked-card.js opens it. It stands first on the
+page, so with no script the card is in view as the page opens. A link inside a card asks for the next
+one in its place, and a newer ask gives up the one before it: so on a slow network a late answer never
+swaps the card under a person's hands (SHOP-62).
+{% endcomment %}
+<div class="progress progress--part" id="card-progress" aria-hidden="true"></div>
+<div id="asked-card" hx-target:inherited="#asked-card" hx-swap:inherited="innerHTML" hx-indicator:inherited="#card-progress" hx-sync:inherited="#asked-card:replace">{% if asked_card %}{% include asked_card.template with asked_card_open=True %}{% endif %}</div>

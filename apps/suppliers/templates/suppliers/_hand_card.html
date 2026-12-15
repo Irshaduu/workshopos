@@ -7,7 +7,7 @@ nothing until it is turned on (SHOP-12, SHOP-14).
 {% with sees_money=perms.suppliers.see_shops may_change=perms.suppliers.save_shop_price %}
 <section class="parts-box" aria-labelledby="in-hand-{{ shop.pk }}">
   <div class="parts-box__head">
-    <h2 class="parts-box__shop" id="in-hand-{{ shop.pk }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#store"></use></svg>{% if sees_money %}<a href="{% url 'suppliers:shop' shop.pk %}">{{ shop.name }}</a>{% else %}{{ shop.name }}{% endif %}</h2>
+    <h2 class="parts-box__shop" id="in-hand-{{ shop.pk }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% if shop.is_cash_purchase %}hand-coins{% else %}store{% endif %}"></use></svg>{% if sees_money %}<a href="{% url 'suppliers:shop' shop.pk %}">{{ shop.shown_name }}</a>{% else %}{{ shop.shown_name }}{% endif %}</h2>
     <span class="parts-box__marks">{% if not shop.is_active %}<span class="badge">{% translate "Turned off" %}</span>{% endif %}<span class="title-count title-count--card num">{% blocktranslate count parts=rows|length %}{{ parts }} part{% plural %}{{ parts }} parts{% endblocktranslate %}</span></span>
   </div>
   <div class="parts-box__scroll">
@@ -38,7 +38,7 @@ nothing until it is turned on (SHOP-12, SHOP-14).
               <td>{{ part.ordered_on }}</td>
               <td>{% include "suppliers/_received.html" %}</td>
               {% if may_change %}
-                <td class="parts-table__actions">{% if shop.is_active %}{% url 'suppliers:change_part' part.pk row.change_key as change %}{% url 'suppliers:delete_part' part.pk row.delete_key as delete %}<a class="cell-edit" href="{{ change }}" hx-get="{{ change }}" aria-label="{% blocktranslate with name=part.name %}Change {{ name }}{% endblocktranslate %}" data-part-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg></a><a class="cell-edit cell-edit--danger" href="{{ delete }}" hx-get="{{ delete }}" aria-label="{% blocktranslate with name=part.name %}Delete {{ name }}{% endblocktranslate %}" data-part-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#trash"></use></svg></a>{% else %}<span class="parts-table__under">{% translate "Turn the shop on first" %}</span>{% endif %}</td>
+                <td class="parts-table__actions">{% if shop.is_active %}{% url 'suppliers:change_part' part.pk row.change_key as change %}{% url 'suppliers:delete_part' part.pk row.delete_key as delete %}<a class="cell-edit" href="{{ change }}" hx-get="{{ change }}" aria-label="{% blocktranslate with name=part.name %}Change {{ name }}{% endblocktranslate %}" data-card-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg></a><a class="cell-edit cell-edit--danger" href="{{ delete }}" hx-get="{{ delete }}" aria-label="{% blocktranslate with name=part.name %}Delete {{ name }}{% endblocktranslate %}" data-card-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#trash"></use></svg></a>{% else %}<span class="parts-table__under">{% translate "Turn the shop on first" %}</span>{% endif %}</td>
               {% endif %}
             </tr>
           {% endwith %}

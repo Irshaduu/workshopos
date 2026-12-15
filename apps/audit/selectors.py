@@ -95,9 +95,18 @@ def figures_after(change):
     """What each figure of a kept change became, by its name, as it was saved: an amount, a day, or
     None for no figure (CHANGE-4). A send under a used key is compared with it, because the record
     itself may have been changed again since."""
+    return _figures(change, "after")
+
+
+def figures_before(change):
+    """What each figure of a kept change was, by its name: of a delete, all that went (CHANGE-8)."""
+    return _figures(change, "before")
+
+
+def _figures(change, side):
     read = {MONEY: Decimal, DATE: date.fromisoformat}
     return {
-        figure["figure"]: None if figure["after"] is None else read[figure["kind"]](figure["after"])
+        figure["figure"]: None if figure[side] is None else read[figure["kind"]](figure[side])
         for figure in change.figures
     }
 

@@ -36,7 +36,12 @@ from apps.billing.tests.factories import BillFactory
 from apps.jobs.models import HoldReason, JobCardStatus
 from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
-from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory
+from apps.suppliers.tests.factories import (
+    ShopDiscountFactory,
+    ShopFactory,
+    ShopPartFactory,
+    ShopPaymentFactory,
+)
 from apps.workshops.models import Branch
 from apps.workshops.modules import MODULES
 from apps.workshops.tests.factories import BranchFactory, LetterheadFactory, WorkshopFactory
@@ -275,6 +280,14 @@ MATRIX = {
     "suppliers:edit_shop": OFFICE_AND_OWNERS,
     "suppliers:turn_off_shop": OFFICE_AND_OWNERS,
     "suppliers:turn_on_shop": OFFICE_AND_OWNERS,
+    # One tap makes the workshop's Cash purchase (SHOP-68).
+    "suppliers:add_cash_purchase": OFFICE_AND_OWNERS,
+    # They pay the shops, see what was paid, and delete a payment or a discount; past the edit
+    # window the page refuses Office in words, not by role (SHOP-61, SHOP-77).
+    "suppliers:pay_shop": OFFICE_AND_OWNERS,
+    "suppliers:payments": OFFICE_AND_OWNERS,
+    "suppliers:delete_payment": OFFICE_AND_OWNERS,
+    "suppliers:delete_discount": OFFICE_AND_OWNERS,
     # Every role sees Parts in hand and adds a part there, Floor with no price (SHOP-32,
     # SHOP-77). Only Office and owners type a shop price, and change or delete a part. A GET of
     # each card's address shows its page with the card open, for no script.
@@ -342,6 +355,10 @@ RECORD_PAGES = {
     "suppliers:edit_shop": ShopFactory,
     "suppliers:turn_off_shop": ShopFactory,
     "suppliers:turn_on_shop": partial(ShopFactory, is_active=False),
+    "suppliers:pay_shop": ShopFactory,
+    "suppliers:payments": ShopFactory,
+    "suppliers:delete_payment": ShopPaymentFactory,
+    "suppliers:delete_discount": ShopDiscountFactory,
     "suppliers:change_part": ShopPartFactory,
     "suppliers:delete_part": ShopPartFactory,
 }
@@ -356,6 +373,8 @@ WORKSHOP_WIDE_PAGES = {
     "suppliers:edit_shop": A_SHOP_IS_SHARED,
     "suppliers:turn_off_shop": A_SHOP_IS_SHARED,
     "suppliers:turn_on_shop": A_SHOP_IS_SHARED,
+    "suppliers:pay_shop": A_SHOP_IS_SHARED,
+    "suppliers:payments": A_SHOP_IS_SHARED,
 }
 
 #: Each page whose key is a new record's, not yet saved (ADR-0022).
@@ -372,6 +391,9 @@ NEW_KEY_PAGES = {
 SECOND_NEW_KEY = {
     "billing:settle": "new_key",
     "billing:change_payments": "change_key",
+    "suppliers:pay_shop": "new_key",
+    "suppliers:delete_payment": "change_key",
+    "suppliers:delete_discount": "change_key",
     "suppliers:change_part": "change_key",
     "suppliers:delete_part": "change_key",
 }

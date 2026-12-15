@@ -1,0 +1,36 @@
+{% load i18n static %}
+{% comment %}
+What Pay asks before anything is saved (SHOP-52): who and how much; the day in amber when it is not
+today; the discount; and, for more than what is to pay, the advance the shop would then hold, in amber
+too, with the parts not priced yet, which may be why. Its button sends what it shows, from boxes of its
+own, never what was typed behind it since, and the advance it spoke of.
+{% endcomment %}
+{% with typed=pay.typed check=pay.check %}
+{% with amount=typed.amount|floatformat:"-2g" discount=typed.discount|floatformat:"-2g" advance=check.advance|floatformat:"-2g" %}
+<dialog class="confirm {% if check.advance %}confirm--warning{% else %}confirm--success{% endif %} shop-form-card" id="pay-question" aria-labelledby="pay-question-title" open>
+  <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg></div>
+  <h2 class="confirm__title" id="pay-question-title">{% if typed.amount %}{% blocktranslate with shop=shop.shown_name %}Pay &#8377; {{ amount }} to {{ shop }}?{% endblocktranslate %}{% else %}{% blocktranslate with shop=shop.shown_name %}Save a discount of &#8377; {{ discount }} from {{ shop }}?{% endblocktranslate %}{% endif %}</h2>
+  <div class="confirm__lines">
+    {% if pay.moved %}<p class="confirm__warn" role="alert">{% translate "What is to pay changed while you were paying, so check it again." %}</p>{% endif %}
+    {% if not pay.is_today %}<p class="confirm__warn">{% blocktranslate with day=typed.paid_on %}Dated {{ day }}{% endblocktranslate %}</p>{% endif %}
+    {% if typed.amount and typed.discount %}
+      <p>{% blocktranslate with method=pay.method_words %}By {{ method }}, and a discount of &#8377; {{ discount }}.{% endblocktranslate %}</p>
+    {% elif typed.amount %}
+      <p>{% blocktranslate with method=pay.method_words %}By {{ method }}.{% endblocktranslate %}</p>
+    {% endif %}
+    {% if check.advance %}
+      <p class="confirm__warn">{% if check.money.to_pay %}{% blocktranslate with to_pay=check.money.to_pay|floatformat:"-2g" %}This is {{ advance }} more than the {{ to_pay }} to pay. The shop will then owe you {{ advance }}, as an advance.{% endblocktranslate %}{% elif check.money.advance %}{% blocktranslate with held=check.money.advance|floatformat:"-2g" %}Nothing is to pay to this shop, and it holds an advance of {{ held }} already. It will then owe you {{ advance }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Nothing is to pay to this shop now. It will then owe you {{ advance }}, as an advance.{% endblocktranslate %}{% endif %}</p>
+      {% if check.money.not_priced %}<p>{% blocktranslate count parts=check.money.not_priced %}{{ parts }} part is not priced yet, so more may be to pay.{% plural %}{{ parts }} parts are not priced yet, so more may be to pay.{% endblocktranslate %}</p>{% endif %}
+    {% endif %}
+  </div>
+  <form action="{% url 'suppliers:pay_shop' shop.pk pay.key %}{{ page_query }}" method="post">
+    {% csrf_token %}
+    {% for box in pay.form %}<input type="hidden" name="{{ box.html_name }}" value="{{ box.data|default_if_none:'' }}">{% endfor %}
+    <div class="confirm__actions">
+      <a class="btn" href="{{ page_address }}{{ page_query }}" data-dialog-close>{% translate "Cancel" %}</a>
+      <button class="btn btn--primary" type="submit" name="seen" value="{{ check.advance|stringformat:'s' }}">{% if typed.amount %}{% translate "Pay" %}{% else %}{% translate "Save" %}{% endif %}</button>
+    </div>
+  </form>
+</dialog>
+{% endwith %}
+{% endwith %}

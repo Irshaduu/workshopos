@@ -26,8 +26,9 @@ keep that for every money record, in one place.
   what it was about, each figure before and after, who made it, when, and why. *v1:
   `EditLog`, "a history that forgets on a timer is a loophole with a waiting period".*
 - **CHANGE-2** A change names its record in words, frozen when it is kept, like
-  "INV-26-27-0045, KL07AB1234", and keeps the record's key, with no link to it, so the
-  change outlives the record. *v1: "NO FOREIGN KEY to the edited row, deliberately".*
+  "INV-26-27-0045, KL07AB1234", or "Kochi Spares, Cash 22,000, Weekly collection" for a
+  payment to a shop, which has no number. It keeps the record's key, with no link to it, so
+  the change outlives the record. *v1: "NO FOREIGN KEY to the edited row, deliberately".*
 - **CHANGE-3** A change is kept in the same transaction as what it changed, so a save that
   fails keeps nothing, and nothing changes without its change kept. *v1: `EditLog.record`.*
 - **CHANGE-4** Only the figures that moved are kept, each as it was saved: an amount with
@@ -42,8 +43,9 @@ keep that for every money record, in one place.
 - **CHANGE-8** The first changes kept are those of a settled bill (SETTLE-41). Each later
   money record, like the cashbook or a payment to a shop, adds its own with its module. A
   deleted record is kept the same way, marked as a delete, with each of its figures and nothing
-  after: first a shop part (SHOP-31), then a payment to a shop (SHOP-62). A cancelled bill is
-  not deleted: it keeps its cancel on itself, and the page reads it from there (SETTLE-64).
+  after: first a shop part (SHOP-31), then a payment to a shop and a shop's discount (SHOP-62).
+  A cancelled bill is not deleted: it keeps its cancel on itself, and the page reads it from
+  there (SETTLE-64).
   *v1: `EditLog` and `DeletionLog`, here in one table.*
 
 ## The edit window
@@ -62,11 +64,12 @@ keep that for every money record, in one place.
   `is_past_window`.*
 - **CHANGE-19** A shop part's price, and the part itself, are a purchase, not money that
   moved, so the edit window does not hold them: whoever may change a part may change or
-  delete it at any time. Each change that moves its amount, and each delete, is kept like any
-  other change (SHOP-30, SHOP-31). A payment to a shop and a shop's discount keep the window
-  (SHOP-61). *New (his yes, 2026-12-15): parts are priced, and checked against the shop's
-  paper, days later. v1 changed a part with no window, and kept no trail of a changed price.
-  Built with shop parts.*
+  delete it at any time. Each change that moves its amount, and each delete, is kept like
+  any other change (SHOP-30, SHOP-31). A payment to a shop and a shop's discount keep the
+  window (SHOP-61), and so does a part paid on the spot, because its price is also what
+  was paid (SHOP-71). *New (his yes, 2026-12-15): parts are priced, and checked against
+  the shop's paper, days later. v1 changed a part with no window, and kept no trail of a
+  changed price. Built with shop parts.*
 
 ## Money dates and the back-date limit
 

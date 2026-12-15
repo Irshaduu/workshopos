@@ -18,8 +18,8 @@ bill page (ADR-0039).
   (ADR-0039). Its colours are tokens of its own, so a change of the screens' look never
   changes a bill (PRINT-21).
 - Components: `static/css/components.css`: card (with a status edge),
-  button, field, status badge, chip, plate, back control, payment row,
-  confirmation card, form card, list search, card menu, period filter, a figure's
+  button, field, status badge, chip, plate, back control, payment row with its
+  day, confirmation card, form card, list search, card menu, period filter, a figure's
   tile, a list's car card, a title's count and a list's pages, words for a screen
   reader only, info button, and the screen states below. Each holds what v1's held,
   in our look (ADR-0036). A card over the page opens and closes with
@@ -56,11 +56,29 @@ bill page (ADR-0039).
   it with `PeriodForm` (`apps/core/forms.py`).
 - A card for one row of a long table, like a part's behind its pencil on a
   shop's page, comes from the server when it is asked for, so the page never
-  holds a card for each row. The pencil is a link to the card's own address:
-  htmx asks for the card alone, and it opens over the page as it was left.
-  With no script, or when that ask fails, the link opens the page with its
-  card open. After a save the page comes back to that row, lit in soft gold,
-  so a shop's paper is checked line by line (SHOP-38).
+  holds a card for each row; so does a long list behind a button, like a
+  shop's payments. The pencil is a link to the card's own address: htmx asks
+  for the card alone, and it opens over the page as it was left. With no
+  script, or when that ask fails, the link opens the page with its card open.
+  After a save the page comes back to that row, lit in soft gold, so a shop's
+  paper is checked line by line (SHOP-38).
+- The payment row, Record a payment on a shop's page, is one row in the order
+  it is filled, which scrolls sideways on a phone and never wraps, with Pay as
+  its last box (SHOP-50). One thin gold line goes all round its card, and v1's
+  light travels on that line only while something is to pay. Motion with no
+  end is always a transform, which the device's graphics turn: a gradient that
+  turned by itself kept the page at work with nobody there. A row of boxes has
+  no room for an error, so what is wrong shows under the row, named by its
+  box, and `static/js/box-row.js` brings both the box and its words into view:
+  Safari stops at the caret. Add a part is the same kind of row.
+- The day money moved is a chip, not a box, because it is almost always today:
+  Today in grey, any other day in amber. The browser's own date box lies on
+  it, see-through, so a tap opens the device's picker. The tag `date_chip`
+  (`apps/core/templatetags/date_chip.py`) writes it and
+  `static/js/date-chip.js` keeps its words, on the settle box, Change payments
+  and Record a payment.
+- A question about money shows on lines of their own, in a warning's amber, what a
+  person must not miss: a day that is not today, or an advance (SHOP-52).
 - A switch between two ways to see one list, like Ordered and Received on a
   shop's page, is two links in one flat sand box, the chosen one a gold tile
   with a thin dark line. The address keeps the choice (SHOP-28).
@@ -94,19 +112,20 @@ polish, not decoration.
   biggest thing on it.
 - **Colour means status, never decoration.** Green is done or paid; an
   amount still owed is never green.
-- **Gold is a mark, never a status.** It is our ambers' colour family, so
-  it stays in the frame's one line and in small marks, like the dot of the
-  page you are on, and it is never a word: 2.44 to 1 on white. The dark
-  gold, 5.36 to 1, is for links, the focus ring and small accents, like the
-  words of a lit chip (ADR-0036).
+- **Gold is a mark, never a status.** It is our ambers' colour family, so it
+  stays in thin lines, the frame's and the one round Record a payment, and in
+  small marks, like the dot of the page you are on, and it is never a word:
+  2.44 to 1 on white. The dark gold, 5.36 to 1, is for links, the focus ring
+  and small accents, like the words of a lit chip (ADR-0036).
 - **Money has two colours.** What is still to pay is red, and what was paid
   is green, as v1 showed them; amber is for what waits, like a part paid in
   part (ADR-0045).
 - **A figure stands on a flat warm tile.** On a white card, with white gaps
   between the tiles: sand for a plain figure, soft red for what is to pay,
   soft green for what is paid or done. No gradient and no dark block. A
-  figure never breaks over two lines; on a narrow phone it gets smaller,
-  and one of a crore or more smaller again (ADR-0045).
+  figure never breaks over two lines: on a narrow phone it gets smaller, and
+  its tile is never narrower than it, so one with no room beside another, like
+  a crore with its paise, takes a row of its own (ADR-0045).
 - **Sand stands only on a white card.** A quiet box, like a plate, a count, a
   note or a plain badge, is sand on a white card. Sand does not show on the
   page itself, on a car's own tint or on the amber head of an unsaved job card

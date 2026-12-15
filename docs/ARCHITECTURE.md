@@ -236,7 +236,8 @@ How each workshop's data stays its own: ADR-0023.
   `keep_change()` (`apps/audit/services.py`) in the same transaction as the change, so
   one never commits without the other. A deleted record's entry keeps its figures with
   nothing after them, marked as a delete (CHANGE-8). A part bought from a shop has no
-  edit window, because it is priced and checked days later (CHANGE-19). Back-dated
+  edit window, because it is priced and checked days later, unless it was paid on the spot
+  (CHANGE-19). Back-dated
   money keeps nothing extra: its record already keeps the day the money moved,
   and when and by whom it was typed (ADR-0032). A cancelled bill keeps nothing
   extra either: the bill keeps who cancelled it, when and why, and never changes

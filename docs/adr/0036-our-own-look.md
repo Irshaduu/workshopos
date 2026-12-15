@@ -2,7 +2,8 @@
 
 **Status:** Accepted (2026-12-10). Its two gold lines are one line with ADR-0038. Its line that
 v1 is not the specification for a screen's layout is replaced by ADR-0045: each lab starts from
-v1's layout, in this look.
+v1's layout, in this look. Gold is also the one thin line round Record a payment, a shop's payment
+row (SHOP-50).
 
 ## Context
 

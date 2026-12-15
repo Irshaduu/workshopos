@@ -4,19 +4,22 @@ Three pages: the Spare shops list, a shop's page, and Parts in hand. A GET on an
 shows the page it belongs to, with its card open when it has one: so a card works with no script
 (docs/DESIGN.md), and a session that ended while someone saved comes back to a real page (SIGN-38).
 
-A part's two cards, its change and its delete, open over the page their pencil or bin is on: its
-shop's page as it was left, or Parts in hand. The address names that page, so every answer goes
-back to it (SHOP-38). With a script, htmx asks for the card alone and the page stays as it is.
+Some cards come only when they are asked for: a part's change, a delete, and a shop's payments.
+Each opens over the page its link is on, a shop's page as it was left or Parts in hand. Its address
+names that page, so every answer goes back to it (SHOP-38). With a script, htmx asks for the card
+alone and the page stays as it is.
 """
 
 import uuid
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -25,42 +28,71 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
-from apps.audit.models import ChangedRecord
-from apps.audit.selectors import kept_change, kept_delete
+from apps.audit.selectors import figures_after, figures_before, kept_delete
+from apps.audit.services import PastTheWindow
 from apps.core.forms import PeriodForm, old_form_change_words, old_form_words
 from apps.core.htmx import asks_for_a_part, whole_page_to
+from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, page_number
 from apps.core.text import kept_as_typed
 from apps.suppliers import services
 from apps.suppliers.forms import (
     AddPartForm,
     ChangePartForm,
-    DeletePartForm,
+    DeleteForm,
+    PayForm,
     ShopForm,
     SumForm,
     sum_parts,
 )
-from apps.suppliers.models import Shop
+from apps.suppliers.models import Shop, ShopDiscount, ShopPart, ShopPayment
 from apps.suppliers.selectors import (
+    MONEY_RECORDS,
     SEEN_BY,
     SHOP_FIRST_PERIOD,
     SHOP_PERIODS,
     HistoryAsk,
     SeenBy,
+    ShopMoney,
+    ShopPayments,
     asked_with,
     history_of,
+    is_as_typed,
+    kept_payment,
     money_of,
+    money_without,
+    paid_on_the_spot,
     parts_in_hand_for,
+    payments_count,
+    payments_of,
+    saved_by_card,
     saved_part,
+    saved_pay,
+    saved_record,
     saved_shop,
     shop_of,
     spare_shops_for,
+    was_deleted,
+    window_refusal,
 )
-from apps.suppliers.services import PartChanged, ShopTurnedOff, StillToPay
+from apps.suppliers.services import (
+    PartChanged,
+    PayCheck,
+    PayMoved,
+    ShopTurnedOff,
+    StillToPay,
+    TypedPay,
+    check_pay,
+)
+from apps.workshops.services import KeyUsed
 
-#: The name a part's card gives the shop's page it opened over, in its address (SHOP-38). With no
-#: such shop, it opened over Parts in hand.
+#: The name a card gives the shop's page it opened over, in its address (SHOP-38). With no such
+#: shop, it opened over Parts in hand.
 BACK = "back"
+#: The page of the payments' card, in its address, beside the page of the history behind it.
+PAYMENTS_PAGE = "payments_page"
+#: What a box that cannot be read holds, so it is never equal to a saved value.
+UNREAD = object()
 
 
 # ---------------------------------------------------------------------------------------
@@ -97,6 +129,17 @@ def new_shop(request, key):
     return _list_page(request, key, form, card_open=True)
 
 
+@page("spare_shop_ledgers", "suppliers.save_shop")
+@require_http_methods(["GET", "POST"])
+def add_cash_purchase(request):
+    """Makes the workshop's Cash purchase, from one tap on the list, and opens its page (SHOP-66,
+    SHOP-68). It needs no key in its address: there is one for a workshop, so a second tap gets the
+    same answer."""
+    if request.method == "GET":
+        return _list_page(request, uuid.uuid7(), _form(request))
+    return _added(request, services.add_cash_purchase(request.workshop))
+
+
 @page("spare_shop_ledgers", "suppliers.see_shops")
 @require_GET
 def shop(request, key):
@@ -109,8 +152,8 @@ def shop(request, key):
 @require_http_methods(["GET", "POST"])
 def edit_shop(request, key):
     """Changes a shop's name, phone and address: only what this person changed (SHOP-7). A
-    refused card opens again with what was typed (SHOP-8)."""
-    found = shop_of(request.workshop, key)
+    refused card opens again with what was typed (SHOP-8). Cash purchase has no Edit (SHOP-67)."""
+    found = shop_of(request.workshop, key, is_cash_purchase=False)
     if request.method == "GET":
         return _shop_page(request, found, edit_open=True)
     if not found.is_active:
@@ -137,9 +180,11 @@ def edit_shop(request, key):
 @require_http_methods(["GET", "POST"])
 def turn_off_shop(request, key):
     """Turns a shop off. It asks no question: Turn on undoes it, on the same page (SHOP-11). While
-    anything is to pay, the page says how much instead (SHOP-10)."""
+    anything is to pay, the page says how much instead (SHOP-10). Cash purchase has no Turn off
+    (SHOP-67)."""
     if request.method == "GET":
-        return _shop_page(request, shop_of(request.workshop, key), turn_off_asked=True)
+        found = shop_of(request.workshop, key, is_cash_purchase=False)
+        return _shop_page(request, found, turn_off_asked=True)
     try:
         turned = services.turn_off(request.workshop, key)
     except StillToPay as refused:
@@ -153,7 +198,7 @@ def turn_off_shop(request, key):
 def turn_on_shop(request, key):
     """Turns a shop back on (SHOP-9)."""
     if request.method == "GET":
-        return _shop_page(request, shop_of(request.workshop, key))
+        return _shop_page(request, shop_of(request.workshop, key, is_cash_purchase=False))
     turned = services.turn_on(request.workshop, key)
     messages.success(request, _("%(name)s turned on.") % {"name": turned.name})
     return _to(turned)
@@ -166,13 +211,18 @@ def _form(request, data=None, shop=None):
     )
 
 
-def _to(shop):
-    return redirect("suppliers:shop", key=shop.pk)
+def _to(shop, asked=None):
+    """A shop's page, as it was left when `asked` says how: its period, its day and its page."""
+    return redirect(_page_of(shop) + (asked.query if asked is not None else ""))
+
+
+def _page_of(shop):
+    return reverse("suppliers:shop", kwargs={"key": shop.pk})
 
 
 def _added(request, shop):
     """The new shop's page, with its notice (SHOP-6)."""
-    messages.success(request, _("%(name)s added.") % {"name": shop.name})
+    messages.success(request, _("%(name)s added.") % {"name": shop.shown_name()})
     return _to(shop)
 
 
@@ -204,9 +254,9 @@ def _turned_off_words(shop):
     return _("Nothing was saved, because %(name)s is turned off.") % {"name": shop.name}
 
 
-def _turned_off_first(request, shop):
+def _turned_off_first(request, shop, asked=None):
     messages.warning(request, _turned_off_words(shop))
-    return _to(shop)
+    return _to(shop, asked)
 
 
 def _nothing_changed(request):
@@ -244,17 +294,30 @@ def _shop_page(
     edit_open=False,
     still_to_pay=None,
     turn_off_asked=False,
-    part_card=None,
+    pay=None,
+    asked_card=None,
 ):
-    """A shop's page: its figures over all time, its history as the address asks, and the card
-    that is open over it, if any: Edit shop, why it was not turned off, or a part's."""
+    """A shop's page: its figures over all time, Record a payment while it is turned on, its history
+    as the address asks, and the card that is open over it, if any: Edit shop, why it was not turned
+    off, Pay's question, or a card that was asked for. Cash purchase has no Record a payment: each
+    part there is paid with its price (SHOP-71)."""
     asked = _history_asked(request)
     money = money_of(request.workshop, request.branch, shop)
-    history = history_of(request.workshop, request.branch, shop, asked)
-    address = reverse("suppliers:shop", kwargs={"key": shop.pk})
+    history = history_of(request.workshop, request.branch, shop, asked, money.covered)
+    address = _page_of(shop)
+    may_be_paid = shop.is_active and not shop.is_cash_purchase
+    if not (may_be_paid and request.user.has_perm("suppliers.pay_shop")):
+        pay = None
+    elif pay is None:
+        pay = PayRow(_pay_form(request), uuid.uuid7())
     context = {
         "shop": shop,
         "money": money,
+        # Edit shop, Turn off and Turn on: for a shop that a person added (SHOP-67).
+        "may_change": request.user.has_perm("suppliers.save_shop") and not shop.is_cash_purchase,
+        "pay": pay,
+        # Its payments and discounts of the period, behind the top block's button (SHOP-47).
+        "payments_count": payments_count(request.workshop, request.branch, shop, asked.chosen),
         "history": history,
         "form": form or _form(request, shop=shop),
         "edit_open": edit_open,
@@ -262,16 +325,167 @@ def _shop_page(
         "still_to_pay": money.to_pay if still_to_pay is None else still_to_pay,
         "turn_off_asked": turn_off_asked,
         "page_address": address,
+        # The page as it is now, which every card and every send comes back to.
+        "page_query": history.asked.query,
         "period_menu": asked.chosen.menu(address, asked.period_keep),
         "period_keep": asked.period_keep,
-        # The page a part's card comes back to: the one that really shows.
         "card_query": Behind(shop, history.asked).card_query,
-        "part_card": part_card,
-        # A part's card has an address of its own, so the page names the menu row it lights
-        # (ROLE-37).
+        "asked_card": asked_card,
+        # A card has an address of its own, so the page names the menu row it lights (ROLE-37).
         "own_tab": "suppliers:spare_shops",
     }
     return render(request, "suppliers/shop.html", context)
+
+
+# ---------------------------------------------------------------------------------------
+# Paying a shop
+# ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PayRow:
+    """Record a payment, as a shop's page shows it (SHOP-50): its boxes, and the key its next send
+    saves under. While it asks its question, also what was typed, what that would do, and whether
+    what is to pay moved since the question was asked the first time (SHOP-52)."""
+
+    form: PayForm
+    key: uuid.UUID
+    typed: TypedPay | None = None
+    check: PayCheck | None = None
+    moved: bool = False
+
+    @property
+    def is_today(self):
+        """Whether it is paid today, India time: another day shows in the question, in amber."""
+        return self.typed.paid_on == timezone.localdate()
+
+    @property
+    def method_words(self):
+        return PaymentMethod(self.typed.method).label
+
+
+def _pay_form(request, data=None):
+    return PayForm(data, workshop=request.workshop, user=request.user)
+
+
+@page("spare_shop_ledgers", "suppliers.pay_shop")
+@require_http_methods(["GET", "POST"])
+def pay_shop(request, key, new_key):
+    """Records what was paid to a shop, its discount, or both (SHOP-50 to SHOP-57). A send is first
+    answered with the question (SHOP-52), whose Pay sends the same boxes again, with the advance the
+    question spoke of. The address holds the key both are saved under, so a double tap saves them
+    once (SHOP-54), and the page's period, so the answer comes back to the page as it was. Cash
+    purchase is never paid (SHOP-71)."""
+    found = shop_of(request.workshop, key, is_cash_purchase=False)
+    asked = _history_asked(request)
+    form = _pay_form(request, request.POST if request.method == "POST" else None)
+    # First, because the form's checks would refuse a repeat, like a discount paid off already.
+    saved = saved_pay(request.workshop, request.branch, new_key)
+    if saved is not None:
+        if saved.shop_id != found.pk:
+            raise Http404
+        if request.method == "GET":
+            return _to(found, asked)
+        # Only the question's Yes can be sent twice by a double tap. The row's own send was
+        # answered with the question before anything was saved, so here it is an old page's.
+        if "seen" in request.POST and form.is_valid() and form.typed().is_saved_as(saved):
+            return _paid(request, found, saved, asked)
+        return _pay_key_used(request, found, asked)
+    if request.method == "GET":
+        return _shop_page(request, found, pay=PayRow(form, new_key))
+    if was_deleted(request.workshop, request.branch, new_key, *MONEY_RECORDS):
+        return _pay_key_used(request, found, asked)
+    if not found.is_active:
+        return _turned_off_first(request, found, asked)
+    if form.is_valid():
+        typed = form.typed()
+        moved = False
+        try:
+            if "seen" in request.POST:
+                try:
+                    saved = services.pay_shop(
+                        request.workshop,
+                        request.branch,
+                        key,
+                        new_key,
+                        request.user,
+                        typed,
+                        advance_seen=_advance_seen(request.POST),
+                    )
+                except PayMoved:
+                    moved = True
+                else:
+                    return _paid(request, found, saved, asked)
+            check = check_pay(request.workshop, request.branch, request.user, found, typed)
+            return _shop_page(request, found, pay=PayRow(form, new_key, typed, check, moved))
+        except ShopTurnedOff as refused:
+            return _turned_off_first(request, refused.shop, asked)
+        except KeyUsed:
+            return _pay_key_used(request, found, asked)
+        except ValidationError as refused:
+            form.refuse(refused)
+    form.point_at_the_problem()
+    return _shop_page(request, found, pay=PayRow(form, new_key))
+
+
+def _advance_seen(data):
+    """The advance the question spoke of, from its Pay button; None when the send holds no amount
+    there, so it never matches, and the question is asked again (SHOP-52)."""
+    try:
+        advance = Decimal(data["seen"])
+    except InvalidOperation:
+        return None
+    return advance if advance.is_finite() else None
+
+
+def _paid(request, shop, saved, asked):
+    """The shop's page as it was left, with its notice, for the first send and for a double tap
+    alike (SHOP-54)."""
+    words = {
+        "shop": shop.shown_name(),
+        "paid": floatformat(saved.payment.amount, "-2g") if saved.payment else "",
+        "discount": floatformat(saved.discount.amount, "-2g") if saved.discount else "",
+    }
+    if not saved.discount:
+        said = _("%(paid)s paid to %(shop)s.")
+    elif not saved.payment:
+        said = _("A discount of %(discount)s from %(shop)s saved.")
+    else:
+        said = _("%(paid)s paid to %(shop)s, with a discount of %(discount)s.")
+    messages.success(request, said % words)
+    return _to(shop, asked)
+
+
+def _pay_key_used(request, shop, asked):
+    """An old page sent again, like one brought back by Back: it already saved a payment, so nothing
+    more is saved, and the page says so (SHOP-54). It shows all time, so Payments holds that one
+    whatever its day."""
+    messages.warning(
+        request,
+        _(
+            "Nothing was saved, because this page had already saved a payment. Look in Payments, "
+            "then type it again if it is not there."
+        ),
+    )
+    return redirect(_page_of(shop) + asked.all_time_query)
+
+
+@page("spare_shop_ledgers", "suppliers.see_shops")
+@require_GET
+def payments(request, key):
+    """A shop's payments and discounts of its page's period, on a card over that page (SHOP-47), 15
+    to a page. With no script, its address sends the page with the card open."""
+    found = shop_of(request.workshop, key)
+    asked = _history_asked(request)
+    listed = payments_of(
+        request.workshop,
+        request.branch,
+        request.user,
+        found,
+        asked.chosen,
+        page_number(request.GET.get(PAYMENTS_PAGE)),
+    )
+    return _card(request, AskedCard(PAYMENTS_CARD, Behind(found, asked), payments=listed))
 
 
 # ---------------------------------------------------------------------------------------
@@ -309,8 +523,22 @@ def add_part(request, key):
         except ShopTurnedOff:
             # Turned off since the form opened: the box says it as it does for any such shop.
             form.add_error("shop", form.fields["shop"].error_messages["invalid_choice"])
+        except KeyUsed:
+            saved = saved_part(request.workshop, request.branch, key)
+            if saved is not None:
+                # Another send of this form was saved at this same moment.
+                return _part_repeat(request, saved)
+            # Its part was deleted since: the form again as it was typed, under a new key.
+            key = uuid.uuid7()
+            form.add_error(
+                None,
+                _(
+                    "This form was used already, so nothing was saved. Check it, then save it "
+                    "again."
+                ),
+            )
         except ValidationError as refused:
-            form.add_error(None, refused)
+            form.refuse(refused)
         else:
             return _part_added(request, part)
     form.point_at_the_problem()
@@ -328,13 +556,28 @@ def _add_form(request, data=None):
 
 def _part_added(request, part):
     """Parts in hand, with its notice. Floor's says to inform the office, v1's words, because only
-    the office prices the part (SHOP-32)."""
-    words = {"part": part.name, "shop": part.shop.name}
-    if request.user.has_perm("suppliers.save_shop_price"):
-        messages.success(request, _("%(part)s added to %(shop)s.") % words)
+    the office prices the part, and Floor never reads a price (SHOP-32). A part paid as it was
+    saved says so (SHOP-69)."""
+    words = {"part": part.name, "shop": part.shop.shown_name()}
+    if not request.user.has_perm("suppliers.save_shop_price"):
+        said = _("%(part)s added. Inform the office after adding.")
+    elif (payment := paid_on_the_spot(request.workshop, request.branch, part)) is not None:
+        said = _("%(part)s added to %(shop)s, and its payment of %(paid)s saved, dated %(day)s.")
+        words |= _payment_words(payment)
     else:
-        messages.success(request, _("%(part)s added. Inform the office after adding.") % words)
+        said = _("%(part)s added to %(shop)s.")
+    messages.success(request, said % words)
     return redirect("suppliers:parts_in_hand")
+
+
+def _payment_words(payment):
+    return {"paid": floatformat(payment.amount, "-2g"), "day": date_format(payment.paid_on)}
+
+
+def _kept_payment_words(kept):
+    """The same from a kept change: how the part was paid, and how much (kept_payment())."""
+    method, amount = kept
+    return {"paid": floatformat(amount, "-2g"), "method": method.label}
 
 
 def _part_repeat(request, saved):
@@ -342,10 +585,15 @@ def _part_repeat(request, saved):
     same answer. Anything else came from an old form, and was not saved, so the notice says so."""
     form = _add_form(request, request.POST)
     form.is_valid()
-    typed = form.cleaned_data
-    if all(typed.get(box) == getattr(saved, box) for box in form.fields):
+    read = form.cleaned_data
+    # A box nobody can read holds nothing that was saved. The shop is compared by its key, because
+    # one turned off since can no longer be chosen.
+    typed = {box: read.get(box, UNREAD) for box in form.fields if box != "shop"}
+    same_shop = request.POST.get("shop", "") == str(saved.shop_id)
+    payment = paid_on_the_spot(request.workshop, request.branch, saved)
+    if same_shop and is_as_typed(saved, payment, typed):
         return _part_added(request, saved)
-    name = typed.get("name")
+    name = read.get("name")
     if name and name.lower() != saved.name.lower():
         messages.warning(request, old_form_words(saved.name, name))
     else:
@@ -353,7 +601,7 @@ def _part_repeat(request, saved):
     return redirect("suppliers:parts_in_hand")
 
 
-def _hand_page(request, new_key=None, form=None, *, add_open=False, part_card=None):
+def _hand_page(request, new_key=None, form=None, *, add_open=False, asked_card=None):
     """Parts in hand: Add a part, closed until it is tapped, then a card for each shop (SHOP-35 to
     SHOP-37), with a part's card over it when one is open."""
     context = {
@@ -361,21 +609,21 @@ def _hand_page(request, new_key=None, form=None, *, add_open=False, part_card=No
         "new_key": new_key or uuid.uuid7(),
         "form": form or _add_form(request),
         "add_open": add_open,
-        "part_card": part_card,
+        "asked_card": asked_card,
         "own_tab": "suppliers:parts_in_hand",
     }
     return render(request, "suppliers/parts_in_hand.html", context)
 
 
 # ---------------------------------------------------------------------------------------
-# A part's cards, over its shop's page or over Parts in hand
+# The cards that come when they are asked for, over a shop's page or over Parts in hand
 # ---------------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class Behind:
-    """The page a part's card opened over, and goes back to (SHOP-38): a shop's page with its
-    period, day and page, or Parts in hand when there is no shop."""
+    """The page a card opened over, and goes back to (SHOP-38): a shop's page with its period, day
+    and page, or Parts in hand when there is no shop."""
 
     shop: Shop | None = None
     asked: HistoryAsk | None = None
@@ -384,7 +632,7 @@ class Behind:
     def address(self):
         if self.shop is None:
             return reverse("suppliers:parts_in_hand")
-        return reverse("suppliers:shop", kwargs={"key": self.shop.pk}) + self.asked.query
+        return _page_of(self.shop) + self.asked.query
 
     @property
     def card_query(self):
@@ -406,22 +654,59 @@ def _behind(request):
 
 
 @dataclass(frozen=True)
-class PartCard:
-    """A part's card, as its template shows it: its change or its delete, the part, the form, the
-    key its send keeps the change under, and the page behind. `changed_first` says someone else
-    changed the part while the card was open (SHOP-82)."""
+class AskedCard:
+    """A card that was asked for, as its template shows it, and the page behind it. A part's change
+    and a delete have the record, the form, and the key their send keeps the change under.
+    `changed_first` says someone else changed the part while its card was open (SHOP-82). A delete
+    has what it would leave of the shop's figures, and the payment of a part paid on the spot, which
+    goes with it (SHOP-71). A shop's payments have their rows (SHOP-47)."""
 
     template: str
-    part: object
-    form: object
-    key: uuid.UUID
     behind: Behind
+    record: ShopPart | ShopPayment | ShopDiscount | None = None
+    form: object = None
+    key: uuid.UUID | None = None
     delete_key: uuid.UUID | None = None
     changed_first: bool = False
+    after: ShopMoney | None = None
+    payment: ShopPayment | None = None
+    payments: ShopPayments | None = None
+
+    @property
+    def is_payment(self):
+        return isinstance(self.record, ShopPayment)
+
+    @property
+    def is_discount(self):
+        return isinstance(self.record, ShopDiscount)
+
+    @property
+    def delete_address(self):
+        """Where this record's delete is sent, under the card's own key."""
+        page_name = "delete_part"
+        if self.is_payment:
+            page_name = "delete_payment"
+        elif self.is_discount:
+            page_name = "delete_discount"
+        keys = {"key": self.record.pk, "change_key": self.key}
+        return reverse(f"suppliers:{page_name}", kwargs=keys)
+
+    @property
+    def previous_query(self):
+        return self._payments_query(self.payments.page - 1)
+
+    @property
+    def next_query(self):
+        return self._payments_query(self.payments.page + 1)
+
+    def _payments_query(self, page):
+        """Another page of the payments, over the same page as it was left."""
+        return f"?{urlencode(self.behind.asked.keys | {PAYMENTS_PAGE: page})}"
 
 
 CHANGE_CARD = "suppliers/_change_card.html"
 DELETE_CARD = "suppliers/_delete_card.html"
+PAYMENTS_CARD = "suppliers/_payments_card.html"
 
 
 @page("spare_shop_ledgers", "suppliers.save_shop_price")
@@ -433,22 +718,19 @@ def change_part(request, key, change_key):
     behind = _behind(request)
     part = saved_part(request.workshop, request.branch, key)
     if part is None:
-        return _part_gone(request, key, behind)
+        return _gone(request, ShopPart, key, behind)
     if not part.shop.is_active:
         return _shop_is_off(request, part.shop, behind)
+    saved_already = saved_by_card(request.workshop, request.branch, part, change_key) is not None
     if request.method == "GET":
-        kept = kept_change(request.workshop, request.branch, change_key)
-        if kept is not None:
+        if saved_already:
             # Back to a card that was saved: its key is used, and the part's row has a new one.
-            if kept.record_key != part.pk:
-                raise Http404
             return whole_page_to(request, _row_address(request, behind, part))
-        form = ChangePartForm(part=part)
+        form = _change_form(request, part)
         return _card(request, _change_card(part, form, change_key, behind))
-    form = ChangePartForm(request.POST, part=part)
+    form = _change_form(request, part, request.POST)
     if form.is_valid():
-        changes = form.changes()
-        if not changes:
+        if form.nothing_typed() and not saved_already:
             _nothing_changed(request)
             return redirect(_row_address(request, behind, part))
         try:
@@ -458,40 +740,89 @@ def change_part(request, key, change_key):
                 key,
                 change_key,
                 request.user,
-                changes=changes,
+                typed=form.typed(),
                 opened=form.opened(),
                 reason=form.cleaned_data.get("reason", ""),
             )
         except Http404:
-            return _part_gone(request, key, behind)
+            return _gone(request, ShopPart, key, behind)
         except ShopTurnedOff as refused:
             return _shop_is_off(request, refused.shop, behind)
+        except PastTheWindow as late:
+            # The part was paid on the spot, and the card opened while Office still might change it.
+            messages.warning(request, _("Nothing was saved. %(why)s") % {"why": late.words})
+            return redirect(_row_address(request, behind, part))
         except PartChanged as changed:
             reason = {"reason": form.cleaned_data.get("reason", "")}
-            fresh = ChangePartForm(part=changed.part, initial=reason)
+            fresh = _change_form(request, changed.part, initial=reason)
             # A new key, because this one may have kept a change already.
             card = _change_card(changed.part, fresh, uuid.uuid7(), behind, changed_first=True)
             return _card(request, card)
         except ValidationError as refused:
-            form.add_error(None, refused)
+            form.refuse(refused)
         else:
-            messages.success(request, _("%(name)s updated.") % {"name": saved.name})
+            _part_updated(request, saved, change_key)
             return redirect(_row_address(request, behind, saved))
     form.point_at_the_problem()
     return _card(request, _change_card(part, form, change_key, behind))
 
 
+def _change_form(request, part, data=None, **more):
+    """A part's card, with its payment and what this person may still change of it when it was paid
+    on the spot (SHOP-69, SHOP-71)."""
+    payment = paid_on_the_spot(request.workshop, request.branch, part)
+    refusal = window_refusal(request.workshop, request.branch, request.user, part)
+    return ChangePartForm(data, part=part, payment=payment, refusal=refusal, **more)
+
+
+def _part_updated(request, part, change_key):
+    """The notice of a changed part, with what this change did to its payment when it is paid on the
+    spot (SHOP-69, SHOP-71): the same words for a double tap."""
+    words = {"name": part.name}
+    said = _("%(name)s updated.")
+    saved = saved_by_card(request.workshop, request.branch, part, change_key)
+    if saved is not None and saved.payment is not None:
+        said = _("%(name)s updated, and its payment of %(paid)s saved, dated %(day)s.")
+        words |= _payment_words(saved.payment)
+    elif saved is not None and (now := kept_payment(figures_after(saved.kept))) is not None:
+        said = _("%(name)s updated, and its payment is now %(paid)s by %(method)s.")
+        words |= _kept_payment_words(now)
+    elif saved is not None and kept_payment(figures_before(saved.kept)) is not None:
+        said = _("%(name)s updated, and its payment is deleted.")
+    messages.success(request, said % words)
+
+
 @page("spare_shop_ledgers", "suppliers.save_shop_price")
 @require_http_methods(["GET", "POST"])
 def delete_part(request, key, change_key):
-    """Deletes a part after its question, with the reason (SHOP-31). The address holds the key the
-    delete is kept under, so a double tap keeps one (SHOP-33). Then the page it opened over."""
+    """Deletes a part after its question, with the reason (SHOP-31)."""
+    return _delete_page(request, ShopPart, services.delete_part, key, change_key)
+
+
+@page("spare_shop_ledgers", "suppliers.pay_shop")
+@require_http_methods(["GET", "POST"])
+def delete_payment(request, key, change_key):
+    """Deletes a payment to a shop after its question, with the reason (SHOP-60 to SHOP-62)."""
+    return _delete_page(request, ShopPayment, services.delete_payment, key, change_key)
+
+
+@page("shop_discounts", "suppliers.pay_shop")
+@require_http_methods(["GET", "POST"])
+def delete_discount(request, key, change_key):
+    """Deletes a shop's discount after its question, with the reason (SHOP-60 to SHOP-62)."""
+    return _delete_page(request, ShopDiscount, services.delete_discount, key, change_key)
+
+
+def _delete_page(request, model, delete, key, change_key):
+    """A delete's question, and the delete itself. The address holds the key the delete is kept
+    under, so a double tap keeps one (SHOP-33, SHOP-62). Then the page it opened over. A person who
+    may not delete it now is told why, before anything is asked (CHANGE-12)."""
     behind = _behind(request)
-    part = saved_part(request.workshop, request.branch, key)
-    form = DeletePartForm(request.POST if request.method == "POST" else None)
+    record = saved_record(request.workshop, request.branch, model, key)
+    form = DeleteForm(request.POST if request.method == "POST" else None, model=model)
     if form.is_valid():
         try:
-            kept = services.delete_part(
+            kept = delete(
                 request.workshop,
                 request.branch,
                 key,
@@ -500,22 +831,49 @@ def delete_part(request, key, change_key):
                 reason=form.cleaned_data["reason"],
             )
         except Http404:
-            return _part_gone(request, key, behind)
+            return _gone(request, model, key, behind)
         except ShopTurnedOff as refused:
             return _shop_is_off(request, refused.shop, behind)
+        except PastTheWindow as late:
+            return _too_late(request, late.words, behind)
         except ValidationError as refused:
             form.add_error(None, refused)
         else:
-            messages.success(
-                request,
-                _("Deleted, and kept in the change history: %(part)s.") % {"part": kept.label},
-            )
+            words = {"record": kept.label}
+            said = _("Deleted, and kept in the change history: %(record)s.")
+            if model is ShopPart and (paid := kept_payment(figures_before(kept))) is not None:
+                said = _(
+                    "Deleted with its payment of %(paid)s by %(method)s, and kept in the change "
+                    "history: %(record)s."
+                )
+                words |= _kept_payment_words(paid)
+            messages.success(request, said % words)
             return redirect(behind.address)
-    if part is None:
-        return _part_gone(request, key, behind)
-    if not part.shop.is_active:
-        return _shop_is_off(request, part.shop, behind)
-    return _card(request, PartCard(DELETE_CARD, part, form, change_key, behind))
+    if record is None:
+        return _gone(request, model, key, behind)
+    if not record.shop.is_active:
+        return _shop_is_off(request, record.shop, behind)
+    refusal = window_refusal(request.workshop, request.branch, request.user, record)
+    if refusal is not None:
+        return _too_late(request, refusal, behind)
+    is_part = isinstance(record, ShopPart)
+    card = AskedCard(
+        DELETE_CARD,
+        behind,
+        record=record,
+        form=form,
+        key=change_key,
+        after=money_without(request.workshop, request.branch, record),
+        payment=paid_on_the_spot(request.workshop, request.branch, record) if is_part else None,
+    )
+    return _card(request, card)
+
+
+def _too_late(request, why, behind):
+    """Office past the edit window, or the payment of a part alone: nothing is deleted, and the page
+    says why, and who can or what to do instead (SHOP-61, SHOP-71, CHANGE-12)."""
+    messages.warning(request, _("Nothing was deleted. %(why)s") % {"why": why})
+    return whole_page_to(request, behind.address)
 
 
 @page("spare_shop_ledgers", "suppliers.see_shops")
@@ -531,25 +889,25 @@ def part_sum(request):
 
 
 def _change_card(part, form, change_key, behind, *, changed_first=False):
-    return PartCard(
+    return AskedCard(
         CHANGE_CARD,
-        part,
-        form,
-        change_key,
         behind,
+        record=part,
+        form=form,
+        key=change_key,
         delete_key=uuid.uuid7(),
         changed_first=changed_first,
     )
 
 
 def _card(request, card):
-    """A part's card: alone for htmx, which puts it over the page already open, or with its page
-    behind it, so it works with no script."""
+    """A card that was asked for: alone for htmx, which puts it over the page already open, or with
+    its page behind it, so it works with no script."""
     if asks_for_a_part(request):
-        return render(request, card.template, {"part_card": card})
+        return render(request, card.template, {"asked_card": card})
     if card.behind.shop is None:
-        return _hand_page(request, part_card=card)
-    return _shop_page(request, card.behind.shop, part_card=card)
+        return _hand_page(request, asked_card=card)
+    return _shop_page(request, card.behind.shop, asked_card=card)
 
 
 def _row_address(request, behind, part):
@@ -561,16 +919,16 @@ def _row_address(request, behind, part):
     return f"{behind.address}#part-{part.pk}"
 
 
-#: What a page says about a part that someone deleted while its card was open (SHOP-82): on a
+#: What a page says about a record that someone deleted while its card was open (SHOP-82): on a
 #: save, and when the card is only asked for.
-DELETED_FIRST = gettext_lazy("%(part)s was deleted by %(who)s on %(when)s, so nothing was saved.")
-DELETED_ALREADY = gettext_lazy("%(part)s is deleted already, by %(who)s on %(when)s.")
+DELETED_FIRST = gettext_lazy("%(record)s was deleted by %(who)s on %(when)s, so nothing was saved.")
+DELETED_ALREADY = gettext_lazy("%(record)s is deleted already, by %(who)s on %(when)s.")
 
 
-def _part_gone(request, key, behind):
-    """A card for a part that someone deleted meanwhile: the page says who deleted it, and when
-    (SHOP-82). Any other key is not found (ROLE-10)."""
-    kept = kept_delete(request.workshop, request.branch, ChangedRecord.SHOP_PART, key)
+def _gone(request, model, key, behind):
+    """A card for a part, a payment or a discount that someone deleted meanwhile: the page says who
+    deleted it, and when (SHOP-82). Any other key is not found (ROLE-10)."""
+    kept = kept_delete(request.workshop, request.branch, model.CHANGED_AS, key)
     if kept is None:
         raise Http404
     words = DELETED_FIRST if request.method == "POST" else DELETED_ALREADY
@@ -578,7 +936,7 @@ def _part_gone(request, key, behind):
         request,
         words
         % {
-            "part": kept.label,
+            "record": kept.label,
             "who": kept.by.shown_name(),
             "when": date_format(timezone.localtime(kept.at), "DATETIME_FORMAT"),
         },
@@ -587,8 +945,8 @@ def _part_gone(request, key, behind):
 
 
 def _shop_is_off(request, shop, behind):
-    """A part's card for a shop that is turned off changes nothing (SHOP-12): a send from a card
-    opened before it was turned off, or a pencil on a page as old."""
+    """A card for a shop that is turned off changes nothing (SHOP-12): a send from a card opened
+    before it was turned off, or a link on a page as old."""
     if request.method == "POST":
         messages.warning(request, _turned_off_words(shop))
     else:

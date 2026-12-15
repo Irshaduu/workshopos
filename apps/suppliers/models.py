@@ -1,5 +1,5 @@
-"""The shops the workshop buys from, and each part bought from them (docs/rules/shops.md,
-ADR-0044)."""
+"""The shops the workshop buys from, each part bought from them, and what is paid to them
+(docs/rules/shops.md, ADR-0044)."""
 
 from decimal import Decimal
 
@@ -9,13 +9,15 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower, Round
+from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.money import BIGGEST_AMOUNT, DECIMAL_PLACES, MoneyField, rounded
+from apps.audit.models import LABEL_MAX_LENGTH, ChangedRecord
+from apps.core.money import BIGGEST_AMOUNT, DECIMAL_PLACES, MoneyField, PaymentMethod, rounded
 from apps.core.text import kept_as_typed
-from apps.workshops.constraints import SameWorkshop
+from apps.workshops.constraints import SameBranch, SameWorkshop
 from apps.workshops.models import BranchModel, WorkshopModel
 
 NAME_MAX_LENGTH = 150
@@ -28,6 +30,12 @@ TYPE_A_NAME = _("Type a name.")
 NAME_TAKEN = _(
     "A shop with this name is already on the list. If it is turned off, turn it on again."
 )
+#: The name Cash purchase is stored under (SHOP-67). A page shows its word through shown_name().
+CASH_PURCHASE = "Cash purchase"
+NAME_OF_CASH_PURCHASE = _(
+    "Cash purchase is the ready-made shop at the end of the list, for parts paid on the spot. "
+    "Give this shop another name."
+)
 
 
 class Shop(WorkshopModel):
@@ -35,6 +43,9 @@ class Shop(WorkshopModel):
 
     Every kind of shop has this one record and the same money rules (ADR-0044). Until Stock
     shops are built, every shop is a spare shop, so there is no column for its kind yet.
+
+    One of a workshop's shops is ready-made: Cash purchase, for parts paid on the spot at any shop
+    (SHOP-66). Nobody types it, changes it or turns it off (SHOP-67).
     """
 
     name = models.CharField(_("name"), max_length=NAME_MAX_LENGTH)
@@ -43,12 +54,25 @@ class Shop(WorkshopModel):
     # False means turned off. A shop is never deleted, because what was bought from it and paid
     # to it points to it (SHOP-9).
     is_active = models.BooleanField(_("turned on"), default=True, db_default=True)
+    is_cash_purchase = models.BooleanField(
+        _("Cash purchase"), default=False, db_default=False, editable=False
+    )
 
     class Meta(WorkshopModel.Meta):
         verbose_name = _("shop")
         verbose_name_plural = _("shops")
         constraints = [
             *WorkshopModel.Meta.constraints,
+            # Cash purchase is always as it was made, and no other shop has its name. A workshop's
+            # names are each used once, so this holds it to one Cash purchase too (SHOP-66).
+            models.CheckConstraint(
+                condition=Q(
+                    is_cash_purchase=True, name=CASH_PURCHASE, phone="", address="", is_active=True
+                )
+                | (Q(is_cash_purchase=False) & ~Q(name__iexact=CASH_PURCHASE)),
+                name="suppliers_shop_cash_purchase_ready_made",
+                violation_error_message=NAME_OF_CASH_PURCHASE,
+            ),
             # A turned-off shop's name counts too: a shop used again is turned on (SHOP-5).
             models.UniqueConstraint(
                 Lower("name"),
@@ -65,6 +89,11 @@ class Shop(WorkshopModel):
 
     def __str__(self):
         return self.name
+
+    def shown_name(self):
+        """Its name on every screen: Cash purchase in the reader's own language, any other shop's as
+        it was typed (SHOP-67). The change history keeps the stored one."""
+        return _("Cash purchase") if self.is_cash_purchase else self.name
 
     def clean(self):
         # Here, so every service that checks a shop before saving tidies it, whoever calls it,
@@ -84,8 +113,12 @@ ORDERED_FOR_MAX_LENGTH = 255
 QUANTITY_DIGITS = 8
 QUANTITY_PLACES = 2
 SMALLEST_QUANTITY = Decimal("0.01")
-#: The boxes of a part that are money: together they make its amount (SHOP-23, SHOP-82).
+#: The boxes of a part, in their order on its card. Its shop is never one of them (SHOP-29).
+PART_BOXES = ("name", "ordered_for", "quantity", "shop_price", "ordered_on", "received_on")
+#: Those that are money: together they make its amount (SHOP-23, SHOP-82).
 MONEY_BOXES = ("quantity", "shop_price")
+#: The box of how a part at Cash purchase is paid, Paid by: its payment's, not its own (SHOP-69).
+PAID_BY = "method"
 
 TYPE_THE_PART = _("Type the part.")
 QUANTITY_ABOVE_ZERO = _("Type a quantity above zero.")
@@ -132,6 +165,9 @@ class ShopPart(BranchModel):
     never changes: a part typed at the wrong shop is deleted and added again (SHOP-29).
     """
 
+    #: Its kind in the change history (CHANGE-8).
+    CHANGED_AS = ChangedRecord.SHOP_PART
+
     shop = models.ForeignKey(
         Shop, on_delete=models.PROTECT, related_name="+", verbose_name=_("shop")
     )
@@ -175,6 +211,8 @@ class ShopPart(BranchModel):
         constraints = [
             *BranchModel.Meta.constraints,
             SameWorkshop("shop", name="suppliers_shoppart_shop_same_workshop"),
+            # For the payment made with a part, whose branch is the part's (SameBranch).
+            models.UniqueConstraint(fields=["branch", "id"], name="suppliers_shoppart_branch_id"),
             models.CheckConstraint(
                 condition=Q(name__regex=r"\S"),
                 name="suppliers_shoppart_name_given",
@@ -218,6 +256,15 @@ class ShopPart(BranchModel):
         if problems:
             raise ValidationError(problems)
 
+    def change_label(self):
+        """It in words, as the change history names it (CHANGE-2)."""
+        return f"{self.name}, {self.shop.name}"
+
+    def kept_figures(self):
+        """What its delete keeps: its day and its amount, or no amount while it is not priced
+        (SHOP-31)."""
+        return {"ordered_on": self.ordered_on, "amount": self.amount}
+
     @property
     def is_priced(self):
         """Whether its shop price is typed: 0 counts, because it is a free part (SHOP-22)."""
@@ -238,3 +285,146 @@ def quantity_words(quantity):
     """A quantity as people write it, with no empty decimals: 4, 6.5, and 1,000 as every number
     is grouped (docs/DESIGN.md)."""
     return number_format(quantity.normalize(), force_grouping=True)
+
+
+# ---------------------------------------------------------------------------------------
+# What is paid to a shop, and what it lets the workshop off (SHOP-50 to SHOP-62)
+# ---------------------------------------------------------------------------------------
+
+NOTE_MAX_LENGTH = 255
+
+
+class ShopMoneyRecord(BranchModel):
+    """What a payment to a shop and a shop's discount both keep: each lowers what is to pay to the
+    shop, on its running balance, tied to no part (SHOP-50, SHOP-58). Only a payment made on the
+    spot belongs to one (SHOP-69).
+
+    Nobody changes either: it is deleted, and typed again (SHOP-60). One send of Record a payment
+    saves a payment, a discount, or both, each under that send's one key, so a payment and the
+    discount typed with it have the same key, each in its own table (SHOP-54).
+    """
+
+    #: The name of its day's column: a money day (CHANGE-13 to CHANGE-16).
+    DAY = ""
+    #: Its kind in the change history (CHANGE-8).
+    CHANGED_AS = None
+
+    shop = models.ForeignKey(
+        Shop, on_delete=models.PROTECT, related_name="+", verbose_name=_("shop")
+    )
+    amount = MoneyField(_("amount"))
+    note = models.CharField(_("note"), max_length=NOTE_MAX_LENGTH, blank=True)
+    typed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        editable=False,
+        verbose_name=_("typed by"),
+    )
+    #: The moment it was typed in, which the edit window counts from, never its day (SHOP-61).
+    typed_at = models.DateTimeField(_("typed at"), default=timezone.now, editable=False)
+
+    class Meta(BranchModel.Meta):
+        abstract = True
+        constraints = [
+            *BranchModel.Meta.constraints,
+            SameWorkshop("shop", name="%(app_label)s_%(class)s_shop_same_workshop"),
+            models.CheckConstraint(
+                condition=Q(amount__gt=0),
+                name="%(app_label)s_%(class)s_amount_above_zero",
+                violation_error_message=_("Type an amount above zero."),
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.shown_kind()} {floatformat(self.amount, '-2g')}"
+
+    def clean(self):
+        self.note = kept_as_typed(self.note)
+
+    @property
+    def day(self):
+        """The day the money moved, or the discount was given."""
+        return getattr(self, self.DAY)
+
+    def shown_kind(self):
+        """What it is, in a list: a payment's method, or the word Discount (SHOP-47)."""
+        raise NotImplementedError
+
+    def change_label(self):
+        """It in words, as the change history names it (CHANGE-2), like "Kochi Spares, Cash 22,000,
+        Weekly collection": it has no number of its own, and its note may be all that says what it
+        was for. A long note is cut to fit, counted as PostgreSQL counts, each sign of a Malayalam
+        letter too."""
+        said = ", ".join(str(part) for part in (self.shop.name, self, self.note) if str(part))
+        if len(said) <= LABEL_MAX_LENGTH:
+            return said
+        return f"{said[: LABEL_MAX_LENGTH - 3].rstrip()}..."
+
+    def kept_figures(self):
+        """What its delete keeps: its day and its amount (SHOP-62)."""
+        return {self.DAY: self.day, "amount": self.amount}
+
+
+class ShopPayment(ShopMoneyRecord):
+    """Money paid to a shop (SHOP-50). Paid means cash on every screen and every report, so a
+    discount is never one of these (SHOP-55).
+
+    One made on the spot, at Cash purchase, belongs to the part it paid: it is saved with the part's
+    price, changes with it, and goes with it (SHOP-69, SHOP-71).
+    """
+
+    DAY = "paid_on"
+    CHANGED_AS = ChangedRecord.SHOP_PAYMENT
+
+    method = models.CharField(_("payment method"), max_length=20, choices=PaymentMethod)
+    paid_on = models.DateField(_("paid"))
+    #: The part it paid on the spot; empty for a payment on a shop's running balance.
+    part = models.OneToOneField(
+        ShopPart,
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=_("part"),
+    )
+
+    class Meta(ShopMoneyRecord.Meta):
+        verbose_name = _("shop payment")
+        verbose_name_plural = _("shop payments")
+        constraints = [
+            *ShopMoneyRecord.Meta.constraints,
+            SameWorkshop("part", name="suppliers_shoppayment_part_same_workshop"),
+            SameBranch("part", name="suppliers_shoppayment_part_same_branch"),
+            models.CheckConstraint(
+                condition=Q(method__in=PaymentMethod.values),
+                name="suppliers_shoppayment_method_known",
+            ),
+        ]
+
+    def shown_kind(self):
+        return self.get_method_display()
+
+    def figures_of_its_part(self):
+        """What was paid for a part on the spot, as the change history keeps it with that part: its
+        day, and its amount under the way it was paid, like a bill's payments (SHOP-71,
+        SETTLE-41)."""
+        return {"paid_on": self.paid_on, self.method: self.amount}
+
+
+class ShopDiscount(ShopMoneyRecord):
+    """What a shop lets the workshop off, like 150 of 22,150 (SHOP-58). It moves no cash, and it
+    never changes a part's cost."""
+
+    DAY = "given_on"
+    CHANGED_AS = ChangedRecord.SHOP_DISCOUNT
+
+    given_on = models.DateField(_("given"))
+
+    class Meta(ShopMoneyRecord.Meta):
+        verbose_name = _("shop discount")
+        verbose_name_plural = _("shop discounts")
+
+    def shown_kind(self):
+        return _("Discount")
