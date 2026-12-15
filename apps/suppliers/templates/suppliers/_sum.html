@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}
+The sum of a quantity and a price each, like 4 x 3,400 = 13,600 (SHOP-24): the server's answer while
+they are typed, and the line as a part's card opens. Nothing while one of them cannot be read.
+{% endcomment %}{% if sum.problem %}{{ sum.problem }}{% elif sum.amount is not None and sum %}{{ sum.quantity }} x {{ sum.shop_price|floatformat:"-2g" }} = &#8377; {{ sum.amount|floatformat:"-2g" }}{% elif sum %}{% translate "Not priced" %}{% endif %}

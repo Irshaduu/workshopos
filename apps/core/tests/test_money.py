@@ -11,7 +11,7 @@ from django.db.models import F, Sum
 from django.test.utils import isolate_apps
 
 from apps.core.models import BaseModel
-from apps.core.money import MoneyField, MoneyFormField
+from apps.core.money import BIGGEST_AMOUNT, MoneyField, MoneyFormField, rounded
 
 ABOVE_ZERO = "Type an amount above zero."
 NOT_NEGATIVE = "An amount cannot be negative."
@@ -611,3 +611,38 @@ def test_a_new_form_opens_with_empty_boxes(planted_form):
 
 def test_a_new_form_sent_with_a_blank_charge_counts_it_as_untouched(planted_form):
     assert "charge" not in planted_form({"paid": "1", "charge": "", "price": ""}).changed_data
+
+
+# Rounding: only a worked-out amount, half up to the paisa (ADR-0029, ADR-0044).
+
+WORKED_OUT = [
+    pytest.param("5525.0000", "5525.00", id="nothing to round"),
+    pytest.param("10.0049", "10.00", id="under half a paisa goes down"),
+    pytest.param("0.005", "0.01", id="half a paisa goes up"),
+    pytest.param("2.665", "2.67", id="half goes up after an even paisa, not to the even one"),
+    pytest.param("2.675", "2.68", id="half goes up after an odd paisa"),
+    pytest.param("33.3333", "33.33", id="a third"),
+    pytest.param("0", "0.00", id="nothing at all"),
+]
+
+
+@pytest.mark.parametrize(("amount", "kept"), WORKED_OUT)
+def test_a_worked_out_amount_is_rounded_half_up_to_the_paisa(amount, kept):
+    assert str(rounded(Decimal(amount))) == kept
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("amount", "kept"), WORKED_OUT)
+def test_postgresql_rounds_a_worked_out_amount_the_same_way(amount, kept):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT round(%s::numeric, 2)", [amount])
+        (by_postgresql,) = cursor.fetchone()
+
+    assert by_postgresql == rounded(Decimal(amount)) == Decimal(kept)
+
+
+def test_the_biggest_amount_is_what_the_column_holds():
+    assert BIGGEST_AMOUNT == Decimal("9999999999.99")
+    MoneyField().run_validators(BIGGEST_AMOUNT)
+    with pytest.raises(ValidationError):
+        MoneyField().run_validators(BIGGEST_AMOUNT + Decimal("0.01"))

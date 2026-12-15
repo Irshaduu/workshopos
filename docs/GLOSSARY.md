@@ -135,6 +135,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Sales register | | sales book, day book, GST register | Every bill the workshop settled, in number order: those not cancelled count, and a cancelled one keeps its number. What every report and the accountant's export read. A rule, not a page, until the export is built |
 | Change history | `audit` (the app) | edit history, deletion history, audit trail | The record of every change to money after it was recorded. Its page for the owners comes in Phase 6 |
 | Change | `Change`, `keep_change()`, `kept_change()` | edit, edit log, log entry | One kept change to money: each figure before and after, who, when and why. Kept for good |
+| Deleted, in the change history | `Change.deleted`, `kept_delete()` | removed, reversed | A change that keeps a deleted record: each of its figures, with nothing after, and who deleted it, when and why |
 | Edit window | `edit_window_hours`, `money_change_refusal()` | delete window, lock window | How long Office may change money after recording it: 24 hours at first. Each workshop's own setting. A shop part is a purchase, so it has none (CHANGE-19) |
 | Back-date limit | `back_date_days` | backdate floor | How many days back Office may date money: 3 at first. Each workshop's own setting |
 | Live board | `live_board` | dashboard, floor board | The home page: every car open in this branch, the ones that can be worked on first |
@@ -155,11 +156,14 @@ the code (models, functions, files, URLs) and in the docs.
 | Parts in hand | `parts_in_hand`, the page `parts-in-hand/` | Unassigned spares, unassigned, loose parts | The shop parts on no car: bought ahead, or ordered for a car, and put on its job card later. One may still be On the way |
 | Shop price | `shop_price` | cost, rate, unit price | What a shop asks for one of a part. Its box is called Shop price each. Empty is Not priced, and 0 is a free part |
 | Amount, of a part | `ShopPart.amount` | line total, total price | A part's quantity times its shop price each, rounded half up to the paisa, worked out by PostgreSQL. Never typed |
+| Purchase history | `History`, `history_of()` | ledger, purchases | The parts bought from a shop in a period, each under its day, on the shop's page |
+| Items, of a shop | `ShopMoney.items` | | How many parts were ever bought from a shop, each row counted once, whatever its quantity |
+| Purchased, Total purchased | `ShopMoney.purchased` | spent, total cost | The amounts of every part bought from a shop, added up. A part not priced adds nothing |
 | Ordered for | `ordered_for` | vehicle info | The car a shop part was bought for, in words, like BMW X5 KL07AB1234 |
 | Ordered, Received | `ordered_on`, `received_on` | order date, delivery date | A shop part's two days. Ordered is its day on its shop's page, in the period filter and on the statement |
-| On the way | | pending, in transit | A shop part ordered and not received yet: its Received is empty |
-| Not priced | | unpriced, 0 | A shop part whose shop price is not typed yet. It adds nothing to what is to pay, and never shows as 0 |
-| To pay | `to_pay()` | balance owed, owed, outstanding, payable | What the workshop still owes a shop: what was bought, less the payments and the discounts. At zero it reads Nothing to pay |
+| On the way | `on_the_way` | pending, in transit | A shop part ordered and not received yet: its Received is empty |
+| Not priced | `is_priced` | unpriced, 0 | A shop part whose shop price is not typed yet. It adds nothing to what is to pay, and never shows as 0 |
+| To pay | `ShopMoney.to_pay`, `to_pay_everywhere()` | balance owed, owed, outstanding, payable | What the workshop still owes a shop: what was bought, less the payments and the discounts. At zero it reads Nothing to pay |
 | Advance | | paid ahead, credit, negative balance | Money paid to a shop beyond what was to pay. It shows as Advance 2,850, never with a minus |
 | Shop payment | `ShopPayment` | reverse, for its delete | Money paid to a shop on its running balance, never tied to a part: its amount, day, method and note |
 | Shop discount | `ShopDiscount` | write-off, rebate | What a shop lets the workshop off, typed in the Pay card beside the amount paid, and kept as its own record. Never in Paid |

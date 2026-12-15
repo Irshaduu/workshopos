@@ -203,10 +203,14 @@ reads it first.
   send after someone else changed the record is refused whole, never merged box by box,
   because a person confirms money as a whole (SETTLE-52). A cancelled bill asks the same,
   and keeps no Change: the bill keeps its cancel itself, and never changes again (SETTLE-64,
-  ADR-0043).
+  ADR-0043). A part bought from a shop is a purchase: it keeps its Change, and asks nothing
+  first, because no edit window holds it (CHANGE-19).
 - **A calculation rounds on purpose before it saves.** PostgreSQL rounds a third
   decimal with no error. Saving a plain amount refuses a float or a third decimal,
-  but an expression like `F("amount") * Decimal("1.18")` goes straight to PostgreSQL.
+  but an expression like `F("amount") * Decimal("1.18")` goes straight to PostgreSQL. One
+  rule, half up to the paisa: `rounded()` (`apps/core/money.py`), or `Round` in a column
+  PostgreSQL works out. A test finds such a money column with no rounding
+  (`tests/test_money.py`).
 - **A box for a number is a text box with `inputmode`, never `type="number"`:** the
   mouse wheel can change a number box, and it sends an empty value for `2,950`
   (ADR-0029). pre-commit reads every template, and a test reads every form.

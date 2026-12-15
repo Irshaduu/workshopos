@@ -18,8 +18,8 @@ the job card's menu. The jobs a visit left not done show on the car's next job c
 Follow-up list until it comes back. A bill settled by mistake is cancelled: it keeps its
 number, counts in nothing, and its job card is settled again with a new one; every report reads
 the one sales register (ADR-0043). In progress: the spare shops, Parts in hand and payments, on
-one set of shop records for every kind of shop (ADR-0044); the shops are built, each with its
-page, and their parts come next. The read-only Job card view comes after go-live, with Car
+one set of shop records for every kind of shop (ADR-0044); the shops are built, with each part
+bought from them, Parts in hand and what is to pay, and payments come next. The read-only Job card view comes after go-live, with Car
 profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -176,8 +176,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       and on the job card its hold and Copy VIN, with their steps in the
       history: on hold and back, and completed and back; a delivered step
       only if the client asks (v1 had none)
-- [ ] The rule for rounding money, half up as in v1, with the first calculation
-      that needs one, like a rate times a quantity (ADR-0029)
+- [x] The rule for rounding money, half up as in v1 (ADR-0029), built with a
+      shop part's amount, its quantity times its price each
 - [x] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
       bills of SETTLE-53), discount audit
   - built: the printed bill as one PDF made by the server, the same on
@@ -213,6 +213,10 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       one record for a shop part (ADR-0044, `docs/rules/shops.md`)
   - built: the shops: their list, a page for each, New shop, Edit shop, Turn
     off and Turn on
+  - built: shop parts: Parts in hand, with Add a part for every role, and a
+    part's change and delete for Office and owners; a shop's purchase history
+    with its period and its Ordered and Received switch; and what is to pay,
+    worked out in one place for the list, the page and Turn off
 - [ ] Stock shops, inventory and stock costing, on the same shop records
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and

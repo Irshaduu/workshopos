@@ -1,18 +1,68 @@
-/* The Spare shops list and a shop's page (docs/rules/shops.md), as the Spare shops lab chose them:
-   v1's layout (ADR-0045) in flat warm tints on white cards. Every size is a token. */
+/* The Spare shops list, a shop's page and Parts in hand (docs/rules/shops.md), as the Spare shops
+   lab chose them: v1's layout (ADR-0045) in flat warm tints on white cards. Here: each page's head,
+   the top block and the shops' cards. A table of parts and a part's cards: parts.css. Every size is
+   a token. */
 
 @layer page {
-  /* ---------- The list's title (components.css), its sign in dark gold ---------- */
-  .shops-title {
+  /* ---------- A page's head, v1's: its title and its line, and at the right its count or the way
+     on ---------- */
+  .page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
     margin-bottom: var(--space-4);
   }
 
+  .page-head__text {
+    min-width: 0;
+  }
+
+  /* The title (components.css), with its sign in dark gold. */
   .shops-title > .icon {
+    flex: none;
     color: var(--color-primary-text);
+  }
+
+  .page-head__line {
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .page-head > .btn,
+  .page-head > .title-count {
+    flex: none;
+  }
+
+  /* A button keeps its icon on a narrow phone and drops its word; its label still says it. */
+  @media (max-width: 479px) {
+    .page-head__word {
+      display: none;
+    }
+  }
+
+  /* v1's back control and its period filter share one row (SHOP-45). The period stays at the
+     right, on a row of its own too, so its list never leaves the screen. */
+  .page-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .page-top .back {
+    margin-bottom: 0;
+  }
+
+  .page-top .period {
+    margin-left: auto;
   }
 
   /* ---------- The top block: v1's header, as a white card (SHOP-15, SHOP-44) ---------- */
   .top-block {
+    container-type: inline-size;
     margin-bottom: var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-card);
@@ -20,16 +70,97 @@
     box-shadow: var(--shadow-card);
   }
 
+  /* An open menu sits above the cards after the block. */
+  .top-block:has(.card-menu[open]) {
+    position: relative;
+    z-index: 3;
+  }
+
+  /* Who the shop is, over a thin line; then its figures, as the calendar's month over its days. */
   .top-block__head {
     display: flex;
     align-items: flex-start;
     gap: var(--space-3);
     padding: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
   }
 
-  /* The list's: how many shops, with its three dots, on one line. */
-  .top-block__head--list {
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding: var(--space-4);
+  }
+
+  /* A last tile with no neighbour takes its whole row. */
+  .tiles > .tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  @container (min-width: 600px) {
+    .tiles {
+      grid-template-columns: none;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+    }
+
+    .tiles > .tile:last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+  }
+
+  /* The list's: how many shops and its three dots, then the money of all of them. With room, all on
+     one row, the money at the right, as on each shop's card under it. */
+  .top-block--list .top-block__head {
     align-items: center;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .top-block--list .tiles {
+    padding-top: var(--space-3);
+  }
+
+  @container (min-width: 600px) {
+    .top-block--list > .top-block__row {
+      display: flex;
+      align-items: center;
+    }
+
+    .top-block--list .top-block__head {
+      display: contents;
+    }
+
+    .top-block--list .top-block__count {
+      padding-left: var(--space-4);
+    }
+
+    .top-block--list .tiles {
+      grid-auto-columns: minmax(var(--pay-method-width), max-content);
+      padding: var(--space-3);
+    }
+
+    .top-block--list .card-menu {
+      order: 1;
+      margin: 0 var(--space-2) 0 0;
+    }
+  }
+
+  .nothing-to-pay {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    color: var(--color-success-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+  }
+
+  /* Not priced, in plain grey as v1's: a fact to finish, not a money colour. */
+  .not-priced {
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold);
   }
 
   .top-block__count {
@@ -107,6 +238,9 @@
 
   .shop-card {
     position: relative;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: var(--space-3);
     height: 100%;
     padding: var(--space-4);
     border: 1px solid var(--color-border);
@@ -120,6 +254,36 @@
       border-color: var(--color-border-strong);
       box-shadow: var(--shadow-card-hover);
     }
+  }
+
+  .shop-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .shop-card__who {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .shop-card__who .shop-lines {
+    margin-top: 0;
+  }
+
+  .shop-card__who .badge {
+    justify-self: start;
+  }
+
+  .shop-card__who .not-priced,
+  .shop-card__none {
+    font-size: var(--text-sm);
+  }
+
+  .shop-card__none {
+    color: var(--color-text-muted);
   }
 
   .shop-card__name {
@@ -154,8 +318,42 @@
     color: var(--color-text-muted);
   }
 
-  .shop-card--off .badge {
-    margin-top: var(--space-2);
+  /* v1's balance box, at the card's right, as a flat tile: the figure red on soft red while money
+     is to pay, and Nothing to pay on soft green (SHOP-15). The word stays in ink. */
+  .money-box {
+    display: grid;
+    flex: none;
+    justify-items: end;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--color-danger-soft);
+    text-align: right;
+  }
+
+  .money-box__amount {
+    color: var(--color-danger-text);
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-display);
+    line-height: var(--leading-tight);
+    white-space: nowrap;
+  }
+
+  .money-box__word {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+  }
+
+  .money-box--nothing {
+    background: var(--color-success-soft);
+  }
+
+  /* v1's small figures under each shop. Items is a short number, so the money gets its room. */
+  .shop-card__figures {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+    gap: var(--space-2);
   }
 
   /* ---------- The turned-off shops: last, closed under their count (SHOP-13) ---------- */
@@ -186,7 +384,7 @@
     rotate: 180deg;
   }
 
-  /* ---------- New shop and Edit shop, with no script ---------- */
+  /* ---------- New shop, Edit shop and Not turned off, with no script ---------- */
   /* Sent open by its address, the card sits at the top of the page instead of over it, as a
      list's question does. */
   .shop-form-card:not(:modal) {

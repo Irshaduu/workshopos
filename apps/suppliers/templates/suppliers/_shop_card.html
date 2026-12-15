@@ -1,9 +1,30 @@
 {% load i18n %}
 {% comment %}
-One shop on the Spare shops list (SHOP-15): its name, then its phone and address, or Turned off. A
-tap anywhere on it opens its page (SHOP-17).
+One shop on the Spare shops list (SHOP-15): its name, then its phone and address, or Turned off, with
+what is to pay in a box at the right, and under them its small figures. What was paid comes with
+payments. A tap anywhere on it opens its page (SHOP-17).
 {% endcomment %}
+{% with shop=row.shop money=row.money %}
 <article class="shop-card{% if not shop.is_active %} shop-card--off{% endif %}">
-  <h2 class="shop-card__name"><a href="{% url 'suppliers:shop' shop.pk %}">{{ shop.name }}</a></h2>
-  {% if shop.is_active %}{% include "suppliers/_shop_lines.html" %}{% else %}<span class="badge">{% translate "Turned off" %}</span>{% endif %}
+  <div class="shop-card__head">
+    <div class="shop-card__who">
+      <h2 class="shop-card__name"><a href="{% url 'suppliers:shop' shop.pk %}">{{ shop.name }}</a></h2>
+      {% if shop.is_active %}{% include "suppliers/_shop_lines.html" %}{% else %}<span class="badge">{% translate "Turned off" %}</span>{% endif %}
+      {% if money.not_priced %}
+        <p class="not-priced">{% blocktranslate count parts=money.not_priced %}{{ parts }} part not priced{% plural %}{{ parts }} parts not priced{% endblocktranslate %}</p>
+      {% elif not money.items %}
+        <p class="shop-card__none">{% translate "Nothing bought yet" %}</p>
+      {% endif %}
+    </div>
+    {% if money.to_pay > 0 %}
+      <p class="money-box"><span class="money-box__amount num">&#8377; {{ money.to_pay|floatformat:"-2g" }}</span><span class="money-box__word">{% translate "To pay" %}</span></p>
+    {% else %}
+      <p class="money-box money-box--nothing">{% include "suppliers/_nothing_to_pay.html" %}</p>
+    {% endif %}
+  </div>
+  <dl class="shop-card__figures">
+    <div class="tile tile--small"><dt>{% translate "Purchased" %}</dt><dd class="num">&#8377; {{ money.purchased|floatformat:"-2g" }}</dd></div>
+    <div class="tile tile--small"><dt>{% translate "Items" %}</dt><dd class="num">{{ money.items|floatformat:"0g" }}</dd></div>
+  </dl>
 </article>
+{% endwith %}

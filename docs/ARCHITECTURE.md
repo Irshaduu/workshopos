@@ -52,7 +52,7 @@ workshopos/
 
 | App | Holds |
 |---|---|
-| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, money, dates and the period filter (`docs/rules/period.md`), template helpers. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
+| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, money and its one rule for rounding, dates and the period filter (`docs/rules/period.md`), a long list's pages, what htmx asks for, template helpers. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
 | `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, each branch's letterhead with its logo (ADR-0040), status, the module list and switches (ADR-0011) |
 | `accounts` | users, memberships, roles, platform staff, login security, devices (each browser's session, ADR-0027) |
 | `audit` | change history: deleted, edited, back-dated |
@@ -208,7 +208,10 @@ How each workshop's data stays its own: ADR-0023.
   in the model's `Meta` makes PostgreSQL refuse it too. An amount is typed into its
   column's box, `MoneyFormField`: Django's decimal form field in a text box, which
   takes only digits, one point and a minus, and refuses extra decimals. A form that
-  never sent a box is refused, so a saved amount is never wiped.
+  never sent a box is refused, so a saved amount is never wiped. What a person types is
+  never rounded, only refused; an amount the system works out, like a quantity times a
+  price, is rounded half up to the paisa, by `rounded()` in Python and `Round` in a column
+  PostgreSQL works out, and a test holds the two together.
 - **Dates:** India time, `timezone.localdate()`, never `date.today()`.
   Screens show Indian dates and numbers (26 Oct 2026, 1,50,000.00) from our
   own formats file (`apps/core/formats/en/formats.py`): Django has none for
@@ -229,7 +232,9 @@ How each workshop's data stays its own: ADR-0023.
   `money_change_refusal()` (`apps/audit/selectors.py`) first, whether this
   person may still change it (the edit window), and keeps the entry with
   `keep_change()` (`apps/audit/services.py`) in the same transaction as the change, so
-  one never commits without the other. Back-dated
+  one never commits without the other. A deleted record's entry keeps its figures with
+  nothing after them, marked as a delete (CHANGE-8). A part bought from a shop has no
+  edit window, because it is priced and checked days later (CHANGE-19). Back-dated
   money keeps nothing extra: its record already keeps the day the money moved,
   and when and by whom it was typed (ADR-0032). A cancelled bill keeps nothing
   extra either: the bill keeps who cancelled it, when and why, and never changes

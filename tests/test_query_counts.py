@@ -32,7 +32,7 @@ from apps.jobs.tests.factories import (
     JobLineFactory,
 )
 from apps.staff.tests.factories import StaffMemberFactory
-from apps.suppliers.tests.factories import ShopFactory
+from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory
 from apps.vehicles.tests.factories import CustomerFactory
 from apps.workshops.models import Branch
 from apps.workshops.tests.factories import BranchFactory
@@ -78,11 +78,14 @@ NO_ROWS = {
     "billing:workshop_profile",
     "billing:workshop_profile_save",
     "billing:logo",
-    # One shop. What was bought from it, its rows, comes with shop parts.
-    "suppliers:shop",
+    # These three show a shop's page, through the same selectors as suppliers:shop.
     "suppliers:edit_shop",
     "suppliers:turn_off_shop",
     "suppliers:turn_on_shop",
+    # It shows Parts in hand, or a shop's page, with its card open, as suppliers:change_part does.
+    "suppliers:delete_part",
+    # One sum.
+    "suppliers:part_sum",
 }
 
 
@@ -350,22 +353,68 @@ def undo_no_charge_rows(member):
 
 def shop_rows(name, **keys):
     """The Spare shops list, with a shop turned on and one turned off for each row, each with all
-    a card shows (SHOP-13, SHOP-15). New shop's address shows the list too, with its card open
-    (SIGN-38)."""
+    a card shows (SHOP-13, SHOP-15): its figures, a crore with paise as a big workshop has, and a
+    part not priced. New shop's address shows the list too, with its card open (SIGN-38)."""
 
     def rows(member):
         def add_row():
             for is_active in (True, False):
-                ShopFactory(
+                shop = ShopFactory(
                     workshop=member.workshop,
                     phone="9000000002",
                     address="MG Road, Kochi",
                     is_active=is_active,
                 )
+                bought_parts(shop)
 
         return reverse(name, kwargs=keys), add_row
 
     return rows
+
+
+def bought_parts(shop):
+    """Two parts bought from a shop, as its page and Parts in hand show them: one received, of a
+    crore with paise, so the accessibility test, which makes its pages this way, measures the
+    figures a big workshop has; and one on the way, not priced, each with what it was for."""
+    common = {"workshop": shop.workshop, "shop": shop, "ordered_for": "BMW X5 KL00AA0001"}
+    ShopPartFactory(
+        name="Front brake pads, set", shop_price=Decimal("11248650.55"), quantity=1, **common
+    )
+    return ShopPartFactory(
+        name="Wiper blades, front pair", shop_price=None, received_on=None, **common
+    )
+
+
+def shop_page_rows(member):
+    """A shop's page, with its parts of this year (SHOP-46)."""
+    shop = ShopFactory(workshop=member.workshop, phone="9000000002", address="MG Road, Kochi")
+    return reverse("suppliers:shop", kwargs={"key": shop.pk}), lambda: bought_parts(shop)
+
+
+def parts_in_hand_rows(name, **keys):
+    """Parts in hand, with a shop and its parts for each row (SHOP-35), every second one turned
+    off (SHOP-14). Add a part's address shows the page too, with that card open (SIGN-38)."""
+
+    def rows(member):
+        added = itertools.count()
+
+        def add_row():
+            is_active = next(added) % 2 == 0
+            bought_parts(ShopFactory(workshop=member.workshop, is_active=is_active))
+
+        return reverse(name, kwargs=keys), add_row
+
+    return rows
+
+
+def part_card_rows(member):
+    """A part's card over its shop's page, through the card's own address, with the page's rows
+    behind it (SHOP-38)."""
+    shop = ShopFactory(workshop=member.workshop)
+    part = ShopPartFactory(workshop=member.workshop, shop=shop)
+    keys = {"key": part.pk, "change_key": uuid.uuid7()}
+    address = reverse("suppliers:change_part", kwargs=keys)
+    return f"{address}?back={shop.pk}", lambda: bought_parts(shop)
 
 
 #: Each page that shows rows. The function gets a signed-in owner's membership, and
@@ -390,6 +439,10 @@ WITH_ROWS = {
     "billing:cancel_bill": cancel_page_rows,
     "suppliers:spare_shops": shop_rows("suppliers:spare_shops"),
     "suppliers:new_shop": shop_rows("suppliers:new_shop", key=uuid.uuid7()),
+    "suppliers:shop": shop_page_rows,
+    "suppliers:parts_in_hand": parts_in_hand_rows("suppliers:parts_in_hand"),
+    "suppliers:add_part": parts_in_hand_rows("suppliers:add_part", key=uuid.uuid7()),
+    "suppliers:change_part": part_card_rows,
 }
 
 
