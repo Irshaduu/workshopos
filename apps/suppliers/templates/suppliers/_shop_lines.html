@@ -1,0 +1,11 @@
+{% load i18n static %}
+{% comment %}
+A shop's phone and address, on its card and at the top of its page, on one line while they fit. The
+phone shows only to a role that may see it (SHOP-77).
+{% endcomment %}
+{% if shop.address or shop.phone and perms.suppliers.see_shop_phone %}
+  <p class="shop-lines">
+    {% if shop.phone and perms.suppliers.see_shop_phone %}<span class="shop-line"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#phone"></use></svg><span class="sr-only">{% translate "Phone:" %} </span>{{ shop.phone }}</span>{% endif %}
+    {% if shop.address %}<span class="shop-line"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#map-pin"></use></svg><span class="sr-only">{% translate "Address:" %} </span>{{ shop.address }}</span>{% endif %}
+  </p>
+{% endif %}

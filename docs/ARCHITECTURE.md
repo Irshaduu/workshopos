@@ -159,7 +159,7 @@ How each workshop's data stays its own: ADR-0023.
   (ADR-0028). A model with no branch link sits on a short list in
   `tests/test_tenancy.py`, with why. A row of a job card is one: it reaches its
   branch through its card (ADR-0030).
-- Customers and vehicles belong to the workshop, so all its branches share them.
+- Customers, vehicles and shops belong to the workshop, so all its branches share them.
 - Unique rules include the workshop (e.g. a bill number is unique per branch
   of a workshop).
 - **The workshop is passed by hand.** One middleware

@@ -34,17 +34,21 @@ Built with the shops.
   screens.*
 - **SHOP-4** A shop has a name, a phone and an address. The name is required, up to 150
   characters; the phone, up to 20, and the address, up to 300, may be empty. When it is saved,
-  spaces at the ends and double spaces go, and the capitals stay as typed. *v1: `SpareShop`. v1,
-  changed: v1 kept double spaces.*
-- **SHOP-5** No two shops of a workshop share a name, whatever the capitals, and a turned-off
-  shop's name counts: a shop used again is turned on, not added again. PostgreSQL holds it. With
-  Stock shops, a name is once in each list. *v1, changed: v1's pages asked whatever the capitals,
-  but its database rule looked at exact capitals.*
-- **SHOP-6** New shop adds a shop, turned on, from a card over the Spare shops list. A double tap
-  or a slow network never adds it twice (`docs/ARCHITECTURE.md`, Saving once). *v1:
+  spaces at the ends and double spaces go, with the marks that copied text carries and nobody can
+  see, and the capitals stay as typed. *v1: `SpareShop`. v1, changed: v1 kept double spaces.*
+- **SHOP-5** No two shops of a workshop share a name, whatever the capitals or the way a device
+  stores its letters, and a turned-off shop's name counts: a shop used again is turned on, not
+  added again, and the refusal says so, because the list keeps the turned-off shops closed
+  (SHOP-13). PostgreSQL holds it. With Stock shops, a name is once in each list. *v1, changed:
+  v1's pages asked whatever the capitals, but its database rule looked at exact capitals.*
+- **SHOP-6** New shop adds a shop, turned on, from a card over the Spare shops list, and opens its
+  page. A double tap or a slow network never adds it twice (`docs/ARCHITECTURE.md`, Saving once),
+  and an old card sent again with something else in it says that it was not saved. *v1:
   `spare_shop_create`. Saving once is new.*
-- **SHOP-7** Edit changes the name, the phone and the address of the same record, so all that was
-  bought from the shop and paid to it stays with it. *v1: `spare_shop_edit`.*
+- **SHOP-7** Edit shop changes the name, the phone and the address of the same record, so all that
+  was bought from the shop and paid to it stays with it. Only the boxes a person changed are
+  saved, so two people with the card open never undo each other (ADR-0030). *v1:
+  `spare_shop_edit`. Saving only what changed is new.*
 - **SHOP-8** A refused New shop or Edit opens its card again, with each error beside its box, and
   what was typed stays. *v1, changed: v1 went back to the page with a message, and what was typed
   was lost.*
@@ -60,17 +64,19 @@ Built with the shops. The check of what is to pay comes with shop parts.
 - **SHOP-10** Turn off is refused while anything is to pay, and the refusal says how much. With
   nothing to pay, or with an advance, it is allowed. *v1: `spare_shop_delete`.*
 - **SHOP-11** Turn off and Turn on are two buttons with two addresses, never one switch, so a
-  repeat changes nothing. Neither asks first, because the other undoes it. *New, as for staff
-  (STAFF-13, STAFF-14).*
+  repeat changes nothing. Neither asks first, because the other undoes it, on the same page. *New,
+  as for staff (STAFF-13, STAFF-14). v1 went back to its list, because an archived shop had no
+  page.*
 - **SHOP-12** A turned-off shop's page still opens, to read and to print, and says it is turned
   off. Nothing on it changes until it is turned on: it is not edited, no part is added, changed or
   deleted, and no payment or discount is saved or deleted. Its page says so at the top: "Turned
   off. Turn it on first, to pay it or change anything on it." Record a payment and the pencils
-  are gone, and its three dots hold Turn on. *v1, changed: v1's archived shop answered "not
-  found", so its history had no page.*
-- **SHOP-13** The Spare shops list shows the turned-off shops last, closed under Turned-off shops
-  with their count, and the top block's three dots lead there too. *v1, changed: v1 listed them
-  on a page of their own, from the same three dots.*
+  are gone, and its three dots hold Turn on. A card that was open while someone turned the shop
+  off saves nothing, and the page says so. *v1, changed: v1's archived shop answered "not found",
+  so its history had no page.*
+- **SHOP-13** The Spare shops list shows the turned-off shops last, by name, closed under
+  Turned-off shops with their count. A row in the top block's three dots leads there too, and
+  opens them. *v1, changed: v1 listed them on a page of their own, from the same three dots.*
 - **SHOP-14** A turned-off shop is offered nowhere a shop is chosen. Its parts in hand still show
   on Parts in hand, marked Turned off. *v1: an archived shop's group carried a badge and took no
   new part.*
@@ -98,7 +104,7 @@ Built with the shops; its figures with shop parts and payments.
 - **SHOP-17** Parts in hand is a button at the list's head, its word dropped on a narrow phone, as
   in v1. New shop and Turned-off shops are in the top block's three dots. Cash purchase comes
   after the shops, under Paid on the spot, with its line of help (SHOP-67). A tap on a shop's card
-  opens its page. A list with no shop says so, with New shop. *v1.*
+  opens its page. A list with no shop turned on says so, with New shop. *v1.*
 
 ## Shop parts
 
@@ -235,7 +241,8 @@ Built with shop parts; payments and discounts join it with theirs.
 
 ## A shop's page
 
-Built with shop parts; its payments and discounts with theirs.
+Its head, with the name, the phone, the address and the three dots, is built with the shops; its
+figures and its purchase history with shop parts; its payments and discounts with theirs.
 
 - **SHOP-44** A shop's page is for Office and owners, in v1's layout (ADR-0045). Its top block is a
   white card. Its head holds the shop's name, phone and address, its Payments button and its three
@@ -424,8 +431,9 @@ Built with the shops, each permission with its page.
   and never one permission for all that Office does. So a team that buys and a team that sells can
   each see only their own, with More roles. *New.*
 - **SHOP-77** The shop side's permissions, each naming its roles one by one: seeing the shops and
-  their money, shop prices included; saving a shop (New shop, Edit, Turn off and Turn on); seeing a
-  shop's phone; seeing Parts in hand; adding a part there; typing a shop price, and changing or
+  their money, shop prices included; saving a shop (New shop, Edit shop, Turn off and Turn on);
+  seeing a shop's phone, on a page and in a card's box alike (ROLE-13); seeing Parts in hand;
+  adding a part there; typing a shop price, and changing or
   deleting a part; and paying a shop and giving its discount, and deleting them. Today Owner and
   Office have all of them, and Floor sees Parts in hand and adds a part with no price. *v1:
   `office_required` on the shop pages, and Floor's Unassigned Spares (ROLE-18, ROLE-19).*

@@ -1,0 +1,196 @@
+/* The Spare shops list and a shop's page (docs/rules/shops.md), as the Spare shops lab chose them:
+   v1's layout (ADR-0045) in flat warm tints on white cards. Every size is a token. */
+
+@layer page {
+  /* ---------- The list's title (components.css), its sign in dark gold ---------- */
+  .shops-title {
+    margin-bottom: var(--space-4);
+  }
+
+  .shops-title > .icon {
+    color: var(--color-primary-text);
+  }
+
+  /* ---------- The top block: v1's header, as a white card (SHOP-15, SHOP-44) ---------- */
+  .top-block {
+    margin-bottom: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .top-block__head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  /* The list's: how many shops, with its three dots, on one line. */
+  .top-block__head--list {
+    align-items: center;
+  }
+
+  .top-block__count {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--weight-bold);
+  }
+
+  .top-block__count > .icon {
+    color: var(--color-primary-text);
+  }
+
+  /* The sign before a shop's name, on a flat tile of soft gold. */
+  .sign-tile {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--disc-size-sm);
+    height: var(--disc-size-sm);
+    border-radius: var(--radius-lg);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-text);
+    font-size: var(--text-lg);
+  }
+
+  .top-block__who {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .top-block__name {
+    overflow-wrap: anywhere;
+    font-size: var(--text-xl);
+  }
+
+  /* ---------- A shop's phone and address: on one line while they fit ---------- */
+  .shop-lines {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .shop-line {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- The shops, each a card (SHOP-15) ---------- */
+  .shop-cards {
+    container-type: inline-size;
+  }
+
+  .shop-cards__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Two columns on a laptop, beside the sidebar too. */
+  @container (min-width: 860px) {
+    .shop-cards__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .shop-card {
+    position: relative;
+    height: 100%;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  @media (hover: hover) {
+    .shop-card:hover {
+      border-color: var(--color-border-strong);
+      box-shadow: var(--shadow-card-hover);
+    }
+  }
+
+  .shop-card__name {
+    overflow-wrap: anywhere;
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    font-weight: var(--weight-bold);
+  }
+
+  /* The name's link covers the whole card (SHOP-17), as on a car's card. */
+  .shop-card__name a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .shop-card__name a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .shop-card__name a:focus-visible {
+    outline: none;
+  }
+
+  .shop-card__name a:focus-visible::after {
+    border-radius: var(--radius-card);
+    outline: var(--focus-width) solid var(--color-focus);
+  }
+
+  .shop-card--off .shop-card__name {
+    color: var(--color-text-muted);
+  }
+
+  .shop-card--off .badge {
+    margin-top: var(--space-2);
+  }
+
+  /* ---------- The turned-off shops: last, closed under their count (SHOP-13) ---------- */
+  .shops-off {
+    margin-top: var(--space-6);
+  }
+
+  .shops-off__word {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: max-content;
+    max-width: 100%;
+    min-height: var(--tap-min);
+    margin-bottom: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .shops-off__word::-webkit-details-marker {
+    display: none;
+  }
+
+  .shops-off[open] .shops-off__chevron {
+    rotate: 180deg;
+  }
+
+  /* ---------- New shop and Edit shop, with no script ---------- */
+  /* Sent open by its address, the card sits at the top of the page instead of over it, as a
+     list's question does. */
+  .shop-form-card:not(:modal) {
+    position: static;
+    margin: 0 auto var(--space-4);
+  }
+}
