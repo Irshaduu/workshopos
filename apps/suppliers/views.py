@@ -25,6 +25,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
+from apps.audit.models import ChangedRecord
 from apps.audit.selectors import kept_change, kept_delete
 from apps.core.forms import PeriodForm, old_form_change_words, old_form_words
 from apps.core.htmx import asks_for_a_part, whole_page_to
@@ -569,7 +570,7 @@ DELETED_ALREADY = gettext_lazy("%(part)s is deleted already, by %(who)s on %(whe
 def _part_gone(request, key, behind):
     """A card for a part that someone deleted meanwhile: the page says who deleted it, and when
     (SHOP-82). Any other key is not found (ROLE-10)."""
-    kept = kept_delete(request.workshop, request.branch, key)
+    kept = kept_delete(request.workshop, request.branch, ChangedRecord.SHOP_PART, key)
     if kept is None:
         raise Http404
     words = DELETED_FIRST if request.method == "POST" else DELETED_ALREADY

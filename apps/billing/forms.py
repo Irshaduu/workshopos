@@ -9,11 +9,11 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.selectors import earliest_money_date
-from apps.billing.models import CANCEL_REASON_MAX_LENGTH, PaymentMethod
+from apps.billing.models import CANCEL_REASON_MAX_LENGTH
 from apps.billing.selectors import BOXES, bill_figures, financial_year_days, financial_year_of
 from apps.billing.services import CANCEL_NEEDS_A_REASON
 from apps.core.forms import opened_with
-from apps.core.money import MoneyFormField
+from apps.core.money import MoneyFormField, PaymentMethod
 from apps.core.text import tidy_name, tidy_spaces
 from apps.jobs.forms import ListSearchForm
 from apps.workshops.logo import logo_from_file
@@ -56,9 +56,8 @@ class SettleForm(forms.Form):
         self.fields["paid_on"].widget.attrs.update(
             max=latest.isoformat(),
             min=min(earliest, latest).isoformat(),
-            # Its words are the chip's label above it (billing/_pay_boxes.html), and the chip
-            # reads today from here, because the last day offered may be another.
-            **{"aria-labelledby": self.date_label_id, "data-today-iso": self.today.isoformat()},
+            # Its words are the chip's label above it (billing/_pay_boxes.html).
+            **{"aria-labelledby": self.date_label_id},
         )
         for method in PaymentMethod.values:
             self.fields[method].widget.attrs.update(

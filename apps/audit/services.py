@@ -12,6 +12,15 @@ from apps.core.money import ONE_PAISA
 from apps.core.text import tidy_spaces
 
 
+class PastTheWindow(Exception):
+    """Office is past the edit window for this money, and only an owner may change it, cancel it
+    or delete it now (CHANGE-9, CHANGE-12). It carries the refusal's words."""
+
+    def __init__(self, words):
+        super().__init__(words)
+        self.words = words
+
+
 def keep_change(workshop, branch, by, *, key, what, record_key, label, before, after, reason):
     """Keeps one change to money, with only the figures that moved, in the caller's own
     transaction (CHANGE-1 to CHANGE-5). Nothing moved: nothing is kept, and the answer is

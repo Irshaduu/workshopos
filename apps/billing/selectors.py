@@ -16,7 +16,8 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
 from apps.audit.selectors import figures_after, money_change_refusal
-from apps.billing.models import Bill, BillingSettings, Payment, PaymentMethod
+from apps.billing.models import Bill, BillingSettings, Payment
+from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Period, chosen_period
 from apps.core.text import tidy_spaces

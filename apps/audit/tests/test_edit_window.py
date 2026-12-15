@@ -108,3 +108,28 @@ def test_change_18_a_window_is_an_hour_to_a_week(hours):
     saved = AuditSettingsFactory()
     with pytest.raises(IntegrityError), transaction.atomic():
         AuditSettings.objects.filter(pk=saved.pk).update(edit_window_hours=hours)
+
+
+def test_change_12_a_list_reads_the_workshops_window_once(office, django_assert_num_queries):
+    # The member's permissions are read before, as a page's check reads them.
+    assert refusal(office, timedelta(hours=30))
+    own = limits(office.workshop)
+
+    with django_assert_num_queries(0):
+        told = [
+            money_change_refusal(
+                office.workshop,
+                office.user,
+                NOW - timedelta(hours=hours),
+                happened=SETTLED,
+                now=NOW,
+                own_limits=own,
+            )
+            for hours in (1, 30, 72)
+        ]
+
+    assert told[0] is None
+    assert [words.split(".")[0] for words in told[1:]] == [
+        "Settled 30 hours ago",
+        "Settled 3 days ago",
+    ]

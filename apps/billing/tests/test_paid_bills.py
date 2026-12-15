@@ -12,7 +12,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.audit.models import EDIT_WINDOW_HOURS_MOST
-from apps.billing.models import PaymentMethod
 from apps.billing.selectors import (
     BILLS_PAGE_SIZE,
     OFFICE_PAID_BILLS_DAYS,
@@ -20,11 +19,12 @@ from apps.billing.selectors import (
     paid_bills_for,
 )
 from apps.billing.tests.factories import BillFactory, PaymentFactory
+from apps.core.money import PaymentMethod
 from apps.core.periods import Period, chosen_period
+from apps.core.tests.page_reader import FormReader
 from apps.jobs.models import JobCardStatus
 from apps.jobs.services import end_as_no_charge
 from apps.jobs.tests.factories import JobCardFactory
-from apps.jobs.tests.page_reader import FormReader
 from apps.vehicles.tests.factories import CarFactory
 from apps.workshops.tests.factories import BranchFactory
 

@@ -7,7 +7,8 @@ from django.utils import timezone
 from factory.django import DjangoModelFactory
 
 from apps.accounts.tests.factories import UserFactory
-from apps.billing.models import Bill, BillCounter, BillingSettings, Payment, PaymentMethod
+from apps.billing.models import Bill, BillCounter, BillingSettings, Payment
+from apps.core.money import PaymentMethod
 from apps.jobs.models import JobCardStatus
 from apps.jobs.tests.factories import JobCardFactory
 from apps.workshops.tests.factories import WorkshopFactory, first_branch

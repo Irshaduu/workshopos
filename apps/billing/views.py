@@ -24,6 +24,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
 from apps.audit.selectors import kept_change
+from apps.audit.services import PastTheWindow
 from apps.billing import services
 from apps.billing.forms import (
     CancelBillForm,
@@ -32,7 +33,6 @@ from apps.billing.forms import (
     SettleForm,
     WorkshopProfileForm,
 )
-from apps.billing.models import PaymentMethod
 from apps.billing.pdf import LOGO_ADDRESS, render_bill_pdf
 from apps.billing.selectors import (
     BACK,
@@ -57,13 +57,13 @@ from apps.billing.services import (
     BillCancelled,
     BillChanged,
     NotOpen,
-    PastTheWindow,
     check_change,
     check_settle,
     settle_bill,
 )
 from apps.core.forms import PeriodForm
 from apps.core.htmx import asks_for_a_part
+from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, page_number
 from apps.core.periods import Period
 from apps.jobs.selectors import (
@@ -776,12 +776,6 @@ def _bill_or_card(request, card, *, new_key):
     return _bill_page(request, card, new_key=new_key)
 
 
-def _month_words():
-    """Each month's short word as a date shows it, like Sep, for the date chip's script, so
-    the chip reads like every other date on the page (docs/DESIGN.md)."""
-    return "|".join(date_format(datetime.date(2026, month, 1), "M") for month in range(1, 13))
-
-
 def _bill_page(
     request,
     card,
@@ -829,8 +823,6 @@ def _bill_page(
         context["change_key"] = change_key or uuid.uuid7()
     else:
         context |= _settle_parts(request, card, sheet, new_key or uuid.uuid7(), form)
-    boxes = context.get("form") or context.get("change_form")
-    context["months"] = _month_words() if boxes else ""
     return render(request, "billing/bill.html", context)
 
 
