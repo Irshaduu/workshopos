@@ -2,13 +2,14 @@
 //
 //     node --test "tests/js/*.test.js"
 //
-// They test the plain functions: the contrast sums and where a finger may land. Measuring a
-// page needs a browser (tests/e2e/test_accessibility.py).
+// They test the plain functions: the contrast sums, where a finger may land, and whether a
+// figure breaks. Measuring a page needs a browser (tests/e2e/test_accessibility.py).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  breaks,
   contrastNeeded,
   flatten,
   LARGE_TEXT,
@@ -98,4 +99,15 @@ test("the points reach 21 pixels out each way, so a smaller control misses one",
   ]) {
     assert.ok(REACH.some(([x, y]) => x === right && y === down), `${right},${down}`);
   }
+});
+
+test("a figure in one piece, or in pieces side by side, is on one line", () => {
+  assert.ok(!breaks([{ top: 100, height: 24 }]));
+  // The rupee sign comes from another font, so its piece sits a little off the digits'.
+  assert.ok(!breaks([{ top: 101, height: 22 }, { top: 99, height: 26 }]));
+});
+
+test("a piece that starts below the middle of the first one is on a new line", () => {
+  assert.ok(breaks([{ top: 100, height: 24 }, { top: 125, height: 24 }]));
+  assert.ok(breaks([{ top: 100, height: 24 }, { top: 100, height: 24 }, { top: 113, height: 24 }]));
 });

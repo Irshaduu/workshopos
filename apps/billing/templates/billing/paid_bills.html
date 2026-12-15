@@ -61,9 +61,9 @@ words, and the period's rows, which htmx puts into the line and the menu already
 
   {% if listing.figures %}
     <dl class="bills-figures">
-      <div class="bills-figure"><dt>{% translate "Total" %}</dt><dd class="num">&#8377; {{ listing.figures.total|floatformat:"-2g" }}</dd></div>
-      <div class="bills-figure"><dt>{% translate "Discount" %}</dt><dd class="num">&#8377; {{ listing.figures.discount|floatformat:"-2g" }}</dd></div>
-      <div class="bills-figure"><dt>{% translate "Net" %}</dt><dd class="num">&#8377; {{ listing.figures.net|floatformat:"-2g" }}</dd></div>
+      <div class="tile"><dt>{% translate "Total" %}</dt><dd class="num">&#8377; {{ listing.figures.total|floatformat:"-2g" }}</dd></div>
+      <div class="tile"><dt>{% translate "Discount" %}</dt><dd class="num">&#8377; {{ listing.figures.discount|floatformat:"-2g" }}</dd></div>
+      <div class="tile"><dt>{% translate "Net" %}</dt><dd class="num">&#8377; {{ listing.figures.net|floatformat:"-2g" }}</dd></div>
     </dl>
   {% endif %}
 
