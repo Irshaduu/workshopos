@@ -54,6 +54,16 @@ bill page (ADR-0039).
   from the button. Each period is a link that keeps the search, and the search
   as it is typed keeps the period, from its form's hidden keys. The page reads
   it with `PeriodForm` (`apps/core/forms.py`).
+- A card for one row of a long table, like a part's behind its pencil on a
+  shop's page, comes from the server when it is asked for, so the page never
+  holds a card for each row. The pencil is a link to the card's own address:
+  htmx asks for the card alone, and it opens over the page as it was left.
+  With no script, or when that ask fails, the link opens the page with its
+  card open. After a save the page comes back to that row, lit in soft gold,
+  so a shop's paper is checked line by line (SHOP-38).
+- A switch between two ways to see one list, like Ordered and Received on a
+  shop's page, is two links in one flat sand box, the chosen one a gold tile
+  with a thin dark line. The address keeps the choice (SHOP-28).
 - A file box is the browser's own, so it names the file chosen and opens the
   phone's own picker; only its button takes our look (`::file-selector-button`,
   first on the Workshop profile). After a refused save it comes back empty,
@@ -95,8 +105,8 @@ polish, not decoration.
 - **A figure stands on a flat warm tile.** On a white card, with white gaps
   between the tiles: sand for a plain figure, soft red for what is to pay,
   soft green for what is paid or done. No gradient and no dark block. A
-  figure never breaks over two lines; on a narrow phone it gets smaller
-  (ADR-0045).
+  figure never breaks over two lines; on a narrow phone it gets smaller,
+  and one of a crore or more smaller again (ADR-0045).
 - **Sand stands only on a white card.** A quiet box, like a plate, a count, a
   note or a plain badge, is sand on a white card. Sand does not show on the
   page itself, on a car's own tint or on the amber head of an unsaved job card

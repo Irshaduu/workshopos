@@ -168,6 +168,7 @@
       <div class="card">
         <p class="lab-label">On a white card</p>
         <span class="plate">KL00AA0001</span>
+        <span class="title-count title-count--card num">7</span>
       </div>
       <div class="car-card paint-red">
         <p class="lab-label">On a car's tint</p>
@@ -188,6 +189,21 @@
         <div class="tile"><dt>Total</dt><dd class="num">&#8377; 45,23,678</dd></div>
         <div class="tile"><dt>Discount</dt><dd class="num">&#8377; 3,12,450.50</dd></div>
         <div class="tile"><dt>Net</dt><dd class="num">&#8377; 42,11,227.50</dd></div>
+      </dl>
+    </div>
+    <p class="lab-intro">The page's main figure is the biggest (tile--main). Money has two colours: soft red where it is still to pay (tile--owed), soft green where it is paid or done (tile--done). A figure of a crore or more is smaller again (tile--long). First the spare shops.</p>
+    <div class="card">
+      <dl class="lab-tiles">
+        <div class="tile tile--main tile--owed"><dt>To pay</dt><dd class="num">&#8377; 61,055.50<span class="tile__under">to 3 shops</span></dd></div>
+        <div class="tile tile--main tile--owed tile--long"><dt>To pay</dt><dd class="num">&#8377; 2,24,98,301.10</dd></div>
+        <div class="tile tile--done"><dt>Total paid</dt><dd class="num">&#8377; 1,20,000<span class="tile__under">and 2,000 discount</span></dd></div>
+      </dl>
+    </div>
+    <p class="lab-intro">On a list's card, under the card's own main figure, a tile is small (tile--small).</p>
+    <div class="card">
+      <dl class="lab-tiles">
+        <div class="tile tile--small"><dt>Purchased</dt><dd class="num">&#8377; 37,175.50</dd></div>
+        <div class="tile tile--small"><dt>Items</dt><dd class="num">9</dd></div>
       </dl>
     </div>
   </section>
