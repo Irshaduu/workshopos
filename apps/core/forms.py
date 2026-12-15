@@ -1,12 +1,23 @@
 """Checks what was typed, for tools many apps share (docs/ARCHITECTURE.md).
 
-PeriodForm reads a list's period from its page's address (docs/rules/period.md).
+PeriodForm reads a list's period from its page's address (docs/rules/period.md), and
+old_form_words() says what an old form did not save.
 """
 
 from django import forms
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from apps.core.periods import ADDRESS_DATE, FROM, PERIOD, TO, Period, chosen_period
+
+
+def old_form_words(saved, typed):
+    """What a page says when a form that already added one record, like a page brought back by
+    Back, is sent again with another name: that one was not saved (docs/ARCHITECTURE.md, Saving
+    once)."""
+    return _(
+        "This form already added %(saved)s, so %(typed)s was not saved. Add %(typed)s again."
+    ) % {"saved": saved, "typed": typed}
 
 
 class PeriodForm(forms.Form):

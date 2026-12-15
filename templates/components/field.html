@@ -1,6 +1,7 @@
 {% comment %}
-One box of the Workshop profile: its label, the box with its hidden opening value (PROFILE-14),
-its error, then its hint. Django names the error and the hint for a screen reader, by these ids.
+One box of a form, the same on every page that builds its form from Django's fields: its label, the
+box with its hidden opening value when it keeps one (ADR-0030), its error, then its hint. Django
+names the error and the hint for a screen reader, by these ids.
 {% endcomment %}
 <div class="field">
   <label class="field__label" for="{{ field.auto_id }}">{{ field.label }}</label>
