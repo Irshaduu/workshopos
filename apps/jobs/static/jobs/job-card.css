@@ -130,6 +130,13 @@
       var(--shadow-card);
   }
 
+  /* Sand does not show on the amber, so the plate turns white with a thin line, painted
+     inside it, and nothing moves (docs/DESIGN.md). */
+  .job-head.is-dirty .plate {
+    background: var(--color-surface);
+    box-shadow: var(--line-quiet);
+  }
+
   @media (min-width: 576px) {
     .job-head.is-dirty .job-head__unsaved {
       display: inline-block;

@@ -17,6 +17,7 @@ import {
   over,
   ratio,
   REACH,
+  sameColour,
 } from "../e2e/accessibility.js";
 
 const BLACK = [0, 0, 0, 1];
@@ -48,6 +49,11 @@ test("half black over white is the grey between them", () => {
 
 test("a solid colour over anything is itself", () => {
   assert.deepEqual(over([16, 24, 40, 1], WHITE), [16, 24, 40, 1]);
+});
+
+test("two colours are the same when they paint the same, and one shade off is another", () => {
+  assert.ok(sameColour([243, 239, 231, 1], [243.2, 238.9, 231, 1]));
+  assert.ok(!sameColour([243, 239, 231, 1], [244, 239, 231, 1]));
 });
 
 test("layers are painted from the bottom one up, the top one last", () => {

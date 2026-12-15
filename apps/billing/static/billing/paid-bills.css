@@ -219,11 +219,12 @@
   }
 
   /* The discount's share of the bill (PAID-20): a plain pill with no dot, because it is a
-     figure, not a state. */
+     figure, not a state. White with a thin line, as the plate is on a car's tint. */
   .bill-card__share {
     padding: 1px var(--space-2);
     border-radius: var(--radius-pill);
-    background: var(--color-neutral-soft);
+    background: var(--color-surface);
+    box-shadow: var(--line-quiet);
     color: var(--color-neutral-text);
     font-family: var(--font-sans);
     font-size: var(--text-sm);

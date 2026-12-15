@@ -5,10 +5,11 @@ What is planned: `docs/PLAN.md`. Where the files live: `docs/ARCHITECTURE.md`.
 How the UI lab works: `CONTRIBUTING.md`. Words on screen: `docs/GLOSSARY.md`.
 
 CSS base: plain CSS with our own tokens, no framework (ADR-0017). The look:
-ink and warm white, with gold only as a mark (ADR-0036). Fonts: each
-device's own font for words, and Anek Malayalam, one file in the repo, for
-headings, car names, plates and big numbers (ADR-0037). The bill has its own,
-Bill Sans, inside its PDF and on the bill page (ADR-0039).
+ink and warm white, with gold only as a mark (ADR-0036), and flat warm tints
+on white cards (ADR-0045). Fonts: each device's own font for words, and Anek
+Malayalam, one file in the repo, for headings, car names, plates and big
+numbers (ADR-0037). The bill has its own, Bill Sans, inside its PDF and on the
+bill page (ADR-0039).
 
 - Tokens: `static/css/tokens.css`, the only home of every colour and size. One
   exception: the bill as it prints keeps its paper sizes, in millimetres and points,
@@ -95,6 +96,13 @@ polish, not decoration.
   soft green for what is paid or done. No gradient and no dark block. A
   figure never breaks over two lines; on a narrow phone it gets smaller
   (ADR-0045).
+- **Sand stands only on a white card.** A quiet box, like a plate, a count, a
+  note or a plain badge, is sand on a white card. Sand does not show on the
+  page itself, on a car's own tint or on the amber head of an unsaved job card
+  (1.01 to 1.10 to 1), so there the same box is white with a thin line
+  (`--line-quiet`), as the back control is. A plain notice stays sand on the
+  page, because it has a line of its own. A status badge keeps its tint
+  everywhere: it shows by its hue, which sand does not have.
 - **v1's layout first.** A screen starts from v1's layout, in this look, and
   changes only what is crowded or breaks a rule (ADR-0045, `CONTRIBUTING.md`,
   UI lab).
@@ -256,10 +264,11 @@ The target is WCAG 2.2, level AA.
   768, 1,232 and 1,280 pixels wide, in Chrome's engine
   (`tests/e2e/test_accessibility.py`): the contrast of text and of a
   field's edge, every tap 44 pixels where a finger lands (an invisible band
-  counts), no sideways scroll, and no id used twice. From 1,232 pixels a
-  mouse gets the sidebar, so the page beside it is measured where it is
-  narrowest.
+  counts), no sideways scroll, no id used twice, and no sand off a white card.
+  From 1,232 pixels a mouse gets the sidebar, so the page beside it is measured
+  where it is narrowest.
 - Checked by hand: every lab page and every new screen at those widths,
   with the keyboard, and what shows only after a tap, like a card over the
-  page. Not tried yet: a screen reader, and the real devices (in the
+  page, or in a state the test does not make, like Office's line past the edit
+  window. Not tried yet: a screen reader, and the real devices (in the
   staging trial).

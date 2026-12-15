@@ -35,7 +35,7 @@ which htmx puts into the line already on the page, so a screen reader hears them
 {% partialdef list_answer %}{% partial list_body %}
 <p id="follow-up-found" hx-swap-oob="innerHTML">{% partial found %}</p>{% endpartialdef %}
 {% if perms.jobs.close_follow_up %}
-  {% comment %}Grey and ink, like any question with no tone: it closes a follow-up and changes no card (FOLLOW-10).{% endcomment %}
+  {% comment %}Sand and ink, like any question with no tone: it closes a follow-up and changes no card (FOLLOW-10).{% endcomment %}
   <dialog class="confirm list-question" id="follow-up-close" aria-labelledby="follow-up-close-title"{% if asking %} open{% endif %}>
     <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#user-round-x"></use></svg></div>
     <h2 class="confirm__title" id="follow-up-close-title">{% translate "Not coming back?" %}</h2>

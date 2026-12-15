@@ -555,13 +555,20 @@
     color: var(--color-primary-text);
   }
 
-  /* Grey, not gold: gold marks where you are, never a message (ADR-0036). */
+  /* A quiet box, not gold: gold marks where you are, never a message (ADR-0036). White with
+     a thin line on the page itself, sand on a card (docs/DESIGN.md). */
   .info-note {
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-md);
-    background: var(--color-neutral-soft);
+    background: var(--color-surface);
+    box-shadow: var(--line-quiet);
     color: var(--color-text);
     font-size: var(--text-sm);
+  }
+
+  .card .info-note {
+    background: var(--color-neutral-soft);
+    box-shadow: none;
   }
 
   /* Confirmation card (v1's .wcf-*): one card for every question the app
@@ -580,7 +587,7 @@
     color: var(--color-text);
   }
 
-  /* A question with no tone, like signing out, is grey and ink: gold is a mark, never a
+  /* A question with no tone, like signing out, is sand and ink: gold is a mark, never a
      message (ADR-0036). */
   .confirm {
     --confirm-tint: var(--color-neutral-soft);
@@ -787,8 +794,9 @@
   }
 
   /* A car's plate (v1's board): a pill, as docs/DESIGN.md says, in the
-     heading font (ADR-0037), and never cut short. One look wherever a plate
-     shows: the live board, the job card's head, Paid bills. */
+     heading font (ADR-0037), and never cut short. One shape wherever a plate
+     shows: the live board, the job card's head, Paid bills. A quiet box: sand on
+     a white card, and white with a thin line on a car's tint (docs/DESIGN.md). */
   .plate {
     flex: none;
     padding: 2px var(--space-2);
@@ -1133,12 +1141,14 @@
     }
   }
 
-  /* A title's count, as a pill (the Completed list's and Paid bills', COMPLETED-23, PAID-7). */
+  /* A title's count, as a pill (the Completed list's and Paid bills', COMPLETED-23, PAID-7).
+     Its title stands on the page itself, so it is white with a thin line (docs/DESIGN.md). */
   .title-count {
     min-width: var(--board-pill-min-width);
     padding: 1px var(--space-2);
     border-radius: var(--radius-pill);
-    background: var(--color-neutral-soft);
+    background: var(--color-surface);
+    box-shadow: var(--line-quiet);
     color: var(--color-neutral-text);
     font-family: var(--font-sans);
     font-size: var(--text-sm);
@@ -1252,6 +1262,11 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-3);
+  }
+
+  .car-card .plate {
+    background: var(--color-surface);
+    box-shadow: var(--line-quiet);
   }
 
   .car-card__number {

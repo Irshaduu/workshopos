@@ -163,7 +163,7 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
 {% endif %}
 
 {% if card_menu.no_charge %}
-  {% comment %}No charge's question, grey and ink like any question with no tone, naming what stays: the number, the reason and the jobs not done (NOCHARGE-5, NOCHARGE-9). Sent open when its address asked, or its reason was refused: it shows with no script, here above the form, and static/js/dialog.js opens it again over the page.{% endcomment %}
+  {% comment %}No charge's question, sand and ink like any question with no tone, naming what stays: the number, the reason and the jobs not done (NOCHARGE-5, NOCHARGE-9). Sent open when its address asked, or its reason was refused: it shows with no script, here above the form, and static/js/dialog.js opens it again over the page.{% endcomment %}
   <dialog class="confirm" id="job-no-charge-card" aria-labelledby="job-no-charge-title"{% if asking_no_charge or no_charge_form.is_bound %} open{% endif %}>
     <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#gift"></use></svg></div>
     <h2 class="confirm__title" id="job-no-charge-title">{% blocktranslate with number=card.number %}No charge for {{ number }}?{% endblocktranslate %}</h2>
