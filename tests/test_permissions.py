@@ -36,6 +36,7 @@ from apps.billing.tests.factories import BillFactory
 from apps.jobs.models import HoldReason, JobCardStatus
 from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
+from apps.suppliers.tests.factories import ShopFactory
 from apps.workshops.models import Branch
 from apps.workshops.modules import MODULES
 from apps.workshops.tests.factories import BranchFactory, LetterheadFactory, WorkshopFactory
@@ -264,6 +265,15 @@ MATRIX = {
     "staff:edit": ONLY_OWNERS_GO_TO_STAFF_LIST,
     "staff:turn_off": ONLY_OWNERS_GO_TO_STAFF_LIST,
     "staff:turn_on": ONLY_OWNERS_GO_TO_STAFF_LIST,
+    # Office and owners see the shops and save them; Floor opens no page about them
+    # (SHOP-77, ROLE-18). A GET of an address that saves shows the page it belongs to, with
+    # its card open when it has one (SIGN-38).
+    "suppliers:spare_shops": OFFICE_AND_OWNERS,
+    "suppliers:new_shop": OFFICE_AND_OWNERS,
+    "suppliers:shop": OFFICE_AND_OWNERS,
+    "suppliers:edit_shop": OFFICE_AND_OWNERS,
+    "suppliers:turn_off_shop": OFFICE_AND_OWNERS,
+    "suppliers:turn_on_shop": OFFICE_AND_OWNERS,
 }
 
 
@@ -319,12 +329,22 @@ RECORD_PAGES = {
     "staff:turn_off": StaffMemberFactory,
     "staff:turn_on": partial(StaffMemberFactory, is_active=False),
     "accounts:remove_device": a_signed_in_device,
+    "suppliers:shop": ShopFactory,
+    "suppliers:edit_shop": ShopFactory,
+    "suppliers:turn_off_shop": ShopFactory,
+    "suppliers:turn_on_shop": partial(ShopFactory, is_active=False),
 }
+
+A_SHOP_IS_SHARED = "a shop is shared by the workshop's branches (SHOP-3)"
 
 #: Pages whose record belongs to the workshop, not to one of its branches, and why. The
 #: test for another branch leaves them out.
 WORKSHOP_WIDE_PAGES = {
     "accounts:remove_device": "a device's login belongs to the workshop (ADR-0028)",
+    "suppliers:shop": A_SHOP_IS_SHARED,
+    "suppliers:edit_shop": A_SHOP_IS_SHARED,
+    "suppliers:turn_off_shop": A_SHOP_IS_SHARED,
+    "suppliers:turn_on_shop": A_SHOP_IS_SHARED,
 }
 
 #: Each page whose key is a new record's, not yet saved (ADR-0022).
@@ -333,6 +353,7 @@ NEW_KEY_PAGES = {
     "jobs:create",
     "billing:workshop_profile_save",
     "accounts:link_device",
+    "suppliers:new_shop",
 }
 
 #: Each page with a record's key and a new record's key too: the new key's name.

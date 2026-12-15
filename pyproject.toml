@@ -56,7 +56,7 @@ layers = [
     "(reports) | (onboarding) | (assistant)",
     "billing | (finance) | (photos)",
     "jobs",
-    "(suppliers)",
+    "suppliers",
     "(inventory) | vehicles | staff",
     "audit | (notifications)",
     "accounts",

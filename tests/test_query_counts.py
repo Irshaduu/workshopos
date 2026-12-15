@@ -32,6 +32,7 @@ from apps.jobs.tests.factories import (
     JobLineFactory,
 )
 from apps.staff.tests.factories import StaffMemberFactory
+from apps.suppliers.tests.factories import ShopFactory
 from apps.vehicles.tests.factories import CustomerFactory
 from apps.workshops.models import Branch
 from apps.workshops.tests.factories import BranchFactory
@@ -77,6 +78,11 @@ NO_ROWS = {
     "billing:workshop_profile",
     "billing:workshop_profile_save",
     "billing:logo",
+    # One shop. What was bought from it, its rows, comes with shop parts.
+    "suppliers:shop",
+    "suppliers:edit_shop",
+    "suppliers:turn_off_shop",
+    "suppliers:turn_on_shop",
 }
 
 
@@ -195,11 +201,13 @@ def logins_rows(member):
 
 def paid_bills_rows(member):
     """Paid bills, with a settled bill and its payment for each row, paid today, the owners'
-    first period (PAID-24)."""
+    first period (PAID-24). Each is a crore with paise, so the accessibility test, which makes its
+    pages this way, measures the figures a big workshop has in a year (docs/DESIGN.md)."""
 
     def add_row():
-        bill = BillFactory(workshop=member.workshop)
-        PaymentFactory(workshop=member.workshop, bill=bill)
+        amount = Decimal("11248650.55")
+        bill = BillFactory(workshop=member.workshop, job_card__labour=amount)
+        PaymentFactory(workshop=member.workshop, bill=bill, amount=amount)
 
     return reverse("billing:paid_bills"), add_row
 
@@ -340,6 +348,26 @@ def undo_no_charge_rows(member):
     return reverse("jobs:undo_no_charge", kwargs={"key": card.pk}), add_row
 
 
+def shop_rows(name, **keys):
+    """The Spare shops list, with a shop turned on and one turned off for each row, each with all
+    a card shows (SHOP-13, SHOP-15). New shop's address shows the list too, with its card open
+    (SIGN-38)."""
+
+    def rows(member):
+        def add_row():
+            for is_active in (True, False):
+                ShopFactory(
+                    workshop=member.workshop,
+                    phone="9000000002",
+                    address="MG Road, Kochi",
+                    is_active=is_active,
+                )
+
+        return reverse(name, kwargs=keys), add_row
+
+    return rows
+
+
 #: Each page that shows rows. The function gets a signed-in owner's membership, and
 #: answers with the page's address and a function that adds one row to it.
 WITH_ROWS = {
@@ -360,6 +388,8 @@ WITH_ROWS = {
     "billing:discount_audit": discount_audit_rows,
     "billing:change_payments": settled_bill_rows,
     "billing:cancel_bill": cancel_page_rows,
+    "suppliers:spare_shops": shop_rows("suppliers:spare_shops"),
+    "suppliers:new_shop": shop_rows("suppliers:new_shop", key=uuid.uuid7()),
 }
 
 

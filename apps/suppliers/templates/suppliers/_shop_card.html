@@ -1,0 +1,9 @@
+{% load i18n %}
+{% comment %}
+One shop on the Spare shops list (SHOP-15): its name, then its phone and address, or Turned off. A
+tap anywhere on it opens its page (SHOP-17).
+{% endcomment %}
+<article class="shop-card{% if not shop.is_active %} shop-card--off{% endif %}">
+  <h2 class="shop-card__name"><a href="{% url 'suppliers:shop' shop.pk %}">{{ shop.name }}</a></h2>
+  {% if shop.is_active %}{% include "suppliers/_shop_lines.html" %}{% else %}<span class="badge">{% translate "Turned off" %}</span>{% endif %}
+</article>

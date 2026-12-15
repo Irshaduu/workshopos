@@ -288,11 +288,30 @@ def test_paid_3_owners_and_office_see_paid_bills_in_money_first(client, role):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE])
-def test_follow_12_owners_and_office_find_follow_up_in_records_after_money(client, role):
+def test_role_36_owners_and_office_find_spare_shops_in_stock_and_shops(client, role):
     html = menu_of(signed_in(client, role).get("/"))
 
     sections = re.findall(r'<h2 class="menu-label">([^<]+)</h2>', html)
-    assert sections[:2] == ["Money", "Records"]
+    assert sections[:2] == ["Money", "Stock and shops"]
+    assert '<a class="menu-link" href="/spare-shops/">' in html
+    assert html.index(">Stock and shops<") < html.index("Spare shops</a>")
+
+
+@pytest.mark.django_db
+def test_role_18_floor_has_no_door_to_the_spare_shops(client):
+    html = menu_of(signed_in(client, Role.FLOOR).get("/"))
+
+    assert "/spare-shops/" not in html
+    assert "Stock and shops" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE])
+def test_follow_12_owners_and_office_find_follow_up_in_records_after_the_shops(client, role):
+    html = menu_of(signed_in(client, role).get("/"))
+
+    sections = re.findall(r'<h2 class="menu-label">([^<]+)</h2>', html)
+    assert sections[:3] == ["Money", "Stock and shops", "Records"]
     assert '<a class="menu-link" href="/follow-up/">' in html
     assert html.index(">Records<") < html.index("Follow-up</a>")
     # No count on the row: it would ask the database on every page (FOLLOW-12).
@@ -304,7 +323,7 @@ def test_follow_12_records_comes_before_administration_for_owners(client):
     html = menu_of(signed_in(client, Role.OWNER).get("/"))
 
     sections = re.findall(r'<h2 class="menu-label">([^<]+)</h2>', html)
-    assert sections == ["Money", "Records", "Administration"]
+    assert sections == ["Money", "Stock and shops", "Records", "Administration"]
 
 
 @pytest.mark.django_db

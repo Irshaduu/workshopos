@@ -19,8 +19,11 @@ def drop_unseen(typed):
 
 def kept_as_typed(typed):
     """What a person typed, kept as it is: only what nobody can see goes, its spaces are
-    tidied, and a joiner at an end, where it joins nothing, goes too."""
-    return tidy_spaces(tidy_spaces(drop_unseen(typed)).strip(JOINERS))
+    tidied, and a joiner at an end, where it joins nothing, goes too. A letter that can be stored
+    as one character or as two, like an accented one or a Malayalam vowel sign, is kept as one
+    (Unicode's NFC), so two names that look the same are the same."""
+    plain = tidy_spaces(tidy_spaces(drop_unseen(typed)).strip(JOINERS))
+    return unicodedata.normalize("NFC", plain)
 
 
 def name_key(name):

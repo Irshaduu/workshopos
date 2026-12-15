@@ -1,0 +1,75 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+A shop's page (docs/rules/shops.md), as the Spare shops lab chose it (ADR-0045): its top block, with
+its name, phone and address, and its three dots, which hold Edit shop and Turn off, or Turn on
+(SHOP-48). Its figures and what was bought from it come with shop parts, and paying with payments.
+A turned-off shop says so at the top, and has no Edit shop (SHOP-12).
+Edit shop is a card over the page, sent open when its address asked for it or its save was refused
+(SHOP-8), so it works with no script; static/js/dialog.js opens it again over the page.
+{% endcomment %}
+{% block title %}{{ shop.name }}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'suppliers/shops.css' %}">
+{% endblock %}
+{% block page_js %}
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+<a class="back" href="{% url 'suppliers:spare_shops' %}">{% translate "Spare shops" %}</a>
+
+{% if not shop.is_active %}
+  <div class="notice notice--warning">
+    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>
+    <p class="notice__text">{% translate "Turned off. Turn it on first, to pay it or change anything on it." %}</p>
+  </div>
+{% elif perms.suppliers.save_shop %}
+  <dialog class="form-dialog shop-form-card" id="edit-shop" aria-labelledby="edit-shop-title"{% if card_open %} open{% endif %}>
+    <div class="form-dialog__head">
+      <h2 class="form-dialog__title" id="edit-shop-title">{% translate "Edit shop" %}</h2>
+      <a class="form-dialog__close" href="{% url 'suppliers:shop' shop.pk %}" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+    </div>
+    <form class="form-dialog__form" action="{% url 'suppliers:edit_shop' shop.pk %}" method="post">
+      {% csrf_token %}
+      {% for field in form %}{% include "components/field.html" %}{% endfor %}
+      <button class="btn btn--primary" type="submit">{% translate "Save" %}</button>
+    </form>
+  </dialog>
+{% endif %}
+
+{% if perms.suppliers.save_shop %}
+  {% comment %}The last row of the shop's menu sends this form, which stands outside the head, so it takes no room there. Two addresses, never one switch (SHOP-11).{% endcomment %}
+  <form id="shop-turn" action="{% if shop.is_active %}{% url 'suppliers:turn_off_shop' shop.pk %}{% else %}{% url 'suppliers:turn_on_shop' shop.pk %}{% endif %}" method="post">{% csrf_token %}</form>
+{% endif %}
+<section class="top-block" aria-labelledby="shop-name">
+  <div class="top-block__head">
+    <span class="sign-tile"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#cog"></use></svg></span>
+    <div class="top-block__who">
+      <h1 class="top-block__name" id="shop-name">{{ shop.name }}</h1>
+      {% include "suppliers/_shop_lines.html" %}
+    </div>
+    {% if perms.suppliers.save_shop %}
+      <details class="card-menu">
+        <summary aria-label="{% blocktranslate with name=shop.name %}More for {{ name }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+        <div class="card-menu__list">
+          {% if shop.is_active %}
+            <a class="card-menu__item" href="{% url 'suppliers:edit_shop' shop.pk %}" data-dialog-open="edit-shop"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Edit shop" %}</a>
+            <hr class="card-menu__line">
+            <button class="card-menu__item card-menu__warn" type="submit" form="shop-turn"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turn off" %}</button>
+          {% else %}
+            <button class="card-menu__item card-menu__go" type="submit" form="shop-turn"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power"></use></svg>{% translate "Turn on" %}</button>
+          {% endif %}
+        </div>
+      </details>
+    {% endif %}
+  </div>
+</section>
+
+<div class="empty">
+  <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#package"></use></svg>
+  <p class="empty__title">{% translate "Nothing bought yet" %}</p>
+  <p class="empty__text">{% translate "The parts bought from this shop will show here." %}</p>
+</div>
+{% endblock %}
