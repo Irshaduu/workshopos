@@ -1157,6 +1157,37 @@
     text-align: center;
   }
 
+  /* A figure's tile (ADR-0045): on a white card, a flat tile of sand with its word over the
+     figure, and white gaps between one tile and the next. Each page lays its tiles out. A
+     figure keeps to one line whatever its size (tests/e2e/accessibility.js checks it): where
+     its container, the list or the card, is narrow, the figure gets smaller. */
+  .tile {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-3) var(--space-2);
+    border-radius: var(--radius-lg);
+    background: var(--color-neutral-soft);
+    text-align: center;
+  }
+
+  .tile dt {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+  }
+
+  .tile dd {
+    font-family: var(--font-display);
+    font-size: clamp(var(--text-base), 5.9cqi, var(--text-xl));
+    font-weight: var(--weight-display);
+    line-height: var(--leading-tight);
+    white-space: nowrap;
+  }
+
   /* A car's card on a list (v1's board cards): washed with the car's colour at hex alpha 14,
      with a dot of it by its name, and no lift (the owners' word). One column, never wider than
      the card, so a long name ends in dots and never pushes the card wider than the page. A
@@ -1332,8 +1363,8 @@
     justify-self: end;
   }
 
-  /* A list's title, the Completed list's and the Follow-up list's: its page's icon, its word,
-     then its count. */
+  /* A list's title, the Completed list's, the Follow-up list's and the Spare shops list's: its
+     page's icon, its word, then its count when it has one. */
   .list-title {
     display: flex;
     align-items: center;

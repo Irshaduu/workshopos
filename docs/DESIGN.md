@@ -19,10 +19,11 @@ bill page (ADR-0039).
   changes a bill (PRINT-21).
 - Components: `static/css/components.css`: card (with a status edge),
   button, field, status badge, chip, plate, back control, payment row,
-  confirmation card, form card, list search, card menu, period filter, a list's
-  car card, a title's count and a list's pages, words for a screen reader only,
-  info button, and the screen states below. Each holds what v1's held, in our look (ADR-0036). A
-  card over the page opens and closes with `static/js/dialog.js`.
+  confirmation card, form card, list search, card menu, period filter, a figure's
+  tile, a list's car card, a title's count and a list's pages, words for a screen
+  reader only, info button, and the screen states below. Each holds what v1's held,
+  in our look (ADR-0036). A card over the page opens and closes with
+  `static/js/dialog.js`.
 - A card menu, a car's actions behind its three dots on the live board, the
   Completed list and the job card's head, is a `<details>`, so it works with no
   script, and `static/js/card-menu.js` keeps one open at a time. A row's colour
@@ -264,7 +265,8 @@ The target is WCAG 2.2, level AA.
   768, 1,232 and 1,280 pixels wide, in Chrome's engine
   (`tests/e2e/test_accessibility.py`): the contrast of text and of a
   field's edge, every tap 44 pixels where a finger lands (an invisible band
-  counts), no sideways scroll, no id used twice, and no sand off a white card.
+  counts), no sideways scroll, no figure broken over two lines or past its
+  tile's edge, no id used twice, and no sand off a white card.
   From 1,232 pixels a mouse gets the sidebar, so the page beside it is measured
   where it is narrowest.
 - Checked by hand: every lab page and every new screen at those widths,

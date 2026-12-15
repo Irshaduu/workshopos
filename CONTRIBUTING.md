@@ -293,9 +293,10 @@ reads it first.
   passes it makes the page lighter, or raises the limit and says why in its pull request.
 - **Every page is measured for accessibility** (`tests/e2e/test_accessibility.py`), in
   Chrome's engine, as every role that may open it, at 320, 375, 768, 1,232 and 1,280 pixels wide.
-  Too little contrast, a tap under 44 pixels, a sideways scroll, an id used twice or sand off
-  a white card fails it (`docs/DESIGN.md`). It finds a new page by itself. What shows only
-  after a tap, like a card over the page, is still measured by hand.
+  Too little contrast, a tap under 44 pixels, a sideways scroll, a figure broken over two
+  lines or past its tile's edge, an id used twice or sand off a white card fails it
+  (`docs/DESIGN.md`). It finds a new page by itself. What shows only after a tap, like a card
+  over the page, is still measured by hand.
 - **A JavaScript module's plain functions are tested with Node's own test
   runner**, in `tests/js/` (ADR-0020). No npm and no test library.
 - **A failing test means the code regressed.** Fix the code, not the test.

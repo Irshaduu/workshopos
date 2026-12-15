@@ -247,6 +247,40 @@ function reflowFindings() {
   return [`sideways scroll: ${page.scrollWidth - page.clientWidth} pixels, from ${sticking.join(", ")}`];
 }
 
+/** Whether pieces of one line's words lie on more than one line: a piece that starts below the
+ * middle of the first one is on a new line. Pieces of one line may differ by a pixel or two,
+ * because a letter from another font, like the rupee sign's, sits a little higher or lower. */
+export function breaks(pieces) {
+  const [first, ...others] = pieces;
+  return others.some((piece) => piece.top > first.top + first.height / 2);
+}
+
+/** Figures that break over two lines, or run past the edge of their tile: a figure keeps to one
+ * line, and gets smaller on a narrow phone instead (docs/DESIGN.md). Only the figure: words
+ * beside it, like the discount under what was paid, may break. */
+function figureFindings() {
+  const findings = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const figure = walker.currentNode;
+    const holder = figure.parentElement;
+    if (!/\d/.test(figure.textContent) || !holder.closest(".num") || !shown(holder)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(figure);
+    const pieces = [...range.getClientRects()].filter((piece) => piece.width > 0);
+    if (!pieces.length) continue;
+    if (breaks(pieces)) findings.push(`figure on two lines: ${named(holder)}`);
+    const tile = holder.closest(".tile")?.getBoundingClientRect();
+    if (!tile) continue;
+    const past = Math.max(
+      tile.left - Math.min(...pieces.map((piece) => piece.left)),
+      Math.max(...pieces.map((piece) => piece.right)) - tile.right,
+    );
+    if (past > 0) findings.push(`figure past its tile's edge: ${named(holder)} by ${past.toFixed(1)} pixels`);
+  }
+  return findings;
+}
+
 /** Ids that more than one element has. A label names the first element with its id, so a
  * second form with a box of the same name would leave its box with no name for a screen
  * reader; a link by id, like aria-describedby, finds the first one too. A card over the page
@@ -306,5 +340,5 @@ async function settled() {
 /** Every finding on the page open now, at the width it is shown at. */
 export async function findings() {
   await settled();
-  return [...contrastFindings(), ...tapFindings(), ...reflowFindings()];
+  return [...contrastFindings(), ...tapFindings(), ...reflowFindings(), ...figureFindings()];
 }
