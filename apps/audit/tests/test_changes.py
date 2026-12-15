@@ -43,7 +43,7 @@ def keep(member, after, reason="UPI was part of it", before=BEFORE, **more):
             more.pop("branch", Branch.objects.for_workshop(member.workshop).first()),
             member.user,
             key=more.pop("key", uuid.uuid7()),
-            what=ChangedRecord.BILL,
+            what=more.pop("what", ChangedRecord.BILL),
             record_key=more.pop("record_key", uuid.uuid7()),
             label="INV-26-27-0045, KL07AB1234",
             before=before,
@@ -264,13 +264,23 @@ def test_change_8_a_delete_is_found_by_its_record_with_who_deleted_it(member):
     branch = Branch.objects.for_workshop(member.workshop).first()
     keep(member, {**BEFORE, "cash": Decimal("1.00")}, record_key=key)
     # Changed, and still there.
-    assert kept_delete(member.workshop, branch, key) is None
+    assert kept_delete(member.workshop, branch, ChangedRecord.BILL, key) is None
 
     deleted = keep(member, None, record_key=key)
 
-    found = kept_delete(member.workshop, branch, key)
+    found = kept_delete(member.workshop, branch, ChangedRecord.BILL, key)
     assert found == deleted
     assert found.by == member.user
+
+
+def test_change_8_a_delete_is_never_taken_for_another_kinds_with_the_same_key(member):
+    # A payment to a shop and the discount typed with it have one key (SHOP-54).
+    key = uuid.uuid7()
+    branch = Branch.objects.for_workshop(member.workshop).first()
+    keep(member, None, record_key=key, what=ChangedRecord.SHOP_PART)
+
+    assert kept_delete(member.workshop, branch, ChangedRecord.BILL, key) is None
+    assert kept_delete(member.workshop, branch, ChangedRecord.SHOP_PART, key) is not None
 
 
 def test_change_8_a_delete_in_another_workshop_or_branch_is_not_found(member):
@@ -280,9 +290,10 @@ def test_change_8_a_delete_in_another_workshop_or_branch_is_not_found(member):
     there = BranchFactory(workshop=member.workshop)
     other = MembershipFactory(owner=True).workshop
 
-    assert kept_delete(member.workshop, there, key) is None
-    assert kept_delete(other, Branch.objects.for_workshop(other).first(), key) is None
-    assert kept_delete(member.workshop, here, key) is not None
+    assert kept_delete(member.workshop, there, ChangedRecord.BILL, key) is None
+    theirs = Branch.objects.for_workshop(other).first()
+    assert kept_delete(other, theirs, ChangedRecord.BILL, key) is None
+    assert kept_delete(member.workshop, here, ChangedRecord.BILL, key) is not None
 
 
 def test_change_8_older_code_that_does_not_know_a_delete_still_keeps_a_change():

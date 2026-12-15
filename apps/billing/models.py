@@ -20,7 +20,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.money import MoneyField
+from apps.core.money import MoneyField, PaymentMethod
 from apps.jobs.models import JobCard
 from apps.vehicles.models import PLATE_MAX_LENGTH
 from apps.workshops.constraints import SameBranch, SameWorkshop
@@ -42,16 +42,6 @@ def number_from(year, count):
     """A bill's number: INV, the financial year that starts in `year`, and a count of at
     least four digits (SETTLE-28). 2026 and 45 give INV-26-27-0045."""
     return f"{NUMBER_LETTERS}-{year % 100:02d}-{(year + 1) % 100:02d}-{count:04d}"
-
-
-class PaymentMethod(models.TextChoices):
-    """How a payment was made, always in words (SETTLE-15). The settle box shows one money box
-    for each, in this order."""
-
-    CASH = "cash", _("Cash")
-    UPI = "upi", _("UPI")
-    CARD = "card", _("Card")
-    BANK_TRANSFER = "bank_transfer", _("Bank transfer")
 
 
 class BillCounter(BranchModel):

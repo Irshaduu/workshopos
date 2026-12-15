@@ -16,11 +16,11 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.audit import selectors as audit_selectors
 from apps.audit.models import Change
+from apps.audit.services import PastTheWindow
 from apps.billing.models import Bill
 from apps.billing.selectors import BOXES, bill_figures
 from apps.billing.services import (
     BillChanged,
-    PastTheWindow,
     TotalChanged,
     change_payments,
 )

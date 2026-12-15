@@ -15,8 +15,8 @@ from apps.accounts.models import Role
 from apps.billing.models import Bill
 from apps.billing.tests.conftest import Place, changes, payments, settled, settled_hours_ago
 from apps.billing.tests.factories import BillFactory, PaymentFactory
+from apps.core.tests.page_reader import FormReader, notices_of
 from apps.jobs.models import JobCard
-from apps.jobs.tests.page_reader import FormReader, notices_of
 from apps.workshops.tests.factories import BranchFactory
 
 pytestmark = pytest.mark.django_db

@@ -15,8 +15,8 @@ from django.utils.translation import gettext_lazy
 
 from apps.audit.models import ChangedRecord
 from apps.audit.selectors import kept_change, money_date_problem
-from apps.audit.services import keep_change
-from apps.billing.models import Bill, BillCounter, Payment, PaymentMethod, number_from
+from apps.audit.services import PastTheWindow, keep_change
+from apps.billing.models import Bill, BillCounter, Payment, number_from
 from apps.billing.selectors import (
     BOXES,
     bill_figures,
@@ -29,7 +29,7 @@ from apps.billing.selectors import (
     saved_bill,
     typed_boxes,
 )
-from apps.core.money import paise_always
+from apps.core.money import PaymentMethod, paise_always
 from apps.core.text import tidy_spaces
 from apps.jobs.selectors import bill_total, job_card, nothing_to_settle
 from apps.jobs.services import back_to_completed, end_as_settled, lock_job_card
@@ -214,15 +214,6 @@ def settle_bill(
                 Payment(workshop=workshop, bill=bill, method=method, amount=payments[method]).save()
         end_as_settled(card, by)
     return bill
-
-
-class PastTheWindow(Exception):
-    """Office is past the edit window for this bill, and only an owner may change it now
-    (CHANGE-9, CHANGE-12). It carries the refusal's words."""
-
-    def __init__(self, words):
-        super().__init__(words)
-        self.words = words
 
 
 class BillChanged(Exception):

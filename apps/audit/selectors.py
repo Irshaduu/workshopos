@@ -60,7 +60,7 @@ def _back_date(workshop, today):
     return days, today - timedelta(days=days)
 
 
-def money_change_refusal(workshop, user, recorded_at, *, happened, now=None):
+def money_change_refusal(workshop, user, recorded_at, *, happened, now=None, own_limits=None):
     """Why this person may not change money recorded at that moment, in plain words; None
     when they may (CHANGE-9 to CHANGE-12).
 
@@ -68,11 +68,12 @@ def money_change_refusal(workshop, user, recorded_at, *, happened, now=None):
     (CHANGE-10). An owner, who may change money any time, is never refused (CHANGE-11). The
     refusal says how long ago, the rule, and who can do it, and `happened` is the record's
     own first words, like "Settled %(ago)s.", so a bill and a payment to a shop each say
-    theirs (CHANGE-12).
+    theirs (CHANGE-12). A list of such records reads the workshop's limits() once, and hands them
+    over with each, so a longer list never means more queries.
     """
     if user.has_perm("audit.money_change_any_time"):
         return None
-    hours = limits(workshop).edit_window_hours
+    hours = (own_limits or limits(workshop)).edit_window_hours
     age = (now or timezone.now()) - recorded_at
     if age <= timedelta(hours=hours):
         return None
@@ -101,14 +102,15 @@ def figures_after(change):
     }
 
 
-def kept_delete(workshop, branch, record_key):
+def kept_delete(workshop, branch, what, record_key):
     """The change that kept this record's delete, with who deleted it; None when no delete of it
     is kept. A card that was open meanwhile asks this, so its page can say who deleted the record,
-    and when (CHANGE-8, SHOP-82)."""
+    and when (CHANGE-8, SHOP-82). `what` is its kind, because a payment to a shop and the discount
+    typed with it have one key (SHOP-54)."""
     return (
         Change.objects.for_workshop(workshop)
         .for_branch(branch)
-        .filter(record_key=record_key, deleted=True)
+        .filter(what=what, record_key=record_key, deleted=True)
         .select_related("by")
         .first()
     )

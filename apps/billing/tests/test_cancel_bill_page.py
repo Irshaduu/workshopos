@@ -15,9 +15,9 @@ from apps.billing import views
 from apps.billing.models import Bill
 from apps.billing.services import BillChanged, cancel_bill
 from apps.billing.tests.conftest import changes, payments, settled, settled_hours_ago
+from apps.core.tests.page_reader import FormReader, notices_of
 from apps.jobs.models import JobCard
 from apps.jobs.services import cancel_job_card, end_as_no_charge
-from apps.jobs.tests.page_reader import FormReader, notices_of
 
 pytestmark = pytest.mark.django_db
 

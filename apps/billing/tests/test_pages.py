@@ -14,11 +14,12 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.billing.forms import SettleForm
-from apps.billing.models import Bill, PaymentMethod
+from apps.billing.models import Bill
+from apps.core.money import PaymentMethod
+from apps.core.tests.page_reader import FormReader, notices_of
 from apps.jobs.models import ConcernStatus, JobCard, JobCardStatus
 from apps.jobs.services import cancel_job_card
 from apps.jobs.tests.factories import JobLineFactory
-from apps.jobs.tests.page_reader import FormReader, notices_of
 
 pytestmark = pytest.mark.django_db
 

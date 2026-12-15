@@ -10,22 +10,6 @@ export function scaleFor(available, natural) {
   return available / natural;
 }
 
-// The date chip's words for a day typed as YYYY-MM-DD: Today, or the day as every date on the
-// page reads, like 9 Sep 2026 (docs/DESIGN.md), which then shows in amber. The page gives the
-// words, the month words included, as Django shows them. An empty box asks for a day. Only the
-// server decides which days may be chosen.
-export function chipWords(value, today, words) {
-  if (value && value === today) {
-    return { words: words.today, backDated: false };
-  }
-  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
-  const month = parts ? words.months[Number(parts[2]) - 1] : undefined;
-  if (!month) {
-    return { words: words.empty, backDated: false };
-  }
-  return { words: `${Number(parts[3])} ${month} ${parts[1]}`, backDated: true };
-}
-
 // Whether Share takes PDF's place (PRINT-8): on a touch screen whose browser can share a file.
 // A laptop keeps PDF, which is how it prints the bill (PRINT-7).
 export function offersShare(nav, touch) {
@@ -79,37 +63,6 @@ if (typeof document !== "undefined") {
       wrap.style.height = "";
     });
     window.addEventListener("afterprint", () => fit(true));
-  }
-
-  // The chip under Date paid shows the day the box holds (the box itself is see-through, on
-  // top of the chip, so a tap opens the device's own date picker). The box says which day is
-  // today, because its last day may be another: a bill's financial year can end before it.
-  const chip = document.querySelector("[data-date-chip]");
-  if (chip) {
-    const box = chip.querySelector('input[type="date"]');
-    const shown = chip.querySelector("[data-date-words]");
-    const words = {
-      today: shown.dataset.today,
-      empty: shown.dataset.empty,
-      months: shown.dataset.months.split("|"),
-    };
-    const show = () => {
-      const chosen = chipWords(box.value, box.dataset.todayIso, words);
-      shown.textContent = chosen.words;
-      chip.classList.toggle("pay__date--back-dated", chosen.backDated);
-    };
-    show();
-    box.addEventListener("change", show);
-    // A tap on a phone opens the device's picker by itself. A laptop's Chrome and Edge open it
-    // only from the box's own calendar icon, which the chip hides, so a click asks for it. On
-    // a phone it is open already, and asking again throws (v1).
-    chip.addEventListener("click", () => {
-      try {
-        box.showPicker?.();
-      } catch {
-        // Open already.
-      }
-    });
   }
 
   // Share (PRINT-8). It shows at once, busy, in PDF's place, so the bar never changes under a

@@ -17,6 +17,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.accounts.models import Role
+from apps.audit.services import PastTheWindow
 from apps.billing.models import Bill, BillCounter
 from apps.billing.selectors import (
     BOXES,
@@ -28,7 +29,6 @@ from apps.billing.selectors import (
 )
 from apps.billing.services import (
     BillCancelled,
-    PastTheWindow,
     cancel_bill,
     change_payments,
 )

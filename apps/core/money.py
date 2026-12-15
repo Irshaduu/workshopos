@@ -1,4 +1,4 @@
-"""Money: one column, and one box for typing an amount (ADR-0029)."""
+"""Money: one column, one box for typing an amount, and the ways it is paid (ADR-0029)."""
 
 import re
 from decimal import ROUND_HALF_UP, Decimal
@@ -32,6 +32,16 @@ WORDS = {
     "max_whole_digits": TOO_LONG,
     "max_decimal_places": TOO_LONG,
 }
+
+
+class PaymentMethod(models.TextChoices):
+    """How money was paid, by a customer or to a shop, always in words (SETTLE-15, SHOP-50).
+    Every box and every list shows the methods in this order."""
+
+    CASH = "cash", _("Cash")
+    UPI = "upi", _("UPI")
+    CARD = "card", _("Card")
+    BANK_TRANSFER = "bank_transfer", _("Bank transfer")
 
 
 def lowest_amount(*, allow_zero):

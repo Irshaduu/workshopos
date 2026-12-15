@@ -13,9 +13,9 @@ from django.utils.formats import date_format
 
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
+from apps.core.tests.page_reader import notices_of
 from apps.jobs.models import FollowUpClosed, JobCardStatus, StepKind
 from apps.jobs.tests.factories import JobCardFactory, JobCardStepFactory, JobLineFactory
-from apps.jobs.tests.page_reader import notices_of
 from apps.vehicles.tests.factories import CarFactory, CustomerFactory
 from apps.workshops.tests.factories import BranchFactory
 

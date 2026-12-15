@@ -22,6 +22,7 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.accounts.roles import PERMISSIONS
 from apps.accounts.tests.factories import MembershipFactory
+from apps.core.tests.page_reader import notices_of
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.jobs.forms import SEARCH_MAX_LENGTH
 from apps.jobs.models import (
@@ -35,12 +36,7 @@ from apps.jobs.models import (
 from apps.jobs.services import end_as_settled, lock_job_card, put_on_hold
 from apps.jobs.tests.cards import visit
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
-from apps.jobs.tests.page_reader import (
-    first_button_of,
-    menu_rows,
-    notices_of,
-    what_the_page_sends,
-)
+from apps.jobs.tests.page_reader import first_button_of, menu_rows, what_the_page_sends
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.vehicles.models import Colour
 from apps.vehicles.tests.factories import CarFactory, CustomerFactory

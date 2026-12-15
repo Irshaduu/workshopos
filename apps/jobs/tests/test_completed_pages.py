@@ -16,15 +16,11 @@ from django.utils.formats import date_format
 from apps.accounts.models import Role
 from apps.accounts.roles import PERMISSIONS
 from apps.accounts.tests.factories import MembershipFactory
+from apps.core.tests.page_reader import notices_of
 from apps.jobs.models import JobCardStatus, StepKind
 from apps.jobs.services import mark_completed
 from apps.jobs.tests.factories import JobCardFactory, JobCardStepFactory
-from apps.jobs.tests.page_reader import (
-    first_button_of,
-    menu_rows,
-    notices_of,
-    what_the_page_sends,
-)
+from apps.jobs.tests.page_reader import first_button_of, menu_rows, what_the_page_sends
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.vehicles.tests.factories import CarFactory, CustomerFactory
 from apps.workshops.tests.factories import BranchFactory
