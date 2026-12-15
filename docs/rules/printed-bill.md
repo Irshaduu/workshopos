@@ -128,8 +128,9 @@ customer opens on a phone, and it must look the same on every phone.
   and car block stay whole on the first page. The payments never start a page. The foot
   prints once, whole. *v1, changed: v1's later pages had no margin, because its margin was
   the sheet's own padding, a cost it took for the browser's sake.*
-- **PRINT-21** The bands and colours print as they show, because they are the design. *v1:
-  `print-color-adjust: exact`.*
+- **PRINT-21** The bands and colours print as they show, because they are the design. They are
+  the paper's own, apart from the screens', so a change of the app's look never changes a bill
+  (ADR-0036). *v1: `print-color-adjust: exact`. New: the paper's own colours.*
 
 ## Parts on the bill
 

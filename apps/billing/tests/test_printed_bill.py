@@ -244,6 +244,18 @@ def test_print_2_21_the_page_and_the_pdf_read_one_sheet_that_prints_its_colours(
         assert "print-color-adjust: exact" in file.read()
 
 
+def test_print_21_the_paper_takes_no_colour_from_the_screens():
+    """So a bill prints as it did before, whatever the app's look becomes: each colour of the
+    sheet is one of the bill's own tokens, or white."""
+    sheet = Path(finders.find("billing/sheet.css")).read_text(encoding="utf-8")
+    white = {"--color-surface", "--color-text-on-strong"}
+
+    used = set(re.findall(r"--color-[\w-]+", sheet)) - white
+
+    assert used, "The sheet names no colour: check how it is read."
+    assert {name for name in used if not name.startswith("--color-bill-")} == set()
+
+
 def test_print_12_15_a_preview_and_a_settled_bill_are_both_titled_bill(client, office):
     client.force_login(office.by)
     preview = office.card()

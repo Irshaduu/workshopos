@@ -14,7 +14,8 @@ Bill Sans, inside its PDF and on the bill page (ADR-0039).
   exception: the bill as it prints keeps its paper sizes, in millimetres and points,
   in its own file (`apps/billing/static/billing/sheet.css`), because they belong to the
   bill's design, not to the screens (ADR-0032). The server's PDF reads the same file
-  (ADR-0039).
+  (ADR-0039). Its colours are tokens of its own, so a change of the screens' look never
+  changes a bill (PRINT-21).
 - Components: `static/css/components.css`: card (with a status edge),
   button, field, status badge, chip, plate, back control, payment row,
   confirmation card, form card, list search, card menu, period filter, a list's
