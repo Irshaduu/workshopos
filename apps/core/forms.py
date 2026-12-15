@@ -1,7 +1,7 @@
 """Checks what was typed, for tools many apps share (docs/ARCHITECTURE.md).
 
-PeriodForm reads a list's period from its page's address (docs/rules/period.md), and
-old_form_words() says what an old form did not save.
+PeriodForm reads a list's period from its page's address (docs/rules/period.md), old_form_words()
+says what an old form did not save, and opened_with() reads what a box held when its page opened.
 """
 
 from django import forms
@@ -18,6 +18,14 @@ def old_form_words(saved, typed):
     return _(
         "This form already added %(saved)s, so %(typed)s was not saved. Add %(typed)s again."
     ) % {"saved": saved, "typed": typed}
+
+
+def opened_with(form, box):
+    """What a box held when its page opened, as its hidden opening value sent it back; None when
+    the send does not hold one (show_hidden_initial, ADR-0030). It is text: the box's own field
+    reads it."""
+    hidden = form.fields[box].hidden_widget()
+    return hidden.value_from_datadict(form.data, form.files, form.add_initial_prefix(box))
 
 
 class PeriodForm(forms.Form):

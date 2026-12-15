@@ -11,16 +11,16 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
 
-from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
 from apps.audit.selectors import money_change_refusal
 from apps.billing.models import Bill, BillingSettings, Payment, PaymentMethod
+from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Period, chosen_period
 from apps.jobs.models import JobLine
-from apps.jobs.selectors import PAGE, SEARCH, bill_total
+from apps.jobs.selectors import SEARCH, bill_total
 from apps.vehicles.models import tidy_plate
 from apps.workshops.selectors import letterhead_at
 
@@ -330,23 +330,18 @@ def _found_bill(words):
 
 def _page_of(bills, page, workshop, *, with_share=False, with_payments=True):
     """One page of rows, newest first by the date paid, then by the moment settled, 45 to a page
-    (PAID-6, PAID-18). A page that is not a number is the first, and one past the end is the
-    last. Three queries at most, however many bills: the count, the rows with their cards and
-    cars, and their payments, which the discount audit never shows (PAID-24). A cancelled row's
-    total comes from its own payments and discount (SETTLE-65); only Paid bills has one, with
+    (PAID-6, PAID-18). Three queries at most, however many bills: the count, the rows with their
+    cards and cars, and their payments, which the discount audit never shows (PAID-24). A cancelled
+    row's total comes from its own payments and discount (SETTLE-65); only Paid bills has one, with
     its payments (PAID-25, PAID-26)."""
     bills = bills.select_related("job_card__car", "settled_by").order_by("-date", "-settled_at")
     if with_payments:
         # with cancelled: the payments of a page's rows, a cancelled bill's too (PAID-25).
         payments = Payment.objects.for_workshop(workshop)
         bills = bills.prefetch_related(Prefetch("payments", queryset=payments, to_attr="paid"))
-    try:
-        page = max(int(page), 1)
-    except TypeError, ValueError:
-        page = 1
-    one_page = Paginator(bills, BILLS_PAGE_SIZE).get_page(page)
+    shown = one_page(bills, page, BILLS_PAGE_SIZE)
     rows = []
-    for bill in one_page.object_list:
+    for bill in shown.object_list:
         paid = _in_method_order(bill.paid) if with_payments else []
         if bill.is_cancelled:
             total = cancelled_total(bill, paid)
@@ -356,7 +351,7 @@ def _page_of(bills, page, workshop, *, with_share=False, with_payments=True):
             total = bill_total(workshop, bill.job_card)
         share = discount_share(bill.discount, total) if with_share else None
         rows.append(PaidBill(bill, total, total - bill.discount, paid, share))
-    return one_page, rows
+    return shown, rows
 
 
 def paid_bills_for(workshop, branch, user, *, chosen=None, search="", page=1, today=None):
@@ -393,17 +388,17 @@ def paid_bills_for(workshop, branch, user, *, chosen=None, search="", page=1, to
         figures = Figures(total=total, discount=discount, net=total - discount)
     typed = search.split()
     shown = bills.filter(_found_bill(typed)) if typed else bills
-    one_page, rows = _page_of(shown, page, workshop)
+    page_shown, rows = _page_of(shown, page, workshop)
     return BillList(
         page_name="billing:paid_bills",
         back="paid_bills",
         chosen=chosen,
         count=count,
         search=" ".join(typed),
-        found=one_page.paginator.count,
+        found=page_shown.paginator.count,
         rows=rows,
-        page=one_page.number,
-        pages=one_page.paginator.num_pages,
+        page=page_shown.number,
+        pages=page_shown.paginator.num_pages,
         figures=figures,
         # Office's "at all" is its 7 days: with none there, there is nothing to search. A
         # cancelled bill is a row too, so a list of only cancelled bills still shows them.
@@ -447,17 +442,17 @@ def discount_audit_for(workshop, branch, *, chosen=None, page=1, today=None):
     every = Bill.objects.for_workshop(workshop).for_branch(branch).not_cancelled()
     bills = _in_period(every, chosen).filter(large_discounts(line))
     count = bills.count()
-    one_page, rows = _page_of(bills, page, workshop, with_share=True, with_payments=False)
+    page_shown, rows = _page_of(bills, page, workshop, with_share=True, with_payments=False)
     return BillList(
         page_name="billing:discount_audit",
         back="discount_audit",
         chosen=chosen,
         count=count,
         search="",
-        found=one_page.paginator.count,
+        found=page_shown.paginator.count,
         rows=rows,
-        page=one_page.number,
-        pages=one_page.paginator.num_pages,
+        page=page_shown.number,
+        pages=page_shown.paginator.num_pages,
         figures=None,
         any_bill=count > 0,
         line=line,

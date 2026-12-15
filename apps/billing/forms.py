@@ -12,6 +12,7 @@ from apps.audit.selectors import earliest_money_date
 from apps.billing.models import CANCEL_REASON_MAX_LENGTH, PaymentMethod
 from apps.billing.selectors import BOXES, bill_figures, financial_year_days, financial_year_of
 from apps.billing.services import CANCEL_NEEDS_A_REASON
+from apps.core.forms import opened_with
 from apps.core.money import MoneyFormField
 from apps.core.text import tidy_name, tidy_spaces
 from apps.jobs.forms import ListSearchForm
@@ -125,12 +126,8 @@ class ChangePaymentsForm(SettleForm):
         (SETTLE-52)."""
         found = {}
         for box in BOXES:
-            field = self.fields[box]
-            sent = field.hidden_widget().value_from_datadict(
-                self.data, self.files, self.add_initial_prefix(box)
-            )
             try:
-                found[box] = field.to_python(sent)
+                found[box] = self.fields[box].to_python(opened_with(self, box))
             except ValidationError:
                 return None
         return found
@@ -288,12 +285,7 @@ class WorkshopProfileForm(forms.Form):
         for box in TYPED_BOXES:
             if box not in self.changed_data:
                 continue
-            opening = (
-                self.fields[box]
-                .hidden_widget()
-                .value_from_datadict(self.data, self.files, self.add_initial_prefix(box))
-            )
-            if TIDY[box](opening or "") != self.cleaned_data[box]:
+            if TIDY[box](opened_with(self, box) or "") != self.cleaned_data[box]:
                 found[box] = self.cleaned_data[box]
         return found
 
