@@ -80,6 +80,10 @@
     /* The first gold of the calendar (ADR-0045): a flat tile for the view chosen, with one thin
        dark line, as the calendar marks today. 1.24 to 1 on white. */
     --color-tile-gold: #f3e6c6;
+    /* Gold, paler: the thin line round Record a payment, and the tail of the light that travels
+       along it (SHOP-50). Marks, never words. */
+    --color-gold-line: rgb(201 160 66 / 0.5);
+    --color-gold-faint: rgb(201 160 66 / 0.2);
 
     /* Behind an open dialog */
     --color-backdrop: rgb(23 24 27 / 0.45);
@@ -163,6 +167,7 @@
     --pay-method-width: 10rem;
     --pay-note-min-width: 10rem;
     --dialog-max-width: 23.75rem;
+    --dialog-wide-max-width: 31rem;
     --disc-size: 3.25rem;
     --disc-size-sm: 2.75rem;
     --short-input-width: 4.75rem;

@@ -1,0 +1,53 @@
+{% load i18n static %}
+{% comment %}
+A shop's payments and discounts of the period, from the top block's button (SHOP-47), v1's panel: each
+with its amount, how it was paid or the word Discount, its day, its note and who typed it, and its
+Delete, or in its place why it cannot be deleted now (CHANGE-12), or that it was paid with its part
+(SHOP-71). 15 to a page, as v1. Each link inside asks for the next card in this one's place. A
+turned-off shop changes nothing, so it offers no Delete (SHOP-12).
+{% endcomment %}
+{% with payments=asked_card.payments behind=asked_card.behind %}
+{% with shop=behind.shop chosen=payments.chosen %}
+{% url 'suppliers:payments' shop.pk as address %}
+<dialog class="form-dialog form-dialog--wide" id="asked-dialog" aria-labelledby="asked-dialog-title"{% if asked_card_open %} open{% endif %}>
+  <div class="form-dialog__head">
+    <h2 class="form-dialog__title" id="asked-dialog-title">{% translate "Payments and discounts" %}</h2>
+    <a class="form-dialog__close" href="{{ behind.address }}" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+  </div>
+  <p class="money-list__line">{{ shop.shown_name }}, {{ chosen.label }}</p>
+  {% if payments.rows %}
+    <ul class="money-list">
+      {% for row in payments.rows %}
+        {% with record=row.record %}
+          <li class="money-row">
+            <p class="money-row__top"><span class="money-row__amount num">&#8377; {{ record.amount|floatformat:"-2g" }}</span> <span class="money-row__what">{{ record.shown_kind }}</span></p>
+            <p class="money-row__more"><span>{{ record.day }}</span>{% if record.note %} <span>{{ record.note }}</span>{% endif %} <span>{% blocktranslate with who=record.typed_by.shown_name %}By {{ who }}{% endblocktranslate %}</span></p>
+            {% if perms.suppliers.pay_shop and shop.is_active %}
+              {% if row.refusal %}
+                <p class="money-row__refusal">{{ row.refusal }}</p>
+              {% else %}
+                {% if record.method %}{% url 'suppliers:delete_payment' record.pk row.delete_key as delete %}{% else %}{% url 'suppliers:delete_discount' record.pk row.delete_key as delete %}{% endif %}
+                <a class="btn btn--small btn--danger-outline" href="{{ delete }}{{ behind.card_query }}" hx-get="{{ delete }}{{ behind.card_query }}" aria-label="{% blocktranslate with what=record %}Delete {{ what }}{% endblocktranslate %}" data-card-link>{% translate "Delete" %}</a>
+              {% endif %}
+            {% endif %}
+          </li>
+        {% endwith %}
+      {% endfor %}
+    </ul>
+    {% if payments.pages > 1 %}
+      <nav class="list-pages money-list__pages" aria-label="{% translate 'Pages of payments' %}">
+        {% if payments.has_previous %}
+          <a class="btn btn--small list-pages__prev" href="{{ address }}{{ asked_card.previous_query }}" hx-get="{{ address }}{{ asked_card.previous_query }}" data-card-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
+        {% endif %}
+        <span class="list-pages__where">{% blocktranslate with page=payments.page pages=payments.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
+        {% if payments.has_next %}
+          <a class="btn btn--small list-pages__next" href="{{ address }}{{ asked_card.next_query }}" hx-get="{{ address }}{{ asked_card.next_query }}" data-card-link>{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <p class="money-list__none">{% blocktranslate with period=chosen.in_a_sentence %}No payments {{ period }}.{% endblocktranslate %}{% if chosen.first %} <a href="{{ address }}{{ behind.asked.all_time_query }}">{% translate "Show all time" %}</a>{% endif %}</p>
+  {% endif %}
+</dialog>
+{% endwith %}
+{% endwith %}

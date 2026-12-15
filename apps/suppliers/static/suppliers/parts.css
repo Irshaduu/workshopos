@@ -277,6 +277,11 @@
     font-weight: var(--weight-semibold);
   }
 
+  /* A free part's mark is only its word: nothing is paid for it (SHOP-64). */
+  .paid-mark--free {
+    color: var(--color-text-muted);
+  }
+
   /* v1's pencil beside a price, and the bin: a small sign with a full tap. */
   .price-cell {
     display: inline-flex;
@@ -404,6 +409,10 @@
     width: var(--pay-amount-width);
   }
 
+  .add-row__method {
+    width: var(--pay-method-width);
+  }
+
   .add-row__ordered_on,
   .add-row__received_on {
     width: var(--part-day-width);
@@ -477,6 +486,12 @@
     gap: var(--space-3);
   }
 
+  /* Its days stand side by side while each shows whole, and one under the other on a narrow phone,
+     where a half cuts the year. One alone takes the row. */
+  .form-row--days {
+    grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+  }
+
   /* A browser's date box is never wider than its half of the card. */
   .form-row .field {
     grid-template-columns: minmax(0, 1fr);
@@ -493,8 +508,8 @@
     border-top: 1px solid var(--color-border);
   }
 
-  /* With no script a card sits at the end of the page, sent open by its own address. */
-  #part-card > dialog:not(:modal) {
+  /* With no script a card stands at the top of the page, sent open by its own address. */
+  #asked-card > dialog:not(:modal) {
     position: static;
     margin: 0 auto var(--space-4);
   }

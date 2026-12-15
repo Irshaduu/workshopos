@@ -1,7 +1,8 @@
 # 0044: One set of shop records, and one record for a shop part
 
 **Status:** Accepted (2026-12-15). It closes open decision 1 of `docs/ARCHITECTURE.md`, shop parts
-and the supplier ledger.
+and the supplier ledger. A payment on the spot belongs to its part, so Cash purchase has no Record a
+payment: SHOP-69 to SHOP-71 in `docs/rules/shops.md`.
 
 ## Context
 

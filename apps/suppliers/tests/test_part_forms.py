@@ -5,15 +5,17 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.suppliers.forms import (
     AddPartForm,
     ChangePartForm,
-    DeletePartForm,
+    DeleteForm,
     QuantityFormField,
     SumForm,
 )
+from apps.suppliers.models import ShopDiscount, ShopPart, ShopPayment
 from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory
 from apps.workshops.tests.factories import WorkshopFactory
 
@@ -131,8 +133,9 @@ def test_shop_26_a_part_on_the_way_has_its_received_emptied(shop):
         ({"ordered_on": "soon"}, "ordered_on", "Type a date, day first."),
         ({"shop_price": "3,400"}, "shop_price", "with no commas"),
         ({"shop_price": "-1"}, "shop_price", "An amount cannot be negative."),
-        ({"ordered_on": day(-1)}, "ordered_on", "This day is in the future."),
-        ({"received_on": day(1)}, "received_on", "Received is before Ordered."),
+        # Days ago: worked out as the test runs, which may be after midnight.
+        ({"ordered_on": -1}, "ordered_on", "This day is in the future."),
+        ({"received_on": 1}, "received_on", "Received is before Ordered."),
         (
             {"quantity": "999999", "shop_price": "99999999"},
             "shop_price",
@@ -141,6 +144,7 @@ def test_shop_26_a_part_on_the_way_has_its_received_emptied(shop):
     ],
 )
 def test_shop_20_to_26_each_wrong_box_says_what_to_do(shop, typed, box, words):
+    typed = {name: day(value) if isinstance(value, int) else value for name, value in typed.items()}
     form = add(shop, **typed)
 
     assert not form.is_valid()
@@ -253,11 +257,19 @@ def test_change_7_a_part_not_priced_is_asked_no_reason(part):
     assert "reason" not in ChangePartForm(part=part).fields
 
 
+def changes_of(form):
+    """The boxes this person changed, as the service tells them: what was typed, against what the
+    card opened with."""
+    assert form.is_valid()
+    opened = form.opened()
+    return {box: value for box, value in form.typed().items() if opened[box] != value}
+
+
 def test_shop_82_only_the_boxes_this_person_changed_are_changes(part):
     form = card(part, shop_price="4700", name="  Shock   absorber ", quantity="2.00")
 
-    assert form.is_valid()
-    assert form.changes() == {"shop_price": Decimal("4700.00")}
+    assert changes_of(form) == {"shop_price": Decimal("4700.00")}
+    assert not form.nothing_typed()
 
 
 @pytest.mark.parametrize(
@@ -272,35 +284,62 @@ def test_shop_82_only_the_boxes_this_person_changed_are_changes(part):
 def test_shop_30_a_box_emptied_is_a_change_and_a_reason_alone_is_none(part, typed, changes):
     form = card(part, **typed)
 
-    assert form.is_valid()
-    assert form.changes() == changes
+    assert changes_of(form) == changes
+    assert form.nothing_typed() is (changes == {})
 
 
-def test_shop_82_the_card_says_what_its_money_was_when_it_opened(part):
+def test_shop_82_the_card_says_what_it_held_when_it_opened(part):
     # Opened at 4,200; then someone else made it 4,700.
     before = copy(part)
     part.shop_price = Decimal("4700")
 
     form = card(part, opened_with=before, shop_price="4500")
 
-    assert form.is_valid()
-    assert form.opened() == {"quantity": Decimal("2"), "shop_price": Decimal("4200")}
+    assert form.opened() == {
+        "name": before.name,
+        "ordered_for": before.ordered_for,
+        "quantity": Decimal("2"),
+        "shop_price": Decimal("4200"),
+        "ordered_on": before.ordered_on,
+        "received_on": before.received_on,
+    }
 
 
-def test_shop_82_a_send_with_no_opening_values_never_matches_a_saved_quantity(part):
+def test_a_refusal_shows_beside_its_box_or_under_the_card_with_no_such_box(part):
+    # As when a part was paid while its card was open: the card has no box for its day any more.
+    form = card(part, name="Horn")
+    form.is_valid()
+    del form.fields["ordered_on"]
+
+    form.refuse(ValidationError({"ordered_on": ["Too old."], "received_on": ["Too early."]}))
+    form.refuse(ValidationError("Nothing typed."))
+
+    assert form.errors["received_on"] == ["Too early."]
+    assert form.non_field_errors() == ["Too old.", "Nothing typed."]
+
+
+def test_shop_82_a_send_with_no_opening_values_never_matches_a_saved_value(part):
     form = card(part, shop_price="1")
     form.data = {
         name: value for name, value in form.data.items() if not name.startswith("initial-")
     }
 
-    assert form.opened().get("quantity") is None
+    assert form.opened() == {}
 
 
 @pytest.mark.parametrize("reason", ["", "   ", None])
-def test_shop_31_a_delete_asks_for_its_reason(reason):
-    form = DeletePartForm({} if reason is None else {"reason": reason})
+@pytest.mark.parametrize(
+    ("model", "words"),
+    [
+        (ShopPart, "Type why this part is deleted."),
+        (ShopPayment, "Type why this payment is deleted."),
+        (ShopDiscount, "Type why this discount is deleted."),
+    ],
+)
+def test_shop_31_and_62_a_delete_asks_for_its_reason(model, words, reason):
+    form = DeleteForm({} if reason is None else {"reason": reason}, model=model)
 
-    assert form.errors == {"reason": ["Type why this part is deleted."]}
+    assert form.errors == {"reason": [words]}
 
 
 # The sum.

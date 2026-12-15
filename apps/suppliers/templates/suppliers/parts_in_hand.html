@@ -7,7 +7,7 @@ the head with how many parts are in hand; Add a part, closed until it is tapped,
 (SHOP-35). Every card's columns stand in the same places, so the eye runs straight down the page.
 Prices, amounts and their total show only to a role that sees the shops' money, and the pencil and
 the bin only to one that types a shop price: Floor's page has none of them, not even in its code
-(SHOP-32). A part's card comes into part-card, as on a shop's page (suppliers/shop.html).
+(SHOP-32). A part's card comes only when it is asked for (suppliers/_asked_card.html).
 {% endcomment %}
 {% block title %}{% translate "Parts in hand" %}{% endblock %}
 
@@ -16,13 +16,16 @@ the bin only to one that types a shop price: Floor's page has none of them, not 
   <link rel="stylesheet" href="{% static 'suppliers/parts.css' %}">
 {% endblock %}
 {% block page_js %}
+  <script src="{% static 'js/box-row.js' %}" type="module"></script>
   {% if perms.suppliers.save_shop_price %}
     <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
-    <script src="{% static 'suppliers/part-card.js' %}" type="module"></script>
+    <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>
+    <script src="{% static 'suppliers/paid-by.js' %}" type="module"></script>
   {% endif %}
 {% endblock %}
 
 {% block content %}
+{% if perms.suppliers.save_shop_price %}{% include "suppliers/_asked_card.html" %}{% endif %}
 <div class="page-head">
   <div class="page-head__text">
     <h1 class="list-title shops-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#package"></use></svg>{% translate "Parts in hand" %}</h1>
@@ -34,7 +37,7 @@ the bin only to one that types a shop price: Floor's page has none of them, not 
 {% if perms.suppliers.save_part_in_hand %}{% include "suppliers/_add_part.html" %}{% endif %}
 
 {% if in_hand.shops %}
-  <div{% if perms.suppliers.save_shop_price %} hx-target:inherited="#part-card" hx-swap:inherited="innerHTML" hx-indicator:inherited="#part-progress" hx-sync:inherited="#part-card:replace"{% endif %}>
+  <div{% if perms.suppliers.save_shop_price %} hx-target:inherited="#asked-card" hx-swap:inherited="innerHTML" hx-indicator:inherited="#card-progress" hx-sync:inherited="#asked-card:replace"{% endif %}>
     {% for card in in_hand.shops %}{% include "suppliers/_hand_card.html" with shop=card.shop rows=card.rows %}{% endfor %}
   </div>
 {% else %}
@@ -43,10 +46,5 @@ the bin only to one that types a shop price: Floor's page has none of them, not 
     <p class="empty__title">{% translate "No parts in hand" %}</p>
     <p class="empty__text">{% translate "A part bought from a shop shows here until it goes on a car." %}</p>
   </div>
-{% endif %}
-
-{% if perms.suppliers.save_shop_price %}
-  <div class="progress progress--part" id="part-progress" aria-hidden="true"></div>
-  <div id="part-card">{% if part_card %}{% include part_card.template with part_card_open=True %}{% endif %}</div>
 {% endif %}
 {% endblock %}

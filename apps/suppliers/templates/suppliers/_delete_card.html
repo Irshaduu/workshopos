@@ -1,14 +1,29 @@
 {% load i18n static %}
 {% comment %}
-A part's delete, after its question, with the reason that must be filled (SHOP-31). It says what goes
-and what it does to what is to pay. It opens as the change card does (suppliers/_change_card.html).
+The delete of a part, a payment or a discount, after its question, with the reason that must be filled
+(SHOP-31, SHOP-62). It says what goes, and what will then be to pay to the shop, or the advance the
+shop will then hold. A part paid on the spot goes with its payment, so it says that instead (SHOP-71).
+It opens as a part's change card does (suppliers/_change_card.html).
 {% endcomment %}
-{% with form=part_card.form part=part_card.part behind=part_card.behind %}
-<dialog class="confirm confirm--danger" id="part-dialog" aria-labelledby="part-dialog-title"{% if part_card_open %} open{% endif %}>
+{% with form=asked_card.form record=asked_card.record behind=asked_card.behind after=asked_card.after %}
+{% with shop=record.shop.shown_name amount=record.amount|floatformat:"-2g" %}
+<dialog class="confirm confirm--danger" id="asked-dialog" aria-labelledby="asked-dialog-title"{% if asked_card_open %} open{% endif %}>
   <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#trash"></use></svg></div>
-  <h2 class="confirm__title" id="part-dialog-title">{% translate "Delete this part?" %}</h2>
-  <p class="confirm__text">{% if part.amount %}{% blocktranslate with name=part.name quantity=part.shown_quantity price=part.shop_price|floatformat:"-2g" day=part.ordered_on amount=part.amount|floatformat:"-2g" shop=part.shop.name %}{{ name }}: {{ quantity }} x {{ price }}, ordered {{ day }}. What is to pay to {{ shop }} goes down by {{ amount }}. The delete is kept in the change history.{% endblocktranslate %}{% elif part.is_priced %}{% blocktranslate with name=part.name quantity=part.shown_quantity day=part.ordered_on %}{{ name }}: quantity {{ quantity }}, free, ordered {{ day }}. What is to pay stays the same. The delete is kept in the change history.{% endblocktranslate %}{% else %}{% blocktranslate with name=part.name quantity=part.shown_quantity day=part.ordered_on %}{{ name }}: quantity {{ quantity }}, not priced, ordered {{ day }}. What is to pay stays the same. The delete is kept in the change history.{% endblocktranslate %}{% endif %}</p>
-  <form action="{% url 'suppliers:delete_part' part.pk part_card.key %}{{ behind.card_query }}" method="post">
+  <h2 class="confirm__title" id="asked-dialog-title">{% if asked_card.is_payment %}{% translate "Delete this payment?" %}{% elif asked_card.is_discount %}{% translate "Delete this discount?" %}{% else %}{% translate "Delete this part?" %}{% endif %}</h2>
+  <p class="confirm__text">
+    {% if asked_card.is_payment %}{% blocktranslate with method=record.shown_kind day=record.paid_on %}{{ amount }} by {{ method }} on {{ day }}.{% endblocktranslate %}
+    {% elif asked_card.is_discount %}{% blocktranslate with day=record.given_on %}A discount of {{ amount }} on {{ day }}.{% endblocktranslate %}
+    {% elif record.amount %}{% blocktranslate with name=record.name quantity=record.shown_quantity price=record.shop_price|floatformat:"-2g" day=record.ordered_on %}{{ name }}: {{ quantity }} x {{ price }}, ordered {{ day }}.{% endblocktranslate %}
+    {% elif record.is_priced %}{% blocktranslate with name=record.name quantity=record.shown_quantity day=record.ordered_on %}{{ name }}: quantity {{ quantity }}, free, ordered {{ day }}.{% endblocktranslate %}
+    {% else %}{% blocktranslate with name=record.name quantity=record.shown_quantity day=record.ordered_on %}{{ name }}: quantity {{ quantity }}, not priced, ordered {{ day }}.{% endblocktranslate %}{% endif %}
+    {% if asked_card.payment %}{% blocktranslate with method=asked_card.payment.shown_kind %}Its payment of {{ amount }} by {{ method }} is deleted with it.{% endblocktranslate %}
+    {% elif not record.amount %}{% translate "What is to pay stays the same." %}
+    {% elif after.to_pay %}{% blocktranslate with to_pay=after.to_pay|floatformat:"-2g" %}What is to pay to {{ shop }} will then be {{ to_pay }}.{% endblocktranslate %}
+    {% elif after.advance %}{% blocktranslate with advance=after.advance|floatformat:"-2g" %}{{ shop }} will then owe you {{ advance }}, as an advance.{% endblocktranslate %}
+    {% else %}{% blocktranslate %}Nothing will then be to pay to {{ shop }}.{% endblocktranslate %}{% endif %}
+    {% translate "The delete is kept in the change history." %}
+  </p>
+  <form action="{{ asked_card.delete_address }}{{ behind.card_query }}" method="post">
     {% csrf_token %}
     <div class="confirm__reason">{% include "components/field.html" with field=form.reason %}</div>
     {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
@@ -18,4 +33,5 @@ and what it does to what is to pay. It opens as the change card does (suppliers/
     </div>
   </form>
 </dialog>
+{% endwith %}
 {% endwith %}

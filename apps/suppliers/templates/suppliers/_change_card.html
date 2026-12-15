@@ -2,38 +2,50 @@
 {% comment %}
 A part's card, from its pencil (SHOP-29, SHOP-30, SHOP-82): every box but its shop, the sum under its
 quantity and its price, and Delete at its end. htmx puts it alone over the page that is open, and
-part-card.js opens it; with no script, its own address sends the page with the card open. A priced
+asked-card.js opens it; with no script, its own address sends the page with the card open. A priced
 part's card asks why its amount changes: the script shows that box only once the quantity or the
-price differs from what the card opened with, and the server decides whether it is needed.
+price differs from what the card opened with, and the server decides whether it is needed. At Cash
+purchase the price is also what was paid, so the card asks how (SHOP-69). A part paid there says its
+payment, which follows the price and Paid by, or why Office may not change it any more, in place of
+the boxes (SHOP-71).
 {% endcomment %}
-{% with form=part_card.form part=part_card.part behind=part_card.behind %}
-<dialog class="form-dialog" id="part-dialog" aria-labelledby="part-dialog-title"{% if part_card_open %} open{% endif %}>
+{% with form=asked_card.form part=asked_card.record behind=asked_card.behind %}
+<dialog class="form-dialog" id="asked-dialog" aria-labelledby="asked-dialog-title"{% if asked_card_open %} open{% endif %}>
   <div class="form-dialog__head">
-    <h2 class="form-dialog__title" id="part-dialog-title">{% translate "Change the part" %}</h2>
+    <h2 class="form-dialog__title" id="asked-dialog-title">{% translate "Change the part" %}</h2>
     <a class="form-dialog__close" href="{{ behind.address }}" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
   </div>
-  <form class="form-dialog__form" action="{% url 'suppliers:change_part' part.pk part_card.key %}{{ behind.card_query }}" method="post" data-part-form>
+  <form class="form-dialog__form" action="{% url 'suppliers:change_part' part.pk asked_card.key %}{{ behind.card_query }}" method="post" data-part-form>
     {% csrf_token %}
-    {% if part_card.changed_first %}<p class="field__error" role="alert">{% translate "This part changed after the card opened. Here it is as it is now: check it, then change it again." %}</p>{% endif %}
-    <p class="form-fixed">{% blocktranslate with shop=part.shop.name %}From <strong>{{ shop }}</strong>. Wrong shop? Delete it, then add it at the right one.{% endblocktranslate %}</p>
+    {% if asked_card.changed_first %}<p class="field__error" role="alert">{% translate "This part changed after the card opened. Here it is as it is now: check it, then change it again." %}</p>{% endif %}
+    {% if form.payment %}
+      <p class="form-fixed">{% blocktranslate with shop=part.shop.shown_name paid=form.payment.amount|floatformat:"-2g" method=form.payment.shown_kind day=form.payment.paid_on %}From <strong>{{ shop }}</strong>, paid {{ paid }} by {{ method }} on {{ day }}.{% endblocktranslate %} {% if form.refusal %}{{ form.refusal }}{% else %}{% translate "A new price changes what was paid. Wrong shop or day? Delete it, then add it again." %}{% endif %}</p>
+    {% else %}
+      <p class="form-fixed">{% blocktranslate with shop=part.shop.shown_name %}From <strong>{{ shop }}</strong>. Wrong shop? Delete it, then add it at the right one.{% endblocktranslate %}</p>
+    {% endif %}
     {% include "components/field.html" with field=form.name %}
     {% include "components/field.html" with field=form.ordered_for %}
-    <div class="form-row">
-      {% include "components/field.html" with field=form.quantity %}
-      {% include "components/field.html" with field=form.shop_price %}
-    </div>
-    <p class="sum-line num" id="{{ form.sum_id }}" aria-live="polite">{% include "suppliers/_sum.html" with sum=form.sum %}</p>
+    {% if form.shop_price %}
+      <div class="form-row">
+        {% include "components/field.html" with field=form.quantity %}
+        {% include "components/field.html" with field=form.shop_price %}
+      </div>
+      <p class="sum-line num" id="{{ form.sum_id }}" aria-live="polite">{% include "suppliers/_sum.html" with sum=form.sum %}</p>
+    {% endif %}
+    {% if form.method %}<div data-paid-by>{% include "components/field.html" with field=form.method %}</div>{% endif %}
     {% if form.reason %}<div data-part-why>{% include "components/field.html" with field=form.reason %}</div>{% endif %}
-    <div class="form-row">
-      {% include "components/field.html" with field=form.ordered_on %}
+    <div class="form-row form-row--days">
+      {% if form.ordered_on %}{% include "components/field.html" with field=form.ordered_on %}{% endif %}
       {% include "components/field.html" with field=form.received_on %}
     </div>
     {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
     <button class="btn btn--primary" type="submit">{% translate "Save" %}</button>
-    <div class="card-delete">
-      {% url 'suppliers:delete_part' part.pk part_card.delete_key as address %}
-      <a class="btn btn--danger-outline" href="{{ address }}{{ behind.card_query }}" hx-get="{{ address }}{{ behind.card_query }}" hx-target="#part-card" hx-swap="innerHTML" data-part-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#trash"></use></svg>{% translate "Delete this part" %}</a>
-    </div>
+    {% if not form.refusal %}
+      <div class="card-delete">
+        {% url 'suppliers:delete_part' part.pk asked_card.delete_key as address %}
+        <a class="btn btn--danger-outline" href="{{ address }}{{ behind.card_query }}" hx-get="{{ address }}{{ behind.card_query }}" data-card-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#trash"></use></svg>{% translate "Delete this part" %}</a>
+      </div>
+    {% endif %}
   </form>
 </dialog>
 {% endwith %}

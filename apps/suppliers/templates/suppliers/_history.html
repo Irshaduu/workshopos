@@ -1,10 +1,11 @@
 {% load i18n static %}
 {% comment %}
 A shop's purchase history (SHOP-28, SHOP-46), v1's table: each part under its day, a flat sand band,
-the newest first, 45 to a page. Its switch shows it by the day ordered or the day received, in the
-page's address, like the period. A wide table scrolls inside its own box, with each row's number and
-the day's words in view. The pencil beside a price opens the part's card (SHOP-38): a link to its own
-address, which htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
+the newest first, 45 to a page, each with its paid mark (SHOP-63). Its switch shows it by the day
+ordered or the day received, in the page's address, like the period. A wide table scrolls inside its
+own box, with each row's number and the day's words in view. The pencil beside a price opens the
+part's card (SHOP-38): a link to its own address, which htmx asks for alone. A turned-off shop has no
+pencil (SHOP-12).
 {% endcomment %}
 {% with asked=history.asked may_change=perms.suppliers.save_shop_price %}
 <section class="parts-box" aria-labelledby="history-title">
@@ -16,7 +17,7 @@ address, which htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
     </nav>
   </div>
   {% if history.count %}
-    <div class="parts-box__scroll" hx-target:inherited="#part-card" hx-swap:inherited="innerHTML" hx-indicator:inherited="#part-progress" hx-sync:inherited="#part-card:replace">
+    <div class="parts-box__scroll" hx-target:inherited="#asked-card" hx-swap:inherited="innerHTML" hx-indicator:inherited="#card-progress" hx-sync:inherited="#asked-card:replace">
       <table class="parts-table">
         <thead>
           <tr>
@@ -27,13 +28,14 @@ address, which htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
             <th class="parts-table__num" scope="col">{% translate "Price each" %}</th>
             <th class="parts-table__num" scope="col">{% translate "Amount" %}</th>
             <th scope="col">{% if asked.by_received %}{% translate "Ordered" %}{% else %}{% translate "Received" %}{% endif %}</th>
+            <th scope="col">{% translate "Status" %}</th>
           </tr>
         </thead>
         {% for day in history.days %}
           <tbody>
             <tr class="parts-day">
               <td class="parts-table__row"></td>
-              <th scope="rowgroup" colspan="6"><span class="parts-day__words">{% if day.day %}{{ day.day }}{% else %}<span class="on-the-way"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#truck"></use></svg>{% translate "On the way" %}</span>{% endif %}</span></th>
+              <th scope="rowgroup" colspan="7"><span class="parts-day__words">{% if day.day %}{{ day.day }}{% else %}<span class="on-the-way"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#truck"></use></svg>{% translate "On the way" %}</span>{% endif %}</span></th>
             </tr>
             {% for row in day.rows %}
               {% with part=row.part %}
@@ -42,9 +44,10 @@ address, which htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
                   <td class="parts-table__for">{{ part.ordered_for }}</td>
                   <td class="parts-table__part">{{ part.name }}</td>
                   <td class="parts-table__num num">{{ part.shown_quantity }}</td>
-                  <td class="parts-table__num"><span class="price-cell">{% if part.is_priced %}<span class="num">{{ part.shop_price|floatformat:"-2g" }}</span>{% else %}<span class="not-priced">{% translate "Not priced" %}</span>{% endif %}{% if may_change and shop.is_active %}{% url 'suppliers:change_part' part.pk row.change_key as address %}<a class="cell-edit" href="{{ address }}{{ card_query }}" hx-get="{{ address }}{{ card_query }}" aria-label="{% blocktranslate with name=part.name %}Change {{ name }}{% endblocktranslate %}" data-part-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg></a>{% endif %}</span></td>
+                  <td class="parts-table__num"><span class="price-cell">{% if part.is_priced %}<span class="num">{{ part.shop_price|floatformat:"-2g" }}</span>{% endif %}{% if may_change and shop.is_active %}{% url 'suppliers:change_part' part.pk row.change_key as address %}<a class="cell-edit" href="{{ address }}{{ card_query }}" hx-get="{{ address }}{{ card_query }}" aria-label="{% blocktranslate with name=part.name %}Change {{ name }}{% endblocktranslate %}" data-card-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg></a>{% endif %}</span></td>
                   <td class="parts-table__num parts-table__amount num">{% if part.is_priced %}&#8377; {{ part.amount|floatformat:"-2g" }}{% endif %}</td>
                   <td>{% if asked.by_received %}{{ part.ordered_on }}{% else %}{% include "suppliers/_received.html" %}{% endif %}</td>
+                  <td>{% include "suppliers/_paid_mark.html" %}</td>
                 </tr>
               {% endwith %}
             {% endfor %}
@@ -67,5 +70,4 @@ address, which htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
     <p class="parts-box__none">{% if asked.by_received %}{% blocktranslate with period=asked.chosen.in_a_sentence %}No parts received {{ period }}.{% endblocktranslate %}{% else %}{% blocktranslate with period=asked.chosen.in_a_sentence %}No parts ordered {{ period }}.{% endblocktranslate %}{% endif %} <a href="{{ page_address }}{{ asked.all_time_query }}">{% translate "Show all time" %}</a></p>
   {% endif %}
 </section>
-<div class="progress progress--part" id="part-progress" aria-hidden="true"></div>
 {% endwith %}

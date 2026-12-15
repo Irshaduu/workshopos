@@ -206,7 +206,7 @@ reads it first.
   because a person confirms money as a whole (SETTLE-52). A cancelled bill asks the same,
   and keeps no Change: the bill keeps its cancel itself, and never changes again (SETTLE-64,
   ADR-0043). A part bought from a shop is a purchase: it keeps its Change, and asks nothing
-  first, because no edit window holds it (CHANGE-19).
+  first, because no edit window holds it, unless it was paid on the spot (CHANGE-19).
 - **A calculation rounds on purpose before it saves.** PostgreSQL rounds a third
   decimal with no error. Saving a plain amount refuses a float or a third decimal,
   but an expression like `F("amount") * Decimal("1.18")` goes straight to PostgreSQL. One

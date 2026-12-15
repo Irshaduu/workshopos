@@ -1,18 +1,20 @@
 """The Spare shops list, a shop's page and Parts in hand in a real browser (docs/rules/shops.md):
-the cards over the page, a part's card that comes from the server alone, its sum as it is typed, and
-the way to the turned-off shops, which are closed until asked for. The rules themselves are tested
-at their services; the pages' wiring, in apps/suppliers/tests/test_pages.py and
-test_part_pages.py."""
+the cards over the page, the cards that come from the server alone, a part's sum as it is typed,
+Pay's question, a refused box brought into view, and the way to the turned-off shops, which are
+closed until asked for. The rules themselves are tested at their services; the pages' wiring, in
+apps/suppliers/tests/test_pages.py, test_part_pages.py and test_payment_pages.py."""
 
+import contextlib
 import re
 from decimal import Decimal
 
 from django.urls import reverse
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect
 
 from apps.audit.models import Change
-from apps.suppliers.models import Shop, ShopPart
-from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory
+from apps.suppliers.models import Shop, ShopDiscount, ShopPart, ShopPayment
+from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory, ShopPaymentFactory
 
 
 def test_shop_6_to_8_a_shop_is_added_then_changed_on_cards_over_the_page(
@@ -156,7 +158,7 @@ def test_shop_31_and_37_a_part_is_added_then_deleted_on_parts_in_hand(
     bin_of_the_part = page.get_by_label("Delete Oil filter")
     card = page.get_by_role("dialog", name="Delete this part?")
     bin_of_the_part.click()
-    expect(card).to_contain_text("goes down by 13,600.")
+    expect(card).to_contain_text("Nothing will then be to pay to Kochi Spares.")
     card.get_by_role("link", name="Keep it").click()
     expect(card).to_be_hidden()
     bin_of_the_part.click()
@@ -165,6 +167,133 @@ def test_shop_31_and_37_a_part_is_added_then_deleted_on_parts_in_hand(
     expect(page.get_by_text("Deleted, and kept in the change history")).to_be_visible()
     expect(page.get_by_text("No parts in hand")).to_be_visible()
     assert not ShopPart.objects.exists()
+
+
+def test_shop_62_a_late_answer_never_takes_the_place_of_the_question_asked_after_it(
+    page, sign_in, office, workshop
+):
+    """On a slow network a person taps Delete on one payment, then on another. The first answer,
+    when it comes at last, must not swap the question under their hands."""
+    sign_in(page.context, office)
+    shop, _row = owed_page(page, workshop, "22150")
+    slow = ShopPaymentFactory(workshop=workshop, shop=shop, amount=5000)
+    ShopPaymentFactory(workshop=workshop, shop=shop, amount=700)
+    page.reload()
+    page.get_by_role("link", name="Payments (2)").click()
+    listed = page.get_by_role("dialog", name="Payments and discounts")
+    held = []
+    page.route(f"**/shop-payments/{slow.pk}/**", lambda route: held.append(route))
+
+    listed.get_by_role("link", name="Delete Cash 5,000").click()
+    listed.get_by_role("link", name="Delete Cash 700").click()
+    question = page.get_by_role("dialog", name="Delete this payment?")
+    expect(question).to_contain_text("700 by Cash")
+    question.get_by_label("Why is it deleted?").fill("Typed two times")
+    for route in held:
+        # The page gave the first ask up, so its answer has nowhere to go.
+        with contextlib.suppress(PlaywrightError):
+            route.continue_()
+    page.wait_for_timeout(500)
+
+    expect(question).to_contain_text("700 by Cash")
+    expect(question.get_by_label("Why is it deleted?")).to_have_value("Typed two times")
+    question.get_by_role("button", name="Delete").click()
+    expect(page.get_by_text("Deleted, and kept in the change history")).to_be_visible()
+    assert ShopPayment.objects.get() == slow
+
+
+def test_shop_62_a_question_never_opens_after_its_list_was_closed(page, sign_in, office, workshop):
+    """On a slow network a person taps Delete, then closes the list and types the next payment. The
+    late question must not open over the typing, where the next Enter would be its Delete."""
+    sign_in(page.context, office)
+    shop, row = owed_page(page, workshop, "22150")
+    ShopPaymentFactory(workshop=workshop, shop=shop, amount=5000)
+    page.reload()
+    opened_at = page.url
+    page.get_by_role("link", name="Payments (1)").click()
+    listed = page.get_by_role("dialog", name="Payments and discounts")
+    held = []
+    page.route("**/shop-payments/**", lambda route: held.append(route))
+
+    listed.get_by_role("link", name="Delete Cash 5,000").click()
+    listed.get_by_role("link", name="Close").click()
+    expect(listed).to_be_hidden()
+    row.get_by_label("Amount").fill("700")
+    for route in held:
+        with contextlib.suppress(PlaywrightError):
+            route.continue_()
+    page.wait_for_timeout(500)
+
+    expect(page.get_by_role("dialog", name="Delete this payment?")).to_be_hidden()
+    expect(row.get_by_label("Amount")).to_be_focused()
+    assert page.url == opened_at
+
+
+def test_shop_68_and_69_cash_purchase_is_one_tap_and_a_part_there_is_paid_as_it_is_saved(
+    page, sign_in, office, workshop
+):
+    ShopFactory(workshop=workshop, name="Kochi Spares")
+    sign_in(page.context, office)
+    page.goto(reverse("suppliers:spare_shops"))
+    page.get_by_role("button", name="Add Cash purchase").click()
+    expect(page.get_by_role("heading", name="Cash purchase", level=1)).to_be_visible()
+
+    # Its empty page leads to Parts in hand, where a part is added.
+    page.locator(".empty").get_by_role("link", name="Parts in hand").click()
+    page.get_by_text("Add a part").click()
+    shop = page.get_by_label("Shop", exact=True)
+    price = page.get_by_label("Shop price each")
+    paid_by = page.get_by_label("Paid by")
+
+    # Paid by shows only for a part that is paid as it is saved.
+    shop.select_option(label="Cash purchase, paid on the spot")
+    expect(paid_by).to_be_hidden()
+    price.fill("180")
+    expect(paid_by).to_be_visible()
+    shop.select_option(label="Kochi Spares")
+    expect(paid_by).to_be_hidden()
+    shop.select_option(label="Cash purchase, paid on the spot")
+    page.get_by_label("Part", exact=True).fill("Headlight bulb")
+    paid_by.select_option(label="UPI")
+    page.get_by_role("button", name="Save").click()
+
+    expect(page.get_by_text("and its payment of 180 saved")).to_be_visible()
+    payment = ShopPayment.objects.get()
+    assert (payment.amount, payment.method, payment.note) == (180, "upi", "Headlight bulb")
+
+
+def test_shop_69_and_71_a_part_floor_added_there_is_paid_when_its_first_price_is_saved(
+    page, sign_in, office, workshop
+):
+    cash = ShopFactory(workshop=workshop, cash_purchase=True)
+    ShopPartFactory(workshop=workshop, shop=cash, name="Wiper relay", shop_price=None)
+    sign_in(page.context, office)
+    page.goto(reverse("suppliers:parts_in_hand"))
+    card = page.get_by_role("dialog", name="Change the part")
+
+    # The card comes from the server alone, and asks how it was paid once there is a price.
+    page.get_by_label("Change Wiper relay").click()
+    expect(card).to_be_visible()
+    expect(card.get_by_label("Paid by")).to_be_hidden()
+    card.get_by_label("Shop price each").fill("240")
+    expect(card.get_by_label("Paid by")).to_be_visible()
+    expect(card.get_by_text("Saved as paid on the day it was ordered.")).to_be_visible()
+    card.get_by_role("button", name="Save").click()
+
+    expect(page.get_by_text("Wiper relay updated, and its payment of 240 saved")).to_be_visible()
+    assert ShopPayment.objects.get().amount == 240
+
+    # It was UPI after all: Paid by is put right on the card, which then asks why (SHOP-71).
+    page.get_by_label("Change Wiper relay").click()
+    why = card.get_by_label("Why does it change?")
+    expect(card.get_by_label("Paid by")).to_have_value("cash")
+    expect(why).to_be_hidden()
+    card.get_by_label("Paid by").select_option(label="UPI")
+    expect(why).to_be_visible()
+    why.fill("It was UPI")
+    card.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("and its payment is now 240 by UPI.")).to_be_visible()
+    assert ShopPayment.objects.get().method == "upi"
 
 
 def test_shop_38_a_card_that_could_not_come_alone_comes_with_its_page(
@@ -187,3 +316,97 @@ def test_shop_38_a_card_that_could_not_come_alone_comes_with_its_page(
 
     expect(page).to_have_url(re.compile(rf"/shop-parts/{part.pk}/change/"))
     expect(page.get_by_role("dialog", name="Change the part")).to_be_visible()
+
+
+def owed_page(page, workshop, to_pay):
+    """The page of a shop this much is to pay to, and its Record a payment."""
+    shop = ShopFactory(workshop=workshop, name="Kochi Spares")
+    ShopPartFactory(workshop=workshop, shop=shop, shop_price=Decimal(to_pay))
+    page.goto(reverse("suppliers:shop", kwargs={"key": shop.pk}))
+    return shop, page.get_by_role("region", name="Record a payment")
+
+
+def test_shop_52_and_56_pay_asks_first_then_saves_the_payment_with_its_discount(
+    page, sign_in, office, workshop
+):
+    sign_in(page.context, office)
+    _shop, row = owed_page(page, workshop, "22150")
+    question = page.get_by_role("dialog", name=re.compile("to Kochi Spares"))
+
+    # The question opens over the page, and says what more than the 22,150 leaves with the shop.
+    row.get_by_label("Amount").fill("25000")
+    row.get_by_role("button", name="Pay").click()
+    expect(question).to_be_visible()
+    assert question.evaluate("dialog => dialog.matches(':modal')")
+    expect(question).to_contain_text("The shop will then owe you 2,850, as an advance.")
+
+    # Nothing is saved before Yes. Cancel only closes it, and what was typed is there to correct.
+    question.get_by_role("link", name="Cancel").click()
+    expect(question).to_be_hidden()
+    expect(row.get_by_label("Amount")).to_have_value("25000")
+    assert not ShopPayment.objects.exists()
+
+    row.get_by_label("Amount").fill("22000")
+    row.get_by_label("Discount").fill("150")
+    row.get_by_role("button", name="Pay").click()
+    expect(question).to_contain_text("By Cash, and a discount of ₹ 150.")
+    question.get_by_role("button", name="Pay").click()
+
+    said = "22,000 paid to Kochi Spares, with a discount of 150."
+    expect(page.get_by_text(said)).to_be_visible()
+    expect(page.get_by_text("Nothing to pay")).to_be_visible()
+    assert ShopPayment.objects.get().amount == 22000
+    assert ShopDiscount.objects.get().amount == 150
+
+
+def test_shop_57_a_refused_box_and_its_reason_both_come_into_view(page, sign_in, office, workshop):
+    # On a phone the Discount box is half out of its row, and the words stand under the phone's bar,
+    # until static/js/box-row.js brings both into view.
+    sign_in(page.context, office)
+    _shop, row = owed_page(page, workshop, "22150")
+
+    row.get_by_label("Discount").fill("30000")
+    row.get_by_role("button", name="Pay").click()
+
+    reason = row.get_by_text("Discount: This discount is more than the 22,150 to pay.")
+    for part in (row.get_by_label("Discount"), reason):
+        expect(part).to_be_in_viewport(ratio=1)
+        # Nothing stands over it, like the bar at the bottom of a phone.
+        assert part.evaluate(
+            """element => {
+                const { left, right, top, bottom } = element.getBoundingClientRect();
+                return [top + 1, bottom - 1].every((y) =>
+                    element.contains(document.elementFromPoint((left + right) / 2, y)));
+            }"""
+        )
+
+
+def test_shop_47_and_62_a_payment_is_deleted_from_the_card_of_the_shops_payments(
+    page, sign_in, office, workshop
+):
+    sign_in(page.context, office)
+    shop, _row = owed_page(page, workshop, "22150")
+    payment = ShopPaymentFactory(workshop=workshop, shop=shop, amount=3000, note="Typed twice")
+    page.reload()
+    opened_at = page.url
+    listed = page.get_by_role("dialog", name="Payments and discounts")
+    question = page.get_by_role("dialog", name="Delete this payment?")
+
+    # The payments come over the page that is open, and the question in their place.
+    page.get_by_role("link", name="Payments (1)").click()
+    expect(listed).to_contain_text("Typed twice")
+    assert listed.evaluate("dialog => dialog.matches(':modal')")
+    listed.get_by_role("link", name="Delete Cash 3,000").click()
+    expect(question).to_be_visible()
+    expect(listed).to_be_hidden()
+    assert question.evaluate("dialog => dialog.matches(':modal')")
+    assert page.url == opened_at
+
+    question.get_by_label("Why is it deleted?").fill("Typed two times")
+    question.get_by_role("button", name="Delete").click()
+
+    expect(page.get_by_text("Deleted, and kept in the change history")).to_be_visible()
+    expect(page.get_by_role("link", name="Payments (0)")).to_be_visible()
+    assert not ShopPayment.objects.exists()
+    kept = Change.objects.get()
+    assert (kept.record_key, kept.reason) == (payment.pk, "Typed two times")

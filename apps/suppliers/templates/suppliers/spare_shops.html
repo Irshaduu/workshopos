@@ -2,10 +2,11 @@
 {% load i18n static %}
 {% comment %}
 The Spare shops list (docs/rules/shops.md, SHOP-13 to SHOP-17), as the Spare shops lab chose it
-(ADR-0045): the top block with how many shops there are, what is to pay to all of them, and its
-three dots; a card for each shop turned on (suppliers/_shop_card.html), the one last bought from
-first; then the turned-off ones, closed under their count. What was paid, an advance and Cash
-purchase come with payments.
+(ADR-0045): the top block with how many shops there are, what is to pay to all of them, what those
+with an advance hold, and its three dots; a card for each shop turned on
+(suppliers/_shop_card.html), the one last bought from first; then Cash purchase, under Paid on the
+spot, or one tap that makes it while the workshop has none (SHOP-68); then the turned-off ones,
+closed under their count.
 New shop is a card over the page. It is sent open when its address asked for it or its save was
 refused (SHOP-8), so it works with no script, and static/js/dialog.js opens it again over the
 page. The row Turned-off shops leads into the closed part, which a browser then opens by itself.
@@ -38,7 +39,7 @@ page. The row Turned-off shops leads into the closed part, which a browser then 
 <div class="page-head">
   <div class="page-head__text">
     <h1 class="list-title shops-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#cog"></use></svg>{% translate "Spare shops" %}</h1>
-    <p class="page-head__line">{% translate "What was bought from each shop, and what is still to pay." %}</p>
+    <p class="page-head__line">{% translate "What each shop was paid, and what is still to pay." %}</p>
   </div>
   {% if perms.suppliers.see_parts_in_hand %}
     {% comment %}v1's button: a narrow phone keeps its icon and drops its word, which a screen reader still hears (SHOP-17).{% endcomment %}
@@ -67,6 +68,9 @@ page. The row Turned-off shops leads into the closed part, which a browser then 
         {% endif %}
       </div>
       <dl class="tiles">
+        {% if listed.advance %}
+          <div class="tile"><dt>{% translate "Advance" %}</dt><dd class="num">&#8377; {{ listed.advance|floatformat:"-2g" }}<span class="tile__under">{% blocktranslate count shops=listed.shops_with_advance %}with {{ shops }} shop{% plural %}with {{ shops }} shops{% endblocktranslate %}</span></dd></div>
+        {% endif %}
         {% if listed.to_pay > 0 %}
           <div class="tile tile--main tile--owed"><dt>{% translate "To pay" %}</dt><dd class="num">&#8377; {{ listed.to_pay|floatformat:"-2g" }}<span class="tile__under">{% blocktranslate count shops=listed.shops_to_pay %}to {{ shops }} shop{% plural %}to {{ shops }} shops{% endblocktranslate %}</span></dd></div>
         {% else %}
@@ -89,6 +93,28 @@ page. The row Turned-off shops leads into the closed part, which a browser then 
       <p class="empty__text">{% if turned_off %}{% translate "Turn one on below, or add a new one." %}{% else %}{% translate "Add the first shop you buy parts from." %}{% endif %}</p>
       <a class="btn btn--primary" href="{% url 'suppliers:new_shop' new_key %}" data-dialog-open="new-shop"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% translate "New shop" %}</a>
     {% endif %}
+  </div>
+{% endif %}
+
+{% if listed.cash_purchase or perms.suppliers.save_shop %}
+  <p class="shops-word"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#hand-coins"></use></svg>{% translate "Paid on the spot" %}</p>
+  <div class="shop-cards">
+    <div class="shop-cards__grid">
+      {% if listed.cash_purchase %}
+        {% include "suppliers/_shop_card.html" with row=listed.cash_purchase %}
+      {% else %}
+        <section class="shop-card" aria-labelledby="cash-purchase-name">
+          <div class="shop-card__who">
+            <h2 class="shop-card__name" id="cash-purchase-name">{% translate "Cash purchase" %}</h2>
+            <p class="shop-card__help">{% include "suppliers/_cash_purchase_help.html" %}</p>
+          </div>
+          <form action="{% url 'suppliers:add_cash_purchase' %}" method="post">
+            {% csrf_token %}
+            <button class="btn" type="submit"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% translate "Add Cash purchase" %}</button>
+          </form>
+        </section>
+      {% endif %}
+    </div>
   </div>
 {% endif %}
 

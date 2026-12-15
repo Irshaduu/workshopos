@@ -25,6 +25,10 @@ EDIT_WINDOW_HOURS_LEAST = 1
 EDIT_WINDOW_HOURS_MOST = 168
 
 
+#: The longest words a change names its record by (CHANGE-2).
+LABEL_MAX_LENGTH = 255
+
+
 class AuditSettings(WorkshopModel):
     """A workshop's own limits (CHANGE-18). A workshop with no saved row uses the values
     above, and reading never writes one (ADR-0024). Only an owner changes one; until a
@@ -77,6 +81,8 @@ class ChangedRecord(models.TextChoices):
 
     BILL = "bill", _("Bill")
     SHOP_PART = "shop_part", _("Shop part")
+    SHOP_PAYMENT = "shop_payment", _("Shop payment")
+    SHOP_DISCOUNT = "shop_discount", _("Shop discount")
 
 
 #: The kinds of figure a change keeps: an amount, or a day (CHANGE-4).
@@ -114,7 +120,7 @@ class Change(BranchModel):
     record_key = models.UUIDField(_("record key"))
     #: The record in words, as it was when the change was kept, like "INV-26-27-0045,
     #: KL07AB1234" (CHANGE-2).
-    label = models.CharField(_("record"), max_length=255)
+    label = models.CharField(_("record"), max_length=LABEL_MAX_LENGTH)
     #: Each figure that moved: its name, its kind (money or date), and its value before and
     #: after, as saved (CHANGE-4).
     figures = models.JSONField(_("figures"), encoder=DjangoJSONEncoder)

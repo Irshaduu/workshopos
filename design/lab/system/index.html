@@ -135,6 +135,12 @@
       <span class="badge badge--success">Fixed</span>
       <span class="badge">Draft</span>
     </div>
+    <p class="lab-intro">A badge with a sign of its own in place of the dot (badge--icon): first a shop part's paid mark (SHOP-64).</p>
+    <div class="card lab-row">
+      <span class="badge badge--danger badge--icon"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle"></use></svg>Not paid</span>
+      <span class="badge badge--warning badge--icon"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#chart-pie"></use></svg>Part paid, &#8377; 1,025 left</span>
+      <span class="badge badge--success badge--icon"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-check"></use></svg>Paid</span>
+    </div>
   </section>
 
   <section class="lab-section" aria-labelledby="h-cards">
@@ -183,7 +189,7 @@
 
   <section class="lab-section" aria-labelledby="h-tiles">
     <h2 id="h-tiles">Figure tiles</h2>
-    <p class="lab-intro">A figure stands on a flat tile of sand, on a white card, with white gaps between the tiles: first Paid bills' three figures. Its word is over it. A figure never breaks over two lines: where the card is narrow, it gets smaller (docs/DESIGN.md).</p>
+    <p class="lab-intro">A figure stands on a flat tile of sand, on a white card, with white gaps between the tiles: first Paid bills' three figures. Its word is over it. A figure never breaks over two lines: where the card is narrow, it gets smaller, and one with no room beside another takes a row of its own (docs/DESIGN.md).</p>
     <div class="card">
       <dl class="lab-tiles">
         <div class="tile"><dt>Total</dt><dd class="num">&#8377; 45,23,678</dd></div>
@@ -191,12 +197,12 @@
         <div class="tile"><dt>Net</dt><dd class="num">&#8377; 42,11,227.50</dd></div>
       </dl>
     </div>
-    <p class="lab-intro">The page's main figure is the biggest (tile--main). Money has two colours: soft red where it is still to pay (tile--owed), soft green where it is paid or done (tile--done). A figure of a crore or more is smaller again (tile--long). First the spare shops.</p>
+    <p class="lab-intro">The page's main figure is the biggest (tile--main). Money has two colours: soft red where it is still to pay (tile--owed), soft green where it is paid (tile--paid) or done (tile--done). First the spare shops.</p>
     <div class="card">
       <dl class="lab-tiles">
         <div class="tile tile--main tile--owed"><dt>To pay</dt><dd class="num">&#8377; 61,055.50<span class="tile__under">to 3 shops</span></dd></div>
-        <div class="tile tile--main tile--owed tile--long"><dt>To pay</dt><dd class="num">&#8377; 2,24,98,301.10</dd></div>
-        <div class="tile tile--done"><dt>Total paid</dt><dd class="num">&#8377; 1,20,000<span class="tile__under">and 2,000 discount</span></dd></div>
+        <div class="tile tile--main tile--owed"><dt>To pay</dt><dd class="num">&#8377; 2,24,98,301.10</dd></div>
+        <div class="tile tile--paid"><dt>Total paid</dt><dd class="num">&#8377; 1,20,000<span class="tile__under">and 2,000 discount</span></dd></div>
       </dl>
     </div>
     <p class="lab-intro">On a list's card, under the card's own main figure, a tile is small (tile--small).</p>
@@ -210,72 +216,84 @@
 
   <section class="lab-section" aria-labelledby="h-pay">
     <h2 id="h-pay">Payment row</h2>
-    <p class="lab-intro">One control for a spare shop, a supplies shop, a fleet account and owner withdrawals. The row scrolls sideways on a phone; it never wraps. Its note is behind the info button.</p>
+    <p class="lab-intro">One control to pay a shop, and later for owner withdrawals. The row scrolls sideways on a phone, in the order it is filled; it never wraps. One thin gold line goes round it, and a light travels on that line only while something is to pay. What is wrong with a box shows under the row.</p>
     <div class="lab-stack">
-      <p class="lab-label">Money out (a spare shop), dated today</p>
-      <section class="card card--info pay" aria-labelledby="pay1-title">
+      <p class="lab-label">Something is to pay, so the light moves; dated today</p>
+      <section class="card pay" aria-labelledby="pay1-title">
+        <span class="pay__light" aria-hidden="true"></span>
         <div class="pay__head">
           <h3 class="pay__title" id="pay1-title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#indian-rupee"></use></svg>Record a payment</h3>
-          <button class="info" type="button" aria-expanded="false" aria-controls="pay1-about" aria-label="How this payment is used"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#info"></use></svg></button>
           <span class="pay__name">Spare shop 1</span>
         </div>
-        <p class="info-note" id="pay1-about" hidden>This payment clears the oldest unpaid amount first.</p>
-        <form class="pay__scroll">
-          <div class="pay__row">
-            <label class="pay__date"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>Today</span><input type="date" aria-label="Payment date" value="2026-10-25"></label>
-            <div class="pay__amount-field">
-              <label class="pay__label" for="pay1-amount">Amount</label>
-              <div class="pay__money"><input class="field__input pay__amount num" id="pay1-amount" inputmode="decimal" autocomplete="off"></div>
+        <form>
+          <div class="pay__scroll">
+            <div class="pay__row">
+              <label class="pay__date"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>Today</span><input type="date" aria-label="The day it was paid" value="2026-12-15"></label>
+              <div class="pay__amount-field">
+                <label class="pay__label" for="pay1-amount">Amount</label>
+                <div class="pay__money"><input class="field__input pay__amount num" id="pay1-amount" inputmode="decimal" autocomplete="off" value=""></div>
+              </div>
+              <div class="pay__amount-field">
+                <label class="pay__label" for="pay1-discount">Discount</label>
+                <div class="pay__money"><input class="field__input pay__amount num" id="pay1-discount" inputmode="decimal" autocomplete="off" value=""></div>
+              </div>
+              <div class="pay__method-field">
+                <label class="pay__label" for="pay1-method">Method</label>
+                <select class="field__input" id="pay1-method">
+                  <option>Cash</option>
+                  <option>UPI</option>
+                  <option>Card</option>
+                  <option>Bank transfer</option>
+                </select>
+              </div>
+              <div class="pay__note-field">
+                <label class="pay__label" for="pay1-note">Note (optional)</label>
+                <input class="field__input" id="pay1-note" maxlength="255" autocomplete="off" value="">
+              </div>
+              <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Pay</button>
             </div>
-            <div class="pay__method-field">
-              <label class="pay__label" for="pay1-method">Method</label>
-              <select class="field__input" id="pay1-method">
-                <option>Cash</option>
-                <option>UPI</option>
-                <option>Card</option>
-                <option>Bank transfer</option>
-              </select>
-            </div>
-            <div class="pay__note-field">
-              <label class="pay__label" for="pay1-note">Note (optional)</label>
-              <input class="field__input" id="pay1-note" maxlength="255" autocomplete="off">
-            </div>
-            <button class="btn btn--danger" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Pay</button>
           </div>
         </form>
+        <p class="pay__foot"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#info"></use></svg>Payments cover the oldest parts first.</p>
       </section>
 
-      <p class="lab-label">Money in (a fleet account), back-dated, amount typed, its note open</p>
-      <section class="card card--info pay" aria-labelledby="pay2-title">
+      <p class="lab-label">Nothing is to pay, so the line is still; another day, and a refused discount</p>
+      <section class="card pay" aria-labelledby="pay2-title">
         <div class="pay__head">
           <h3 class="pay__title" id="pay2-title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#indian-rupee"></use></svg>Record a payment</h3>
-          <button class="info" type="button" aria-expanded="true" aria-controls="pay2-about" aria-label="How this payment is used"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#info"></use></svg></button>
-          <span class="pay__name">Fleet account 1 with a very long name that is cut</span>
+          <span class="pay__name">Spare shop 2 with a very long name that is cut, because it is said above it already</span>
         </div>
-        <p class="info-note" id="pay2-about">It settles the oldest unpaid cars first. Any money left over stays as credit.</p>
-        <form class="pay__scroll">
-          <div class="pay__row">
-            <label class="pay__date pay__date--back-dated"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>17 Oct</span><input type="date" aria-label="Payment date" value="2026-10-17"></label>
-            <div class="pay__amount-field">
-              <label class="pay__label" for="pay2-amount">Amount</label>
-              <div class="pay__money"><input class="field__input pay__amount num" id="pay2-amount" inputmode="decimal" autocomplete="off" value="147500"></div>
+        <form>
+          <div class="pay__scroll">
+            <div class="pay__row">
+              <label class="pay__date pay__date--back-dated"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>13 Dec 2026</span><input type="date" aria-label="The day it was paid" value="2026-12-13"></label>
+              <div class="pay__amount-field">
+                <label class="pay__label" for="pay2-amount">Amount</label>
+                <div class="pay__money"><input class="field__input pay__amount num" id="pay2-amount" inputmode="decimal" autocomplete="off" value="2500"></div>
+              </div>
+              <div class="pay__amount-field">
+                <label class="pay__label" for="pay2-discount">Discount</label>
+                <div class="pay__money"><input class="field__input pay__amount num" id="pay2-discount" inputmode="decimal" autocomplete="off" value="150" aria-invalid="true" aria-describedby="pay2-discount_error"></div>
+              </div>
+              <div class="pay__method-field">
+                <label class="pay__label" for="pay2-method">Method</label>
+                <select class="field__input" id="pay2-method">
+                  <option>Cash</option>
+                  <option>UPI</option>
+                  <option>Card</option>
+                  <option>Bank transfer</option>
+                </select>
+              </div>
+              <div class="pay__note-field">
+                <label class="pay__label" for="pay2-note">Note (optional)</label>
+                <input class="field__input" id="pay2-note" maxlength="255" autocomplete="off" value="Weekly collection">
+              </div>
+              <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Pay</button>
             </div>
-            <div class="pay__method-field">
-              <label class="pay__label" for="pay2-method">Method</label>
-              <select class="field__input" id="pay2-method">
-                <option>Cash</option>
-                <option>UPI</option>
-                <option>Card</option>
-                <option selected>Bank transfer</option>
-              </select>
-            </div>
-            <div class="pay__note-field">
-              <label class="pay__label" for="pay2-note">Note (optional)</label>
-              <input class="field__input" id="pay2-note" maxlength="255" autocomplete="off" value="October bills">
-            </div>
-            <button class="btn btn--success" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-down"></use></svg>Pay</button>
           </div>
+          <p class="field__error" id="pay2-discount_error">Discount: Nothing is to pay to this shop, so there is no discount to save.</p>
         </form>
+        <p class="pay__foot"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#info"></use></svg>Payments cover the oldest parts first.</p>
       </section>
     </div>
   </section>
@@ -308,6 +326,19 @@
         <div class="confirm__actions">
           <button class="btn" type="button">Cancel</button>
           <button class="btn btn--warning" type="button">Save anyway</button>
+        </div>
+      </div>
+      <div class="confirm confirm--warning">
+        <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#indian-rupee"></use></svg></div>
+        <h3 class="confirm__title">Pay &#8377; 25,000 to Spare shop 1?</h3>
+        <div class="confirm__lines">
+          <p class="confirm__warn">Dated 13 Dec 2026</p>
+          <p>By Cash.</p>
+          <p class="confirm__warn">This is 2,850 more than the 22,150 to pay. The shop will then owe you 2,850, as an advance.</p>
+        </div>
+        <div class="confirm__actions">
+          <button class="btn" type="button">Cancel</button>
+          <button class="btn btn--primary" type="button">Pay</button>
         </div>
       </div>
       <div class="confirm confirm--success">

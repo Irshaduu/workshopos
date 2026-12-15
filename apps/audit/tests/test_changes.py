@@ -238,7 +238,7 @@ def test_change_6_the_change_history_is_never_in_the_admin():
 
 def test_change_8_a_change_is_about_one_kind_of_money_record():
     # Each later money record adds its own kind with its module.
-    assert ChangedRecord.values == ["bill", "shop_part"]
+    assert ChangedRecord.values == ["bill", "shop_part", "shop_payment", "shop_discount"]
     with pytest.raises(IntegrityError), transaction.atomic():
         ChangeFactory(what="cashbook")
 

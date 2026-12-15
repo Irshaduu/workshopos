@@ -15,12 +15,13 @@ bills has its period filter, its search and the owners' figures, and the discoun
 the large discounts. Each job has a Done tick, so a bill lists only done jobs (ADR-0042). A
 visit where someone looked at the car, and the customer pays nothing, ends as No charge, from
 the job card's menu. The jobs a visit left not done show on the car's next job card, and on the
-Follow-up list until it comes back. A bill settled by mistake is cancelled: it keeps its
-number, counts in nothing, and its job card is settled again with a new one; every report reads
-the one sales register (ADR-0043). In progress: the spare shops, Parts in hand and payments, on
-one set of shop records for every kind of shop (ADR-0044); the shops are built, with each part
-bought from them, Parts in hand and what is to pay, and payments come next. The read-only Job card view comes after go-live, with Car
-profiles, and the Live report with Overview.
+Follow-up list until it comes back. A bill settled by mistake is cancelled: it keeps its number,
+counts in nothing, and its job card is settled again with a new one; every report reads the one
+sales register (ADR-0043). In progress: the spare shops, Parts in hand and payments, on one set
+of shop records for every kind of shop (ADR-0044); the shops are built, with each part bought
+from them, Parts in hand, what is to pay, the payments and discounts, and Cash purchase, for a
+part paid on the spot at any shop; the statement comes next. The read-only Job card view comes
+after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -217,6 +218,13 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     part's change and delete for Office and owners; a shop's purchase history
     with its period and its Ordered and Received switch; and what is to pay,
     worked out in one place for the list, the page and Turn off
+  - built: payments: Record a payment, with the discount beside the amount and
+    its question; a shop's payments and discounts of a period, each deleted
+    with a reason; what was paid, and an advance, on the list and the page;
+    and each part's paid mark
+  - built: Cash purchase, each workshop's ready-made shop for parts paid on the
+    spot: a part with a price there is paid as it is saved, and its payment
+    follows it
 - [ ] Stock shops, inventory and stock costing, on the same shop records
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
@@ -232,7 +240,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       the first alert, v1's big-discount alert at settle
 - [ ] Decide (ADR): how background and scheduled jobs run (backups,
       clean-ups, push), with push, the first one
-- [ ] Go-live tools: old bills, opening stock, opening balances
+- [ ] Go-live tools: old bills, opening stock, opening balances, and Cash
+      purchase made with the workshop (SHOP-68)
 - [ ] Module switches, if the client does not use a go-live module: the
       on/off choice per workshop, one check for menus, pages and
       assistant tools, the modules each one needs, and "module off" in

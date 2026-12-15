@@ -273,6 +273,21 @@
     color: var(--color-danger-text);
   }
 
+  /* A badge with a sign of its own beside its word, in place of the dot, like a part's paid mark
+     (SHOP-64). */
+  .badge--icon {
+    gap: var(--space-1);
+  }
+
+  .badge--icon::before {
+    display: none;
+  }
+
+  .badge--icon .icon {
+    width: 1em;
+    height: 1em;
+  }
+
   /* Chip: a choice that can be switched on and off, such as a filter. */
   .chip-group {
     display: flex;
@@ -349,19 +364,93 @@
     color: var(--color-text);
   }
 
-  /* Payment row (v1's .rpay-*): one control to record a payment to a
-     spare shop or a supplies shop, or for an owner withdrawal. It sits in
-     a .card with the info edge. The row never wraps and never squeezes:
-     it scrolls sideways, in the order it is filled, and ends in the Pay
-     button. Red pays money out; green takes money in. */
+  /* Payment row (v1's .rpay-*): one control to record a payment to a shop,
+     or for an owner withdrawal (SHOP-50). It sits in a .card, with one thin
+     gold line all round. The row never wraps and never squeezes: it scrolls
+     sideways, in the order it is filled, and ends in the Pay button, in ink
+     as every main button. */
   /* min-width: 0 lets the card shrink inside a grid or a flex row, so
      the row scrolls instead of making the page wider. */
-  .pay {
+  .card.pay {
+    position: relative;
     min-width: 0;
+    border-color: var(--color-gold-line);
+    box-shadow: var(--shadow-card);
   }
 
-  .pay:focus-within {
+  .card.pay:focus-within {
     box-shadow: var(--shadow-md);
+  }
+
+  /* v1's travelling light, in the full gold, on that line (SHOP-50). A page has
+     it only while something is to pay, so it is never permanent, and it goes
+     faster while someone types in the card. One square with the light on it turns
+     behind the card, and the mask keeps only the line. The device's graphics turn
+     it, so the page itself rests: a gradient whose own angle turned kept the page
+     painting without end. A browser with no such mask keeps the still line, and a
+     device that asks for less motion a still light. */
+  .pay__light {
+    display: none;
+  }
+
+  @keyframes pay-orbit {
+    from {
+      transform: translate(-50%, -50%) rotate(0turn);
+    }
+
+    to {
+      transform: translate(-50%, -50%) rotate(1turn);
+    }
+  }
+
+  @supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+    .pay__light {
+      position: absolute;
+      inset: -1px;
+      display: block;
+      overflow: hidden;
+      padding: 2px;
+      border-radius: inherit;
+      -webkit-mask:
+        linear-gradient(var(--color-text) 0 0) content-box,
+        linear-gradient(var(--color-text) 0 0);
+      -webkit-mask-composite: xor;
+      mask:
+        linear-gradient(var(--color-text) 0 0) content-box,
+        linear-gradient(var(--color-text) 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    /* Wider than the card, so it covers the corners too as it turns. */
+    .pay__light::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 150%;
+      aspect-ratio: 1;
+      background: conic-gradient(
+        transparent 0 58%,
+        var(--color-gold-faint) 70%,
+        var(--color-gold-line) 82%,
+        var(--color-gold) 90%,
+        var(--color-gold-line) 96%,
+        transparent 100%
+      );
+      transform: translate(-50%, -50%);
+      animation: pay-orbit 3.2s linear infinite;
+    }
+
+    .pay:focus-within .pay__light::before {
+      animation-duration: 1.7s;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pay__light::before {
+      animation: none;
+    }
   }
 
   .pay__head {
@@ -382,7 +471,7 @@
   }
 
   .pay__title .icon {
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
 
   /* Who is about to be paid. Only the name: the balance is already the
@@ -391,9 +480,8 @@
     max-width: 100%;
     overflow: hidden;
     padding: var(--space-1) var(--space-3);
-    border: 1px solid var(--color-border);
     border-radius: var(--radius-pill);
-    background: var(--color-surface-sunken);
+    background: var(--color-neutral-soft);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
@@ -515,14 +603,19 @@
     white-space: nowrap;
   }
 
-  /* The info button sits right after the title; the account's name moves
-     to the far end. */
-  .pay__head > .info {
-    margin-inline-end: auto;
+  /* What is wrong with a box shows under the row, which is too narrow for it. */
+  .pay .field__error {
+    margin-top: var(--space-2);
   }
 
-  .pay .info-note {
-    margin: calc(var(--space-1) * -1) 0 var(--space-3);
+  /* How the payments are counted, under the row. */
+  .pay__foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   /* Info button (docs/DESIGN.md, Help notes): a "how it works" note stays
@@ -603,6 +696,11 @@
   .form-dialog:modal {
     width: calc(100% - var(--space-4) * 2);
     margin: auto;
+  }
+
+  /* A card that holds a list, like a shop's payments. */
+  .form-dialog--wide {
+    max-width: var(--dialog-wide-max-width);
   }
 
   .confirm::backdrop,
@@ -710,6 +808,21 @@
     overflow-wrap: anywhere;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  /* What a question has to say on lines of its own, like a payment's day and its discount
+     (SHOP-52). What a person must not miss is in the tone of a warning. */
+  .confirm__lines {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 var(--space-6);
+    overflow-wrap: anywhere;
+    font-size: var(--text-sm);
+  }
+
+  .confirm__warn {
+    color: var(--color-warning-text);
+    font-weight: var(--weight-bold);
   }
 
   /* Asked only where a reason is kept, such as a delete. */
@@ -1167,9 +1280,10 @@
   }
 
   /* A figure's tile (ADR-0045): on a white card, a flat tile of sand with its word over the
-     figure, and white gaps between one tile and the next. Each page lays its tiles out. A
-     figure keeps to one line whatever its size (tests/e2e/accessibility.js checks it): where
-     its container, the list or the card, is narrow, the figure gets smaller. */
+     figure, and white gaps between one tile and the next. Each page lays its tiles out, so
+     that a tile is never narrower than its figure. A figure keeps to one line whatever its
+     size (tests/e2e/accessibility.js checks it): where its container, the list or the card,
+     is narrow, the figure gets smaller. */
   .tile {
     display: grid;
     align-content: start;
@@ -1199,13 +1313,7 @@
 
   /* The page's main figure is the biggest on it (docs/DESIGN.md). */
   .tile--main dd {
-    font-size: clamp(var(--text-lg), 7.1cqi, var(--text-2xl));
-  }
-
-  /* A figure longer than 99,99,999.99, which is a crore or more: smaller again, so it stays inside
-     half a phone's width. The page says which, from the figure's own length. */
-  .tile--long dd {
-    font-size: clamp(var(--text-sm), 4.9cqi, var(--text-xl));
+    font-size: clamp(var(--text-lg), 6.3cqi, var(--text-2xl));
   }
 
   /* Money's two colours (docs/DESIGN.md): red on soft red where money is to pay, soft green
@@ -1218,8 +1326,14 @@
     color: var(--color-danger-text);
   }
 
+  .tile--paid,
   .tile--done {
     background: var(--color-success-soft);
+  }
+
+  .tile--paid dd,
+  .tile .paid-figure {
+    color: var(--color-success-text);
   }
 
   /* A second line under a figure, like to 3 shops. */
@@ -1229,7 +1343,6 @@
     font-family: var(--font-sans);
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
-    white-space: normal;
   }
 
   /* A small figure on a list's card, where the card's main figure stands above it. */

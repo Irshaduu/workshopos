@@ -413,6 +413,16 @@ def test_sign_38_a_get_on_edit_shows_the_page_with_its_card_open(client, office)
     assert 'id="edit-shop" aria-labelledby="edit-shop-title" open>' in html
 
 
+@pytest.mark.parametrize("is_active", [True, False])
+def test_shop_12_only_a_shop_turned_on_says_where_a_part_is_added(client, office, is_active):
+    shop = a_shop(office, is_active=is_active)
+
+    html = content(client.get(address("shop", shop)))
+
+    assert "The parts bought from this shop will show here." in html
+    assert ("Add one on Parts in hand." in html) is is_active
+
+
 @pytest.mark.parametrize("typed", ["New Name", ""])
 def test_shop_12_an_edit_of_a_turned_off_shop_saves_nothing_and_says_so(client, office, typed):
     # Said first, whatever else is wrong in the card: the page has no Edit shop to show it in.
@@ -433,7 +443,7 @@ def test_shop_12_a_shop_turned_off_while_an_edit_was_on_its_way_says_the_same(
     shop = a_shop(office, name="Old Highway", is_active=False)
     read_before = Shop(id=shop.pk, workshop=office.workshop, name="Old Highway")
     with monkeypatch.context() as patch:
-        patch.setattr("apps.suppliers.views.shop_of", lambda workshop, key: read_before)
+        patch.setattr("apps.suppliers.views.shop_of", lambda workshop, key, **only: read_before)
         response = client.post(address("edit_shop", shop), edited(shop, name="New Name"))
 
     assert response.url == address("shop", shop)
@@ -499,7 +509,8 @@ def test_sign_38_a_get_on_turn_off_or_on_shows_the_page_and_changes_nothing(
 @pytest.fixture
 def read_only(monkeypatch):
     """Office as a read-only role added later would be: it may see the shops, and not save."""
-    monkeypatch.setitem(PERMISSIONS, "suppliers.save_shop", frozenset({Role.OWNER}))
+    for permission in ("save_shop", "pay_shop"):
+        monkeypatch.setitem(PERMISSIONS, f"suppliers.{permission}", frozenset({Role.OWNER}))
 
 
 def test_shop_78_a_read_only_role_sees_the_pages_with_nothing_that_saves(client, office, read_only):

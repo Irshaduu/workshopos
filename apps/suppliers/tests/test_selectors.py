@@ -234,6 +234,11 @@ def asked(period=SHOP_FIRST_PERIOD, *, by=SeenBy.ORDERED, page=1, first=None, la
     return HistoryAsk(chosen, by, page)
 
 
+def read_history(workshop, branch, shop, ask):
+    """A shop's history as its page reads it, with what its payments and discounts cover."""
+    return history_of(workshop, branch, shop, ask, money_of(workshop, branch, shop).covered)
+
+
 def days_of(history):
     """The history, shorter to read: each day with the names and the numbers under it."""
     return [(day.day, [(row.number, row.part.name) for row in day.rows]) for day in history.days]
@@ -246,7 +251,7 @@ def test_shop_46_the_history_shows_each_part_under_the_day_it_was_ordered_newest
     a_part(shop, "100", name="First today")
     a_part(shop, None, name="Second today")
 
-    history = history_of(workshop, branch, shop, asked(Period.ALL_TIME))
+    history = read_history(workshop, branch, shop, asked(Period.ALL_TIME))
 
     assert history.count == 3
     assert days_of(history) == [
@@ -263,7 +268,7 @@ def test_shop_28_seen_by_received_the_parts_on_the_way_come_first_in_every_perio
     a_part(shop, name="On the way since long", ordered_on=ago(800), received_on=None)
     a_part(shop, name="On the way", ordered_on=ago(1), received_on=None)
 
-    history = history_of(workshop, branch, shop, asked(Period.TODAY, by=SeenBy.RECEIVED))
+    history = read_history(workshop, branch, shop, asked(Period.TODAY, by=SeenBy.RECEIVED))
 
     assert history.count == 3
     assert days_of(history) == [
@@ -279,7 +284,7 @@ def test_shop_28_the_period_reads_the_day_the_history_is_seen_by(workshop, branc
     in_2026 = {"first": date(2026, 1, 1), "last": date(2026, 1, 31)}
 
     def count(by, **days):
-        return history_of(workshop, branch, shop, asked(Period.CUSTOM, by=by, **days)).count
+        return read_history(workshop, branch, shop, asked(Period.CUSTOM, by=by, **days)).count
 
     assert (count(SeenBy.ORDERED, **in_2025), count(SeenBy.ORDERED, **in_2026)) == (1, 0)
     assert (count(SeenBy.RECEIVED, **in_2025), count(SeenBy.RECEIVED, **in_2026)) == (0, 1)
@@ -289,7 +294,7 @@ def test_shop_45_a_period_counts_both_its_days_and_never_moves_the_figures(works
     for days in (0, 1, 2, 3):
         a_part(shop, "100", ordered_on=ago(days))
 
-    history = history_of(workshop, branch, shop, asked(Period.CUSTOM, first=ago(2), last=ago(1)))
+    history = read_history(workshop, branch, shop, asked(Period.CUSTOM, first=ago(2), last=ago(1)))
 
     assert history.count == 2
     assert money_of(workshop, branch, shop).to_pay == 400
@@ -300,8 +305,8 @@ def test_shop_46_the_history_has_45_parts_to_a_page_each_page_numbered_from_1(
 ):
     ShopPartFactory.create_batch(46, workshop=workshop, shop=shop)
 
-    first_page = history_of(workshop, branch, shop, asked())
-    second = history_of(workshop, branch, shop, asked(page=2))
+    first_page = read_history(workshop, branch, shop, asked())
+    second = read_history(workshop, branch, shop, asked(page=2))
 
     assert (first_page.count, first_page.pages, first_page.asked.page) == (46, 2, 1)
     assert [row.number for day in first_page.days for row in day.rows] == list(range(1, 46))
@@ -315,7 +320,7 @@ def test_shop_46_a_page_past_the_end_shows_the_last_and_keeps_its_own_number(
 ):
     a_part(shop)
 
-    history = history_of(workshop, branch, shop, asked(page="99"))
+    history = read_history(workshop, branch, shop, asked(page="99"))
 
     assert (history.asked.page, history.asked.query) == (1, "")
 
@@ -341,7 +346,7 @@ def test_shop_3_the_history_shows_only_this_shops_parts_in_this_branch(workshop,
     a_part(shop, branch=BranchFactory(workshop=workshop))
     ShopPartFactory()
 
-    assert history_of(workshop, branch, shop, asked(Period.ALL_TIME)).count == 0
+    assert read_history(workshop, branch, shop, asked(Period.ALL_TIME)).count == 0
 
 
 def test_shop_28_and_45_the_address_keeps_the_period_the_switch_and_the_page():
@@ -362,7 +367,7 @@ def test_shop_33_every_row_opens_its_cards_with_keys_of_its_own(workshop, branch
     a_part(shop)
     a_part(shop)
 
-    rows = [row for day in history_of(workshop, branch, shop, asked()).days for row in day.rows]
+    rows = [row for day in read_history(workshop, branch, shop, asked()).days for row in day.rows]
 
     keys = {key for row in rows for key in (row.change_key, row.delete_key)}
     assert len(keys) == 4
@@ -420,9 +425,9 @@ def test_shop_33_a_saved_part_is_found_by_its_key_in_its_branch(workshop, branch
 @pytest.mark.parametrize(
     ("read", "queries"),
     [
-        pytest.param(lambda w, b, s: spare_shops_for(w, b), 2, id="the list"),
-        pytest.param(lambda w, b, s: money_of(w, b, s), 1, id="a shop's figures"),
-        pytest.param(lambda w, b, s: history_of(w, b, s, asked()), 2, id="its history"),
+        pytest.param(lambda w, b, s: spare_shops_for(w, b), 4, id="the list"),
+        pytest.param(lambda w, b, s: money_of(w, b, s), 3, id="a shop's figures"),
+        pytest.param(lambda w, b, s: history_of(w, b, s, asked(), 0), 3, id="its history"),
         pytest.param(lambda w, b, s: parts_in_hand_for(w, b), 1, id="parts in hand"),
     ],
 )
