@@ -345,6 +345,23 @@ def test_settle_25_a_double_tap_shows_the_bill_settled_the_first_time(client, of
     assert bills_of(office).count() == 1
 
 
+def test_settle_25_an_old_box_with_other_payments_says_it_was_settled_and_saves_nothing(
+    client, office
+):
+    # Like the settle box brought back by Back after its settle: its key is used already.
+    card = office.card()
+    _html, action, sent = settle_box(client, card)
+    seen(client, client.post(action, {**sent, "upi": "43000"}))
+
+    response = client.post(action, {**sent, "cash": "43000"})
+
+    assert response.url == address("billing:bill", card)
+    (notice,) = notices_of(response)
+    assert notice.startswith(f"{office.by.shown_name()} settled this bill on")
+    assert notice.endswith("so nothing was saved.")
+    assert "UPI &#8377; 43,000.00" in client.get(response.url).text
+
+
 def test_settle_25_a_settle_from_another_page_says_who_settled_it_and_when(client, office):
     card = office.card()
     _html, first_action, first_sent = settle_box(client, card)

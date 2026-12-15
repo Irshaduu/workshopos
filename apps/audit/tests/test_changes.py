@@ -13,7 +13,7 @@ from django.http import Http404
 
 from apps.accounts.tests.factories import MembershipFactory
 from apps.audit.models import Change, ChangedRecord
-from apps.audit.selectors import kept_delete
+from apps.audit.selectors import figures_after, kept_delete
 from apps.audit.services import keep_change
 from apps.audit.tests.factories import ChangeFactory
 from apps.workshops.models import Branch
@@ -220,6 +220,16 @@ def test_change_6_a_kept_change_is_never_changed_or_removed():
 
     change.refresh_from_db()
     assert change.reason == "Typed the wrong amount"
+
+
+def test_change_4_a_kept_change_gives_back_what_each_figure_became(member):
+    after = {"cash": None, "upi": Decimal("40000.50"), "paid_on": date(2026, 11, 18)}
+    before = {"cash": Decimal("1"), "upi": None, "paid_on": date(2026, 11, 17)}
+    change = keep(member, after, before=before)
+
+    change.refresh_from_db()
+
+    assert figures_after(change) == after
 
 
 def test_change_6_the_change_history_is_never_in_the_admin():

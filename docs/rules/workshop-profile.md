@@ -73,7 +73,9 @@ PRINT-19). Why its records live in `workshops` and its page in `billing`: ADR-00
   version, and says so. *New.*
 - **PROFILE-15** A save is kept once, however many times it is sent: the page makes the new
   version's key when it opens, and puts it in the form's address (`docs/ARCHITECTURE.md`,
-  Saving once). *New.*
+  Saving once). An old page sent again with something else in it, a box typed back to what the
+  page opened with too, saves nothing, and the page says so and shows the letterhead as it is
+  now. *New.*
 
 ## On the page
 

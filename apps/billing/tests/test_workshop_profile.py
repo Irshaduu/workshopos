@@ -161,6 +161,37 @@ def test_profile_15_a_double_send_keeps_one_version(signed_in, owner):
     assert versions(owner).count() == 1
 
 
+def test_profile_15_an_old_page_with_something_else_in_it_says_it_was_not_saved(signed_in, owner):
+    # Like the page brought back by Back after its save: its key is used already.
+    address = save_address()
+    signed_in.post(address, sent(phone="+91 90000 00001"), follow=True)
+
+    response = signed_in.post(address, sent(phone="+91 90000 00009"), follow=True)
+
+    assert response.redirect_chain == [(PAGE, 302)]
+    assert notices(response) == [
+        "This page was saved already, so what you typed in it after that was not saved. Here it is "
+        "as it is now."
+    ]
+    assert versions(owner).get().phone == "+91 90000 00001"
+    assert response.context["form"]["phone"].value() == "+91 90000 00001"
+
+
+def test_profile_15_a_box_put_back_on_an_old_page_is_never_answered_as_saved(signed_in, owner):
+    signed_in.post(save_address(), sent(phone="+91 90000 00001"), follow=True)
+    address = save_address()
+    opened = {"initial-phone": "+91 90000 00001"}
+    signed_in.post(address, sent(phone="+91 90000 00009", **opened), follow=True)
+
+    response = signed_in.post(address, sent(phone="+91 90000 00001", **opened), follow=True)
+
+    assert notices(response) == [
+        "This page was saved already, so what you typed in it after that was not saved. Here it is "
+        "as it is now."
+    ]
+    assert response.context["form"]["phone"].value() == "+91 90000 00009"
+
+
 def test_profile_5_a_refused_save_keeps_what_was_typed_beside_its_error(signed_in, owner):
     response = signed_in.post(save_address(), sent(phone="12345", email="a@example.com"))
 

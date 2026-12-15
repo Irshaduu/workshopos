@@ -53,9 +53,9 @@ code: `apps/staff/`.
   designation is chosen for you. The new person starts turned on. *v1.*
 - **STAFF-9** A double tap or a slow network never adds a person twice. The form's
   address holds the new record's key, and a repeat shows the list with the person
-  saved the first time, and the same notice. Another name sent with a key already
-  used, like from a page brought back by Back, is not saved, and the notice says
-  so. *New.*
+  saved the first time, and the same notice. Another name, or another designation,
+  sent with a key already used, like from a page brought back by Back, is not saved,
+  and the notice says so. *New.*
 
 ## Changing
 

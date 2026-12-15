@@ -275,6 +275,55 @@ def test_settle_52_a_double_tap_keeps_one_change_and_answers_as_a_repeat(office)
     assert changes(office).count() == 1
 
 
+@pytest.mark.parametrize(
+    "typed",
+    [
+        pytest.param({"cash": "38000"}, id="another amount"),
+        pytest.param({"cash": "39000", "upi": "1000"}, id="one payment more"),
+        pytest.param({"cash": "40000"}, id="as it was before the change"),
+    ],
+)
+def test_settle_52_other_figures_under_a_key_kept_already_are_refused_never_lost(office, typed):
+    card = settled(office, cash="40000")
+    opened = opened_on(office, card)
+    key = uuid.uuid7()
+    office.change(card, key=key, opening=opened, cash="39000")
+
+    with pytest.raises(BillChanged):
+        office.change(card, key=key, opening=opened, **typed)
+
+    assert payments(office.bill_of(card)) == {"cash": Decimal("39000.00")}
+    assert changes(office).count() == 1
+
+
+def test_settle_52_another_reason_under_a_key_kept_already_is_refused_never_lost(office):
+    card = settled(office, cash="40000")
+    opened = opened_on(office, card)
+    key = uuid.uuid7()
+    office.change(card, key=key, opening=opened, reason="Typed wrong", cash="39000")
+
+    with pytest.raises(BillChanged):
+        office.change(card, key=key, opening=opened, reason="Paid by UPI", cash="39000")
+
+    assert changes(office).get().reason == "Typed wrong"
+
+
+def test_settle_52_a_double_tap_after_someone_elses_change_is_still_a_repeat(office):
+    # Its own change was kept, so it is never asked to change the newer figures again.
+    owner = Place(Role.OWNER, workshop=office.workshop)
+    card = settled(office, cash="40000")
+    opened = opened_on(office, card)
+    key = uuid.uuid7()
+    office.change(card, key=key, opening=opened, upi="43000")
+    owner.change(card, cash="1000", upi="42000")
+
+    _bill, again = office.change(card, key=key, opening=opened, upi="43000")
+
+    assert again is None
+    assert payments(office.bill_of(card)) == {"cash": Decimal("1000"), "upi": Decimal("42000")}
+    assert changes(office).count() == 2
+
+
 def test_settle_52_a_double_tap_just_past_the_window_still_answers_as_a_repeat(office):
     card = settled(office, cash="40000")
     opened = opened_on(office, card)

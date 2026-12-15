@@ -23,7 +23,7 @@ from apps.workshops.models import (
     tidy_address,
 )
 from apps.workshops.selectors import letterhead_at, logo_of, saved_letterhead
-from apps.workshops.services import save_letterhead
+from apps.workshops.services import KeyUsed, save_letterhead
 from apps.workshops.tests.factories import BranchFactory, LetterheadFactory, WorkshopFactory
 
 A_LOGO = KeptLogo(b"\x89PNG one", LogoKind.PNG, 800, 182)
@@ -236,6 +236,80 @@ def test_profile_15_a_save_sent_twice_is_kept_once(workshop, branch):
 
     assert again == first
     assert len(all_versions(workshop, branch)) == 1
+
+
+def test_profile_15_a_logo_sent_twice_is_kept_once(workshop, branch):
+    key = uuid.uuid7()
+
+    first = save_letterhead(workshop, branch, key, changes={}, logo=A_LOGO)
+    again = save_letterhead(workshop, branch, key, changes={}, logo=A_LOGO)
+
+    assert again == first
+    assert len(all_versions(workshop, branch)) == 1
+
+
+def test_profile_15_a_repeat_after_another_owners_save_still_gets_the_version_saved_first(
+    workshop, branch
+):
+    key = uuid.uuid7()
+    first = save_letterhead(workshop, branch, key, changes={"phone": "+91 90000 00001"})
+    save_letterhead(workshop, branch, uuid.uuid7(), changes={"phone": "+91 90000 00009"})
+
+    again = save_letterhead(workshop, branch, key, changes={"phone": "+91 90000 00001"})
+
+    assert again == first
+    assert all_versions(workshop, branch)[-1].phone == "+91 90000 00009"
+
+
+@pytest.mark.parametrize(
+    "sent",
+    [
+        pytest.param({"changes": {"phone": "+91 90000 00009"}}, id="another phone"),
+        pytest.param({"changes": {"email": "a@example.com"}}, id="another box"),
+        pytest.param({"changes": {}, "logo": ANOTHER_LOGO}, id="another logo"),
+        pytest.param({"changes": {}, "remove_logo": True}, id="the logo removed"),
+        # A box typed back to what the page opened with is in no `changes`.
+        pytest.param({"changes": {}, "logo": A_LOGO}, id="the phone put back"),
+        pytest.param({"changes": {"phone": "+91 90000 00001"}}, id="no logo chosen"),
+    ],
+)
+def test_profile_15_an_old_page_with_something_else_in_it_is_refused_never_lost(
+    workshop, branch, sent
+):
+    key = uuid.uuid7()
+    saved = save_letterhead(
+        workshop, branch, key, changes={"phone": "+91 90000 00001"}, logo=A_LOGO
+    )
+
+    with pytest.raises(KeyUsed):
+        save_letterhead(workshop, branch, key, **sent)
+
+    assert all_versions(workshop, branch) == [saved]
+
+
+def test_profile_15_an_old_page_with_every_box_put_back_is_refused_too(workshop, branch):
+    save_letterhead(workshop, branch, uuid.uuid7(), changes={"phone": "+91 90000 00001"})
+    key = uuid.uuid7()
+    save_letterhead(workshop, branch, key, changes={"phone": "+91 90000 00009"})
+
+    with pytest.raises(KeyUsed):
+        save_letterhead(workshop, branch, key, changes={})
+
+    assert all_versions(workshop, branch)[-1].phone == "+91 90000 00009"
+
+
+def test_profile_15_an_old_page_that_could_not_even_print_now_is_refused_the_same_way(
+    workshop, branch
+):
+    # The name was saved from this page, so both its boxes emptied leave a name with no phone.
+    save_letterhead(workshop, branch, uuid.uuid7(), changes={"contact_phone": "+91 90000 00001"})
+    key = uuid.uuid7()
+    save_letterhead(workshop, branch, key, changes={"contact_name": "Ravi"})
+
+    with pytest.raises(KeyUsed):
+        save_letterhead(
+            workshop, branch, key, changes={"contact_name": "Ravi", "contact_phone": ""}
+        )
 
 
 def test_profile_12_a_new_logo_takes_the_old_ones_place(workshop, branch):

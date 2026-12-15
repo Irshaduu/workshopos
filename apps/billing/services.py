@@ -23,8 +23,11 @@ from apps.billing.selectors import (
     cancelled_since,
     change_refusal,
     financial_year_of,
+    holds,
+    is_kept_as,
     printed_names,
     saved_bill,
+    typed_boxes,
 )
 from apps.core.money import paise_always
 from apps.core.text import tidy_spaces
@@ -138,7 +141,8 @@ def settle_bill(
     SETTLE-33). It answers with the bill.
 
     The card's lock comes first and the question whether the key is saved after it, so a
-    double tap waits, then finds the bill (SETTLE-25). Then the number's counter is locked,
+    double tap waits, then finds the bill (SETTLE-25). A send under that key with other payments
+    is no repeat: it is refused as a card settled first. Then the number's counter is locked,
     always after the card, so two settles never wait for each other in a circle. A refusal
     undoes all of it, so a settle that fails uses no number (SETTLE-29).
 
@@ -156,6 +160,8 @@ def settle_bill(
                 raise Http404
             if saved.is_cancelled:
                 raise BillCancelled(saved)
+            if not holds(workshop, saved, paid_on, payments):
+                raise NotOpen(card)
             return saved
         # Open or completed: a card still open is completed with its settle (COMPLETED-13).
         if card.has_ended:
@@ -220,14 +226,14 @@ class PastTheWindow(Exception):
 
 
 class BillChanged(Exception):
-    """Someone changed the bill's payments or its date paid after this box opened, or the
-    send does not say what the box opened with, so the send is refused whole, never merged
-    box by box (SETTLE-52)."""
+    """The bill's payments or its date paid changed after this box opened, by someone else or by
+    this box's own first send, or the send does not say what the box opened with. So the send is
+    refused whole, never merged box by box (SETTLE-52)."""
 
     def __init__(self):
         self.words = _(
-            "Someone changed this bill while you had it open. Here it is as it is now: check "
-            "it, then change it again."
+            "This bill changed after the box opened. Here it is as it is now: check it, then "
+            "change it again."
         )
         super().__init__(self.words)
 
@@ -263,10 +269,7 @@ def check_change(
     saved = {box: before[box] for box in BOXES}
     if opening != saved:
         raise BillChanged
-    typed = {
-        "paid_on": paid_on,
-        **{method: payments.get(method) for method in PaymentMethod.values},
-    }
+    typed = typed_boxes(paid_on, payments)
     if typed == saved:
         return PaymentsChange(before, before)
     if total_seen != total:
@@ -320,9 +323,10 @@ def change_payments(
     The card's lock comes first and the bill's after it, the same order as every save of a
     card and its bill, so two saves never wait for each other in a circle. Both join nothing,
     and the payments are read after them. The question whether the key is kept comes after
-    the locks, so a double tap waits, then finds its first change (SETTLE-52). A refusal
-    undoes all of it, the Change included. The bill keeps its number, and the moment it was
-    settled and by whom (SETTLE-42).
+    the locks, so a double tap waits, then finds its first change (SETTLE-52). A send under a
+    kept key that types something else is no repeat, so it is refused whole. A refusal undoes
+    all of it, the Change included. The bill keeps its number, and the moment it was settled and
+    by whom (SETTLE-42).
     """
     with transaction.atomic():
         card = lock_job_card(workshop, branch, card_key)
@@ -338,6 +342,8 @@ def change_payments(
             # A key is the change of one bill only; any other bill's send is not found.
             if kept.record_key != bill.pk:
                 raise Http404
+            if not is_kept_as(kept, opening, paid_on, payments, reason):
+                raise BillChanged
             return bill, None
         change = check_change(
             workshop,

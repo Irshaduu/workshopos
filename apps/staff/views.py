@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
-from apps.core.forms import old_form_words
+from apps.core.forms import old_form_change_words, old_form_words
 from apps.core.text import tidy_name
 from apps.staff.forms import StaffMemberForm
 from apps.staff.models import Designation
@@ -109,13 +109,16 @@ def _added(request, member):
 
 
 def _repeat(request, saved):
-    """A send whose key is already saved (STAFF-9). The same name is a double tap, and
-    gets the same notice. Another name came from an old form, like a page brought back
-    by Back: that person was not saved, and the notice must say so."""
+    """A send whose key is already saved (STAFF-9). The same name and designation are a
+    double tap, and get the same notice. Anything else came from an old form, like a page
+    brought back by Back, and was not saved, so the notice must say so."""
     typed = tidy_name(request.POST.get("name", ""))
-    if not typed or typed.lower() == saved.name.lower():
+    if typed and typed.lower() != saved.name.lower():
+        messages.warning(request, old_form_words(saved.name, typed))
+    elif typed and request.POST.get("designation") == saved.designation:
         return _added(request, saved)
-    messages.warning(request, old_form_words(saved.name, typed))
+    else:
+        messages.warning(request, old_form_change_words(saved.name))
     return redirect("staff:list")
 
 

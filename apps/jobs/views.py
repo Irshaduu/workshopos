@@ -665,12 +665,17 @@ def _made(request, card):
 
 
 def _repeat(request, saved):
-    """A send whose key is already saved (JOB-42). The same plate is a double tap, and gets the
-    same notice. Another plate came from an old form, like a page brought back by Back: it was
-    not saved, and the notice must say so."""
+    """A send whose key is already saved (JOB-42), like a double tap, or an old form brought back
+    by Back with something else typed in it. So the notice never says that it was saved: the card
+    opens as it is now, and another plate is named as not saved."""
     typed = tidy_plate(request.POST.get("plate", ""))
     if not typed or typed == saved.plate:
-        return _made(request, saved)
+        messages.info(
+            request,
+            _("This form already made job card %(number)s. Here it is as it is now.")
+            % {"number": saved.number},
+        )
+        return _open(saved)
     messages.warning(
         request,
         _("This form already made job card %(number)s, so %(plate)s was not saved. Start it again.")

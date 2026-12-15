@@ -753,16 +753,22 @@ def test_job_1_a_card_saves_what_the_page_typed(client, office):
     assert [step.by for step in card.steps.all()] == [office.user, office.user]
 
 
-def test_job_42_a_repeat_opens_the_card_saved_first_with_the_same_notice(client, office):
+@pytest.mark.parametrize("changed", [{}, {"labour": "5000"}, {"plate": ""}])
+def test_job_42_a_repeat_opens_the_card_saved_first_and_never_says_that_it_saved_more(
+    client, office, changed
+):
     html, action = new_card_page(client)
     sent = what_the_page_sends(html, plate="KL10AA1000", brand="BMW", car_model="520d")
 
     client.post(action, sent)
-    response = client.post(action, sent)
+    response = client.post(action, sent | changed)
 
     card = cards_of(office).get()
     assert response.url == address("jobs:edit", card)
-    assert notices_of(response)[-1] == f"Job card {card.number} saved for KL10AA1000."
+    assert notices_of(response)[-1] == (
+        f"This form already made job card {card.number}. Here it is as it is now."
+    )
+    assert card.labour == 0
     assert NumberCounter.objects.for_workshop(office.workshop).get().last_number == 1
 
 

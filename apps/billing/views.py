@@ -47,6 +47,8 @@ from apps.billing.selectors import (
     change_refusal,
     discount_audit_for,
     file_name,
+    holds,
+    is_kept_as,
     paid_bills_for,
     saved_bill,
 )
@@ -75,8 +77,8 @@ from apps.jobs.selectors import (
 from apps.jobs.services import not_open_words
 from apps.vehicles.selectors import whatsapp_chat_url
 from apps.workshops.models import LOGO_CONTENT_TYPES
-from apps.workshops.selectors import letterhead_at, logo_of, saved_letterhead
-from apps.workshops.services import save_letterhead
+from apps.workshops.selectors import letterhead_at, logo_of
+from apps.workshops.services import KeyUsed, save_letterhead
 
 
 @dataclass(frozen=True)
@@ -269,9 +271,6 @@ def workshop_profile_save(request, key):
     is no dead end (SIGN-38)."""
     if request.method == "GET":
         return redirect("billing:workshop_profile")
-    # First, so a double tap shows the save made the first time (PROFILE-15).
-    if saved_letterhead(request.workshop, request.branch, key) is not None:
-        return _profile_saved(request)
     letterhead = letterhead_at(request.workshop, request.branch)
     form = WorkshopProfileForm(request.POST, request.FILES, letterhead=letterhead)
     if form.is_valid():
@@ -284,6 +283,17 @@ def workshop_profile_save(request, key):
                 logo=form.cleaned_data["logo"],
                 remove_logo=form.cleaned_data["remove_logo"],
             )
+        except KeyUsed:
+            # An old page, like one brought back by Back: the page as it is now, with a new key
+            # (PROFILE-15).
+            messages.warning(
+                request,
+                _(
+                    "This page was saved already, so what you typed in it after that was not "
+                    "saved. Here it is as it is now."
+                ),
+            )
+            return redirect("billing:workshop_profile")
         except ValidationError as refused:
             # Another owner's save, made after this page opened, left a pair that cannot
             # print with this one, like a contact's name with no phone (PROFILE-7).
@@ -343,12 +353,15 @@ def settle(request, key, new_key):
     if saved is not None:
         if saved.job_card_id != card.pk:
             raise Http404
-        if request.method == "POST":
-            # A box sent again after its bill was cancelled settles nothing (SETTLE-63).
-            if saved.is_cancelled:
-                return _cancelled_first(request, card, saved)
+        if request.method == "GET":
+            return redirect("billing:bill", key=card.pk)
+        # A box sent again after its bill was cancelled settles nothing (SETTLE-63).
+        if saved.is_cancelled:
+            return _cancelled_first(request, card, saved)
+        form = SettleForm(request.POST, workshop=request.workshop, user=request.user, job_card=card)
+        if _is_repeat(request, form, saved):
             return _settled(request, saved, card)
-        return redirect("billing:bill", key=card.pk)
+        return _ended(request, card)
     if request.method == "GET":
         return _bill_or_card(request, card, new_key=new_key)
     if card.has_ended:
@@ -427,9 +440,20 @@ def change_payments(request, key, change_key):
     if kept is not None:
         if kept.record_key != settled.pk:
             raise Http404
-        if request.method == "POST":
+        if request.method == "GET":
+            return redirect("billing:bill", key=card.pk)
+        form = ChangePaymentsForm(
+            request.POST, workshop=request.workshop, user=request.user, job_card=card, bill=settled
+        )
+        if form.is_valid() and is_kept_as(
+            kept,
+            form.opening(),
+            form.cleaned_data["paid_on"],
+            form.payments(),
+            form.cleaned_data["reason"],
+        ):
             return _changed(request, settled, card)
-        return redirect("billing:bill", key=card.pk)
+        return _changed_first(request, key, request.POST.get("reason", ""), BillChanged())
     if request.method == "GET":
         # The menu's Change payments row links here, so with no script the page comes with
         # its box open (docs/DESIGN.md, a card menu's row that asks first).
@@ -438,8 +462,7 @@ def change_payments(request, key, change_key):
         # A send that does not name the bill its box opened on is refused whole, as a box
         # opened on another bill (SETTLE-52): before the boxes are checked, so a box shown
         # again for a slip never takes the current bill's key (SETTLE-63).
-        reason = request.POST.get("reason", "")
-        return _changed_first(request, key, change_key, reason, BillChanged())
+        return _changed_first(request, key, request.POST.get("reason", ""), BillChanged())
 
     form = ChangePaymentsForm(
         request.POST, workshop=request.workshop, user=request.user, job_card=card, bill=settled
@@ -474,7 +497,7 @@ def change_payments(request, key, change_key):
     except BillCancelled as gone:
         return _cancelled_first(request, card, gone.bill)
     except BillChanged as changed:
-        return _changed_first(request, key, change_key, form.cleaned_data["reason"], changed)
+        return _changed_first(request, key, form.cleaned_data["reason"], changed)
     except ValidationError as refused:
         form.add_error(None, refused)
         # Read again, so the box shows the bill as it is now.
@@ -484,6 +507,15 @@ def change_payments(request, key, change_key):
         return _changed(request, settled, card)
     messages.info(request, _("Nothing changed, so nothing was saved."))
     return _to_the_bill(request, card)
+
+
+def _is_repeat(request, form, bill):
+    """Whether this settle, sent under a key used already, is a double tap: it holds just what the
+    bill holds. Anything else came from an old box, like a page brought back by Back, and is never
+    answered as saved (SETTLE-25)."""
+    return form.is_valid() and holds(
+        request.workshop, bill, form.cleaned_data["paid_on"], form.payments()
+    )
 
 
 def _opened_bill(request, card):
@@ -598,14 +630,19 @@ def _changed(request, settled, card):
     return _to_the_bill(request, card)
 
 
-def _changed_first(request, key, change_key, reason, changed):
-    """Someone changed the bill while this box was open: the box opens again with the bill as
-    it is now, and with the reason as it was typed (SETTLE-52). A bill cancelled at that same
-    moment says so instead (SETTLE-63)."""
+def _changed_first(request, key, reason, changed):
+    """The bill changed after this box opened: the box opens again with the bill as it is now,
+    and with the reason as it was typed (SETTLE-52). Under a new key, because this one may have
+    kept a change already. A bill cancelled at that same moment says so instead (SETTLE-63). Past
+    the edit window the page has no box to open, so a notice says that nothing was saved
+    (SETTLE-46)."""
     card = job_card(request.workshop, request.branch, key)
     settled = bill_of(request.workshop, request.branch, card)
     if settled is None:
         return _bill_gone(request, card)
+    if change_refusal(request.workshop, request.user, settled) is not None:
+        messages.warning(request, _("Nothing was saved."))
+        return _to_the_bill(request, card)
     fresh = ChangePaymentsForm(
         initial={"reason": reason},
         workshop=request.workshop,
@@ -614,7 +651,7 @@ def _changed_first(request, key, change_key, reason, changed):
         bill=settled,
     )
     return _bill_page(
-        request, card, change_key=change_key, change_form=fresh, change_problem=changed.words
+        request, card, change_key=uuid.uuid7(), change_form=fresh, change_problem=changed.words
     )
 
 

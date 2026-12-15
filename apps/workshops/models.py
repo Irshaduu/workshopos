@@ -335,9 +335,13 @@ class Letterhead(BranchModel):
     def looks_like(self, other):
         """Whether this version prints just as `other` does, so a save that changed nothing
         keeps no new version (PROFILE-14)."""
-        return all(getattr(self, box) == getattr(other, box) for box in PRINTED_BOXES) and (
-            _bytes(self.logo) == _bytes(other.logo)
+        return self.same_logo_as(other) and all(
+            getattr(self, box) == getattr(other, box) for box in PRINTED_BOXES
         )
+
+    def same_logo_as(self, other):
+        """Whether both hold the same picture, or none."""
+        return _bytes(self.logo) == _bytes(other.logo)
 
 
 #: Every box a letterhead prints from, but the logo's bytes, which are compared on their own.

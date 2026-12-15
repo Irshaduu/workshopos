@@ -211,16 +211,25 @@ def test_staff_9_another_name_from_an_old_form_is_not_saved_and_the_page_says_so
     assert "Anil Kumar added." not in repeat.text
 
 
-def test_staff_9_a_repeat_that_fails_the_checks_still_gets_the_list(client, owner):
-    # The first send was saved, its answer was lost, and the person then cleared a box.
+@pytest.mark.parametrize("changed", [{"name": ""}, {"designation": Designation.OFFICE_STAFF}])
+def test_staff_9_the_same_person_changed_in_an_old_form_is_not_saved_and_the_page_says_so(
+    client, owner, changed
+):
+    # The first send was saved, its answer was lost, and the person then changed a box.
     key = uuid.uuid7()
-    client.post(add_address(key), typed())
+    client.post(add_address(key), typed(name="Anil Kumar"))
+    saved = people(owner).get()
+    client.get(LIST)
 
-    repeat = client.post(add_address(key), typed(name=""), follow=True)
+    repeat = client.post(add_address(key), typed(name="Anil Kumar") | changed, follow=True)
 
-    assert people(owner).count() == 1
+    assert people(owner).get().designation == saved.designation
     assert repeat.redirect_chain == [(LIST, 302)]
-    assert "already added" not in repeat.text
+    assert (
+        "This form already added Anil Kumar, so what you changed in it was not saved."
+        in repeat.text
+    )
+    assert "Anil Kumar added." not in repeat.text
 
 
 def test_staff_9_a_key_that_is_not_a_uuid7_is_not_found(client, owner):

@@ -2,6 +2,7 @@
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import Http404
 
 from apps.workshops.models import PRINTED_BOXES, Branch, Letterhead
@@ -11,6 +12,12 @@ from apps.workshops.selectors import saved_letterhead
 TYPED_BOXES = ("address", "phone", "email", "contact_name", "contact_phone")
 
 
+class KeyUsed(Exception):
+    """A send under a key used already that holds something else, like one from a page brought
+    back by Back: it is no double tap and nothing of it is saved, so its page must say so, never
+    that it was saved (docs/ARCHITECTURE.md, Saving once)."""
+
+
 def save_letterhead(workshop, branch, key, *, changes, logo=None, remove_logo=False):
     """Keeps a new version of the branch's letterhead, with what this person changed since the
     page opened put over the newest version (PROFILE-13, PROFILE-14). `changes` holds the typed
@@ -18,45 +25,64 @@ def save_letterhead(workshop, branch, key, *, changes, logo=None, remove_logo=Fa
     logo away.
 
     It answers with the version saved, or None when the save changed nothing and kept none. A
-    key already saved answers with that version, and saves nothing more (PROFILE-15).
+    key already saved answers with that version, and saves nothing more; a send under it that
+    holds something else raises KeyUsed (PROFILE-15).
     """
     with transaction.atomic():
         # One save of a branch's letterhead at a time, so each starts from the one before it,
         # even a branch's very first two. No other change locks a branch.
         Branch.objects.for_workshop(workshop).select_for_update().filter(pk=branch.pk).first()
-        saved = saved_letterhead(workshop, branch, key)
-        if saved is not None:
-            return saved
-        newest = (
+        versions = (
             Letterhead.objects.for_workshop(workshop)
             .for_branch(branch)
             .order_by("-saved_at", "-id")
-            .first()
         )
-        version = Letterhead(id=key, workshop=workshop, branch=branch)
-        if newest is not None:
-            version.logo = newest.logo
-            for box in PRINTED_BOXES:
-                setattr(version, box, getattr(newest, box))
-        for box in TYPED_BOXES:
-            if box in changes:
-                setattr(version, box, changes[box])
-        if logo is not None:
-            version.logo = logo.data
-            version.logo_kind, version.logo_width, version.logo_height = (
-                logo.kind,
-                logo.width,
-                logo.height,
-            )
-        elif remove_logo:
-            version.logo, version.logo_kind = None, ""
-            version.logo_width = version.logo_height = None
-        # Tidied first, so a box changed only by its spaces counts as no change.
-        version.clean()
-        if version.looks_like(newest if newest is not None else Letterhead()):
+        saved = saved_letterhead(workshop, branch, key)
+        if saved is not None:
+            older = Q(saved_at=saved.saved_at, id__lt=saved.id) | Q(saved_at__lt=saved.saved_at)
+            before = versions.filter(older).first() or Letterhead()
+            if not _is_saved_again(saved, before, changes, logo, remove_logo):
+                raise KeyUsed
+            return saved
+        newest = versions.first() or Letterhead()
+        version = _put_over(newest, changes, logo, remove_logo)
+        if version.looks_like(newest):
             return None
+        version.pk, version.workshop, version.branch = key, workshop, branch
         saved, _saved_now = save_once(version)
     return saved
+
+
+def _is_saved_again(saved, before, changes, logo, remove_logo):
+    """Whether a send under a used key is the save that kept this version, sent twice (PROFILE-15):
+    it changes again all that this version changed in the one `before` it, to the same, and nothing
+    more. A box typed back to what the page opened with is in no `changes`, so it is seen there."""
+    changed = {box for box in TYPED_BOXES if getattr(saved, box) != getattr(before, box)}
+    sends_the_logo = logo is not None or remove_logo
+    if not changed <= changes.keys() or not (sends_the_logo or saved.same_logo_as(before)):
+        return False
+    try:
+        return _put_over(saved, changes, logo, remove_logo).looks_like(saved)
+    except ValidationError:
+        # Put over the saved version it could not even print, like a name left with no phone.
+        return False
+
+
+def _put_over(version, changes, logo, remove_logo):
+    """A new letterhead, not saved, that prints as this version does with the changes put over
+    it, tidied, so a box changed only by its spaces counts as no change (PROFILE-14)."""
+    found = Letterhead(logo=version.logo, **{box: getattr(version, box) for box in PRINTED_BOXES})
+    for box in TYPED_BOXES:
+        if box in changes:
+            setattr(found, box, changes[box])
+    if logo is not None:
+        found.logo = logo.data
+        found.logo_kind, found.logo_width, found.logo_height = logo.kind, logo.width, logo.height
+    elif remove_logo:
+        found.logo, found.logo_kind = None, ""
+        found.logo_width = found.logo_height = None
+    found.clean()
+    return found
 
 
 def save_once(record, *, parent=None):

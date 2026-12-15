@@ -209,7 +209,7 @@ def test_settle_52_a_change_box_that_names_no_bill_is_refused_as_opened_on_anoth
     response = client.post(action, {**sent, "reason": "It was UPI", "cash": "", "upi": "40000"})
 
     assert response.status_code == 200
-    assert "Someone changed this bill while you had it open." in response.text
+    assert "This bill changed after the box opened." in response.text
     assert payments(office.bill_of(card)) == {"cash": Decimal("40000.00")}
     assert not changes(office).exists()
 
@@ -390,7 +390,7 @@ def test_settle_52_63_a_box_that_names_no_bill_is_refused_whole_before_its_boxes
     response = client.post(action, {**sent, "reason": "It was UPI", "cash": "", "upi": "4o000"})
 
     assert response.status_code == 200
-    assert "Someone changed this bill while you had it open." in response.text
+    assert "This bill changed after the box opened." in response.text
     assert 'value="It was UPI"' in response.text
     assert not changes(office).exists()
 

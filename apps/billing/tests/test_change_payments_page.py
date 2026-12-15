@@ -147,6 +147,74 @@ def test_settle_52_a_double_tap_shows_the_same_notice_and_keeps_one_change(clien
     assert changes(office).count() == 1
 
 
+def test_settle_52_a_double_tap_after_someone_elses_change_gets_its_own_notice(client, office):
+    card = settled(office, cash="40000")
+    _html, action, sent = change_box(client, card)
+    typed = {**sent, "reason": "Part was UPI", "cash": "", "upi": "43000"}
+    first = client.post(action, typed)
+    first_notices = notices_of(first)
+    client.get(first.url)
+    Place(Role.OWNER, workshop=office.workshop).change(card, cash="1000", upi="42000")
+
+    again = client.post(action, typed)
+
+    assert (again.url, notices_of(again)) == (first.url, first_notices)
+
+
+def test_settle_52_an_old_box_with_another_reason_is_never_answered_as_kept(client, office):
+    card = settled(office, cash="40000")
+    _html, action, sent = change_box(client, card)
+    typed = {**sent, "cash": "", "upi": "43000"}
+    client.get(client.post(action, {**typed, "reason": "Part was UPI"}).url)
+
+    response = client.post(action, {**typed, "reason": "All of it was UPI"})
+
+    assert "This bill changed after the box opened." in response.text
+    assert changes(office).get().reason == "Part was UPI"
+
+
+def test_settle_46_52_an_old_box_sent_past_the_window_says_that_nothing_was_saved(client, office):
+    # The page has no box to show it in any more, so a notice says it.
+    card = settled(office, cash="40000")
+    _html, action, sent = change_box(client, card)
+    typed = {**sent, "reason": "Part was UPI"}
+    client.get(client.post(action, {**typed, "cash": "", "upi": "43000"}).url)
+    settled_hours_ago(card, 30)
+
+    response = client.post(action, {**typed, "cash": "", "upi": "42000"})
+
+    assert response.url == address("billing:bill", card)
+    assert notices_of(response) == ["Nothing was saved."]
+
+
+def test_settle_52_an_old_box_with_other_figures_opens_as_the_bill_is_now_under_a_new_key(
+    client, office
+):
+    # Like the change box brought back by Back after its save: its key is used already.
+    card = settled(office, cash="40000")
+    _html, action, sent = change_box(client, card)
+    reason = {"reason": "Part was UPI"}
+    client.get(client.post(action, {**sent, **reason, "cash": "", "upi": "43000"}).url)
+
+    response = client.post(action, {**sent, **reason, "cash": "3000", "upi": "40000"})
+
+    assert response.status_code == 200
+    html = response.text
+    assert "This bill changed after the box opened." in html
+    assert 'id="change-box" aria-labelledby="change-title" data-open-now' in html
+    reader = FormReader("change-form")
+    reader.feed(html)
+    assert (reader.sent["cash"], reader.sent["upi"]) == ("", "43000")
+    assert reader.sent["reason"] == "Part was UPI"
+    # Its next send is a change of its own, so it is saved.
+    fresh = re.search(r'id="change-form" method="post" action="([^"]+)"', html)[1]
+    assert fresh != action
+    again = client.post(fresh, {**reader.sent, **reader.pressed, "cash": "3000", "upi": "40000"})
+    assert again.url == address("billing:bill", card)
+    assert payments(office.bill_of(card)) == {"cash": Decimal("3000"), "upi": Decimal("40000")}
+    assert changes(office).count() == 2
+
+
 def test_settle_52_a_change_after_someone_else_changed_it_opens_the_box_as_it_is_now(
     client, office
 ):
@@ -158,7 +226,7 @@ def test_settle_52_a_change_after_someone_else_changed_it_opens_the_box_as_it_is
 
     assert response.status_code == 200
     html = response.text
-    assert "Someone changed this bill while you had it open." in html
+    assert "This bill changed after the box opened." in html
     assert 'id="change-box" aria-labelledby="change-title" data-open-now' in html
     reader = FormReader("change-form")
     reader.feed(html)
