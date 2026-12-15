@@ -165,7 +165,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Shop discount | `ShopDiscount` | write-off, rebate | What a shop lets the workshop off, typed in the Pay card beside the amount paid, and kept as its own record. Never in Paid |
 | Pay, for a shop | `pay_shop()` | settle, for a shop | The card on a shop's page that saves a payment, a discount, or both |
 | Paid mark | `paid_marks()` | | A part's mark on its shop's page: Paid, Part paid, Not paid, Not priced or Free. Payments and discounts cover the oldest parts first. Worked out when the page is read, never saved |
-| Statement | `statement` | Purchase Report, ledger print | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF |
+| Statement | `statement` | Purchase Report, ledger print | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF. It goes to the shop, so it never shows a plate or a customer |
 | Cash purchase | `Shop.is_cash_purchase` | cash shop, petty purchase | The ready-made shop for parts paid on the spot at any shop. A part saved there with a price is paid when it is saved |
 | Product | `Product` | item | Something the workshop keeps in stock |
 | Fits | `Product.fits` | compatibility, fitment | The chassis codes a product fits, like B9 or F30 F31, in one box. Empty means any car. Not built yet |

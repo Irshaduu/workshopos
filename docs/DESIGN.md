@@ -89,6 +89,11 @@ polish, not decoration.
 - **Money has two colours.** What is still to pay is red, and what was paid
   is green, as v1 showed them; amber is for what waits, like a part paid in
   part (ADR-0045).
+- **A figure stands on a flat warm tile.** On a white card, with white gaps
+  between the tiles: sand for a plain figure, soft red for what is to pay,
+  soft green for what is paid or done. No gradient and no dark block. A
+  figure never breaks over two lines; on a narrow phone it gets smaller
+  (ADR-0045).
 - **v1's layout first.** A screen starts from v1's layout, in this look, and
   changes only what is crowded or breaks a rule (ADR-0045, `CONTRIBUTING.md`,
   UI lab).

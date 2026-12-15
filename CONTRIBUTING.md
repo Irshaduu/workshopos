@@ -146,6 +146,10 @@ reads it first.
 - **A code a person types never appears in a log, an error report or a web
   address.** It travels only in a POST body, its view hides the box from error
   reports (`sensitive_post_parameters`), and only its hash is kept (SIGN-60).
+- **A paper that leaves the workshop has a rule for what it never prints.** The bill goes to the
+  customer, a statement to the shop. Each lists it (PRINT-16, SHOP-80), and a test fills each thing
+  on the list with a marked value and finds none of them on the paper. A note a person typed for
+  the workshop never prints, because it can hold a name or a plate.
 - **Every page needs sign-in.** A public page is marked
   `@login_not_required`, with a comment saying why. A signed-in page is never
   kept by the browser (`NoStoreMiddleware` in `apps/accounts/middleware.py`).
