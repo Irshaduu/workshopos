@@ -49,7 +49,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 | Suggested price and markup | Customer price suggested from cost, with a markup badge | `jobs` | Go-live |
 | **Suggested job amounts** (new in v2) | An empty amount box shows, in grey, what the same job came to on the last settled bill of a car of the same model, with its date; a model with no such bill shows nothing. One button, Fill suggested amounts, fills every empty box that has one, and the person checks them by eye and saves. Never filled by itself. A bargain goes into the discount at settle, never into a job's amount, so the last amount stays the usual one | `jobs` | After |
 | **Done by** (new in v2) | Each done job keeps the mechanic who did most of it. It fills itself with the lead mechanic when the job is ticked done (ADR-0042), and is changed only when another mechanic did most of the job: a mechanic who only helped, and every helper, is not recorded. A job done before it came shows no name. The car stays under its lead mechanic on the live board and the Live report | `jobs` | After (client confirms) |
-| Parts transport | Courier and parcel costs, counted in profit | `jobs` | Go-live |
+| Parts transport | Courier and parcel costs, counted in profit, never owed to the shop. Kept on the shop part, because it travels with the part | `suppliers`, `jobs` | Go-live |
 | Live board | Every car in the workshop, filtered by mechanic. The cars that can be worked on now come first; the cars on hold sit under one line with their count, each with its reason and how long, like Parts, 8 days. Put On Hold has two rows: Parts, which holds the car at once, and Other, which asks for a note. Owners, Office and Floor may put a car on hold and take it off, as in v1, and starting a concern also takes it off hold. A part that arrives never takes a car off hold: owners or Office decide when its work starts. A mechanic's chip shows that mechanic's own cars, in the same order. The order is new: v1 showed every car in one list | `jobs` | Go-live |
 | Live report | For owners and Office: each mechanic's work. Work is counted in mechanics, never in cars: a car on hold is not work. First, the mechanics free now: a mechanic is free when none of their cars can be worked on, and one with no car is free too. Then Parts here: each car on hold for parts that has some of them, like 2 parts here, 3 on the way, counted from its parts and never typed, so owners and Office see which car can start. Then each mechanic's cars: being worked on, can be worked on, and on hold. Floor has no such page: owners and Office assign the cars, and each mechanic sees their own on the live board. Built together with Overview, which shows the same mechanics free now. v1's parts lists come with Parts on the job card, and its Billed but not filled is never built (SETTLE-13) | `reports` | After |
 | Job card view | One read-only page for each visit, opened from a car's past visits on Car profiles, and for a read-only role. Built with Car profiles or with the first read-only role, whichever comes first: at go-live nothing leads to it, and the job card itself shows every state | `jobs` | After |
@@ -80,16 +80,16 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 
 | Module | What it does | App | When |
 |---|---|---|---|
-| Spare shop ledgers | Purchases, payments and balance for each shop | `suppliers` | Go-live |
-| Unassigned spares | Parts bought ahead, moved onto a car later | `suppliers` | Go-live |
-| Shop discounts | A shop's discount, recorded properly | `suppliers` | Go-live |
-| Printed shop statement | One shop's purchases and payments, on paper | `suppliers` | Go-live |
+| Spare shop ledgers | Each shop's parts, each a quantity and a shop price each, its payments, and what is to pay, worked out from its rows; one set of records and money rules for every kind of shop (ADR-0044). A payment is one sum on a running balance, and one above what is to pay asks first, as an advance. Payments are deleted with a reason, never changed. A change to a part's price, and a deleted part, are kept in the change history. Cash purchase, a ready-made shop, takes the parts paid on the spot at any shop (`docs/rules/shops.md`) | `suppliers` | Go-live |
+| Parts in hand | Shop parts on no car: bought ahead, or ordered for a car, and put on its job card later. Floor adds a part with no price; Office and owners price it, change it and delete it | `suppliers` | Go-live |
+| Shop discounts | A shop's discount, typed in the Pay card beside the amount paid, and kept as its own record, so Paid is always cash | `suppliers` | Go-live |
+| Printed shop statement | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF on the branch's letterhead | `suppliers` | Go-live |
 
-## Supplies shops and stock
+## Stock shops and stock
 
 | Module | What it does | App | When |
 |---|---|---|---|
-| Supplies shop ledgers | Bills, payments and balance; the oldest bill paid first | `suppliers` | Go-live |
+| Stock shop ledgers | Bills, payments and balance; the oldest bill paid first; the same shop records and money rules as spare shops (ADR-0044) | `suppliers` | Go-live |
 | Shop catalogue | What each shop sells, and which shops sell a product | `suppliers` | Go-live |
 | Restock bills | A supplier's bill puts the stock on the shelf, priced as billed | `suppliers` | Go-live |
 | Stock list and low stock | Products, categories, low stock, stock history, use by mechanic | `inventory` | Go-live |

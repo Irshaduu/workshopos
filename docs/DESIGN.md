@@ -86,6 +86,12 @@ polish, not decoration.
   page you are on, and it is never a word: 2.44 to 1 on white. The dark
   gold, 5.36 to 1, is for links, the focus ring and small accents, like the
   words of a lit chip (ADR-0036).
+- **Money has two colours.** What is still to pay is red, and what was paid
+  is green, as v1 showed them; amber is for what waits, like a part paid in
+  part (ADR-0045).
+- **v1's layout first.** A screen starts from v1's layout, in this look, and
+  changes only what is crowded or breaks a rule (ADR-0045, `CONTRIBUTING.md`,
+  UI lab).
 - **Motion only with a purpose:** CSS only, moving and fading only, and
   none when the device asks for less motion.
 - **Delight at key moments:** a friendly empty state, a clear success with

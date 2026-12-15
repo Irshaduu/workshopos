@@ -1,0 +1,415 @@
+# Rules: shops
+
+The rules of Spare shops (`docs/MODULES.md`): the shops the workshop buys parts from, each part
+bought, Parts in hand, paying a shop, its discounts and its printed statement. Taken from v1 and
+checked in v1's code (`SpareShop`, `JobCardSpareItem`, `SpareShopPayment` and `SpareShopDiscount`
+in `workshop/models.py`, `workshop/views/spare_shop.py`, `discounts.py`, `delete_window.py`, the
+templates in `spare_shops/`, and the supplies shop side in `inventory/models.py` and
+`inventory/views_suppliers.py`, which keeps the same money rules). Why every kind of shop has one
+set of records, and a shop part one record: ADR-0044. Words: `docs/GLOSSARY.md`. The code:
+`apps/suppliers/`.
+
+- Each rule has an ID. A test names the ID of the rule it protects.
+- An ID never changes. A new rule takes the next free number.
+- Each rule says where it comes from: **v1** (kept as it was), **v1, changed** (and what changed),
+  or **new** (v2 only).
+- The step is built in four pull requests: the shops; shop parts, with Parts in hand; payments,
+  with the discount and Cash purchase; and the statement. Each section says which builds it.
+
+## The shops
+
+Built with the shops.
+
+- **SHOP-1** A shop is a place the workshop buys from. Every kind of shop has the same records
+  and the same money rules, built once (ADR-0044). This step builds spare shops, where a part is
+  bought for a car; Stock shops, the next step, use the same records for the shelf. *v1, changed:
+  v1 had two sets of shop tables, and their copies of the money rules drifted.*
+- **SHOP-2** Spare shops and Stock shops are two lists, as in v1. A shop's kind comes from the list
+  it is added from, and nobody is asked. A shop that sells both is on both lists, with two
+  accounts. *v1.*
+- **SHOP-3** A shop belongs to the workshop and is shared by its branches, like a customer. What
+  was bought from it, its payments and its discounts belong to a branch. A shop of another
+  workshop, or a part, payment or discount of another branch, is never found (ROLE-10). *New
+  (ADR-0006, ADR-0028). Whether a balance shows for each place or for all is decided with Branch
+  screens.*
+- **SHOP-4** A shop has a name, a phone and an address. The name is required, up to 150
+  characters; the phone, up to 20, and the address, up to 300, may be empty. When it is saved,
+  spaces at the ends and double spaces go, and the capitals stay as typed. *v1: `SpareShop`. v1,
+  changed: v1 kept double spaces.*
+- **SHOP-5** No two shops of a workshop share a name, whatever the capitals, and a turned-off
+  shop's name counts: a shop used again is turned on, not added again. PostgreSQL holds it. With
+  Stock shops, a name is once in each list. *v1, changed: v1's pages asked whatever the capitals,
+  but its database rule looked at exact capitals.*
+- **SHOP-6** New shop adds a shop, turned on, from a card over the Spare shops list. A double tap
+  or a slow network never adds it twice (`docs/ARCHITECTURE.md`, Saving once). *v1:
+  `spare_shop_create`. Saving once is new.*
+- **SHOP-7** Edit changes the name, the phone and the address of the same record, so all that was
+  bought from the shop and paid to it stays with it. *v1: `spare_shop_edit`.*
+- **SHOP-8** A refused New shop or Edit opens its card again, with each error beside its box, and
+  what was typed stays. *v1, changed: v1 went back to the page with a message, and what was typed
+  was lost.*
+
+## Turned off
+
+Built with the shops. The check of what is to pay comes with shop parts.
+
+- **SHOP-9** A shop no longer used is turned off, never deleted, because what was bought from it
+  and paid to it points to it. Turn on brings it back. There is no delete. *v1: archive, so that
+  "money owed must always be reachable". v1, changed: one word for it, Turned off
+  (`docs/GLOSSARY.md`).*
+- **SHOP-10** Turn off is refused while anything is to pay, and the refusal says how much. With
+  nothing to pay, or with an advance, it is allowed. *v1: `spare_shop_delete`.*
+- **SHOP-11** Turn off and Turn on are two buttons with two addresses, never one switch, so a
+  repeat changes nothing. Neither asks first, because the other undoes it. *New, as for staff
+  (STAFF-13, STAFF-14).*
+- **SHOP-12** A turned-off shop's page still opens, to read and to print, and says it is turned
+  off. Nothing on it changes until it is turned on: it is not edited, no part is added, changed or
+  deleted, and no payment or discount is saved or deleted. Its page says so at the top: "Turned
+  off. Turn it on first, to pay it or change anything on it." Record a payment and the pencils
+  are gone, and its three dots hold Turn on. *v1, changed: v1's archived shop answered "not
+  found", so its history had no page.*
+- **SHOP-13** The Spare shops list shows the turned-off shops last, closed under Turned-off shops
+  with their count, and the top block's three dots lead there too. *v1, changed: v1 listed them
+  on a page of their own, from the same three dots.*
+- **SHOP-14** A turned-off shop is offered nowhere a shop is chosen. Its parts in hand still show
+  on Parts in hand, marked Turned off. *v1: an archived shop's group carried a badge and took no
+  new part.*
+
+## The Spare shops list
+
+Built with the shops; its figures with shop parts and payments.
+
+- **SHOP-15** The Spare shops list is for Office and owners, in v1's layout (ADR-0045). Its top
+  block holds how many shops there are and its biggest figure, what is to pay to all of them
+  together: each shop's To pay added up, so an advance at one shop never lowers it; under it,
+  what the shops with an advance hold. Then one card for each shop: its name, phone and address;
+  its To pay, Advance or Nothing to pay, in a box at the card's right; "2 parts not priced" when
+  it has some; and three small figures, Purchased, Paid (with any discount under it) and Items.
+  To pay is red on a soft red, as v1's was (his wish, 2026-12-15); Nothing to pay is green; an
+  advance is plain. Two columns of cards on a laptop. *v1: `shop_list.html`, a card for each shop
+  with its balance and three figures. v1, changed: the top block holds the total, where v1's dark
+  bar held only the count, and its look comes with the look step (ADR-0045); two columns on a
+  laptop, where v1 had one on every screen.*
+- **SHOP-16** The shops come in the order they were last bought from, the newest first, so the
+  shops used every day are at the top. A shop with nothing bought yet comes after them, by name.
+  *v1, changed: v1 read the newest job card that used the shop; v2 reads the newest ordered day,
+  because `suppliers` never reads job cards (ADR-0044).*
+- **SHOP-17** Parts in hand is a button at the list's head, its word dropped on a narrow phone, as
+  in v1. New shop and Turned-off shops are in the top block's three dots. Cash purchase comes
+  after the shops, under Paid on the spot, with its line of help (SHOP-67). A tap on a shop's card
+  opens its page. A list with no shop says so, with New shop. *v1.*
+
+## Shop parts
+
+Built with shop parts.
+
+- **SHOP-18** A shop part is one part really ordered or bought from a shop. It is owed from the
+  day it is ordered, priced or not, so every part on a shop's page counts. A price asked from a
+  shop before ordering, for an estimate, belongs to the job card (Parts on the job card). *v1,
+  changed: v1 counted any row with a price, ordered or not.*
+- **SHOP-19** A shop part is one record from the day it is ordered until it is on a car
+  (ADR-0044). With Parts on the job card, the card's part row points to it; until then every shop
+  part is a part in hand. *v1, changed: v1 copied the row into the job card and deleted the old
+  one, and once lost a shop's balance that way (AUD-0109).*
+- **SHOP-20** A shop part has its shop, its name, its quantity, its shop price each, the day it was
+  ordered, the day it was received, and Ordered for: the car it was bought for, in words, like BMW
+  X5 KL07AB1234. The name is required, up to 100 characters; Ordered for may be empty, up to 255.
+  It also keeps who typed it, and when. *v1: `JobCardSpareItem`, with its Ordered For note. Who
+  typed it is new.*
+- **SHOP-21** The quantity is required: it starts at 1, is above zero, and has at most 2 decimals,
+  so 6.5 litres can be typed. *v1, changed: v1's quantity could be empty, read as 1.*
+- **SHOP-22** The shop price each is what the shop asks for one. It may stay empty, as Not priced,
+  which adds nothing to what is to pay, while 0 typed is a free part. It is typed in a money box
+  (ADR-0029). *v1: an empty price stored nothing, because "zero is reserved" for free. v1, changed:
+  a price each, never the whole line (SHOP-23).*
+- **SHOP-23** A part's amount is its quantity times its price each, rounded half up to the paisa,
+  worked out by PostgreSQL for each row. Nobody types an amount, and a part not priced has none.
+  *v1, changed: from 2026-08-17 v1's shop price was the whole line, never times the quantity, while
+  a shelf part's cost was for one; now every part row is one way (ADR-0044). It is the first
+  calculation that rounds (ADR-0029).*
+- **SHOP-24** A part's row shows its quantity, its price each and its amount side by side, and its
+  card shows the sum while it is typed, like 4 x 3,400 = 13,600, so a price typed for all four,
+  with a quantity of 4, is seen at once. An odd line, like 3 for 1,000, is typed as 1 set at 1,000.
+  *New.*
+- **SHOP-25** A quantity and a price whose amount is too large for a money column are refused in
+  plain words, before anything is saved. *v1: `MAX_UNIT_PRICE` and `MAX_QUANTITY`, after an
+  oversized figure stopped a shop's page from opening.*
+- **SHOP-26** The ordered day is required, and starts at today. The received day may be empty: the
+  part is On the way. On Add a part both start at today, as in v1, and Received can be emptied.
+  Neither may be in the future, and Received is never before Ordered; PostgreSQL holds the order of
+  the two. *v1: `_clean_spare_dates`, `blank_is_today`. v1, changed: v1's ordered day could be
+  empty.*
+- **SHOP-27** These are not money days: Office may type any day back, as in v1, because a part
+  moves no cash. Cash purchase is the one exception (SHOP-70). *v1.*
+- **SHOP-28** A part's day in the money is its ordered day: the balance, the statement and the paid
+  marks read it, because the shop's own bill has it. The purchase history can be seen by Ordered
+  or by Received, v1's switch, Ordered first: the shop's bills follow the ordered day, and the
+  marks then read in order. Received shows the day each package came, the parts on the way first,
+  under On the way, in every period. The period filter reads the day the list is seen by, and the
+  switch lives in the page's address, like the period. *v1: its Received Date and Ordered Date
+  switch. v1, changed: Ordered first, and the money always on the ordered day (his point,
+  2026-12-15: the shop knows the ordered day, the workshop the received one); a part with no day
+  showed in every period.*
+- **SHOP-29** A part is changed in a card over the page: its name, quantity, price each, days and
+  Ordered for. Its shop never changes: a part typed at the wrong shop is deleted (SHOP-31) and
+  added again at the right one, so every row of a shop's page was typed at that shop. *v1, changed:
+  v1's Edit moved a part, with its debt, to another shop (his yes, 2026-12-15).*
+- **SHOP-30** A change that moves a priced part's amount, by a new price, a new quantity or a price
+  emptied, is kept in the change history: each figure that moved, its price each and its amount,
+  before and after, with who, when and why, in a box that must be filled (CHANGE-1, CHANGE-5).
+  Typing a part's first price is not a change (CHANGE-7). Whoever may change a part may do it at
+  any time: a part is a purchase, checked against the shop's paper days later, and the edit window
+  is for money that moved (CHANGE-19). *v1, changed: v1 kept no trail of a changed price, so a price
+  emptied before a delete left none (his yes, 2026-12-15).*
+- **SHOP-31** A part is deleted after a question, with a reason that must be filled. Every deleted
+  part is kept in the change history, in the same transaction: its day and its amount, or no amount
+  when it was not priced, with who, when and why, at any time. A part given back to the shop is
+  deleted this way. *v1: `spare_shop_delete_unassigned`, kept in the deletion history. v1, changed:
+  the reason must be filled.*
+- **SHOP-32** Floor may add a part, never with a price: its form has no price box, and a price sent
+  by hand is never saved (ROLE-13). Floor sees no price anywhere (ROLE-16), and never changes or
+  deletes a part. After a part is added, Floor's page says "Inform the office after adding." *v1:
+  the server dropped a price Floor sent. v1, changed: Floor's form has no price box.*
+- **SHOP-33** A double tap or a slow network never adds a part twice, deletes one twice, or keeps
+  one change twice. *New.*
+
+## Parts in hand
+
+Built with shop parts.
+
+- **SHOP-34** Parts in hand are the shop parts on no car: bought ahead, or ordered for a car, and
+  put on its job card later (Parts on the job card). The shop part keeps that fact itself, so
+  `suppliers` never reads `jobs` (ADR-0044). A part in hand may still be On the way. *v1:
+  Unassigned Spares, a part with no job card. v1, changed: the name.*
+- **SHOP-35** The Parts in hand page, in v1's layout (ADR-0045), lists them in one card for each
+  shop, the shops by name, each card with its shop's name, Turned off when it is, and its count,
+  then a table, the newest ordered first: the part, with Ordered for under it; its quantity; for
+  Office and owners its price each and amount, or Not priced; Ordered; and Received or On the way.
+  *v1: `unassigned_hub.html`. v1, changed: the price each and the amount (SHOP-23).*
+- **SHOP-36** The page's head shows how many parts are in hand, as v1's count. For Office and
+  owners, its line also shows their amounts added up, and how many are not priced. *v1: the
+  count. The total is new.*
+- **SHOP-37** Add a part is on Parts in hand, for every role, as v1's Add a Purchase: a card closed
+  until it is tapped, then one row, which scrolls sideways on a phone in the order it is filled:
+  the shop, the part, Ordered for, the quantity, the shop price each (Office and owners only),
+  Paid by at Cash purchase (SHOP-69), the two days, and Save. A shop's page has no Add a part, as
+  in v1; with Parts on the job card, a part is also ordered from its job card. *v1: Add a
+  Purchase on `unassigned_hub.html`.*
+- **SHOP-38** For Office and owners, a part is changed from the pencil beside its price on its
+  shop's page, and from its pencil on Parts in hand, as in v1. Its card ends with Delete, and
+  Parts in hand also has a bin beside each pencil, as v1's had. *v1: the shop page's price pencil
+  and the hub's edit and delete.*
+- **SHOP-39** Every role finds Parts in hand in the menu, under Stock and shops, and the Spare shops
+  list has a button to it, as in v1. *v1, changed: v1's Office reached it only from the button.*
+
+## A shop's balance
+
+Built with shop parts; payments and discounts join it with theirs.
+
+- **SHOP-40** What is to pay to a shop is what was bought from it, less its payments, less its
+  discounts, over all time. What was bought is its parts' amounts, and a part not priced adds
+  nothing. It is worked out from these rows each time it is read, in one place, and never stored.
+  The opening balance joins it with Go-live tools, and restock bills with Stock shops. *v1, changed:
+  v1 stored the totals and refreshed them by hand, and a missed refresh once showed 1,000 owed to
+  two shops (AUD-0080).*
+- **SHOP-41** Above zero it reads To pay, like To pay 22,150; below zero, Advance, like Advance
+  2,850, never with a minus; at zero, Nothing to pay. *New: v1's "Balance owed" did not say who
+  pays.*
+- **SHOP-42** The Spare shops list, the shop's page and the statement's last line show one number
+  for a shop, from one selector. *New.*
+- **SHOP-43** Every change that moves a shop's balance runs in one transaction and locks the shop's
+  row first, with no join, so two saves at once never both pass a check that reads the balance,
+  like two discounts that together pass what is to pay. *v1: the discount locked the shop's row.
+  v1, changed: every change does.*
+
+## A shop's page
+
+Built with shop parts; its payments and discounts with theirs.
+
+- **SHOP-44** A shop's page is for Office and owners, in v1's layout (ADR-0045). Its top block
+  holds the shop's name, phone and address, its Payments button and its three dots, and four tiles
+  in v1's order: Items, Total purchased, Total paid with the discount under it, and To pay,
+  Advance or Nothing to pay, the biggest, in red. Two tiles a row on a phone, four on a wider
+  screen. All four are for all time, because a debt is not a period. *v1: the shop's header and its
+  four boxes. v1, changed: not v1's dark navy; the top block's look comes with the look step
+  (ADR-0045); v1 showed money for all time beside a count for the period.*
+- **SHOP-45** The period filter, at the top right beside the back control as in v1, cuts the
+  purchase history and the payments, never the figures, and opens on This year (PERIOD-2). *v1:
+  This Year first on the shop ledgers.*
+- **SHOP-46** Its purchase history, as v1's table, shows each part of the period under the day it
+  was ordered, the newest first: its row number, which stays in view while a wide table scrolls on
+  a phone; the car, as its name, colour and plate once a part can be on a car (Parts on the job
+  card), or for a part in hand what it was ordered for; the part; its quantity, price each and
+  amount; Received or On the way; and its paid mark (SHOP-63). The Statement and the Ordered and
+  Received switch (SHOP-28) are at its head, where v1 had Print and its switch. *v1: the Purchase History table. v1, changed: no date switch (SHOP-28); the price
+  each and the amount (SHOP-23); the Job card and Photos columns come with Parts on the job card
+  and Photos.*
+- **SHOP-47** Its payments and discounts of the period open from the top block's Payments button,
+  with their count, as v1's Payment History: each with its day, its method or Discount, its note
+  and who typed it, the newest first, and its Delete, or in its place why it cannot be deleted
+  (CHANGE-12). *v1: the payments panel, newest by day.*
+- **SHOP-48** Its actions, as v1's: Record a payment on the page (SHOP-50); Payments, Edit shop and
+  Turn off, or Turn on, in the top block, the last two behind its three dots; and the Statement at
+  the purchase history's head. *v1.*
+- **SHOP-49** No shop page and no statement shows a customer's name, phone or customer price. A car
+  is named by its model and plate. *New: the shop side and the customer side are kept apart
+  (SHOP-76).*
+
+## Paying
+
+Built with payments.
+
+- **SHOP-50** Record a payment, on the shop's page under its top block, records one sum on the
+  shop's running balance: its day, as a chip that says Today; its amount, above zero; its discount
+  (SHOP-56); its method, Cash, UPI, Card or Bank transfer, in words, with Cash first; and a note,
+  up to 255 characters. It is one row, as v1's: on a phone it opens on the day and the amount, and
+  Pay is its last box, one swipe away, after the method and the note (his word, 2026-12-15). Its
+  edge is gold, and v1's travelling light goes round it in gold while something is to pay, faster
+  while someone types in it, and still when nothing is to pay or the device asks for less motion.
+  A payment is never tied to a part. *v1: the shared Record a Payment row, `spare_shop_pay`, and
+  its light. Tally calls this a payment on account. v1, changed: Pay is ink, not v1's red
+  (ADR-0036); gold, not blue; Pay inside the row, where v1 held it in view; no emoji.*
+- **SHOP-51** Record a payment is always there, also with nothing to pay or with an advance. *v1,
+  changed: v1 showed it only while something was owed, and "All Clear!" otherwise; an advance needs
+  it (the plan, 2026-12-15).*
+- **SHOP-52** Pay first asks, on a card, as v1 did: "Pay 22,000 to Bosch Car Service Kochi?", with
+  the day in amber when it is not today, and the discount when there is one. A payment above what
+  is to pay says so in the same question, in a warning's amber: "This is 2,850 more than the
+  22,150 to pay. The shop will then owe you 2,850, as an advance." Nothing is saved before Yes. So
+  2,20,000 typed for 22,000 is caught. *v1: `confirmPayment`, the day only when it is not today.
+  v1, changed: v1 checked nothing against what was owed.*
+- **SHOP-53** Its day is a money day (CHANGE-13 to CHANGE-16): today at first, never in the
+  future, for Office no further back than the back-date limit, and for an owner any day. *v1:
+  `money_dates`.*
+- **SHOP-54** A double tap or a slow network never saves a payment twice. *v1, changed: v1 saved
+  two.*
+- **SHOP-55** Paid means cash on every screen and every report: a discount is never in it. *v1:
+  "Paid" is cash and only cash.*
+
+## The discount
+
+Built with payments.
+
+- **SHOP-56** A shop's discount is a box of Record a payment, Discount, right after the amount: "pay
+  22,000, discount 150" is one save, of two records, and one question (SHOP-52). A discount alone
+  is the same row, with the amount left empty. *v1, changed: v1 had a discount button and a card of
+  its own (2026-09-29).*
+- **SHOP-57** When a discount is typed, the amount paid and the discount together are never more
+  than what is to pay. More is refused, in plain words. *v1: never more than what was owed, with
+  the shop's row locked.*
+- **SHOP-58** A discount is its own record: its amount, above zero; its day, a money day like a
+  payment's; and its note. It lowers what is to pay as a payment does, but moves no cash, and it
+  never changes a part's cost. *v1: `SpareShopDiscount`.*
+- **SHOP-59** In the shop's history a discount is a line of its own. The reports count it as income
+  on its day, as v1 did, unless the accountant says otherwise. *v1: "Discounts from shops" on the
+  Profit page. Built with the reports (After).*
+
+## Deleting a payment or a discount
+
+Built with payments.
+
+- **SHOP-60** A payment or a discount is never changed: it is deleted and typed again. *v1.*
+- **SHOP-61** Office may delete one within the edit window, counted from when it was typed, and an
+  owner at any time (CHANGE-9 to CHANGE-11). A refusal says how long ago and who can (CHANGE-12),
+  and the page says it in place of Delete. *v1: `delete_window`.*
+- **SHOP-62** A delete asks first, with a reason that must be filled (CHANGE-5), and is kept in the
+  change history in the same transaction (CHANGE-3), the first delete of money (CHANGE-8). A double
+  tap deletes once. *v1, changed: v1's reason could be empty.*
+
+## The paid marks
+
+Built with payments.
+
+- **SHOP-63** Payments and discounts together cover the parts oldest first, by ordered day, then by
+  when they were typed. Each priced part shows Paid; Part paid, with what is left; or Not paid. A
+  part not priced shows Not priced, and a free part Free. They are worked out each time the page is
+  read, and nothing is saved. *v1: Fully Covered, Partially and Unpaid, worked out for the page.
+  v1, changed: v1 put parts in hand in the wrong order; Part paid names what is left, where v1
+  named what was covered, because what is left is what the page is for.*
+- **SHOP-64** A line under Record a payment says how the marks are worked out: "Payments cover the
+  oldest parts first." A mark is a word and a sign, never a colour alone, in v1's colours: Not paid
+  red with an empty circle, Part paid amber with a pie, Paid green with a tick, Not priced grey,
+  and Free in grey words. *v1: "Applied to the oldest unpaid items first", and its marks' colours
+  and signs.*
+- **SHOP-65** An advance leaves every priced part Paid. With Go-live tools, the opening balance is
+  the oldest debt, so payments cover it first. *v1.*
+
+## Cash purchase
+
+Built with payments.
+
+- **SHOP-66** Each workshop has one ready-made shop, Cash purchase, in the Spare shops list, for
+  parts paid on the spot at any shop: a bulb the helper bought, or oil when the supplier did not
+  come. Stock shops get their own with the next step. PostgreSQL holds one for each workshop.
+  *New (his idea, 2026-12-15). Tally makes a cash purchase in one entry, with Cash in place of the
+  supplier. In v1 a part paid in cash had no shop, and its cash was in no record.*
+- **SHOP-67** Its name is the word Cash purchase, written in the code, so it shows in each language
+  and nobody types it; a typed shop may not take that name. It has no phone and no address, no
+  Edit and no Turn off. Its page has one line of help: "For parts paid on the spot at any shop. A
+  part with a price is paid when it is saved." *New.*
+- **SHOP-68** It is made by one service: from one tap on the Spare shops list while the workshop
+  has none, and with Go-live tools from the workshop's set-up. *New: Create a workshop is in
+  `accounts`, a floor under `suppliers`, so it cannot make it.*
+- **SHOP-69** A part saved at Cash purchase with a price also saves its payment, in the same
+  transaction: the part's amount, dated the part's ordered day, by Cash unless another method is
+  chosen, with the part's name as its note. A part with no price yet, like one Floor added, gets
+  its payment when its price is first typed. A free part gets none. *New.*
+- **SHOP-70** That payment's day is a money day (CHANGE-15): when Office may not date money on the
+  part's ordered day, the whole save is refused, naming the earliest day and who can. *New.*
+- **SHOP-71** After that it is an ordinary payment: in the shop's history and in the cash, and
+  deleted like any payment (SHOP-61). Nothing ties it to the part: a price changed later leaves the
+  difference as To pay or Advance, which Pay settles. *New.*
+
+## The statement
+
+Built with the statement.
+
+- **SHOP-72** A shop's statement is for the period chosen on its page: what was to pay before its
+  first day, its parts, payments and discounts in the order of their days, each with what is to
+  pay after it, and what is to pay on its last day, or today when the period ends later. All time
+  starts at nothing. *v1, changed: v1's dated statement showed only the period's own sum as its
+  Balance to Pay.*
+- **SHOP-73** Two periods back to back join with no gap: the first one's last line is the second
+  one's first. *New.*
+- **SHOP-74** It is one PDF made by the server, on the branch's letterhead (ADR-0039, ADR-0040),
+  with Open PDF, Download PDF and Share, as the bill has (PRINT-26). *v1, changed: v1 printed its
+  page from the browser.*
+- **SHOP-75** A turned-off shop's statement still prints (SHOP-12). *New.*
+
+## Who may do what
+
+Built with the shops, each permission with its page.
+
+- **SHOP-76** The shops are the shop side of the workshop. It is kept apart from the customer side
+  (customer prices, bills, settling) and from the stock side, each with permissions of its own,
+  and never one permission for all that Office does. So a team that buys and a team that sells can
+  each see only their own, with More roles. *New.*
+- **SHOP-77** The shop side's permissions, each naming its roles one by one: seeing the shops and
+  their money, shop prices included; saving a shop (New shop, Edit, Turn off and Turn on); seeing a
+  shop's phone; seeing Parts in hand; adding a part there; typing a shop price, and changing or
+  deleting a part; and paying a shop and giving its discount, and deleting them. Today Owner and
+  Office have all of them, and Floor sees Parts in hand and adds a part with no price. *v1:
+  `office_required` on the shop pages, and Floor's Unassigned Spares (ROLE-18, ROLE-19).*
+- **SHOP-78** A page that shows and a page that saves ask for different permissions, so a
+  read-only role added later can never save (ROLE-5). *New.*
+- **SHOP-79** What Office sees (`docs/MODULES.md`) can later take shop phones and shop prices from
+  Office; Office then has Floor's form. *New. Built with What Office sees.*
+
+## Left out for now
+
+- Each shop's opening balance, typed once by an owner and then locked, the oldest debt: with
+  Go-live tools.
+- Restock bills, the catalogue, and Cash purchase among the stock shops: Stock shops, the next
+  step.
+- Putting a part in hand on a car and taking it off, a part ordered from the job card, and Parts
+  transport: with Parts on the job card.
+- The shop's own bill number on a part: later. The client pays a running balance, not bill by
+  bill.
+- Cheque as a method: later, because it is not common in Kerala.
+- A Paid at once tick on an ordinary shop, for a workshop that pays every shop at the counter:
+  later, if a workshop asks. Cash purchase covers the need now.
+- GST on what is bought: Phase 9.
+- The alerts for money dated back, a delete and a shop turned off: with the bell (Phase 6).
+- A balance for each place: with Branch screens (SHOP-3).
+- A search on these lists: v1 had none. Later, if real use asks.
+- The financial year as a period: PERIOD-6.

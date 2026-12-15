@@ -61,7 +61,7 @@ workshopos/
 | `inventory` | products, categories, stock, costing, opening stock |
 | `vehicles` | customers, vehicles, brands and models, vehicle profile |
 | `staff` | the staff list, salary, advances |
-| `suppliers` | spare shops, Supplies Shops, purchases, payments, discounts, opening balances |
+| `suppliers` | the shops, spare shops and stock shops, as one set of records (ADR-0044): shop parts and Parts in hand, payments, discounts, Cash purchase, statements, opening balances |
 | `jobs` | job cards, concerns, jobs with their Done tick (ADR-0042), parts used, warranty, estimates, known plate, No charge, follow-up |
 | `billing` | invoices, settling and cancelling (ADR-0043), pay later, GST, old bills, printed documents, and the Workshop profile's page (ADR-0040) |
 | `finance` | cashbook, rent, owner withdrawals |
@@ -269,7 +269,7 @@ How each workshop's data stays its own: ADR-0023.
 |---|---|
 | Job cards, concerns, job lines, parts on cards, warranty, estimates, known plate | `jobs` |
 | Invoice, settle, printed documents, old bills | `billing` |
-| Spare shops, unassigned spares, Supplies Shops, payments, shop discounts, opening balances | `suppliers` |
+| Spare shops, unassigned spares (now Parts in hand), Supplies Shops (now Stock shops), payments, shop discounts, opening balances | `suppliers` |
 | Inventory items, categories, stock, costing replay, opening stock, stock history | `inventory` |
 | Cashbook, rent, owner withdrawals | `finance` |
 | Staff roster, salary and advances | `staff` |
@@ -300,9 +300,9 @@ How each workshop's data stays its own: ADR-0023.
 
 ## Open decisions: each becomes an ADR
 
-1. **Shop parts and the supplier ledger.** Proposal: `suppliers` owns a
-   purchase record; a job's shop-part line points to it (`jobs` imports
-   `suppliers`). An unassigned spare is then simply a purchase no job uses yet.
+1. Shop parts and the supplier ledger: decided in ADR-0044 (`suppliers` keeps
+   one record for a shop part, and the job card's part row points to it; a part
+   in hand is a shop part on no car, a fact the shop part keeps itself).
 2. Background and scheduled jobs: backups, clean-ups, push.
 3. Tenancy enforcement: decided in ADR-0023 (the workshop passed by hand;
    row-level security later).

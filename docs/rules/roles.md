@@ -91,9 +91,9 @@ checks its own line again, and its pages' marks follow it.
   called "Customer & Notes" for Office and Owners, and "Workshop Note" for
   Floor. *v1: `OFFICE_ONLY_CARD_FIELDS`.*
 - **ROLE-18** Floor's other pages: the stock list, low stock, stock
-  history and use by mechanic, all read only; Unassigned Spares, where it
-  adds a part with no price; and the warranty card of a claim Office has
-  started. Floor opens no other page about stock, shops or money. *v1.*
+  history and use by mechanic, all read only; Parts in hand, where it adds
+  a part with no price (SHOP-32); and the warranty card of a claim Office
+  has started. Floor opens no other page about stock, shops or money. *v1.*
 - **ROLE-19** Office does the daily work and the money: all that Floor
   does, and also bills and settling, a bill's cancel within the edit window
   (SETTLE-60), No charge, the Follow-up list, the
@@ -101,8 +101,8 @@ checks its own line again, and its pages' marks follow it.
   live report, the read-only job card, pending and paid bills, the
   cashbook, rent deposits, salary and advances, estimates,
   car profiles, warranty claims, master lists, old bills, stock and its
-  categories, supplies shops with their restock bills, and spare shops.
-  *v1: `office_required`.*
+  categories, stock shops with their restock bills, and spare shops with
+  Parts in hand. *v1: `office_required`.*
 - **ROLE-20** Office sees the paid bills of the last 7 days only; owners
   see every bill. The server keeps to it, not a hidden filter. *v1:
   `paid_bills_list`.*
@@ -176,16 +176,19 @@ checks its own line again, and its pages' marks follow it.
   - Money: General Cashbook, Deposit & Rent; Paid bills, Discount audit
     (owners only, PAID-16); Salary & Advance, Owner Withdrawals. v1's
     Pending Bills is the Completed tab (PAID-1)
-  - Stock & Suppliers: Inventory; Supplies Shops, Spare Shops
+  - Stock and shops: Inventory; Stock shops, Spare shops, Parts in hand
+    (SHOP-39)
   - Records: Follow-up (FOLLOW-12); Car Profiles, Warranty; Estimates,
     Master Data, Legacy Data, Change History
   - Administration: Staff list (STAFF-26), Logins and devices (SIGN-62)
   - Insights: Analysis & Reports
   - Guide: About
 
-  For Floor: Stock (Low Stock, Stock History) and Spares (Unassigned
-  Spares). Each item shows only to the roles its page lets in (ROLE-12),
-  so Office never sees the owners' items. *v1.*
+  For Floor: Stock and shops, with Low Stock and Stock History, then Parts
+  in hand. Each item shows only to the roles its page lets in (ROLE-12),
+  so Office never sees the owners' items. *v1, changed: v1's Floor had two
+  sections, Stock and Spares; now every role has one, Stock and shops, and
+  Office has Parts in hand in its menu too (SHOP-39).*
 - **ROLE-37** The page you are on is lit in the menu too. *v1.*
 - **ROLE-38** The words of a page not built yet are settled in its own
   module's loop, in `docs/GLOSSARY.md` first. Until then the menu keeps

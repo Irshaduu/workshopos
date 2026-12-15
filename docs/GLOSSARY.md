@@ -52,7 +52,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Staff list | `staff_list`, the page `staff/` | Staff Registration, roster | The page of a branch's staff members, and the owners' place to add and change them |
 | Designation | `Designation`, `designation` | role, for a staff member | A staff member's job: Mechanic, Assistant Mechanic, Office Staff or General Helper. A member's Owner, Office or Floor is their role |
 | Lead mechanic | `lead_mechanic` | mechanic (staff), assigned mechanic | The staff member picked on a job card to do its work |
-| No mechanic | `NO_MECHANIC` | Unassigned, Not assigned | A job card with no lead mechanic, and its chip on the live board. Unassigned names spare parts that have no car |
+| No mechanic | `NO_MECHANIC` | Unassigned, Not assigned | A job card with no lead mechanic, and its chip on the live board. A part on no car is a part in hand |
 | Attendance | | register, roll call, muster | Each working day's marks for the staff members who are turned on, saved by Office or an owner. Floor never sees it. Not built yet |
 | Present, Half day, Absent | | P, H, A; leave, for one day | A staff member's mark for one working day. The page starts with everyone Present. Not built yet |
 | Not marked | | missing, pending | A past working day with no saved attendance. It is never counted as present. Not built yet |
@@ -116,7 +116,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Share | `share` | send, export | The bill page's button that sends the bill's PDF, as a file, to WhatsApp or any app the device offers |
 | Check | `Check` | confirm, review | What the settle box answers first when a settle has a discount: the total, each payment, the discount and the net, before anything is saved. A change of a settled bill's payments that leaves a discount answers with one too, showing what each figure was |
 | Payment | `Payment` | receipt, received amount | Money a customer paid toward a bill, by one method. Always above zero |
-| Payment method | `PaymentMethod` | mode, payment type | How a payment was made: Cash, UPI, Card or Bank transfer, always in words |
+| Payment method | `PaymentMethod` | mode, payment type | How money was paid, by a customer or to a shop: Cash, UPI, Card or Bank transfer, always in words |
 | Total | `total` | grand total, bill amount | What a bill adds up to, before the discount |
 | Discount | `discount` | shortfall, write-off, concession | The part of a bill the workshop lets the customer off, kept as its own amount, before tax |
 | Net | `net` | paid, amount paid, balance | A bill's total less its discount: what the customer pays |
@@ -135,7 +135,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Sales register | | sales book, day book, GST register | Every bill the workshop settled, in number order: those not cancelled count, and a cancelled one keeps its number. What every report and the accountant's export read. A rule, not a page, until the export is built |
 | Change history | `audit` (the app) | edit history, deletion history, audit trail | The record of every change to money after it was recorded. Its page for the owners comes in Phase 6 |
 | Change | `Change`, `keep_change()`, `kept_change()` | edit, edit log, log entry | One kept change to money: each figure before and after, who, when and why. Kept for good |
-| Edit window | `edit_window_hours`, `money_change_refusal()` | delete window, lock window | How long Office may change money after recording it: 24 hours at first. Each workshop's own setting |
+| Edit window | `edit_window_hours`, `money_change_refusal()` | delete window, lock window | How long Office may change money after recording it: 24 hours at first. Each workshop's own setting. A shop part is a purchase, so it has none (CHANGE-19) |
 | Back-date limit | `back_date_days` | backdate floor | How many days back Office may date money: 3 at first. Each workshop's own setting |
 | Live board | `live_board` | dashboard, floor board | The home page: every car open in this branch, the ones that can be worked on first |
 | On hold | `JobCard.hold`, `HoldReason` | paused; waiting, as a state | An open job card whose work must wait, with its reason: Parts, or Other with a note. Its buttons are Put On Hold: Parts, Put On Hold: Other and Take Off Hold |
@@ -146,10 +146,27 @@ the code (models, functions, files, URLs) and in the docs.
 | Appointment | | booking, reservation | A day booked for a car to come in, with what the customer said. Never a job card: the car's job card is made when it comes. Not built yet |
 | Booked, Arrived, Cancelled, Did not come | | confirmed; no-show | An appointment's state. It is Arrived when the car's new job card is saved. Cancelled keeps its reason, like a cancelled job card. Not built yet |
 | Missed | | overdue, late | A Booked appointment whose day has passed. Worked out when the page opens, never saved. Not built yet |
-| Turned off | `is_active`, `turn_off()`, `turn_on()` | retired, archived, deactivated | A staff member or an account kept on record but no longer in use. Never deleted; Turn on brings them back |
-| Supplier | `suppliers` (the app) | | Any shop we buy from: a spare shop or a supplies shop |
-| Spare shop | `SpareShop` | | A shop we buy a part from for one job |
-| Supplies shop | `SuppliesShop` | supplier shop | A shop we buy stock from, for the shelf |
+| Turned off | `is_active`, `turn_off()`, `turn_on()` | retired, archived, deactivated | A staff member, an account or a shop kept on record but no longer in use. Never deleted; Turn on brings them back |
+| Shop | `Shop` | supplier, vendor, dealer, except in the app's name `suppliers` | A place the workshop buys from: a spare shop or a stock shop. Every kind of shop has the same records and money rules (ADR-0044) |
+| Spare shop | a `Shop` on the Spare shops list | | A shop the workshop buys parts from for its cars |
+| Spare shops | `spare_shops`, the page `spare-shops/` | | The list of the workshop's spare shops, with what is to pay to all of them, for Office and owners |
+| Stock shop | a `Shop` on the Stock shops list | Supplies shop, supplier shop | A shop the workshop buys stock from, for the shelf. Not built yet |
+| Shop part | `ShopPart` | spare item, purchase line | One part really ordered or bought from a shop, with its quantity and its shop price each. It is owed from the day it is ordered, priced or not, and stays one record until it is on a car (ADR-0044) |
+| Parts in hand | `parts_in_hand`, the page `parts-in-hand/` | Unassigned spares, unassigned, loose parts | The shop parts on no car: bought ahead, or ordered for a car, and put on its job card later. One may still be On the way |
+| Shop price | `shop_price` | cost, rate, unit price | What a shop asks for one of a part. Its box is called Shop price each. Empty is Not priced, and 0 is a free part |
+| Amount, of a part | `ShopPart.amount` | line total, total price | A part's quantity times its shop price each, rounded half up to the paisa, worked out by PostgreSQL. Never typed |
+| Ordered for | `ordered_for` | vehicle info | The car a shop part was bought for, in words, like BMW X5 KL07AB1234 |
+| Ordered, Received | `ordered_on`, `received_on` | order date, delivery date | A shop part's two days. Ordered is its day on its shop's page, in the period filter and on the statement |
+| On the way | | pending, in transit | A shop part ordered and not received yet: its Received is empty |
+| Not priced | | unpriced, 0 | A shop part whose shop price is not typed yet. It adds nothing to what is to pay, and never shows as 0 |
+| To pay | `to_pay()` | balance owed, owed, outstanding, payable | What the workshop still owes a shop: what was bought, less the payments and the discounts. At zero it reads Nothing to pay |
+| Advance | | paid ahead, credit, negative balance | Money paid to a shop beyond what was to pay. It shows as Advance 2,850, never with a minus |
+| Shop payment | `ShopPayment` | reverse, for its delete | Money paid to a shop on its running balance, never tied to a part: its amount, day, method and note |
+| Shop discount | `ShopDiscount` | write-off, rebate | What a shop lets the workshop off, typed in the Pay card beside the amount paid, and kept as its own record. Never in Paid |
+| Pay, for a shop | `pay_shop()` | settle, for a shop | The card on a shop's page that saves a payment, a discount, or both |
+| Paid mark | `paid_marks()` | | A part's mark on its shop's page: Paid, Part paid, Not paid, Not priced or Free. Payments and discounts cover the oldest parts first. Worked out when the page is read, never saved |
+| Statement | `statement` | Purchase Report, ledger print | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF |
+| Cash purchase | `Shop.is_cash_purchase` | cash shop, petty purchase | The ready-made shop for parts paid on the spot at any shop. A part saved there with a price is paid when it is saved |
 | Product | `Product` | item | Something the workshop keeps in stock |
 | Fits | `Product.fits` | compatibility, fitment | The chassis codes a product fits, like B9 or F30 F31, in one box. Empty means any car. Not built yet |
 | Money column | `MoneyField` | | A database column for an amount of rupees and paise. All have one size, and each says whether zero is allowed |

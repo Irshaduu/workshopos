@@ -63,11 +63,17 @@ reads it first.
   `docs/DESIGN.md`.
 - The design system is the first prototype, before any section.
 - **v1 says what a screen holds and does** (its contents and its rules, in
-  `docs/rules/`), **not how it looks or how it is laid out** (ADR-0036).
+  `docs/rules/`), **and its layout is where the lab starts** (ADR-0045). The
+  proposal keeps v1's layout in our look, and changes it only where it is
+  crowded, breaks a rule or fails a measure, naming each change and why.
+  **v1's look does not come back:** its blue, its gradients, its dark
+  blocks and emoji (ADR-0036); its red for money still to pay returns in our
+  colours (ADR-0045).
 - **A big choice** (a main screen) gets one proposed design in our look
-  (`docs/DESIGN.md`), from its rules, with the reason it is recommended. A
-  second design is made only when the developer asks for one; then one is
-  chosen, or parts of both are combined.
+  (`docs/DESIGN.md`), from v1's layout, or from its rules when v1 had no such
+  screen, with the reason it is recommended. A second design is made only when
+  the developer asks for one; then one is chosen, or parts of both are
+  combined.
 - **An owner's own choice in v1 stays,** like no lift on a board card: a
   choice the owners made on purpose is a rule of its section.
 - Screenshots of v1 with fake data show what each screen holds, and stay
