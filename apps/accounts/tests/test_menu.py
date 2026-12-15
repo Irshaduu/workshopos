@@ -298,11 +298,26 @@ def test_role_36_owners_and_office_find_spare_shops_in_stock_and_shops(client, r
 
 
 @pytest.mark.django_db
-def test_role_18_floor_has_no_door_to_the_spare_shops(client):
-    html = menu_of(signed_in(client, Role.FLOOR).get("/"))
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE])
+def test_shop_39_owners_and_office_find_parts_in_hand_after_spare_shops(client, role):
+    html = menu_of(signed_in(client, role).get("/"))
 
-    assert "/spare-shops/" not in html
-    assert "Stock and shops" not in html
+    assert html.index("Spare shops</a>") < html.index("Parts in hand</a>") < html.index(">Records<")
+
+
+@pytest.mark.django_db
+def test_shop_39_floor_finds_parts_in_hand_in_its_own_stock_and_shops(client):
+    response = signed_in(client, Role.FLOOR).get("/")
+
+    # Its one section so far, in the menu and in the sidebar alike.
+    for html in (menu_of(response), sidebar_of(response)):
+        assert re.findall(r'<h2 class="menu-label">([^<]+)</h2>', html) == ["Stock and shops"]
+        assert '<a class="menu-link" href="/parts-in-hand/">' in html
+
+
+@pytest.mark.django_db
+def test_role_18_floor_has_no_door_to_the_spare_shops(client):
+    assert "/spare-shops/" not in signed_in(client, Role.FLOOR).get("/").text
 
 
 @pytest.mark.django_db

@@ -618,10 +618,12 @@
   }
 
   /* On a touch screen the keyboard covers the bottom half, so the card sits
-     high. */
+     high. A tall card, like a part's, still ends inside the screen and scrolls
+     in itself: the browser's own greatest height does not count the gap above. */
   @media (pointer: coarse) {
     .form-dialog:modal {
       margin-top: 8vh;
+      max-height: calc(100dvh - 8vh - var(--space-4));
     }
   }
 
@@ -1154,7 +1156,14 @@
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
     letter-spacing: 0;
+    white-space: nowrap;
     text-align: center;
+  }
+
+  /* On a white card a count is sand, with no line. */
+  .title-count--card {
+    background: var(--color-neutral-soft);
+    box-shadow: none;
   }
 
   /* A figure's tile (ADR-0045): on a white card, a flat tile of sand with its word over the
@@ -1186,6 +1195,57 @@
     font-weight: var(--weight-display);
     line-height: var(--leading-tight);
     white-space: nowrap;
+  }
+
+  /* The page's main figure is the biggest on it (docs/DESIGN.md). */
+  .tile--main dd {
+    font-size: clamp(var(--text-lg), 7.1cqi, var(--text-2xl));
+  }
+
+  /* A figure longer than 99,99,999.99, which is a crore or more: smaller again, so it stays inside
+     half a phone's width. The page says which, from the figure's own length. */
+  .tile--long dd {
+    font-size: clamp(var(--text-sm), 4.9cqi, var(--text-xl));
+  }
+
+  /* Money's two colours (docs/DESIGN.md): red on soft red where money is to pay, soft green
+     where it is paid or done. The word over the figure stays in ink. */
+  .tile--owed {
+    background: var(--color-danger-soft);
+  }
+
+  .tile--owed dd {
+    color: var(--color-danger-text);
+  }
+
+  .tile--done {
+    background: var(--color-success-soft);
+  }
+
+  /* A second line under a figure, like to 3 shops. */
+  .tile__under {
+    display: block;
+    color: var(--color-text-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    white-space: normal;
+  }
+
+  /* A small figure on a list's card, where the card's main figure stands above it. */
+  .tile--small {
+    gap: 2px;
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .tile--small dt {
+    font-weight: var(--weight-semibold);
+  }
+
+  .tile--small dd {
+    font-family: var(--font-sans);
+    font-size: clamp(var(--text-sm), 4.7cqi, var(--text-base));
+    font-weight: var(--weight-bold);
   }
 
   /* A car's card on a list (v1's board cards): washed with the car's colour at hex alpha 14,

@@ -62,7 +62,9 @@ Built with the shops. The check of what is to pay comes with shop parts.
   "money owed must always be reachable". v1, changed: one word for it, Turned off
   (`docs/GLOSSARY.md`).*
 - **SHOP-10** Turn off is refused while anything is to pay, and the refusal says how much. With
-  nothing to pay, or with an advance, it is allowed. *v1: `spare_shop_delete`.*
+  nothing to pay, or with an advance, it is allowed. What any branch has to pay counts, because
+  turning a shop off turns it off for all of them (SHOP-3). *v1: `spare_shop_delete`. The
+  branches are new.*
 - **SHOP-11** Turn off and Turn on are two buttons with two addresses, never one switch, so a
   repeat changes nothing. Neither asks first, because the other undoes it, on the same page. *New,
   as for staff (STAFF-13, STAFF-14). v1 went back to its list, because an archived shop had no
@@ -83,7 +85,8 @@ Built with the shops. The check of what is to pay comes with shop parts.
 
 ## The Spare shops list
 
-Built with the shops; its figures with shop parts and payments.
+Built with the shops; what was bought and what is to pay with shop parts; what was paid, and an
+advance, with payments.
 
 - **SHOP-15** The Spare shops list is for Office and owners, in v1's layout (ADR-0045). Its top
   block, a white card, holds how many shops there are, then its biggest figure, what is to pay to
@@ -123,8 +126,10 @@ Built with shop parts.
   X5 KL07AB1234. The name is required, up to 100 characters; Ordered for may be empty, up to 255.
   It also keeps who typed it, and when. *v1: `JobCardSpareItem`, with its Ordered For note. Who
   typed it is new.*
-- **SHOP-21** The quantity is required: it starts at 1, is above zero, and has at most 2 decimals,
-  so 6.5 litres can be typed. *v1, changed: v1's quantity could be empty, read as 1.*
+- **SHOP-21** The quantity is required: it starts at 1, is above zero and at most 999999.99, and has
+  at most 2 decimals, so 6.5 litres can be typed. Its box reads what a money box reads: digits and
+  one point, never a comma (ADR-0029). *v1: `MAX_QUANTITY`. v1, changed: v1's quantity could be
+  empty, read as 1.*
 - **SHOP-22** The shop price each is what the shop asks for one. It may stay empty, as Not priced,
   which adds nothing to what is to pay, while 0 typed is a free part. It is typed in a money box
   (ADR-0029). *v1: an empty price stored nothing, because "zero is reserved" for free. v1, changed:
@@ -136,8 +141,9 @@ Built with shop parts.
   calculation that rounds (ADR-0029).*
 - **SHOP-24** A part's row shows its quantity, its price each and its amount side by side, and its
   card shows the sum while it is typed, like 4 x 3,400 = 13,600, so a price typed for all four,
-  with a quantity of 4, is seen at once. An odd line, like 3 for 1,000, is typed as 1 set at 1,000.
-  *New.*
+  with a quantity of 4, is seen at once. The server works the sum out, with SHOP-23's own rounding,
+  because a script never works out money (ADR-0016). An odd line, like 3 for 1,000, is typed as 1
+  set at 1,000. *New.*
 - **SHOP-25** A quantity and a price whose amount is too large for a money column are refused in
   plain words, before anything is saved. *v1: `MAX_UNIT_PRICE` and `MAX_QUANTITY`, after an
   oversized figure stopped a shop's page from opening.*
@@ -170,15 +176,25 @@ Built with shop parts.
   emptied before a delete left none (his yes, 2026-12-15).*
 - **SHOP-31** A part is deleted after a question, with a reason that must be filled. Every deleted
   part is kept in the change history, in the same transaction: its day and its amount, or no amount
-  when it was not priced, with who, when and why, at any time. A part given back to the shop is
-  deleted this way. *v1: `spare_shop_delete_unassigned`, kept in the deletion history. v1, changed:
-  the reason must be filled.*
+  when it was not priced, with who, when and why, at any time, and marked as a delete (CHANGE-8). A
+  part given back to the shop is deleted this way. A delete goes through even when someone changed
+  the part's price after its question opened, because the whole part goes whatever it cost, and
+  the kept amount is the one it had then. *v1: `spare_shop_delete_unassigned`, kept in the
+  deletion history. v1, changed: the reason must be filled.*
 - **SHOP-32** Floor may add a part, never with a price: its form has no price box, and a price sent
   by hand is never saved (ROLE-13). Floor sees no price anywhere (ROLE-16), and never changes or
   deletes a part. After a part is added, Floor's page says "Inform the office after adding." *v1:
   the server dropped a price Floor sent. v1, changed: Floor's form has no price box.*
 - **SHOP-33** A double tap or a slow network never adds a part twice, deletes one twice, or keeps
-  one change twice. *New.*
+  one change twice. A card that was saved is never saved again with something else in it, as after
+  Back with no script: its address goes to the part's row, and a send from it comes back with the
+  part as it is now, so nothing typed is lost in silence. *New.*
+- **SHOP-82** Two people at one part never undo each other. A card saves only the boxes its person
+  changed, over the part as it is now (ADR-0030). The quantity and the price are money, so a change
+  to either is refused whole when someone else changed one of them since the card opened: the card
+  comes back with the part as it is now, and the reason as it was typed. A card for a part that
+  someone deleted meanwhile saves nothing, and the page says who deleted it, and when. *New, as a
+  settled bill's payments (SETTLE-52).*
 
 ## Parts in hand
 
@@ -199,13 +215,17 @@ Built with shop parts.
 - **SHOP-37** Add a part is on Parts in hand, for every role, as v1's Add a Purchase: a card closed
   until it is tapped, then one row, which scrolls sideways on a phone in the order it is filled:
   the shop, the part, Ordered for, the quantity, the shop price each (Office and owners only),
-  Paid by at Cash purchase (SHOP-69), the two days, and Save. A shop's page has no Add a part, as
-  in v1; with Parts on the job card, a part is also ordered from its job card. *v1: Add a
-  Purchase on `unassigned_hub.html`.*
+  Paid by at Cash purchase (SHOP-69), the two days, and Save. With no shop turned on there is
+  nothing to choose, so the card says that instead. A shop's page has no Add a part, as in v1; with
+  Parts on the job card, a part is also ordered from its job card. *v1: Add a Purchase on
+  `unassigned_hub.html`, and its words with no active shop.*
 - **SHOP-38** For Office and owners, a part is changed from the pencil beside its price on its
   shop's page, and from its pencil on Parts in hand, as in v1. Its card ends with Delete, and
-  Parts in hand also has a bin beside each pencil, as v1's had. *v1: the shop page's price pencil
-  and the hub's edit and delete.*
+  Parts in hand also has a bin beside each pencil, as v1's had. After a save the page comes back to
+  that part, its row lit, with the same period and day, so a shop's paper is checked line by line. A
+  new day may move the part to another page of the history, and the page goes there with it; one
+  outside the period leaves the page as it was. *v1: the shop page's price pencil and the hub's edit and delete. v1, changed: v1 went back
+  to the top of the page after each part.*
 - **SHOP-81** On its shop's page, a part that is on a car is changed only on the shop's side: its
   shop price each and its two days, on an open and on a settled job card alike, because the shop's
   paper is often checked after the car has gone. Its name and its quantity are on the customer's
@@ -242,7 +262,8 @@ Built with shop parts; payments and discounts join it with theirs.
 ## A shop's page
 
 Its head, with the name, the phone, the address and the three dots, is built with the shops; its
-figures and its purchase history with shop parts; its payments and discounts with theirs.
+figures and its purchase history with shop parts; its payments and discounts, Total paid, an
+advance and the paid marks with payments.
 
 - **SHOP-44** A shop's page is for Office and owners, in v1's layout (ADR-0045). Its top block is a
   white card. Its head holds the shop's name, phone and address, its Payments button and its three
@@ -261,11 +282,11 @@ figures and its purchase history with shop parts; its payments and discounts wit
   table scrolls on a phone; the car, as its name, colour and plate, which opens its job card, open
   or settled, once a part can be on a car (Parts on the job card), or for a part in hand what it was
   ordered for; the part; its quantity, price each and amount; Received or On the way; and its paid
-  mark (SHOP-63). The Statement and the Ordered and Received switch (SHOP-28) are at its head, where
-  v1 had Print and its switch. *v1: the Purchase History table. v1, changed: no date switch
-  (SHOP-28); the price each and the amount (SHOP-23); the Job card and Photos columns come with
-  Parts on the job card and Photos, and the car itself opens the card, in place of v1's column (his
-  idea, 2026-12-15).*
+  mark (SHOP-63). It shows 45 parts to a page, as v1, and its count is the period's. The Statement
+  and the Ordered and Received switch (SHOP-28) are at its head, where v1 had Print and its switch.
+  *v1: the Purchase History table. v1, changed: the price each and the amount (SHOP-23); the Job card
+  and Photos columns come with Parts on the job card and Photos, and the car itself opens the card,
+  in place of v1's column (his idea, 2026-12-15).*
 - **SHOP-47** Its payments and discounts of the period open from the top block's Payments button,
   with their count, as v1's Payment History: each with its day, its method or Discount, its note
   and who typed it, the newest first, and its Delete, or in its place why it cannot be deleted

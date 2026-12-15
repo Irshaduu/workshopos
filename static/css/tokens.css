@@ -77,6 +77,10 @@
     --color-gold: #c9a042;
     --color-on-gold: #1a160c;
 
+    /* The first gold of the calendar (ADR-0045): a flat tile for the view chosen, with one thin
+       dark line, as the calendar marks today. 1.24 to 1 on white. */
+    --color-tile-gold: #f3e6c6;
+
     /* Behind an open dialog */
     --color-backdrop: rgb(23 24 27 / 0.45);
 
@@ -173,6 +177,16 @@
        box beside its word; the column of the words From and To */
     --period-menu-min-width: 15rem;
     --period-date-word: 2.75rem;
+    /* A table of shop parts (v1's): the column of the row's number, and how wide a part's words
+       grow before they wrap. Add a part's boxes, in one row that scrolls on a phone. */
+    --parts-row-width: 2rem;
+    --parts-words-min: 9rem;
+    --parts-words-max: 18rem;
+    --part-shop-width: 13rem;
+    --part-name-width: 12rem;
+    --part-for-width: 10rem;
+    --part-quantity-width: 5.25rem;
+    --part-day-width: 10rem;
     /* The sign-in page (v1): its column, and its tall boxes and button,
        52 pixels, well past the 44 minimum */
     --signin-max-width: 26.25rem;

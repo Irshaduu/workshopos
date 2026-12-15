@@ -1,7 +1,7 @@
 """Money: one column, and one box for typing an amount (ADR-0029)."""
 
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy as _
 MAX_DIGITS = 12
 DECIMAL_PLACES = 2
 ONE_PAISA = Decimal("0.01")
+BIGGEST_AMOUNT = 10 ** (MAX_DIGITS - DECIMAL_PLACES) - ONE_PAISA
 
 #: What a person may type: digits, one point, and a minus so a negative gets its own words.
 #: Python reads more than this, like "2_95" as 295 and "1e3" as 1000: the same slip as a comma.
@@ -133,6 +134,9 @@ class MoneyFormField(forms.DecimalField):
 
     widget = forms.TextInput(attrs={"inputmode": "decimal"})
     default_error_messages = {**WORDS, "required": TYPE_AN_AMOUNT}
+    #: Read by a template that draws any box, so a money box gets its rupee sign by itself. A page
+    #: that had to say which box is money could say it of every box by accident.
+    is_money = True
 
     def __init__(self, *, allow_zero=False, zero_is_empty=False, **kwargs):
         self.zero_is_empty = zero_is_empty
@@ -188,6 +192,14 @@ class MoneyFormField(forms.DecimalField):
         if self._empty_means_zero and not value:
             return ""
         return floatformat(value, "-2u")
+
+
+def rounded(amount):
+    """A worked-out amount, like a quantity times a price, rounded half up to the paisa, as v1
+    rounded: half a paisa goes up (ADR-0029, ADR-0044). The one rule for rounding money: what a
+    person types is never rounded, only refused. A column PostgreSQL works out rounds with
+    Round(..., DECIMAL_PLACES), which says the same; a test holds the two together."""
+    return amount.quantize(ONE_PAISA, rounding=ROUND_HALF_UP)
 
 
 def paise_always(amount):

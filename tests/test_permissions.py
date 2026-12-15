@@ -36,7 +36,7 @@ from apps.billing.tests.factories import BillFactory
 from apps.jobs.models import HoldReason, JobCardStatus
 from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
-from apps.suppliers.tests.factories import ShopFactory
+from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory
 from apps.workshops.models import Branch
 from apps.workshops.modules import MODULES
 from apps.workshops.tests.factories import BranchFactory, LetterheadFactory, WorkshopFactory
@@ -53,6 +53,7 @@ NOT_A_PAGE = {
     "jobs:known_plate": "a part of the job card's page, for the plate lookup (KNOWN-19)",
     "billing:bill_pdf": "the bill's PDF, a file and not a page (PRINT-1)",
     "billing:logo": "a letterhead's logo, a picture and not a page (PROFILE-17)",
+    "suppliers:part_sum": "the sum inside a part's card, as it is typed (SHOP-24)",
 }
 
 SIGNED_OUT = "signed out"
@@ -274,6 +275,14 @@ MATRIX = {
     "suppliers:edit_shop": OFFICE_AND_OWNERS,
     "suppliers:turn_off_shop": OFFICE_AND_OWNERS,
     "suppliers:turn_on_shop": OFFICE_AND_OWNERS,
+    # Every role sees Parts in hand and adds a part there, Floor with no price (SHOP-32,
+    # SHOP-77). Only Office and owners type a shop price, and change or delete a part. A GET of
+    # each card's address shows its page with the card open, for no script.
+    "suppliers:parts_in_hand": EVERY_ROLE_OPENS,
+    "suppliers:add_part": EVERY_ROLE_OPENS,
+    "suppliers:change_part": OFFICE_AND_OWNERS,
+    "suppliers:delete_part": OFFICE_AND_OWNERS,
+    "suppliers:part_sum": OFFICE_AND_OWNERS,
 }
 
 
@@ -333,6 +342,8 @@ RECORD_PAGES = {
     "suppliers:edit_shop": ShopFactory,
     "suppliers:turn_off_shop": ShopFactory,
     "suppliers:turn_on_shop": partial(ShopFactory, is_active=False),
+    "suppliers:change_part": ShopPartFactory,
+    "suppliers:delete_part": ShopPartFactory,
 }
 
 A_SHOP_IS_SHARED = "a shop is shared by the workshop's branches (SHOP-3)"
@@ -354,12 +365,15 @@ NEW_KEY_PAGES = {
     "billing:workshop_profile_save",
     "accounts:link_device",
     "suppliers:new_shop",
+    "suppliers:add_part",
 }
 
 #: Each page with a record's key and a new record's key too: the new key's name.
 SECOND_NEW_KEY = {
     "billing:settle": "new_key",
     "billing:change_payments": "change_key",
+    "suppliers:change_part": "change_key",
+    "suppliers:delete_part": "change_key",
 }
 
 
@@ -506,7 +520,7 @@ def changed_by_a_send(client, name, key):
     """The answer to a GET and a POST for this key. A POST carries what the page's form
     would, so nothing but the key can refuse it."""
     address = reverse(name, kwargs=keys_of(name, key))
-    typed = {"name": "Changed", "designation": "general_helper"}
+    typed = {"name": "Changed", "designation": "general_helper", "reason": "Sent by hand"}
     return client.get(address).status_code, client.post(address, typed).status_code
 
 

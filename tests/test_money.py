@@ -5,18 +5,32 @@ from decimal import Decimal
 import pytest
 from django import forms
 from django.db import models
+from django.db.models.functions import Round
 from django.test.utils import isolate_apps
 from test_queries import form_classes
 
 from apps.core.models import BaseModel
 from apps.core.money import DECIMAL_PLACES, MAX_DIGITS, MoneyField, MoneyFormField
+from apps.suppliers.forms import QuantityFormField
+
+#: Decimal columns that are not money, and why.
+NOT_MONEY = {
+    "suppliers.ShopPart.quantity": "how many of a part, or how much, like 6.5 litres (SHOP-21)",
+}
+#: The decimal boxes: a box of any other kind reads 2_95 as 295, as Django's own does. Each has
+#: its own tests of what it refuses.
+STRICT_BOXES = (MoneyFormField, QuantityFormField)
 
 A_NUMBER_BOX = "a number box: use a text box with inputmode (CONTRIBUTING.md)"
-NOT_MONEY_BOX = "a decimal box that is not a MoneyFormField, so it reads 2_95 as 295"
+NOT_MONEY_BOX = "a decimal box that is not one of STRICT_BOXES, so it reads 2_95 as 295"
 A_FLOAT = "a float column: money is a Decimal, and a float cannot hold paise exactly"
 NOT_MONEY_FIELD = (
-    "not a MoneyField. A decimal column that is not money, like a quantity, gets a short "
-    "list in this test, with why"
+    "not a MoneyField. A decimal column that is not money, like a quantity, goes on this "
+    "test's NOT_MONEY list, with why"
+)
+NOT_ROUNDED = (
+    "a money column PostgreSQL works out, with no Round(..., 2) around it: it would round by "
+    "itself, and nobody would see the rule (ADR-0029, ADR-0044)"
 )
 NOT_THE_SIZE = "not the one size: leave out max_digits and decimal_places"
 REFUSES_EMPTY = (
@@ -36,7 +50,8 @@ def money_problems(model):
     return {
         field.name: problem
         for field in model._meta.concrete_fields
-        if (problem := column_problem(field))
+        if f"{model._meta.label}.{field.name}" not in NOT_MONEY
+        and (problem := column_problem(field))
     }
 
 
@@ -51,9 +66,19 @@ def column_problem(field):
         return NOT_MONEY_FIELD
     if (column.max_digits, column.decimal_places) != (MAX_DIGITS, DECIMAL_PLACES):
         return NOT_THE_SIZE
+    if column is not field and not rounds(field.expression):
+        return NOT_ROUNDED
     if column.blank and not column.null and not column.allow_zero:
         return REFUSES_EMPTY
     return check_problem(field, column.allow_zero)
+
+
+def rounds(expression):
+    """Whether a worked-out column rounds on purpose, to money's own two decimals."""
+    if not isinstance(expression, Round):
+        return False
+    _amount, places = expression.get_source_expressions()
+    return places.value == DECIMAL_PLACES
 
 
 def check_problem(field, allow_zero):
@@ -67,6 +92,16 @@ def check_problem(field, allow_zero):
     if models.Q(**{lookup: 0}) in checks:
         return None
     return f"add to its Meta: models.CheckConstraint(condition=models.Q({lookup}=0), name=...)"
+
+
+def test_every_column_left_out_still_exists(our_models):
+    columns = {
+        f"{model._meta.label}.{field.name}"
+        for model in our_models
+        for field in model._meta.concrete_fields
+    }
+
+    assert NOT_MONEY.keys() <= columns
 
 
 def test_every_money_column_in_our_apps_has_its_size_and_its_check(our_models):
@@ -92,9 +127,11 @@ def planted_with(column, condition=None):
     return Planted
 
 
-def generated(output_field):
+def generated(output_field, expression=None):
     return models.GeneratedField(
-        expression=models.F("id"), output_field=output_field, db_persist=True
+        expression=expression or Round(models.F("id"), 2),
+        output_field=output_field,
+        db_persist=True,
     )
 
 
@@ -151,6 +188,18 @@ def generated(output_field):
             id="a generated plain decimal column",
         ),
         pytest.param(generated(MoneyField()), None, ABOVE_ZERO_CHECK, id="generated, no check"),
+        pytest.param(
+            generated(MoneyField(), models.F("id")),
+            models.Q(amount__gt=0),
+            NOT_ROUNDED,
+            id="generated, with no rounding",
+        ),
+        pytest.param(
+            generated(MoneyField(), Round(models.F("id"))),
+            models.Q(amount__gt=0),
+            NOT_ROUNDED,
+            id="generated, rounded to a whole rupee",
+        ),
     ],
 )
 def test_a_wrong_column_is_caught(column, condition, problem):
@@ -195,7 +244,7 @@ def box_problem(field):
     """What is wrong with one field on a form, or None when it is right."""
     if isinstance(field.widget, forms.NumberInput):
         return A_NUMBER_BOX
-    if isinstance(field, forms.DecimalField) and not isinstance(field, MoneyFormField):
+    if isinstance(field, forms.DecimalField) and not isinstance(field, STRICT_BOXES):
         return NOT_MONEY_BOX
     return None
 
@@ -235,6 +284,7 @@ def test_a_wrong_box_is_caught(box, problem):
     "box",
     [
         pytest.param(MoneyFormField(), id="the money box"),
+        pytest.param(QuantityFormField(), id="a quantity's box"),
         pytest.param(
             forms.IntegerField(widget=forms.TextInput(attrs={"inputmode": "numeric"})),
             id="a whole number in a text box",

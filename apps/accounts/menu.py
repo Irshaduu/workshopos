@@ -58,6 +58,10 @@ def _home(role):
 COMPLETED = Link("jobs:completed_list", _("Completed"), "circle-check")
 
 
+#: The shop parts on no car, for every role, Floor too (SHOP-39).
+PARTS_IN_HAND = Link("suppliers:parts_in_hand", _("Parts in hand"), "package")
+
+
 #: The menu of Owner and Office, one shape as in v1 (ROLE-36). A row shows only to
 #: the roles its page lets in, and a section with no row does not show.
 OFFICE_SECTIONS = (
@@ -72,10 +76,10 @@ OFFICE_SECTIONS = (
             ),
         ),
     ),
-    # Its other rows, the stock, Stock shops and Parts in hand, come with their pages (ROLE-32).
+    # Its other rows, the stock and Stock shops, come with their pages (ROLE-32).
     Section(
         _("Stock and shops"),
-        groups=((Link("suppliers:spare_shops", _("Spare shops"), "cog"),),),
+        groups=((Link("suppliers:spare_shops", _("Spare shops"), "cog"), PARTS_IN_HAND),),
     ),
     # v1's Records section; its other rows come with their pages (ROLE-32). No count on the
     # Follow-up row, because a count would ask the database on every page (FOLLOW-12).
@@ -104,9 +108,12 @@ ROLE_MENUS = {
     Role.OFFICE: RoleMenu(
         tabs=(_home(Role.OFFICE), COMPLETED), menu_word=_("Manage"), sections=OFFICE_SECTIONS
     ),
-    # Floor makes most job cards, so its New is on the bar (ROLE-26).
+    # Floor makes most job cards, so its New is on the bar (ROLE-26). Low Stock and Stock History
+    # join its section with the stock (ROLE-36).
     Role.FLOOR: RoleMenu(
-        tabs=(_home(Role.FLOOR), Link("jobs:new", _("New"), "plus")), menu_word=_("Menu")
+        tabs=(_home(Role.FLOOR), Link("jobs:new", _("New"), "plus")),
+        menu_word=_("Menu"),
+        sections=(Section(_("Stock and shops"), groups=((PARTS_IN_HAND,),)),),
     ),
 }
 
@@ -114,8 +121,9 @@ ROLE_MENUS = {
 def _shown(links, request, own_tab=None):
     """The links whose page lets this person in, each with its address and whether
     it is lit: the page open now, or a page under it. The home page's address, "/",
-    is under nothing but itself. A page that names its own tab lights that tab, and
-    nothing else, like a completed card's pages (JOB-63)."""
+    is under nothing but itself. A page that names its own tab or row lights that one, and
+    nothing else, like a completed card's pages (JOB-63) and a part's card, whose address is
+    under no page (SHOP-38)."""
     found = []
     for link in links:
         address = reverse(link.page)
@@ -180,7 +188,8 @@ def on_the_tab_bar(request, page):
 def menu(request, own_tab=None):
     """What the menu shows this person: who is signed in, Sign out when their role may
     sign out (ROLE-34, SIGN-65), and their rows (ROLE-36). Its rows light the page open
-    now (ROLE-37), and none on a page that names its own tab (JOB-63)."""
+    now (ROLE-37), or the row a page names as its own, and none on a page that names a tab
+    (JOB-63)."""
     role_menu = ROLE_MENUS[request.membership.role]
     return {
         "name": request.user.shown_name(),

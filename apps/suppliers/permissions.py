@@ -10,11 +10,18 @@ round.
 from apps.accounts.models import Role
 
 PERMISSIONS = {
-    # Seeing the shops and saving them are two permissions, so a read-only role added later
-    # can never save.
+    # Seeing the shops, with their money and shop prices, and saving them are two permissions, so
+    # a read-only role added later can never save.
     "see_shops": {Role.OWNER, Role.OFFICE},
     # New shop, Edit shop, Turn off and Turn on.
     "save_shop": {Role.OWNER, Role.OFFICE},
     # A shop's phone, on every page and in every form that has it.
     "see_shop_phone": {Role.OWNER, Role.OFFICE},
+    # Parts in hand, with no price for a role that does not see the shops' money (SHOP-32).
+    "see_parts_in_hand": {Role.OWNER, Role.OFFICE, Role.FLOOR},
+    # Add a part there. It is the mechanic who takes a delivery, so Floor adds one too.
+    "save_part_in_hand": {Role.OWNER, Role.OFFICE, Role.FLOOR},
+    # Typing a shop price, and changing or deleting a part. It chooses the form with the price
+    # box, and shows the pencil and the bin.
+    "save_shop_price": {Role.OWNER, Role.OFFICE},
 }

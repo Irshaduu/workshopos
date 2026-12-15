@@ -1,0 +1,1 @@
+{% load i18n static %}{% comment %}The day a part was received, or On the way while it is not (SHOP-26).{% endcomment %}{% if part.on_the_way %}<span class="on-the-way"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#truck"></use></svg>{% translate "On the way" %}</span>{% else %}{{ part.received_on }}{% endif %}

@@ -1,0 +1,52 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+Parts in hand (docs/rules/shops.md, SHOP-34 to SHOP-39), as the Spare shops lab chose it (ADR-0045):
+the head with how many parts are in hand; Add a part, closed until it is tapped, for every role
+(SHOP-37); then a card for each shop with its parts in a table, the newest ordered first
+(SHOP-35). Every card's columns stand in the same places, so the eye runs straight down the page.
+Prices, amounts and their total show only to a role that sees the shops' money, and the pencil and
+the bin only to one that types a shop price: Floor's page has none of them, not even in its code
+(SHOP-32). A part's card comes into part-card, as on a shop's page (suppliers/shop.html).
+{% endcomment %}
+{% block title %}{% translate "Parts in hand" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'suppliers/shops.css' %}">
+  <link rel="stylesheet" href="{% static 'suppliers/parts.css' %}">
+{% endblock %}
+{% block page_js %}
+  {% if perms.suppliers.save_shop_price %}
+    <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+    <script src="{% static 'suppliers/part-card.js' %}" type="module"></script>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <h1 class="list-title shops-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#package"></use></svg>{% translate "Parts in hand" %}</h1>
+    <p class="page-head__line">{% translate "Parts bought from a shop, not on a car yet." %}{% if perms.suppliers.see_shops and in_hand.count %} {% blocktranslate with total=in_hand.total|floatformat:"-2g" %}Total &#8377; {{ total }}{% endblocktranslate %}{% if in_hand.not_priced %}, <span class="not-priced">{% blocktranslate count parts=in_hand.not_priced %}{{ parts }} not priced{% plural %}{{ parts }} not priced{% endblocktranslate %}</span>{% endif %}.{% endif %}</p>
+  </div>
+  {% if in_hand.count %}<span class="title-count num">{% blocktranslate count parts=in_hand.count %}{{ parts }} part{% plural %}{{ parts }} parts{% endblocktranslate %}</span>{% endif %}
+</div>
+
+{% if perms.suppliers.save_part_in_hand %}{% include "suppliers/_add_part.html" %}{% endif %}
+
+{% if in_hand.shops %}
+  <div{% if perms.suppliers.save_shop_price %} hx-target:inherited="#part-card" hx-swap:inherited="innerHTML" hx-indicator:inherited="#part-progress" hx-sync:inherited="#part-card:replace"{% endif %}>
+    {% for card in in_hand.shops %}{% include "suppliers/_hand_card.html" with shop=card.shop rows=card.rows %}{% endfor %}
+  </div>
+{% else %}
+  <div class="empty">
+    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#package"></use></svg>
+    <p class="empty__title">{% translate "No parts in hand" %}</p>
+    <p class="empty__text">{% translate "A part bought from a shop shows here until it goes on a car." %}</p>
+  </div>
+{% endif %}
+
+{% if perms.suppliers.save_shop_price %}
+  <div class="progress progress--part" id="part-progress" aria-hidden="true"></div>
+  <div id="part-card">{% if part_card %}{% include part_card.template with part_card_open=True %}{% endif %}</div>
+{% endif %}
+{% endblock %}
