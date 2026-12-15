@@ -5,21 +5,21 @@ How we work: `CONTRIBUTING.md`. Structure: `docs/ARCHITECTURE.md`.
 Modules: `docs/MODULES.md`. Design: `docs/DESIGN.md`. Why: `docs/adr/`.
 
 **Now:** Phase 6, the go-live modules: the live board is built, with a car on hold and its
-search; every built screen has our own look (ADR-0036); a laptop with a mouse has the
-sidebar; the job card's head is one row, with its menu, and the card shows its hold and copies
-its VIN; and a car whose work is done goes to the Completed list, from the board or from its
-job card, where it waits for its bill. The bill prints as one PDF made by the server, on the
-branch's own letterhead, which an owner fills in on the Workshop profile. An owner's New code
-asks who the code is for, and makes that code's own login (ADR-0041). Paid bills has its period
-filter, its search and the owners' figures, and the discount audit lists the large discounts.
-Each job has a Done tick, so a bill lists only done jobs (ADR-0042). A visit where someone
-looked at the car, and the customer pays nothing, ends as No charge, from the job card's menu.
-The jobs a visit left not done show on the car's next job card, and on the Follow-up list until
-it comes back. A bill settled by mistake is cancelled: it keeps its number, counts in nothing,
-and its job card is settled again with a new one; every report reads the one sales register
-(ADR-0043). In progress: the spare shops, Parts in hand and payments, on one set of shop records
-for every kind of shop (ADR-0044). The read-only Job card view
-comes after go-live, with Car profiles, and the Live report with Overview.
+search; every built screen has our own look (ADR-0036), in flat warm tints (ADR-0045); a laptop
+with a mouse has the sidebar; the job card's head is one row, with its menu, and the card shows
+its hold and copies its VIN; and a car whose work is done goes to the Completed list, from the
+board or from its job card, where it waits for its bill. The bill prints as one PDF made by the
+server, on the branch's own letterhead, which an owner fills in on the Workshop profile. An
+owner's New code asks who the code is for, and makes that code's own login (ADR-0041). Paid
+bills has its period filter, its search and the owners' figures, and the discount audit lists
+the large discounts. Each job has a Done tick, so a bill lists only done jobs (ADR-0042). A
+visit where someone looked at the car, and the customer pays nothing, ends as No charge, from
+the job card's menu. The jobs a visit left not done show on the car's next job card, and on the
+Follow-up list until it comes back. A bill settled by mistake is cancelled: it keeps its
+number, counts in nothing, and its job card is settled again with a new one; every report reads
+the one sales register (ADR-0043). In progress: the spare shops, Parts in hand and payments, on
+one set of shop records for every kind of shop (ADR-0044). The read-only Job card view comes
+after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -169,6 +169,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [x] Our own look on every built screen, and its heading font (ADR-0036,
       ADR-0037)
 - [x] The sidebar in place of the tab bar, on a laptop with a mouse
+- [x] The flat warm tints on every built screen, before the first shop screen
+      (ADR-0045)
 - [x] The rest of the job card and the floor: live board, completed list,
       and on the job card its hold and Copy VIN, with their steps in the
       history: on hold and back, and completed and back; a delivered step

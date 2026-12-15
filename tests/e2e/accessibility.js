@@ -262,6 +262,32 @@ export function idFindings() {
     .map((elements) => `id used ${elements.length} times: ${elements.map(named).join("; ")}`);
 }
 
+/** Whether two solid colours are the same. */
+export const sameColour = (one, other) => [0, 1, 2].every((i) => Math.round(one[i]) === Math.round(other[i]));
+
+/** Quiet boxes, like a plate or a count, that do not stand on a white card: a fill of sand
+ * with no line of its own. Sand shows only on white, so anywhere else the box is white with a
+ * thin line (docs/DESIGN.md). What a box stands on does not change with the width, so this is
+ * measured once for each page. */
+export function sandFindings() {
+  const tokens = getComputedStyle(document.documentElement);
+  const sand = colourOf(tokens.getPropertyValue("--color-neutral-soft"));
+  const card = colourOf(tokens.getPropertyValue("--color-surface"));
+  const findings = [];
+  for (const element of document.body.querySelectorAll("*")) {
+    if (!shown(element)) continue;
+    const style = getComputedStyle(element);
+    const own = colourOf(style.backgroundColor);
+    if (!own || !sameColour(own, sand)) continue;
+    const line = parseFloat(style.borderTopWidth) >= 1 ? colourOf(style.borderTopColor) : null;
+    if (line && line[3] > 0) continue;
+    if (!backdrops(element.parentElement).every((behind) => sameColour(behind, card))) {
+      findings.push(`sand not on a white card: ${named(element)}`);
+    }
+  }
+  return findings;
+}
+
 /** The longest wait for the page to settle, in milliseconds: a change held paused would
  * otherwise keep the test waiting until the step's time limit. */
 const SETTLE_LIMIT = 2000;

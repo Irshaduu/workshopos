@@ -1,8 +1,9 @@
 """Every page, measured at a phone's, a tablet's and a laptop's width (docs/DESIGN.md,
 Accessibility): text and field edges with enough contrast, every tap at least 44 pixels,
 and no sideways scroll; and once for each page, no id used twice, so each label names its
-own box. The measures are tests/e2e/accessibility.js. Chrome's engine here is a laptop
-with a mouse, so from 1,232 pixels wide it measures the sidebar too (ROLE-40).
+own box, and no quiet box in sand off a white card, where it would not show. The measures
+are tests/e2e/accessibility.js. Chrome's engine here is a laptop with a mouse, so from
+1,232 pixels wide it measures the sidebar too (ROLE-40).
 
 It finds the pages by itself, from the permission matrix: every page a visitor may open, as
 that visitor, with a record of their own workshop for a page with a key. A page that shows
@@ -87,8 +88,9 @@ def test_every_page_at_every_width(page, sign_in, visitor):
         response = page.goto(address)
         assert response.status == answer, f"{address} answered {response.status}"
         assert urlsplit(page.url).path == urlsplit(address).path, f"{address} went to {page.url}"
-        found = page.evaluate(f"async () => (await import('{MEASURES_ADDRESS}')).idFindings()")
-        problems += [f"{address}: {finding}" for finding in found]
+        for measure in ("idFindings", "sandFindings"):
+            found = page.evaluate(f"async () => (await import('{MEASURES_ADDRESS}')).{measure}()")
+            problems += [f"{address}: {finding}" for finding in found]
         for width in WIDTHS:
             page.set_viewport_size({"width": width, "height": HEIGHT})
             found = page.evaluate(f"async () => (await import('{MEASURES_ADDRESS}')).findings()")

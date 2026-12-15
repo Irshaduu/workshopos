@@ -34,7 +34,7 @@ settle box, and a settled bill the change box (SETTLE-38).
   <h1 class="bill-bar__title">{% translate "Bill" %}</h1>
   {% comment %}A card that ended with no bill, after its bill was cancelled, shows only that bill's line: its state, and no sheet, PDF or menu (SETTLE-4, SETTLE-66).{% endcomment %}
   {% if card.has_no_bill %}
-    <span class="badge">{{ card.get_status_display }}</span>
+    <span class="badge bill-bar__no-bill">{{ card.get_status_display }}</span>
   {% elif sheet.settled %}
     <span class="badge badge--success">{% translate "Settled" %}</span>
   {% else %}

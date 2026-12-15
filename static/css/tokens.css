@@ -13,9 +13,11 @@
    so unlayered tokens could never be changed by a page or a theme. */
 @layer base {
   :root {
-    /* Colour: surfaces. Warm white pages and white cards (ADR-0036). A box's
-       edge is 3.09 to 1 on a filled box's grey, 3.41 on white. */
-    --color-page: #f9f9f7;
+    /* Colour: surfaces. White cards on a warm page one step darker, 1.10 to 1
+       (ADR-0036, ADR-0045). Sunken is the same step on a white card: a row
+       under the pointer, a locked box. A box's edge is 3.09 to 1 on the page
+       and on a filled box's grey, 3.41 on white. */
+    --color-page: #f4f4f1;
     --color-surface: #ffffff;
     --color-surface-sunken: #f4f4f1;
     --color-border: #e1e0da;
@@ -35,7 +37,9 @@
        ink (ADR-0036): the main button, a lit chip, the ring's arc. Its soft
        tint is a soft gold, the mark of the page you are on; its text is the
        dark gold, for links and small accents: 5.36 to 1 on white, 4.63 on
-       the soft gold. */
+       the soft gold. The soft tints of the statuses and of neutral are flat
+       and warm (ADR-0045): 1.14 to 1.18 to 1 on a white card, with their own
+       words at 4.77 or more on them; a status tint's edge is its hue, deeper. */
     --color-primary: #1b1c20;
     --color-primary-strong: #34363c;
     --color-primary-soft: #f5eedb;
@@ -43,22 +47,26 @@
 
     --color-success: #067647;
     --color-success-strong: #05603a;
-    --color-success-soft: #ecfdf3;
-    --color-success-edge: #abefc6;
+    --color-success-soft: #e3f3ea;
+    --color-success-edge: #bcdfcc;
     --color-success-text: #067647;
 
     --color-warning: #dc6803;
-    --color-warning-soft: #fffaeb;
-    --color-warning-edge: #fedf89;
+    --color-warning-soft: #fcefd6;
+    --color-warning-edge: #f2d59e;
     --color-warning-text: #b54708;
     --color-warning-strong: #93370d;
 
     --color-danger: #d92d20;
     --color-danger-strong: #b42318;
-    --color-danger-soft: #fef3f2;
+    --color-danger-soft: #fde7e4;
     --color-danger-text: #b42318;
 
-    --color-neutral-soft: #ecece7;
+    /* Sand, for a quiet box on a white card: a plate, a count, a note, a plain
+       badge. It does not show on the page itself, on a car's tint or on the
+       amber head (1.01 to 1.10 to 1), so a quiet box is white there, with
+       --line-quiet (docs/DESIGN.md). */
+    --color-neutral-soft: #f3efe7;
     --color-neutral-text: #45474d;
 
     --color-focus: #85661c;
@@ -127,6 +135,9 @@
     --shadow-sm: 0 1px 3px rgb(16 24 40 / 0.1), 0 1px 2px rgb(16 24 40 / 0.06);
     --shadow-md: 0 4px 12px rgb(16 24 40 / 0.08);
     --shadow-lg: 0 12px 44px rgb(23 24 27 / 0.2);
+    /* The thin line round a quiet box that does not stand on a white card,
+       painted inside it, so it takes no room and nothing moves */
+    --line-quiet: inset 0 0 0 1px var(--color-border);
 
     /* Touch: every control is at least this tall (docs/DESIGN.md) */
     --tap-min: 44px;
@@ -250,7 +261,7 @@
     --color-wash-pressed: rgb(23 24 27 / 0.06);
     --color-primary-faint: rgb(23 24 27 / 0.05);
     --color-success-faint: rgb(6 118 71 / 0.1);
-    --color-danger-edge: #fecdca;
+    --color-danger-edge: #f4c5bf;
     --color-danger-edge-soft: rgb(217 45 32 / 0.4);
     --color-danger-halo: rgb(217 45 32 / 0.14);
     --color-row-lit: #dbeafe;
