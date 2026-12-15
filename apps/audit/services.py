@@ -7,12 +7,9 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.http import Http404
 
-from apps.audit.models import Change
+from apps.audit.models import DATE, MONEY, Change
 from apps.core.money import ONE_PAISA
 from apps.core.text import tidy_spaces
-
-MONEY = "money"
-DATE = "date"
 
 
 def keep_change(workshop, branch, by, *, key, what, record_key, label, before, after, reason):

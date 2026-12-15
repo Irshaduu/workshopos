@@ -269,12 +269,36 @@ def test_settle_25_a_double_tap_settles_once_and_shows_the_first_bill(office):
     key = uuid.uuid7()
 
     first = office.settle(card, key=key, cash="40000")
-    again = office.settle(card, key=key, cash="1")
+    again = office.settle(card, key=key, cash="40000")
 
     assert again == first
     assert bills(office).count() == 1
     assert BillCounter.objects.for_workshop(office.workshop).get().last_number == 1
-    assert payments(first) == {"cash": Decimal("40000.00")}
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        pytest.param({"cash": "39000"}, id="another amount"),
+        pytest.param({"upi": "40000"}, id="another method"),
+        pytest.param({"cash": "40000", "upi": "1000"}, id="one payment more"),
+        pytest.param({"cash": "40000", "paid_on": "yesterday"}, id="another day"),
+    ],
+)
+def test_settle_25_an_old_box_with_other_payments_is_no_repeat_and_settles_nothing(office, typed):
+    today = timezone.localdate()
+    card = office.card(admitted_date=today - timedelta(days=5))
+    key = uuid.uuid7()
+    bill = office.settle(card, key=key, cash="40000")
+    if "paid_on" in typed:
+        typed = {**typed, "paid_on": today - timedelta(days=1)}
+
+    with pytest.raises(NotOpen):
+        office.settle(card, key=key, **typed)
+
+    bill.refresh_from_db()
+    assert (bill.date, payments(bill)) == (today, {"cash": Decimal("40000.00")})
+    assert bills(office).count() == 1
 
 
 def test_settle_25_a_key_of_another_cards_bill_is_not_found(office):

@@ -79,6 +79,11 @@ class ChangedRecord(models.TextChoices):
     SHOP_PART = "shop_part", _("Shop part")
 
 
+#: The kinds of figure a change keeps: an amount, or a day (CHANGE-4).
+MONEY = "money"
+DATE = "date"
+
+
 class ChangeQuerySet(BranchQuerySet):
     """A change is never changed or removed, not even many at once (CHANGE-6)."""
 

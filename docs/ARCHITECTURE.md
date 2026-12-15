@@ -222,7 +222,9 @@ How each workshop's data stays its own: ADR-0023.
   its address, and its service saves with `save_once()`
   (`apps/workshops/services.py`), so a double tap or a slow network never
   saves it twice. A record under a parent also names its parent, so its key
-  is never taken for another parent's record.
+  is never taken for another parent's record. A send under a used key is a
+  repeat only when it holds the same thing: anything else came from an old
+  page, and is never answered as saved.
 - **Saving what changed:** a form on a record people share keeps each box's opening
   value, and its service applies only what this person changed, in one locked
   transaction, so nobody undoes another person's save by accident (ADR-0030).

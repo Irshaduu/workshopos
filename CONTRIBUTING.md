@@ -128,7 +128,9 @@ reads it first.
   saves with `save_once()` (`apps/workshops/services.py`). A record under a
   parent, like a bill under its job card, names its link, `parent="job_card"`,
   so a key sent for another parent is never taken for its record. A change to a
-  saved record runs in one locked transaction that refuses a repeat.
+  saved record runs in one locked transaction that refuses a repeat. A send under a used
+  key that holds something else came from an old page, like one brought back by Back: its
+  page says it was not saved (`KeyUsed`), never that it was.
 - **A form's link field to a workshop record starts empty:**
   `ModelChoiceField(queryset=Model.objects.none())`, and the form's `__init__`
   fills it from `for_workshop()`. A link field Django makes by itself would list

@@ -237,10 +237,11 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 ## Saving
 
 - **JOB-42** A double tap or a slow network never makes a card twice. The form's address
-  holds the new record's key, and a repeat opens the card saved the first time, with
-  the same notice. Another plate sent with a key already used, like from a page brought
-  back by Back, is not saved, and the notice says so. The key used by another workshop
-  or branch answers "Not found". *New.*
+  holds the new record's key, and a repeat opens the card saved the first time. Its
+  notice says that the form already made this card, never that it was saved now, because
+  a page brought back by Back may hold something else, like another labour charge.
+  Another plate is named as not saved. The key used by another workshop or branch
+  answers "Not found". *New.*
 - **JOB-43** A save changes only what this person changed since opening the page, in
   one locked transaction. So a tablet left open all morning can never put back Office's
   fix or a concern's old status. When two people change one box, the later save wins. A

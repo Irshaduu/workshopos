@@ -150,9 +150,10 @@ the discount, and the bill is final.
 
 - **SETTLE-25** A double tap or a slow network never settles a bill twice. The settle
   form's address holds the new bill's key, so a repeat shows the bill settled the first
-  time, with the same notice. A settle sent from another page after the bill was settled
-  is refused, saying who settled it and when. A repeat after the bill was cancelled settles
-  nothing (SETTLE-63). *New.*
+  time, with the same notice. It is a repeat only when it holds the same payments and date
+  paid: a box brought back by Back, sent again with other figures, is refused like a settle
+  sent from another page after the bill was settled, saying who settled it and when. A repeat
+  after the bill was cancelled settles nothing (SETTLE-63). *New.*
 - **SETTLE-26** The settle box sends the total it showed, and so does the check. If the job
   card changed the total since then, the settle is refused and the box shows the new total,
   so a discount is never worked out on a total nobody saw. A send that says no total is
@@ -252,8 +253,12 @@ the discount, and the bill is final.
   the payments together, and the check showed one discount. A send that finds the bill
   already as it typed it, because someone else made the same change, is refused the same
   way, so nothing is kept in its name. The box's address holds the new change's key, so a
-  double tap shows the change kept the first time, with the same notice. A send that
-  changes nothing saves nothing, needs no reason, and says so. *New: v1 saved over it.*
+  double tap shows the change kept the first time, with the same notice, also when someone else
+  changed the bill after it. A box brought back by Back and sent again with other figures, or
+  with another reason, is no double tap: it opens again with the bill as it is now, under a new
+  key, so it is never answered as changed. Past the edit window the page has no box to open, so
+  it says that nothing was saved. A send that changes nothing saves nothing, needs no reason, and
+  says so. *New: v1 saved over it.*
 - **SETTLE-54** A change asks the date rules only about a date paid that was changed, on the
   day it is changed: SETTLE-21 and SETTLE-44. A date left as it was is never judged again,
   because money never becomes past the limit as time goes by (CHANGE-17). So the date box

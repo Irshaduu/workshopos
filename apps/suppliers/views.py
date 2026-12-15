@@ -26,7 +26,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
 from apps.audit.selectors import kept_change, kept_delete
-from apps.core.forms import PeriodForm, old_form_words
+from apps.core.forms import PeriodForm, old_form_change_words, old_form_words
 from apps.core.htmx import asks_for_a_part, whole_page_to
 from apps.core.pages import PAGE, page_number
 from apps.core.text import kept_as_typed
@@ -348,11 +348,7 @@ def _part_repeat(request, saved):
     if name and name.lower() != saved.name.lower():
         messages.warning(request, old_form_words(saved.name, name))
     else:
-        messages.warning(
-            request,
-            _("This form already added %(name)s, so what you changed in it was not saved.")
-            % {"name": saved.name},
-        )
+        messages.warning(request, old_form_change_words(saved.name))
     return redirect("suppliers:parts_in_hand")
 
 

@@ -15,10 +15,11 @@ from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
-from apps.audit.selectors import money_change_refusal
+from apps.audit.selectors import figures_after, money_change_refusal
 from apps.billing.models import Bill, BillingSettings, Payment, PaymentMethod
 from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Period, chosen_period
+from apps.core.text import tidy_spaces
 from apps.jobs.models import JobLine
 from apps.jobs.selectors import SEARCH, bill_total
 from apps.vehicles.models import tidy_plate
@@ -184,6 +185,31 @@ def bill_figures(workshop, bill):
         **{method: paid.get(method) for method in PaymentMethod.values},
         "discount": bill.discount,
     }
+
+
+def typed_boxes(paid_on, payments):
+    """What a person typed in BOXES, as bill_figures() names them: the date paid, and what was
+    paid by each method, None for a method left empty."""
+    return {"paid_on": paid_on, **{method: payments.get(method) for method in PaymentMethod.values}}
+
+
+def holds(workshop, bill, paid_on, payments):
+    """Whether the bill holds just what was typed. A settle sent under a key used already is a
+    repeat only then: anything else came from an old box, like one brought back by Back, and was
+    never saved, so its page must say so (SETTLE-25)."""
+    figures = bill_figures(workshop, bill)
+    return {box: figures[box] for box in BOXES} == typed_boxes(paid_on, payments)
+
+
+def is_kept_as(kept, opening, paid_on, payments, reason):
+    """Whether a kept change is just what this send typed, so the send is that change sent twice
+    (SETTLE-52): the boxes as they opened, with what the change moved put over them, and the same
+    reason. Read from the change, never from the bill, which someone else may have changed since."""
+    if opening is None:
+        return False
+    became = figures_after(kept)
+    after = {box: became.get(box, opening[box]) for box in BOXES}
+    return after == typed_boxes(paid_on, payments) and kept.reason == tidy_spaces(reason)
 
 
 def bill_totals_sum():

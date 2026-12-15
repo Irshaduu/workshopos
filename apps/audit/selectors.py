@@ -1,14 +1,15 @@
 """Reads for audit: what a person may do with a money date, and with money already recorded
 (docs/rules/change-history.md)."""
 
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal
 
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from apps.audit.models import AuditSettings, Change
+from apps.audit.models import DATE, MONEY, AuditSettings, Change
 
 
 def limits(workshop):
@@ -87,6 +88,17 @@ def kept_change(workshop, branch, key):
     """The change kept under this key; None when none is. A change box asks this first,
     because a double tap sends its key again (SETTLE-52)."""
     return Change.objects.for_workshop(workshop).for_branch(branch).filter(pk=key).first()
+
+
+def figures_after(change):
+    """What each figure of a kept change became, by its name, as it was saved: an amount, a day, or
+    None for no figure (CHANGE-4). A send under a used key is compared with it, because the record
+    itself may have been changed again since."""
+    read = {MONEY: Decimal, DATE: date.fromisoformat}
+    return {
+        figure["figure"]: None if figure["after"] is None else read[figure["kind"]](figure["after"])
+        for figure in change.figures
+    }
 
 
 def kept_delete(workshop, branch, record_key):

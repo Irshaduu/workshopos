@@ -20,6 +20,14 @@ def old_form_words(saved, typed):
     ) % {"saved": saved, "typed": typed}
 
 
+def old_form_change_words(saved):
+    """What a page says when such a form is sent again with the same name and something else
+    changed in it."""
+    return _("This form already added %(saved)s, so what you changed in it was not saved.") % {
+        "saved": saved
+    }
+
+
 def opened_with(form, box):
     """What a box held when its page opened, as its hidden opening value sent it back; None when
     the send does not hold one (show_hidden_initial, ADR-0030). It is text: the box's own field
