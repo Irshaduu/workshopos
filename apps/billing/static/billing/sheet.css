@@ -312,9 +312,9 @@
     width: 34.8%;
     margin: 1.6mm 0 0 auto;
     padding: 1.1mm 1.8mm;
-    border: 0.35mm solid var(--color-success-edge);
-    background: var(--color-success-soft);
-    color: var(--color-success-text);
+    border: 0.35mm solid var(--color-bill-payments-edge);
+    background: var(--color-bill-payments);
+    color: var(--color-bill-payments-text);
     font-size: 9.5pt;
     line-height: 1.15;
   }
