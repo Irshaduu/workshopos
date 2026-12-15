@@ -16,6 +16,8 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
 from apps.accounts.menu import on_the_tab_bar
+from apps.core.htmx import asks_for_a_part
+from apps.core.pages import PAGE, page_number
 from apps.jobs.forms import (
     BoardSearchForm,
     CancelForm,
@@ -30,7 +32,6 @@ from apps.jobs.selectors import (
     CHIP,
     COMPLETED_LIST,
     NO_MECHANIC,
-    PAGE,
     bill_total,
     board_query,
     cancelled_step,
@@ -81,7 +82,7 @@ def live_board(request):
     search (BOARD-17, BOARD-31). An ask from inside the page, the search as it is typed, gets
     only the board under its head (BOARD-32). htmx's own ask to show a page again after Back
     gets the whole page."""
-    if _asks_for_the_part(request):
+    if asks_for_a_part(request):
         return _board_answer(request, *_asked(request))
     return _board_page(request, *_asked(request))
 
@@ -170,7 +171,7 @@ def completed_list(request):
     gets only the list under its head; htmx's own ask to show a page again after Back gets the
     whole page."""
     asked = _asked_list(request, CompletedSearchForm)
-    if _asks_for_the_part(request):
+    if asks_for_a_part(request):
         listing = completed_list_for(request.workshop, request.branch, *asked)
         return _list_answer(request, listing, "jobs/completed_list.html", COMPLETED_LIST)
     return _completed_page(request, *asked)
@@ -216,7 +217,7 @@ def follow_up_list(request):
     page, the search as it is typed, gets only the list under its head; htmx's own ask to show a
     page again after Back gets the whole page."""
     asked = _asked_list(request, FollowUpSearchForm)
-    if _asks_for_the_part(request):
+    if asks_for_a_part(request):
         listing = follow_up_list_for(request.workshop, request.branch, *asked)
         return _list_answer(request, listing, "jobs/follow_up_list.html", FOLLOW_UP_LIST)
     return _follow_up_page(request, *asked)
@@ -248,26 +249,16 @@ def follow_up_not_coming_back(request, key):
     return _back_to_list(FOLLOW_UP_LIST, *asked)
 
 
-def _follow_up_page(request, search, page_number, *, asking=None):
+def _follow_up_page(request, search, page_asked, *, asking=None):
     """The Follow-up list, with Not coming back's question open for a car when one is given
     (FOLLOW-10)."""
-    listing = follow_up_list_for(request.workshop, request.branch, search, page_number)
+    listing = follow_up_list_for(request.workshop, request.branch, search, page_asked)
     context = {
         "listing": listing,
         "search_form": FollowUpSearchForm(initial={"search": listing.search}),
         "asking": asking,
     }
     return render(request, "jobs/follow_up_list.html", context)
-
-
-def _asks_for_the_part(request):
-    """Whether htmx asks for only the part under a list's head, for its search as it is typed
-    (BOARD-32, COMPLETED-25, FOLLOW-11). Its own ask to show a page again after Back gets the
-    whole page."""
-    return (
-        request.headers.get("HX-Request") == "true"
-        and "HX-History-Restore-Request" not in request.headers
-    )
 
 
 def _asked_list(request, search_form):
@@ -278,14 +269,10 @@ def _asked_list(request, search_form):
     return search, request.GET.get(PAGE, 1)
 
 
-def _back_to_list(list_page, search, page_number):
+def _back_to_list(list_page, search, page_asked):
     """A list, on the search and the page it was on (COMPLETED-17, COMPLETED-25, FOLLOW-11).
     The list itself shows its last page when this one is gone."""
-    try:
-        number = max(int(page_number), 1)
-    except TypeError, ValueError:
-        number = 1
-    return redirect(reverse(list_page) + list_query(search, number))
+    return redirect(reverse(list_page) + list_query(search, page_number(page_asked)))
 
 
 def _list_answer(request, listing, template, list_page):
@@ -297,11 +284,11 @@ def _list_answer(request, listing, template, list_page):
     return response
 
 
-def _completed_page(request, search, page_number, *, undo_card=None, open_card=None):
+def _completed_page(request, search, page_asked, *, undo_card=None, open_card=None):
     """The Completed list, with Undo Completion's question open for a car when one is given
     (COMPLETED-15), and, when it was refused, the car's other open card, with a link to it when
     it is in this branch (COMPLETED-16, JOB-4)."""
-    listing = completed_list_for(request.workshop, request.branch, search, page_number)
+    listing = completed_list_for(request.workshop, request.branch, search, page_asked)
     context = {
         "listing": listing,
         "search_form": CompletedSearchForm(initial={"search": listing.search}),

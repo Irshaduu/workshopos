@@ -4,7 +4,6 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from urllib.parse import urlencode
 
-from django.core.paginator import Paginator
 from django.db.models import (
     BooleanField,
     Case,
@@ -24,6 +23,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.pages import PAGE, one_page
 from apps.jobs.models import (
     Concern,
     ConcernStatus,
@@ -49,9 +49,8 @@ DRAWER_ROWS = 25
 CHIP = "mechanic"
 NO_MECHANIC = "none"
 #: The board's address names its search so (BOARD-31), and so do the Completed list's
-#: (COMPLETED-25) and the Follow-up list's (FOLLOW-11), which name their page too.
+#: (COMPLETED-25) and the Follow-up list's (FOLLOW-11).
 SEARCH = "search"
-PAGE = "page"
 #: The Completed list's cards to a page (COMPLETED-22).
 COMPLETED_PAGE_SIZE = 45
 #: The Follow-up list's cars to a page (FOLLOW-9).
@@ -350,16 +349,6 @@ def _found_cards(words, *, by_phone=False):
     return found
 
 
-def _one_page(shown, page, size):
-    """One page of a list. A page that is not a number is the first, and one past the end is
-    the last (COMPLETED-22, FOLLOW-9)."""
-    try:
-        page = max(int(page), 1)
-    except TypeError, ValueError:
-        page = 1
-    return Paginator(shown, size).get_page(page)
-
-
 def completed_list_for(workshop, branch, search="", page=1):
     """The Completed list (COMPLETED-20): every completed job card of this branch, the cars
     waiting for their bill, the newest completed first, by the moment of its newest Completed
@@ -386,15 +375,15 @@ def completed_list_for(workshop, branch, search="", page=1):
         .annotate(completed_at=Subquery(completed_at))
         .order_by(F("completed_at").desc(nulls_last=True), "-id")
     )
-    one_page = _one_page(shown, page, COMPLETED_PAGE_SIZE)
-    found = one_page.paginator.count
+    shown = one_page(shown, page, COMPLETED_PAGE_SIZE)
+    found = shown.paginator.count
     return CardList(
         count=cards.count() if typed else found,
         search=" ".join(typed),
         found=found,
-        cards=list(one_page.object_list),
-        page=one_page.number,
-        pages=one_page.paginator.num_pages,
+        cards=list(shown.object_list),
+        page=shown.number,
+        pages=shown.paginator.num_pages,
     )
 
 
@@ -607,15 +596,15 @@ def follow_up_list_for(workshop, branch, search="", page=1):
         .prefetch_related(Prefetch("job_lines", queryset=not_done, to_attr="jobs_not_done"))
         .order_by(F("ended_at").asc(nulls_last=True), "-id")
     )
-    one_page = _one_page(shown, page, FOLLOW_UP_PAGE_SIZE)
-    found = one_page.paginator.count
+    shown = one_page(shown, page, FOLLOW_UP_PAGE_SIZE)
+    found = shown.paginator.count
     return CardList(
         count=visits.count() if typed else found,
         search=" ".join(typed),
         found=found,
-        cards=list(one_page.object_list),
-        page=one_page.number,
-        pages=one_page.paginator.num_pages,
+        cards=list(shown.object_list),
+        page=shown.number,
+        pages=shown.paginator.num_pages,
     )
 
 

@@ -61,9 +61,10 @@ from apps.billing.services import (
     settle_bill,
 )
 from apps.core.forms import PeriodForm
+from apps.core.htmx import asks_for_a_part
+from apps.core.pages import PAGE, page_number
 from apps.core.periods import Period
 from apps.jobs.selectors import (
-    PAGE,
     SEARCH,
     bill_total,
     job_card,
@@ -145,7 +146,7 @@ def paid_bills(request):
         "office_days": OFFICE_PAID_BILLS_DAYS,
         **_period_parts(listing),
     }
-    if _asks_for_the_list(request):
+    if asks_for_a_part(request):
         response = render(request, "billing/paid_bills.html#list_answer", context)
         response["HX-Replace-Url"] = reverse("billing:paid_bills") + listing.query
         return response
@@ -174,13 +175,6 @@ def _chosen(request, bills):
     selector keeps Office to its 7 days whatever is asked (PAID-4)."""
     form = PeriodForm(request.GET, offered=bills.periods, first_period=bills.first_period)
     return form.chosen()
-
-
-def _asks_for_the_list(request):
-    """An ask from inside the page, which gets only the list; htmx's own ask to show a page
-    again after Back gets the whole page."""
-    restoring = "HX-History-Restore-Request" in request.headers
-    return request.headers.get("HX-Request") == "true" and not restoring
 
 
 def _period_parts(listing):
@@ -214,12 +208,8 @@ def _back_of(request, listed):
         form = PaidBillsSearchForm(request.GET)
         if form.is_valid() and form.cleaned_data["search"]:
             keys[SEARCH] = form.cleaned_data["search"]
-    try:
-        page_number = int(request.GET.get(PAGE, 1))
-    except ValueError:
-        page_number = 1
-    if page_number > 1:
-        keys[PAGE] = page_number
+    if (number := page_number(request.GET.get(PAGE))) > 1:
+        keys[PAGE] = number
     query = urlencode(keys)
     return Back(
         address=reverse(bills.page_name) + (f"?{query}" if query else ""),

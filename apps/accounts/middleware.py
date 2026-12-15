@@ -8,13 +8,13 @@ from django.contrib import messages
 from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse
 from django.shortcuts import resolve_url
 from django.utils.cache import add_never_cache_headers
 from django.utils.functional import SimpleLazyObject
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.selectors import branch_of, may_open, membership_of, on_this_site
+from apps.core.htmx import whole_page_to
 from apps.workshops.selectors import may_work
 
 
@@ -43,11 +43,8 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
 
     def _whole_page_to_sign_in(self, request, view_func):
         """A request from inside a page (htmx) sends the whole page to the sign-in page,
-        never just a part of it, and back to that page after signing in (SIGN-39).
-
-        htmx's docs ask for a 2xx answer with HX-Redirect, and a 204 holds no part of a page.
-        The page comes from htmx's HX-Current-URL, and only when it is an address of this site.
-        """
+        never just a part of it, and back to that page after signing in (SIGN-39). The page
+        comes from htmx's HX-Current-URL, and only when it is an address of this site."""
         page = request.headers.get("HX-Current-URL", "")
         parts = urlsplit(page if on_this_site(request, page) else "")
         back_to = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
@@ -56,9 +53,7 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
             resolve_url(self.get_login_url(view_func)),
             self.get_redirect_field_name(view_func),
         )
-        response = HttpResponse(status=204)
-        response["HX-Redirect"] = sign_in.url
-        return response
+        return whole_page_to(request, sign_in.url)
 
 
 class WorkshopMiddleware:
