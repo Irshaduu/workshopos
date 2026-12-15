@@ -36,8 +36,12 @@ specification for a screen's layout. ADR-0036's look stays.
   stays: ink, warm white and gold, and a colour only for a status. One part of v1's returns in our
   colours, at his wish of 2026-12-15: **money still to pay is red, and money paid green,** as v1
   showed them; amber stays for what waits, like a part paid in part.
-- **How a page's top block looks,** and how warm tints carry a page, is the look step that follows
-  this one, from his RentalOS calendar: flat warm tints, with no gradient.
+- **Flat warm tints carry a page,** from his RentalOS calendar (his choice, 2026-12-15, in the fifth
+  round of the Spare shops lab): a white card with a soft shadow, its head over a thin line, then
+  flat tiles with white gaps between them, sand for a plain figure, soft red where money is to pay
+  and soft green where it is paid or done. Dark only for words and a thin line; no gradient and no
+  dark block. The tints stand 1.14 to 1.19 to 1 on white, where v2's soft tones stood 1.04 to 1.09
+  and read pale. A soft gold header was compared in four versions, and white was kept.
 - **A screen with no v1 screen** gets one proposal from its rules, as before.
 - **Screens already built stay as they are.** Each is looked at again with its next change.
 
@@ -47,7 +51,8 @@ specification for a screen's layout. ADR-0036's look stays.
   phone and for the eyes is kept, and a round of redesign is saved.
 - Harder: each lab checks v1's layout against our rules first, like v1's blue, a dark block,
   emoji or a crowded card, and says what it changed.
-- The look step brings its tokens. The dark panel of the Phase 3 owner dashboard
+- The tints come to every built screen in a pull request of their own, before the first shop
+  screen, with their tokens and their pictures. The dark panel of the Phase 3 owner dashboard
   (`--color-hero-start` to `--color-hero-end`), in v1's navy, is used by no built screen, and
-  Overview's lab follows the look step instead.
+  Overview's lab follows the tints instead.
 - The Spare shops lab is made again from v1's screens, and its rules follow (`docs/rules/shops.md`).

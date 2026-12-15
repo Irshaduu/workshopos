@@ -161,8 +161,8 @@ Built with Parts on the job card (Phase 6).
 - Sending the PDF straight to the customer, with no one choosing the chat: WhatsApp messages
   (After).
 - Every bill of a car in one PDF: with Car profiles (After), from the same sheet.
-- Estimates, the printed shop statement and the service history sheet: with their modules,
-  under the same letterhead.
+- Estimates and the service history sheet: with their modules, under the same letterhead. The
+  printed shop statement: with its module, a plain paper with no letterhead (SHOP-74).
 - Each job's amount on the bill: a workshop setting, with Job amounts (Phase 6).
 - Tax on the bill, its title for a workshop with a GSTIN, and the GSTIN on the letterhead:
   GST (Phase 9).

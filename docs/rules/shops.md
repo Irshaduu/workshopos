@@ -80,16 +80,17 @@ Built with the shops. The check of what is to pay comes with shop parts.
 Built with the shops; its figures with shop parts and payments.
 
 - **SHOP-15** The Spare shops list is for Office and owners, in v1's layout (ADR-0045). Its top
-  block holds how many shops there are and its biggest figure, what is to pay to all of them
-  together: each shop's To pay added up, so an advance at one shop never lowers it; under it,
-  what the shops with an advance hold. Then one card for each shop: its name, phone and address;
-  its To pay, Advance or Nothing to pay, in a box at the card's right; "2 parts not priced" when
-  it has some; and three small figures, Purchased, Paid (with any discount under it) and Items.
-  To pay is red on a soft red, as v1's was (his wish, 2026-12-15); Nothing to pay is green; an
-  advance is plain. Two columns of cards on a laptop. *v1: `shop_list.html`, a card for each shop
-  with its balance and three figures. v1, changed: the top block holds the total, where v1's dark
-  bar held only the count, and its look comes with the look step (ADR-0045); two columns on a
-  laptop, where v1 had one on every screen.*
+  block, a white card, holds how many shops there are, then its biggest figure, what is to pay to
+  all of them together and to how many: each shop's To pay added up, so an advance at one shop never
+  lowers it; and beside it, when there is one, what the shops with an advance hold. Then one card
+  for each shop: its name, phone and address; its To pay, Advance or Nothing to pay, in a box at the
+  card's right; "2 parts not priced" when it has some; and three small figures, Purchased, Paid
+  (with any discount under it) and Items. Each figure stands on a flat tile: To pay red on soft red,
+  as v1's was (his wish, 2026-12-15), Nothing to pay green on soft green, and an advance and every
+  plain figure on sand. Two columns of cards on a laptop. *v1: `shop_list.html`, a card for each
+  shop with its balance and three figures. v1, changed: the top block holds the total, where v1's
+  dark bar held only the count; flat warm tints on white in place of the dark bar (his choice,
+  2026-12-15); two columns on a laptop, where v1 had one on every screen.*
 - **SHOP-16** The shops come in the order they were last bought from, the newest first, so the
   shops used every day are at the top. A shop with nothing bought yet comes after them, by name.
   *v1, changed: v1 read the newest job card that used the shop; v2 reads the newest ordered day,
@@ -199,6 +200,16 @@ Built with shop parts.
   shop's page, and from its pencil on Parts in hand, as in v1. Its card ends with Delete, and
   Parts in hand also has a bin beside each pencil, as v1's had. *v1: the shop page's price pencil
   and the hub's edit and delete.*
+- **SHOP-81** On its shop's page, a part that is on a car is changed only on the shop's side: its
+  shop price each and its two days, on an open and on a settled job card alike, because the shop's
+  paper is often checked after the car has gone. Its name and its quantity are on the customer's
+  bill too, so they change only on the job card, and a part leaves its car only there, so its card
+  has no Delete. A settled card's shop price is never emptied (SETTLE-55). A new amount asks why and
+  is kept, as any other (SHOP-30). It moves what is to pay to the shop and that car's profit; the
+  customer's price never follows it, and a settled bill reads its own copy (SETTLE-34). A part in
+  hand is changed whole (SHOP-29). *v1: `spare_shop_update_item_price` changed the cost of a part on
+  any car, and never the customer's price. v1, changed: it changed the quantity too, which a settled
+  bill prints, with no lock and no trail (his yes, 2026-12-15). Built with Parts on the job card.*
 - **SHOP-39** Every role finds Parts in hand in the menu, under Stock and shops, and the Spare shops
   list has a button to it, as in v1. *v1, changed: v1's Office reached it only from the button.*
 
@@ -226,24 +237,28 @@ Built with shop parts; payments and discounts join it with theirs.
 
 Built with shop parts; its payments and discounts with theirs.
 
-- **SHOP-44** A shop's page is for Office and owners, in v1's layout (ADR-0045). Its top block
-  holds the shop's name, phone and address, its Payments button and its three dots, and four tiles
-  in v1's order: Items, Total purchased, Total paid with the discount under it, and To pay,
-  Advance or Nothing to pay, the biggest, in red. Two tiles a row on a phone, four on a wider
-  screen. All four are for all time, because a debt is not a period. *v1: the shop's header and its
-  four boxes. v1, changed: not v1's dark navy; the top block's look comes with the look step
-  (ADR-0045); v1 showed money for all time beside a count for the period.*
+- **SHOP-44** A shop's page is for Office and owners, in v1's layout (ADR-0045). Its top block is a
+  white card. Its head holds the shop's name, phone and address, its Payments button and its three
+  dots; under a thin line stand four flat tiles in v1's order: Items and Total purchased on sand,
+  Total paid on soft green with the discount under it, and the biggest, To pay in red on soft red,
+  or Advance on sand, or Nothing to pay on soft green. Two tiles a row on a phone, four on a wider
+  screen. All four are for all time, because a debt is not a period. A figure never breaks over two
+  lines: on a narrow phone it gets smaller. *v1: the shop's header and its four boxes. v1, changed:
+  flat warm tints on white, not v1's dark navy (his choice, 2026-12-15); v1 showed money for all
+  time beside a count for the period.*
 - **SHOP-45** The period filter, at the top right beside the back control as in v1, cuts the
   purchase history and the payments, never the figures, and opens on This year (PERIOD-2). *v1:
   This Year first on the shop ledgers.*
 - **SHOP-46** Its purchase history, as v1's table, shows each part of the period under the day it
-  was ordered, the newest first: its row number, which stays in view while a wide table scrolls on
-  a phone; the car, as its name, colour and plate once a part can be on a car (Parts on the job
-  card), or for a part in hand what it was ordered for; the part; its quantity, price each and
-  amount; Received or On the way; and its paid mark (SHOP-63). The Statement and the Ordered and
-  Received switch (SHOP-28) are at its head, where v1 had Print and its switch. *v1: the Purchase History table. v1, changed: no date switch (SHOP-28); the price
-  each and the amount (SHOP-23); the Job card and Photos columns come with Parts on the job card
-  and Photos.*
+  was ordered, a flat sand band, the newest first: its row number, which stays in view while a wide
+  table scrolls on a phone; the car, as its name, colour and plate, which opens its job card, open
+  or settled, once a part can be on a car (Parts on the job card), or for a part in hand what it was
+  ordered for; the part; its quantity, price each and amount; Received or On the way; and its paid
+  mark (SHOP-63). The Statement and the Ordered and Received switch (SHOP-28) are at its head, where
+  v1 had Print and its switch. *v1: the Purchase History table. v1, changed: no date switch
+  (SHOP-28); the price each and the amount (SHOP-23); the Job card and Photos columns come with
+  Parts on the job card and Photos, and the car itself opens the card, in place of v1's column (his
+  idea, 2026-12-15).*
 - **SHOP-47** Its payments and discounts of the period open from the top block's Payments button,
   with their count, as v1's Payment History: each with its day, its method or Discount, its note
   and who typed it, the newest first, and its Delete, or in its place why it cannot be deleted
@@ -251,9 +266,11 @@ Built with shop parts; its payments and discounts with theirs.
 - **SHOP-48** Its actions, as v1's: Record a payment on the page (SHOP-50); Payments, Edit shop and
   Turn off, or Turn on, in the top block, the last two behind its three dots; and the Statement at
   the purchase history's head. *v1.*
-- **SHOP-49** No shop page and no statement shows a customer's name, phone or customer price. A car
-  is named by its model and plate. *New: the shop side and the customer side are kept apart
-  (SHOP-76).*
+- **SHOP-49** No shop page and no statement shows a customer's name, phone or customer price. On a
+  shop's page, which stays inside the workshop, a car is named by its brand, model and plate. The
+  statement goes to the shop, so it never shows the plate (SHOP-80). *v1, changed: v1's shop page
+  showed them the same way, with no rule and no test. The shop side and the customer side are kept
+  apart (SHOP-76).*
 
 ## Paying
 
@@ -261,14 +278,15 @@ Built with payments.
 
 - **SHOP-50** Record a payment, on the shop's page under its top block, records one sum on the
   shop's running balance: its day, as a chip that says Today; its amount, above zero; its discount
-  (SHOP-56); its method, Cash, UPI, Card or Bank transfer, in words, with Cash first; and a note,
-  up to 255 characters. It is one row, as v1's: on a phone it opens on the day and the amount, and
-  Pay is its last box, one swipe away, after the method and the note (his word, 2026-12-15). Its
-  edge is gold, and v1's travelling light goes round it in gold while something is to pay, faster
-  while someone types in it, and still when nothing is to pay or the device asks for less motion.
-  A payment is never tied to a part. *v1: the shared Record a Payment row, `spare_shop_pay`, and
-  its light. Tally calls this a payment on account. v1, changed: Pay is ink, not v1's red
-  (ADR-0036); gold, not blue; Pay inside the row, where v1 held it in view; no emoji.*
+  (SHOP-56); its method, Cash, UPI, Card or Bank transfer, in words, with Cash first; and a note, up
+  to 255 characters. It is one row, as v1's: on a phone it opens on the day and the amount, and Pay
+  is its last box, one swipe away, after the method and the note (his word, 2026-12-15). Its edge is
+  one thin gold line all round, and v1's travelling light goes round on it in the full gold while
+  something is to pay, faster while someone types in it, and still when nothing is to pay or the
+  device asks for less motion. A payment is never tied to a part. *v1: the shared Record a Payment
+  row, `spare_shop_pay`, and its light. Tally calls this a payment on account. v1, changed: Pay is
+  ink, not v1's red (ADR-0036); gold, not blue; Pay inside the row, where v1 held it in view; no
+  emoji.*
 - **SHOP-51** Record a payment is always there, also with nothing to pay or with an advance. *v1,
   changed: v1 showed it only while something was owed, and "All Clear!" otherwise; an advance needs
   it (the plan, 2026-12-15).*
@@ -328,7 +346,7 @@ Built with payments.
   named what was covered, because what is left is what the page is for.*
 - **SHOP-64** A line under Record a payment says how the marks are worked out: "Payments cover the
   oldest parts first." A mark is a word and a sign, never a colour alone, in v1's colours: Not paid
-  red with an empty circle, Part paid amber with a pie, Paid green with a tick, Not priced grey,
+  red with an empty circle, Part paid amber with a pie, Paid green with a tick, Not priced on sand,
   and Free in grey words. *v1: "Applied to the oldest unpaid items first", and its marks' colours
   and signs.*
 - **SHOP-65** An advance leaves every priced part Paid. With Go-live tools, the opening balance is
@@ -367,14 +385,35 @@ Built with the statement.
 - **SHOP-72** A shop's statement is for the period chosen on its page: what was to pay before its
   first day, its parts, payments and discounts in the order of their days, each with what is to
   pay after it, and what is to pay on its last day, or today when the period ends later. All time
-  starts at nothing. *v1, changed: v1's dated statement showed only the period's own sum as its
-  Balance to Pay.*
+  starts at nothing. A part's line has its quantity, its price each, its amount, or Not priced, and
+  both its days: the day it was ordered, which is its day in the money (SHOP-28), and the day it was
+  received, or Not received. Its head says the period and how many parts it lists, and its foot when
+  it was made. *v1: both days, Not Received, the count and "Generated ... on". v1, changed: v1's
+  dated statement showed only the period's own sum as its Balance to Pay.*
 - **SHOP-73** Two periods back to back join with no gap: the first one's last line is the second
   one's first. *New.*
-- **SHOP-74** It is one PDF made by the server, on the branch's letterhead (ADR-0039, ADR-0040),
-  with Open PDF, Download PDF and Share, as the bill has (PRINT-26). *v1, changed: v1 printed its
-  page from the browser.*
+- **SHOP-74** It is one PDF made by the server (ADR-0039), with Open PDF, Download PDF and Share, as
+  the bill has (PRINT-26). It is the plainest paper we make: the shop's name, the word Statement,
+  the period, the lines, and at its foot the workshop's name with when it was made. It has no
+  letterhead and none of the bill's bands, so nothing on it can pass for a bill (SHOP-80). Only the
+  roles that see the shops' money get it (SHOP-77). Its file is named after the shop and the period,
+  in the letters PRINT-4 allows. *v1: a plain page with the shop's name and "Generated by" the
+  workshop, for Office and owners, its file named after the shop. v1, changed: v1 printed its page
+  from the browser.*
 - **SHOP-75** A turned-off shop's statement still prints (SHOP-12). *New.*
+- **SHOP-80** The statement leaves the workshop, and a file that is sent can be passed on. Its job
+  is a cross-check between two sides who know each other, so it prints only what that needs. Of the
+  shop and of the workshop it has only the name: no logo, address, phone, email or person (his
+  point, 2026-12-15). The two names stay, because a shop sells to many workshops, and a paper with
+  no sender checks nothing. A car on it is only its brand and model, from its job card, like BMW X5.
+  Never printed: a plate, a VIN, a chassis code or a colour; a customer's name or phone; a customer
+  price; a job card's or a bill's number; who typed a line; and what a person typed for the workshop
+  itself, which is Ordered for and the note of a payment or a discount, because either can hold a
+  plate, a name or a private word. So a part in hand names no car. A test fills every one of these
+  with a marked value and looks for it on the paper. *v1: its statement named a car by its brand and
+  model only, with no test. v1, changed: v1 also printed Ordered for, and when a part was taken off
+  a car, v1 wrote that car's plate into it (`spare_shop_unassign_item`), so those plates did go to
+  the shop; and it printed each payment's note.*
 
 ## Who may do what
 

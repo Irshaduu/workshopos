@@ -92,5 +92,5 @@ PRINT-19). Why its records live in `workshops` and its page in `billing`: ADR-00
 - A colour of the workshop's own, and a switch to print the name beside the logo: Bill designs
   (SaaS), only if workshops ask.
 - A page of the letterhead's past versions: with the change history screen, if owners ask.
-- The other printed papers under the same letterhead (estimates, the shop statement, the
-  service history sheet): with their modules.
+- The other printed papers under the same letterhead (estimates, the service history sheet): with
+  their modules. The shop statement has none: it names the workshop in one line (SHOP-74).
