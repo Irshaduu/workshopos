@@ -38,6 +38,8 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   The bill page's three dots are the same menu. A row that asks
   first is a link to a page that sends its card open, so it works with no
   script too.
+- A button's words never break over two lines. Where a row is too tight, the button goes
+  to the next row, as an owner's Settle bill does on a phone.
 - A pop-up, like a part's dates box or a list of suggestions, opens in the
   browser's top layer (a popover, or a card over the page), never as a box
   inside a scrolling table. A table can cut it off: v1's dates box worked in
@@ -300,8 +302,9 @@ The target is WCAG 2.2, level AA.
   768, 1,232 and 1,280 pixels wide, in Chrome's engine
   (`tests/e2e/test_accessibility.py`): the contrast of text and of a
   field's edge, every tap 44 pixels where a finger lands (an invisible band
-  counts), no sideways scroll, no figure broken over two lines or past its
-  tile's edge, no id used twice, and no sand off a white card.
+  counts), no sideways scroll, no figure and no button's words broken over two
+  lines, no figure past its tile's edge, no id used twice, and no sand off a
+  white card.
   From 1,232 pixels a mouse gets the sidebar, so the page beside it is measured
   where it is narrowest.
 - Checked by hand: every lab page and every new screen at those widths,

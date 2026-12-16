@@ -1,10 +1,10 @@
 """Every page, measured at a phone's, a tablet's and a laptop's width (docs/DESIGN.md,
 Accessibility): text and field edges with enough contrast, every tap at least 44 pixels,
-no sideways scroll, and no figure broken over two lines or past its tile's edge; and once for
-each page, no id used twice, so each label names its own box, and no quiet box in sand off a
-white card, where it would not show. The measures are tests/e2e/accessibility.js. Chrome's
-engine here is a laptop with a mouse, so from 1,232 pixels wide it measures the sidebar too
-(ROLE-40).
+no sideways scroll, no figure and no button's words broken over two lines, and no figure past
+its tile's edge; and once for each page, no id used twice, so each label names its own box, and
+no quiet box in sand off a white card, where it would not show. The measures are
+tests/e2e/accessibility.js. Chrome's engine here is a laptop with a mouse, so from 1,232 pixels
+wide it measures the sidebar too (ROLE-40).
 
 It finds the pages by itself, from the permission matrix: every page a visitor may open, as
 that visitor, with a record of their own workshop for a page with a key. A page that shows
