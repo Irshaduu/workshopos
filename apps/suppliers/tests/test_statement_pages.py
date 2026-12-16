@@ -531,7 +531,7 @@ def test_shop_86_the_shops_page_opens_it_for_the_period_shown_and_it_goes_back_t
     )
     assert "Up to" in sheet_in(page)
     # The day the history is seen by is not the paper's, so its PDF is not asked for it.
-    assert f'href="{pdf_address(shop)}?period=all_time" target="_blank" data-pdf-link' in page
+    assert f'href="{pdf_address(shop)}?period=all_time" target="_blank" data-way="open">' in page
 
 
 def test_shop_86_its_own_period_filter_keeps_the_way_back(client, office, shop):
@@ -568,11 +568,13 @@ def test_print_7_8_26_it_leaves_as_a_bill_does(client, office, shop):
     pdf = pdf_address(shop, THE_LABS_PERIOD).replace("&", "&amp;")
     name = "Bosch Car Service Kochi Statement 1-Dec-2026 to 15-Dec-2026.pdf"
 
-    assert f'href="{pdf}" target="_blank" data-pdf-link' in page
-    assert f'data-share-pdf="{pdf}" data-share-name="{name}" hidden' in page
-    assert f'href="{pdf}" target="_blank" data-pdf-row data-open-pdf hidden' in page
-    assert f'href="{pdf}" download="{name}" data-pdf-row' in page
-    assert 'data-share-failed="This phone could not share the statement. Please try again."' in page
+    assert f'data-way="share" data-share-pdf="{pdf}" data-share-name="{name}" hidden>' in page
+    assert f'href="{pdf}" download="{name}" data-way="download">' in page
+    assert f'href="{pdf}" target="_blank" data-way="open">' in page
+    assert f'href="{pdf}" download="{name}" data-way="downloadRow" hidden>' in page
+    assert (
+        'data-share-failed="This device could not share the statement. Please try again."' in page
+    )
 
 
 def test_shop_75_a_turned_off_shop_still_has_its_statement(client, office, shop):
@@ -631,8 +633,7 @@ def test_shop_88_a_period_too_long_says_what_to_do_and_makes_no_pdf(
     assert "Too long for one statement" in page
     assert "One statement holds 1,000 lines" in page
     assert '<article class="sheet"' not in page
-    for way in ("data-pdf-link", "data-share-pdf", "data-pdf-row"):
-        assert way not in page
+    assert "data-way=" not in page
     # The period can still be changed there, and the PDF's address leads to the same words.
     assert 'class="period"' in page
     assert (pdf.status_code, pdf.url) == (302, page_address(shop, "?period=all_time"))

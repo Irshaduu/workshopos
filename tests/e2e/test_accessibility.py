@@ -9,8 +9,10 @@ wide it measures the sidebar too (ROLE-40).
 It finds the pages by itself, from the permission matrix: every page a visitor may open, as
 that visitor, with a record of their own workshop for a page with a key. A page that shows
 rows is measured with a few of them, made the way the query count test makes them, because
-a row brings controls of its own. So a new page is measured with no new line here. What
-shows only after a tap, like a card over the page, is still measured by hand.
+a row brings controls of its own. So a new page is measured with no new line here. The
+browser has a share list, as the office laptop's own has, so a printed paper's bar is measured
+with all its buttons (PRINT-8). What shows only after a tap, like a card over the page, is still
+measured by hand.
 
 Chrome's engine only: contrast and sizes do not change with the engine, and the time of the
 browser step is limited (ADR-0035). One test for each visitor, because the browser tests
@@ -72,7 +74,7 @@ def account_of(visitor):
 
 @pytest.mark.only_browser("chromium")
 @pytest.mark.parametrize("visitor", [SIGNED_OUT, OWNER, OFFICE, FLOOR])
-def test_every_page_at_every_width(page, sign_in, visitor):
+def test_every_page_at_every_width(page, sign_in, share_sheet, visitor):
     member = account_of(visitor)
     if member is not None:
         sign_in(page.context, member.user)

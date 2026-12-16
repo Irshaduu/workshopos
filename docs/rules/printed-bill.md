@@ -49,31 +49,45 @@ customer opens on a phone, and it must look the same on every phone.
 
 ## On the bill page
 
-- **PRINT-7** PDF opens the bill's PDF in a new tab. On a laptop it is how the bill is
-  printed: the browser's PDF viewer prints it at its true size. Where Share takes its place,
-  on a phone, the bill's menu has Open PDF for the same. *v1, changed: v1's Print / Save PDF
-  printed the page itself.*
+- **PRINT-7** The bill's menu, behind its three dots, has the job card and Open PDF, which
+  opens the bill's PDF in a new tab, to look at it or to print it: a computer's PDF viewer
+  prints it at its true size. *v1, changed: v1's Print / Save PDF printed the page itself.*
 - **PRINT-8** Share sends the PDF itself, as a file named as PRINT-4 says, to WhatsApp or any
-  app the device offers, with no text beside it. It shows only where the browser can share a
-  file, and the file is ready before the tap, because an iPhone forgets a tap that waits. It
-  shows at once, busy until the file is ready, so the bar never changes under a finger. A
-  share that fails, other than one the person closes, says so on the page and keeps Share for
-  another try. It never opens the PDF in the page's place, because in an app installed on an
-  iPhone a PDF opened inside the app has no way back (WebKit bug 290847). *New.*
+  app the device offers, with no text beside it. It shows on every device whose browser can
+  share a file: a phone, a tablet and a computer. *New. On a computer too: his idea,
+  2026-12-17.*
+  - On a phone or a tablet the PDF is asked for as the page opens, so it is ready before the
+    tap, on a slow network too. Share shows at once, busy until then, so the bar never changes
+    under a finger. A PDF that did not come is asked for again at the tap.
+  - A computer asks for it at the click, so a bill opened only to be read makes no PDF, and
+    again at every click, so a bill that changed since is never sent as it was. A browser
+    remembers a click for 5 seconds, and a bill's PDF took about 0.3 (both measured on
+    2026-12-17). Share stays busy until the list of apps opens, so nobody presses twice.
+  - A PDF the page holds is shared for five minutes, then asked for again, so a page left open
+    never sends an old bill.
+  - A share that fails, other than one the person closes, says so on the page and keeps Share,
+    with its file, for another try. It never opens the PDF in the page's place, because in an
+    app installed on an iPhone a PDF opened inside the app has no way back (WebKit bug 290847).
+  - Pressed on a page that is out of date, because the person was signed out since or the bill
+    is gone, it opens the page again, which says so (SIGN-39).
 - **PRINT-9** WhatsApp opens the customer's own chat, empty: the person sends the PDF there.
   It shows to owners only, and only when the job card's customer number is an Indian mobile:
   10 digits starting 6, 7, 8 or 9, alone, after a 0 or after 91, with spaces, dashes and a +
   ignored. Any other number shows no button, never a guess. *v1: `whatsapp_chat_url()`,
   Owner only on the owners' call. It is stricter than finding a login by its number, because
   a wrong guess would send a customer's bill to a stranger.*
-- **PRINT-10** PDF, Share and WhatsApp are there for a preview and for a settled bill alike,
-  because the workshop sends the bill before the customer pays. *v1: `invoice_view` has no
-  paid check.*
-- **PRINT-26** Download PDF, in the bill's menu, saves the bill's PDF to the device, named as
-  PRINT-4 says: on Android in Downloads, on an iPhone in Files. In an app installed on an
-  iPhone, neither Download PDF, Open PDF nor PDF is offered, because a PDF or a download opened
-  there fills the app with no way back; Share's own Save to Files does the same there. *New
-  (his question, 2026-12-12).*
+- **PRINT-10** Share, Download PDF, Open PDF and WhatsApp are there for a preview and for a
+  settled bill alike, because the workshop sends the bill before the customer pays. *v1:
+  `invoice_view` has no paid check.*
+- **PRINT-26** Download PDF saves the bill's PDF to the device, named as PRINT-4 says: on
+  Android in Downloads, on an iPhone in Files. On a computer it is a button beside Share,
+  because WhatsApp is not in a Mac's share list: there a person saves the file and attaches it
+  in the chat. On a phone or a tablet Share stands alone, so the bar takes the fewest rows, and
+  Download PDF is a row of the bill's menu. Where the browser cannot share a file, it is the
+  button on every device, in Share's place. In an app installed on an iPhone, neither Download
+  PDF nor Open PDF is offered, because a PDF or a download opened there fills the app with no
+  way back; Share's own Save to Files does the same there. *New (his question, 2026-12-12; the
+  button on a computer, 2026-12-17).*
 - **PRINT-11** Printing the bill page itself, like with Ctrl+P, prints only the sheet: never
   the bar, the notices, the menu or the tab bar. *v1: `.no-print`.*
 

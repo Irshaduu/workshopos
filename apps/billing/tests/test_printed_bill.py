@@ -260,45 +260,47 @@ def test_print_16_the_paper_never_prints_the_phone_vin_chassis_code_colour_or_no
 # ---------- The bill page's ways out ----------
 
 
-def test_print_7_8_10_a_preview_and_a_settled_bill_both_offer_the_pdf_and_share(client, office):
-    client.force_login(office.by)
-    preview = office.card(number="JC-0027")
-    settled = office.card(number="JC-0028")
-    office.settle(settled)
-
-    for card, name in ((preview, "JC-0027"), (settled, "INV-26-27-0001")):
-        html = client.get(reverse("billing:bill", kwargs={"key": card.pk})).text
-        pdf = reverse("billing:bill_pdf", kwargs={"key": card.pk})
-
-        assert f'href="{pdf}" target="_blank" data-pdf-link' in html
-        # Share waits, hidden, for the page's script to find a device that can share a file,
-        # with an empty line for a share that fails (PRINT-8).
-        assert f'data-share-pdf="{pdf}"' in html
-        assert f"{name}.pdf" in html
-        assert '<p class="paper-share-failed" role="status" data-share-failed=' in html
-
-
 def menu_of(html):
     """Only the bill's menu, behind its three dots."""
     start = html.index('<details class="card-menu paper-bar__menu">')
     return html[start : html.index("</details>", start)]
 
 
-def test_print_7_26_the_bills_menu_has_the_job_card_open_pdf_and_download_pdf(client, office):
+def test_print_7_8_10_26_a_preview_and_a_settled_bill_leave_by_the_same_ways(client, office):
+    client.force_login(office.by)
+    preview = office.card(number="JC-0027")
+    settled = office.card(number="JC-0028")
+    office.settle(settled)
+    settled.refresh_from_db()
+
+    for card, number in ((preview, "JC-0027"), (settled, "INV-26-27-0001")):
+        html = client.get(reverse("billing:bill", kwargs={"key": card.pk})).text
+        menu = menu_of(html)
+        outside = html.replace(menu, "")
+        pdf = reverse("billing:bill_pdf", kwargs={"key": card.pk})
+        name = f"{context_of(office, card)['file_name']}.pdf"
+
+        # What a browser with no script shows: Download PDF, which saves the file under its own
+        # name, and Open PDF in the menu.
+        assert name.endswith(f"{number}.pdf")
+        assert f'href="{pdf}" download="{name}" data-way="download">' in outside
+        assert f'href="{pdf}" target="_blank" data-way="open">' in menu
+        # Share waits, hidden, for the page's script to find that this device can share a file,
+        # with an empty line for a share that fails (PRINT-8); and so does Download PDF's row,
+        # for a phone, where Share stands alone outside (PRINT-26).
+        share = f'data-way="share" data-share-pdf="{pdf}" data-share-name="{name}" hidden>'
+        assert share in outside
+        assert '<p class="paper-share-failed" role="status" data-share-failed=' in outside
+        assert f'href="{pdf}" download="{name}" data-way="downloadRow" hidden>' in menu
+
+
+def test_print_7_the_bills_menu_has_its_job_card_too(client, office):
     client.force_login(office.by)
     card = office.card(number="JC-0027")
 
-    html = client.get(reverse("billing:bill", kwargs={"key": card.pk})).text
-    menu = menu_of(html)
-    pdf = reverse("billing:bill_pdf", kwargs={"key": card.pk})
+    menu = menu_of(client.get(reverse("billing:bill", kwargs={"key": card.pk})).text)
 
     assert f'href="{reverse("jobs:edit", kwargs={"key": card.pk})}"' in menu
-    # Open PDF waits, hidden, for Share to take PDF's place on a phone (PRINT-7).
-    assert f'href="{pdf}" target="_blank" data-pdf-row data-open-pdf hidden' in menu
-    # Download PDF saves the file under its own name (PRINT-26).
-    assert (
-        f'href="{pdf}" download="{context_of(office, card)["file_name"]}.pdf" data-pdf-row' in menu
-    )
     # Office cannot change a preview's payments: no such row (ROLE-12).
     assert "Change payments" not in menu
 

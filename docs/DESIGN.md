@@ -19,10 +19,11 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   (ADR-0039). Its colours are tokens of its own, so a change of the screens' look never
   changes a paper (PRINT-21).
 - A printed paper has a page that shows it, scaled down whole on a phone, with the ways
-  it leaves beside its title: PDF, or Share in its place on a phone, and behind the
-  three dots Open PDF and Download PDF (`static/css/paper-page.css`,
-  `static/js/paper.js`, `templates/components/pdf_buttons.html` and `pdf_rows.html`).
-  Its PDF's template extends `templates/paper.html`, and `apps/core/pdf.py` makes it.
+  it leaves beside its title, by the device and never by the role: on a computer Share and
+  Download PDF, on a phone Share alone. Open PDF is behind the three dots, and on a phone
+  Download PDF too (`static/css/paper-page.css`, `static/js/paper.js`,
+  `templates/components/pdf_buttons.html` and `pdf_rows.html`). Its PDF's template extends
+  `templates/paper.html`, and `apps/core/pdf.py` makes it.
 - Components: `static/css/components.css`: card (with a status edge),
   button, field, status badge, chip, plate, back control, payment row with its
   day, confirmation card, form card, list search, card menu, period filter, a figure's

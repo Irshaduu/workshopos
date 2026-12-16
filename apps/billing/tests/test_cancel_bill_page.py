@@ -284,7 +284,7 @@ def test_settle_4_66_a_card_cancelled_after_its_bill_was_still_shows_that_bills_
     assert f'id="cancelled-{bill.number}"' in html
     assert f"{card.number} was cancelled, so it has no bill." in html
     # No sheet, no PDF and no menu: the card has no bill (SETTLE-4).
-    for gone in ('<article class="sheet"', "data-pdf-link", "paper-bar__menu", 'id="settle-box"'):
+    for gone in ('<article class="sheet"', "data-way=", "paper-bar__menu", 'id="settle-box"'):
         assert gone not in html
 
 
