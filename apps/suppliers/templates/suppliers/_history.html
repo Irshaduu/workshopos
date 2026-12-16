@@ -2,19 +2,23 @@
 {% comment %}
 A shop's purchase history (SHOP-28, SHOP-46), v1's table: each part under its day, a flat sand band,
 the newest first, 45 to a page, each with its paid mark (SHOP-63). Its switch shows it by the day
-ordered or the day received, in the page's address, like the period. A wide table scrolls inside its
-own box, with each row's number and the day's words in view. The pencil beside a price opens the
-part's card (SHOP-38): a link to its own address, which htmx asks for alone. A turned-off shop has no
-pencil (SHOP-12).
+ordered or the day received, in the page's address, like the period. Statement, beside it, opens the
+shop's statement for the same period (SHOP-48), but not at Cash purchase, where no shop would read
+it (SHOP-87). A wide table scrolls inside its own box, with each row's number and the day's words in
+view. The pencil beside a price opens the part's card (SHOP-38): a link to its own address, which
+htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
 {% endcomment %}
 {% with asked=history.asked may_change=perms.suppliers.save_shop_price %}
 <section class="parts-box" aria-labelledby="history-title">
   <div class="parts-box__head">
     <h2 class="parts-box__title" id="history-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Purchase history" %} <span class="title-count title-count--card num">{{ history.count }}</span></h2>
-    <nav class="view-switch" aria-label="{% translate 'See the parts by' %}">
-      <a class="view-switch__link" href="{{ page_address }}{{ asked.ordered_query }}"{% if not asked.by_received %} aria-current="true"{% endif %}>{% translate "Ordered" %}</a>
-      <a class="view-switch__link" href="{{ page_address }}{{ asked.received_query }}"{% if asked.by_received %} aria-current="true"{% endif %}>{% translate "Received" %}</a>
-    </nav>
+    <div class="parts-box__tools">
+      {% if not shop.is_cash_purchase %}{% include "suppliers/_statement_button.html" with small=True %}{% endif %}
+      <nav class="view-switch" aria-label="{% translate 'See the parts by' %}">
+        <a class="view-switch__link" href="{{ page_address }}{{ asked.ordered_query }}"{% if not asked.by_received %} aria-current="true"{% endif %}>{% translate "Ordered" %}</a>
+        <a class="view-switch__link" href="{{ page_address }}{{ asked.received_query }}"{% if asked.by_received %} aria-current="true"{% endif %}>{% translate "Received" %}</a>
+      </nav>
+    </div>
   </div>
   {% if history.count %}
     <div class="parts-box__scroll" hx-target:inherited="#asked-card" hx-swap:inherited="innerHTML" hx-indicator:inherited="#card-progress" hx-sync:inherited="#asked-card:replace">

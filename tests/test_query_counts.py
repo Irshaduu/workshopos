@@ -434,6 +434,28 @@ def payments_rows(member):
     return reverse("suppliers:payments", kwargs={"key": shop.pk}), add_row
 
 
+def statement_rows(name):
+    """A shop's statement of this month, or its PDF: what stood before it, with a part not priced,
+    then for each row two parts, a payment and a discount. The payment leaves an advance, so its
+    word under the figure shows too (SHOP-72, SHOP-84)."""
+
+    def rows(member):
+        shop = ShopFactory(workshop=member.workshop)
+        long_ago = timezone.localdate() - timedelta(days=40)
+        for price in (Decimal("48475"), None):
+            ShopPartFactory(
+                workshop=member.workshop, shop=shop, shop_price=price, ordered_on=long_ago
+            )
+
+        def add_row():
+            bought_parts(shop)
+            money_moved(shop, "11348650.55")
+
+        return f"{reverse(name, kwargs={'key': shop.pk})}?period=this_month", add_row
+
+    return rows
+
+
 def parts_in_hand_rows(name, **keys):
     """Parts in hand, with a shop and its parts for each row (SHOP-35), every second one turned
     off (SHOP-14), and Cash purchase with its own, so Add a part asks how a part is paid (SHOP-69).
@@ -490,6 +512,8 @@ WITH_ROWS = {
     "suppliers:parts_in_hand": parts_in_hand_rows("suppliers:parts_in_hand"),
     "suppliers:add_part": parts_in_hand_rows("suppliers:add_part", key=uuid.uuid7()),
     "suppliers:payments": payments_rows,
+    "suppliers:statement": statement_rows("suppliers:statement"),
+    "suppliers:statement_pdf": statement_rows("suppliers:statement_pdf"),
     "suppliers:change_part": part_card_rows,
 }
 

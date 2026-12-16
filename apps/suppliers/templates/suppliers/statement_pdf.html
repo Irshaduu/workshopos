@@ -1,0 +1,5 @@
+{% extends "paper.html" %}
+{% load static %}
+{% comment %}The statement's PDF: the paper its page shows, with its own stylesheet (PRINT-2, SHOP-74).{% endcomment %}
+{% block paper_css %}<link rel="stylesheet" href="{% static 'suppliers/statement.css' %}">{% endblock %}
+{% block paper %}{% include "suppliers/_statement.html" %}{% endblock %}

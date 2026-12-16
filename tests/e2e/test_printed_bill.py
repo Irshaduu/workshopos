@@ -15,31 +15,11 @@ from playwright.sync_api import expect
 from apps.billing.tests.factories import BillFactory
 from apps.jobs.tests.factories import JobCardFactory
 
-#: A share sheet that only remembers what it was given: a test cannot open the device's own.
-SHARE_SHEET = """
-window.shared = [];
-Object.defineProperty(navigator, "canShare", {
-  configurable: true,
-  value: (data) => Boolean(data && data.files && data.files.length),
-});
-Object.defineProperty(navigator, "share", {
-  configurable: true,
-  value: (data) => {
-    if (window.shareFails) {
-      return Promise.reject(new DOMException("Refused", "NotAllowedError"));
-    }
-    window.shared.push(data.files.map((file) => [file.name, file.type, file.size > 0]));
-    return Promise.resolve();
-  },
-});
-"""
-
 
 def test_print_7_8_26_share_sends_the_pdf_itself_from_a_phone_and_a_laptop_keeps_pdf(
-    page, sign_in, office, workshop, browser_name
+    page, sign_in, share_sheet, office, workshop, browser_name
 ):
     card = JobCardFactory(workshop=workshop, car__plate="KL07EF4321", labour=Decimal("3000"))
-    page.add_init_script(SHARE_SHEET)
     sign_in(page.context, office)
     page.goto(reverse("billing:bill", args=[card.pk]))
     share = page.get_by_role("button", name="Share")
@@ -97,6 +77,7 @@ def test_print_7_8_26_share_sends_the_pdf_itself_from_a_phone_and_a_laptop_keeps
     expect(share).to_be_visible()
     for way in (pdf, open_pdf, download):
         expect(way).to_be_hidden()
+    expect(share).not_to_have_attribute("aria-busy", "true", timeout=20_000)
 
 
 def test_print_11_a_print_of_the_bill_page_holds_only_the_sheet_at_its_true_size(

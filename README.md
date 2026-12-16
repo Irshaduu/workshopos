@@ -78,12 +78,13 @@ One Django project, split into small apps that sit on floors
 
 ```text
 Business   billing            bills, settling, payments
-           jobs               job cards, known plates
+           jobs               job cards, known plates, the live board
+           suppliers          the shops, parts bought from them, paying them
            vehicles, staff    cars and customers; the staff list
 Services   audit              who changed money, when and why
 Base       accounts           sign-in, roles, devices
            workshops          each workshop, its branches, saving once
-           core               the base model, money, Indian formats
+           core               the base model, money, Indian formats, PDFs
 ```
 
 - An app imports only from the floors below its own, never the same floor or above,
@@ -102,7 +103,7 @@ Base       accounts           sign-in, roles, devices
 | Database | PostgreSQL 18, UUID7 keys, rules kept by the database itself | [ADR-0019](docs/adr/0019-postgresql-18-on-every-machine.md), [ADR-0022](docs/adr/0022-uuid7-primary-keys.md) |
 | Pages | HTML from the server, htmx 4, small JavaScript modules, no build step | [ADR-0016](docs/adr/0016-htmx-for-server-calls.md) |
 | Design | Plain CSS with design tokens, Lucide icons kept in the repo | [ADR-0017](docs/adr/0017-plain-css-with-our-own-tokens.md), [ADR-0018](docs/adr/0018-lucide-icons-kept-in-the-repo.md) |
-| Printed bill | One A4 PDF made by the server with WeasyPrint, the same on every phone and laptop, with its font inside | [ADR-0039](docs/adr/0039-the-bill-pdf-made-by-the-server.md) |
+| Printed papers | The bill and a shop's statement, each one A4 PDF made by the server with WeasyPrint, the same on every phone and laptop, with its font inside | [ADR-0039](docs/adr/0039-the-bill-pdf-made-by-the-server.md) |
 | Tests | pytest-django, factory-boy, Playwright in two browser engines, Node's own test runner | [ADR-0013](docs/adr/0013-code-checks-and-tests.md), [ADR-0033](docs/adr/0033-browser-tests.md), [ADR-0020](docs/adr/0020-javascript-unit-tests-with-node.md) |
 | Code checks | ruff, import-linter, pre-commit | [ADR-0013](docs/adr/0013-code-checks-and-tests.md), [ADR-0021](docs/adr/0021-layer-checks.md) |
 | Delivery | uv and its lock file; GitHub Actions with a dependency audit and a secret scan | [ADR-0014](docs/adr/0014-ci-on-github-actions.md) |
@@ -132,17 +133,19 @@ Base       accounts           sign-in, roles, devices
 ## Status
 
 **In active development.** Working today, end to end: sign-in with codes instead of
-passwords, roles, the staff list, the job card with known plates, and settling a
-bill. Next comes the rest of the daily work, like the live board, the printed bill,
-parts and stock, supplier accounts and the cashbook; then the first workshop goes
-live on it. The [plan](docs/PLAN.md) shows every step.
+passwords, roles, the staff list, the live board, the job card with known plates,
+settling and cancelling a bill, its PDF on the workshop's own letterhead, and the
+spare parts shops, with each part bought, what is paid and a statement for a
+cross-check. Next comes the rest of the daily work, like stock, parts on the job
+card and the cashbook; then the first workshop goes live on it. The
+[plan](docs/PLAN.md) shows every step.
 
 ## Run it locally
 
 You need [uv](https://docs.astral.sh/uv/) and PostgreSQL 18
 ([ADR-0010](docs/adr/0010-python-3-14-and-uv.md),
 [ADR-0019](docs/adr/0019-postgresql-18-on-every-machine.md)), and Pango, the system
-library the bill's PDF is drawn with
+library the PDFs are drawn with
 ([ADR-0039](docs/adr/0039-the-bill-pdf-made-by-the-server.md)):
 
 - Debian or Ubuntu: `sudo apt-get install libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0`

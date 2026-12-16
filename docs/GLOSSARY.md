@@ -113,7 +113,8 @@ the code (models, functions, files, URLs) and in the docs.
 | Not filled | `unfilled()`, `Unfilled` | preflight, gaps, checklist | What is still empty or not done on a job card, shown before it is settled. An empty price stops the settle (SETTLE-55) |
 | Bill sheet | `bill_sheet()`, `Sheet`, `_sheet.html` | invoice sheet | Everything a bill shows, worked out once, and the bill as it prints |
 | Bill PDF | `bill_pdf` | invoice PDF, printout | The bill as one A4 file made by the server, the same on every device, named after the car (ADR-0039) |
-| Share | `share` | send, export | The bill page's button that sends the bill's PDF, as a file, to WhatsApp or any app the device offers |
+| Share | `share` | send, export | The button of a printed paper's page that sends its PDF, as a file, to WhatsApp or any app the device offers |
+| Printed paper | `paper.html`, `paper.css`, `pdf_answer()` | document, printout, report | What leaves the workshop as a PDF or on paper: the bill, to the customer, and a statement, to a shop. Each has a rule for what it never prints |
 | Check | `Check` | confirm, review | What the settle box answers first when a settle has a discount: the total, each payment, the discount and the net, before anything is saved. A change of a settled bill's payments that leaves a discount answers with one too, showing what each figure was |
 | Payment | `Payment` | receipt, received amount | Money a customer paid toward a bill, by one method. Always above zero |
 | Payment method | `PaymentMethod` | mode, payment type | How money was paid, by a customer or to a shop: Cash, UPI, Card or Bank transfer, always in words |
@@ -171,7 +172,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Paid, Total paid, of a shop | `ShopMoney.paid` | | The payments to a shop, added up. A discount is never in it, and shows under it |
 | Payments and discounts | `ShopPayments`, `payments_of()` | payment history, ledger | A shop's payments and discounts of a period, on the card its page's Payments button opens |
 | Paid mark | `PaidMark`, `reach_of()` | | A part's mark on its shop's page: Paid, Part paid, Not paid, Not priced or Free. Payments and discounts cover the oldest parts first. Worked out when the page is read, never saved |
-| Statement | `statement` | Purchase Report, ledger print | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF. It goes to the shop, so it never shows a plate or a customer |
+| Statement | `Statement`, `statement_of()`, the page `statement/` of a shop | Purchase Report, ledger print | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF. It goes to the shop, so it never shows a plate or a customer |
 | Cash purchase | `Shop.is_cash_purchase`, `add_cash_purchase()` | cash shop, petty purchase | The ready-made shop for parts paid on the spot at any shop. A part saved there with a price is paid when it is saved, and its payment follows it, so nothing is ever to pay there. It stands on the Spare shops list under Paid on the spot |
 | Paid by | `PaidByField`, the payment's `method` | mode | How a part at Cash purchase is paid, on Add a part and on its card: in cash unless another method is chosen |
 | Product | `Product` | item | Something the workshop keeps in stock |

@@ -1,0 +1,56 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+A shop's statement (docs/rules/shops.md, SHOP-86): the paper, as the Spare shops lab chose it, under the
+shop's back control and the period filter, as on the shop's page. How it leaves is the bill page's:
+PDF or Share, and behind its three dots Open PDF and Download PDF (components/pdf_buttons.html,
+pdf_rows.html). The paper itself is suppliers/_statement.html. A period with more lines than one
+paper holds shows what to do in its place (SHOP-88).
+{% endcomment %}
+{% block title %}{% blocktranslate with name=shop.shown_name %}Statement of {{ name }}{% endblocktranslate %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'suppliers/shops.css' %}">
+  <link rel="stylesheet" href="{% static 'css/paper.css' %}">
+  <link rel="stylesheet" href="{% static 'suppliers/statement.css' %}">
+  {% comment %}Last, so a print of the page hides the row shops.css lays out.{% endcomment %}
+  <link rel="stylesheet" href="{% static 'css/paper-page.css' %}">
+{% endblock %}
+{% block page_js %}
+  <script src="{% static 'js/paper.js' %}" type="module"></script>
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-top">
+  <a class="back" href="{{ back_address }}">{{ shop.shown_name }}</a>
+  {% include "components/period.html" with menu=period_menu address=statement_address keep=period_keep menu_id="statement-period-menu" %}
+</div>
+<div class="paper-bar">
+  <h1 class="paper-bar__title">{% translate "Statement" %}</h1>
+  {% if statement %}
+    <span class="paper-bar__spacer"></span>
+    {% comment %}One button alone stays on the title's row, on a phone too.{% endcomment %}
+    {% include "components/pdf_buttons.html" %}
+    <details class="card-menu paper-bar__menu">
+      <summary aria-label="{% translate 'More for the statement' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+      <div class="card-menu__list">
+        {% include "components/pdf_rows.html" %}
+      </div>
+    </details>
+  {% endif %}
+</div>
+{% if statement %}
+  {% comment %}A share that failed says so here, and Share stays for another try (PRINT-8). Empty, and so unseen, until then.{% endcomment %}
+  <p class="paper-share-failed" role="status" data-share-failed="{% translate 'This phone could not share the statement. Please try again.' %}"></p>
+  <div class="sheet-wrap">
+    {% include "suppliers/_statement.html" %}
+  </div>
+{% else %}
+  <div class="empty">
+    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>
+    <p class="empty__title">{% translate "Too long for one statement" %}</p>
+    <p class="empty__text">{% blocktranslate with most=most_lines|floatformat:"0g" %}One statement holds {{ most }} lines, about 40 pages, and this period has more. Choose a shorter period. Two statements join with no gap: the second starts where the first ends.{% endblocktranslate %}</p>
+  </div>
+{% endif %}
+{% endblock %}

@@ -43,7 +43,7 @@ costs.
 | [0036](0036-our-own-look.md) | Our own look: ink, warm white and gold; v1 sets what a screen holds, not how it looks | Accepted; its two gold lines are one with 0038; its line on v1's layout is replaced by 0045 |
 | [0037](0037-anek-malayalam-for-headings.md) | Headings in Anek Malayalam, one font file kept in the repo | Accepted |
 | [0038](0038-one-gold-line.md) | The frame: one gold line across the top | Accepted |
-| [0039](0039-the-bill-pdf-made-by-the-server.md) | The bill's PDF, made by the server with WeasyPrint | Accepted |
+| [0039](0039-the-bill-pdf-made-by-the-server.md) | The bill's PDF, made by the server with WeasyPrint | Accepted; every printed paper uses it, from `core` |
 | [0040](0040-the-workshop-profile.md) | The Workshop profile: each save kept, its records in workshops, its page in billing | Accepted |
 | [0041](0041-every-device-code-makes-its-own-login.md) | Staff logins: every device code makes its own login | Accepted |
 | [0042](0042-a-done-tick-on-each-job.md) | A Done tick on each job: only done jobs go on the bill | Accepted |

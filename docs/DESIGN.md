@@ -8,15 +8,21 @@ CSS base: plain CSS with our own tokens, no framework (ADR-0017). The look:
 ink and warm white, with gold only as a mark (ADR-0036), and flat warm tints
 on white cards (ADR-0045). Fonts: each device's own font for words, and Anek
 Malayalam, one file in the repo, for headings, car names, plates and big
-numbers (ADR-0037). The bill has its own, Bill Sans, inside its PDF and on the
-bill page (ADR-0039).
+numbers (ADR-0037). The printed papers, the bill and a shop's statement, have
+their own, Bill Sans, inside each PDF and on its page (ADR-0039).
 
 - Tokens: `static/css/tokens.css`, the only home of every colour and size. One
-  exception: the bill as it prints keeps its paper sizes, in millimetres and points,
-  in its own file (`apps/billing/static/billing/sheet.css`), because they belong to the
-  bill's design, not to the screens (ADR-0032). The server's PDF reads the same file
+  exception: a printed paper keeps its paper sizes, in millimetres and points, in its
+  own files, because they belong to the paper's design, not to the screens (ADR-0032):
+  `static/css/paper.css` for what every paper shares, then the bill's `sheet.css` and the
+  statement's `statement.css` in their apps. The server's PDF reads the same files
   (ADR-0039). Its colours are tokens of its own, so a change of the screens' look never
-  changes a bill (PRINT-21).
+  changes a paper (PRINT-21).
+- A printed paper has a page that shows it, scaled down whole on a phone, with the ways
+  it leaves beside its title: PDF, or Share in its place on a phone, and behind the
+  three dots Open PDF and Download PDF (`static/css/paper-page.css`,
+  `static/js/paper.js`, `templates/components/pdf_buttons.html` and `pdf_rows.html`).
+  Its PDF's template extends `templates/paper.html`, and `apps/core/pdf.py` makes it.
 - Components: `static/css/components.css`: card (with a status edge),
   button, field, status badge, chip, plate, back control, payment row with its
   day, confirmation card, form card, list search, card menu, period filter, a figure's
@@ -227,7 +233,7 @@ sign is written in the template, before the number.
 |---|---|---|---|
 | Whole rupees | `floatformat:"0g"` | 45,23,678 | A headline or a total on a report, read at a glance. Half a rupee rounds up |
 | Paise when there are any | `floatformat:"-2g"` | 1,200 or 499.50 | A ledger or list row: a row shown as 500 when 499.50 left the till cannot be matched to its bill |
-| Paise always | `floatformat:"2g"` | 17,800.00 | A printed bill or estimate: in a column a customer adds up by eye, 1,200 beside 1,919.00 reads as a different kind of number |
+| Paise always | `floatformat:"2g"` | 17,800.00 | A printed paper: in a column a customer or a shop adds up by eye, 1,200 beside 1,919.00 reads as a different kind of number |
 
 - An empty amount shows nothing, so a part not yet costed never prints 0.00
   as if it were free.
@@ -248,7 +254,7 @@ sign is written in the template, before the number.
 | Time since | `naturaltime` (Django's humanize) | 12 minutes ago | When a device was last used (SIGN-62), as v1's Last Seen. Over a day it says 2 days, 3 hours ago |
 | Month | `date:"YEAR_MONTH_FORMAT"` | October 2026 | Rent and salary |
 | Day and month | `date:"MONTH_DAY_FORMAT"` | 3 Oct | The job list and the live report |
-| Bill date | `date:"j-M-Y"` | 3-Oct-2026 | The printed bill and its PDF, as on the workshop's own bill (PRINT-14) |
+| Paper date | `date:"j-M-Y"` | 3-Oct-2026 | The printed papers and their PDFs, as on the workshop's own bill (PRINT-14) |
 | Date range | `range_words()` (`apps/core/periods.py`) | 1 to 12 Dec 2026 | A custom period's button, as short as it stays clear (PERIOD-10) |
 
 - A typed date is read day first: 10/11/2026 is 10 November. Month first is

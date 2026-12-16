@@ -1,6 +1,8 @@
 # 0039: The bill's PDF, made by the server with WeasyPrint
 
-**Status:** Accepted (2026-12-12)
+**Status:** Accepted (2026-12-12). With the second paper, a shop's statement, the function that
+makes the PDF and what every paper shares moved out of `billing`, to `apps/core/pdf.py` and
+`static/css/paper.css` (2026-12-17).
 
 ## Context
 

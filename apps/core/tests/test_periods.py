@@ -188,6 +188,8 @@ def test_period_11_custom_ranges_boxes_hold_its_dates():
 
 def test_period_13_the_first_period_keeps_a_bare_address():
     assert read().keys == {}
+    assert read().query == ""
+    assert read("period=this_month").query == "?period=this_month"
     assert read("period=this_month").keys == {"period": "this_month"}
     assert read("period=custom&from=2026-12-12&to=2026-12-01").keys == {
         "period": "custom",

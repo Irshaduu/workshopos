@@ -10,8 +10,8 @@ round.
 from apps.accounts.models import Role
 
 PERMISSIONS = {
-    # Seeing the shops, with their money and shop prices, and saving them are two permissions, so
-    # a read-only role added later can never save.
+    # Seeing the shops, with their money, shop prices and statements, and saving them are two
+    # permissions, so a read-only role added later can never save.
     "see_shops": {Role.OWNER, Role.OFFICE},
     # New shop, Edit shop, Turn off and Turn on.
     "save_shop": {Role.OWNER, Role.OFFICE},
