@@ -72,7 +72,7 @@ def test_settle_61_the_bills_menu_ends_with_cancel_bill_after_a_thin_line(client
 
     html = client.get(address("billing:bill", card)).text
 
-    menu = html[html.index('class="card-menu bill-bar__menu"') :]
+    menu = html[html.index('class="card-menu paper-bar__menu"') :]
     menu = menu[: menu.index("</details>")]
     row = (
         f'<a class="card-menu__item card-menu__danger" href="{cancel_address(card, bill)}" '
@@ -284,7 +284,7 @@ def test_settle_4_66_a_card_cancelled_after_its_bill_was_still_shows_that_bills_
     assert f'id="cancelled-{bill.number}"' in html
     assert f"{card.number} was cancelled, so it has no bill." in html
     # No sheet, no PDF and no menu: the card has no bill (SETTLE-4).
-    for gone in ('<article class="sheet"', "data-pdf-link", "bill-bar__menu", 'id="settle-box"'):
+    for gone in ('<article class="sheet"', "data-pdf-link", "paper-bar__menu", 'id="settle-box"'):
         assert gone not in html
 
 

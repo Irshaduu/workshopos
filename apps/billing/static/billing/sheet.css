@@ -1,78 +1,10 @@
 /* The bill as it prints (docs/design/bill.jpg, PRINT-1, PRINT-2): v1's sheet, measured off the
    workshop's own bill. The bill page shows it, beside its own parts in bill.css, and the
-   server makes the bill's PDF from it (ADR-0039), so the screen shows what prints. Its sizes
-   are a printed page's, in millimetres and points (docs/DESIGN.md). */
-
-/* Bill Sans (ADR-0039): three files cut down from Carlito 1.104 and renamed, as its licence
-   asks of a changed copy, kept in the repo with that licence, their SHA-256 tested
-   (tests/test_safe_defaults.py). Each letter has Calibri's width, so a bill keeps the line
-   breaks of the workshop's own bill. "swap": the sheet shows at once, and takes its own font
-   as soon as the file arrives. */
-@font-face {
-  font-family: "Bill Sans";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("../fonts/bill/regular.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Bill Sans";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("../fonts/bill/bold.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Bill Sans";
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url("../fonts/bill/bold-italic.woff2") format("woff2");
-}
-
-/* The paper (PRINT-1, PRINT-20): A4, with the same margins on every page, for the server's PDF
-   and for a print of the bill page. A browser's own print may add its header and footer in
-   these margins, and print at its own scale; the PDF has neither, which is why the bill page
-   offers it (PRINT-7). */
-@media print {
-  @page {
-    size: A4;
-    margin: 12mm;
-  }
-}
+   server makes the bill's PDF from it (ADR-0039), so the screen shows what prints. What every
+   paper shares, like the sheet itself and its font, is static/css/paper.css, loaded before this. Its
+   sizes are a printed page's, in millimetres and points (docs/DESIGN.md). */
 
 @layer page {
-  /* ==================================================================
-     THE SHEET: A4 wide on a screen too. A narrow screen scales it down whole (bill.js),
-     because a bill that reflowed on a phone would not be the bill that prints.
-     ================================================================== */
-  .sheet-wrap {
-    margin: var(--space-2) 0 var(--space-8);
-    overflow: hidden;
-  }
-
-  .sheet {
-    width: 210mm;
-    min-height: 297mm;
-    margin: 0 auto;
-    padding: 12mm;
-    background: var(--color-surface);
-    box-shadow: var(--shadow-md);
-    transform-origin: top left;
-  }
-
-  /* The bill's type: on the sheet, and around the letterhead the Workshop profile shows
-     (PROFILE-16). */
-  .sheet,
-  .sheet-type {
-    color: var(--color-bill-text);
-    font-family: var(--font-bill);
-    font-size: 10pt;
-    line-height: 1.15;
-  }
-
   .sheet-head {
     display: flex;
     align-items: flex-start;
@@ -324,53 +256,8 @@
     letter-spacing: 0.02em;
   }
 
-  /* ---------- On paper (PRINT-11, PRINT-20, PRINT-21): the sheet at its true size, with
-     nothing of the screen around it, and v1's rules for a bill longer than a page ---------- */
+  /* ---------- A bill longer than a page (PRINT-20), v1's rules, after paper.css's own ---------- */
   @media print {
-    html,
-    body {
-      min-height: 0;
-      background: var(--color-surface);
-    }
-
-    /* A screen's fit never reaches paper. bill.js sets the scale and the height on the page
-       itself, so these two win with !important, even where a browser prints without telling
-       the page first (v1's rule). */
-    .sheet-wrap {
-      height: auto !important;
-      margin: 0;
-      overflow: visible;
-    }
-
-    /* The page's margins are the sheet's own on paper, so a second page has them too. */
-    .sheet {
-      width: auto;
-      min-height: 0;
-      margin: 0;
-      padding: 0;
-      box-shadow: none;
-      transform: none !important;
-    }
-
-    /* The bands and colours are the design: a browser drops them by default. */
-    .sheet,
-    .sheet * {
-      print-color-adjust: exact;
-    }
-
-    /* A table's headings repeat on every page it reaches, never alone at a page's foot. */
-    .sheet thead {
-      display: table-header-group;
-    }
-
-    .sheet thead tr {
-      break-after: avoid;
-    }
-
-    .sheet tr {
-      break-inside: avoid;
-    }
-
     /* The subtotals and the total travel together; the letterhead and the customer and car
        block stay whole on the first page, with the table that follows them. */
     .sheet-head,

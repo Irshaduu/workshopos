@@ -17,7 +17,6 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.utils.http import content_disposition_header
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_GET, require_http_methods
@@ -33,7 +32,7 @@ from apps.billing.forms import (
     SettleForm,
     WorkshopProfileForm,
 )
-from apps.billing.pdf import LOGO_ADDRESS, render_bill_pdf
+from apps.billing.pdf import LOGO_ADDRESS, logo_files
 from apps.billing.selectors import (
     BACK,
     DISCOUNT_AUDIT_PERIODS,
@@ -65,6 +64,7 @@ from apps.core.forms import PeriodForm
 from apps.core.htmx import asks_for_a_part
 from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, page_number
+from apps.core.pdf import pdf_answer
 from apps.core.periods import Period
 from apps.jobs.selectors import (
     SEARCH,
@@ -240,16 +240,12 @@ def bill_pdf(request, key):
     if card.has_no_bill:
         raise Http404
     sheet = bill_sheet(request.workshop, request.branch, card)
-    name = file_name(sheet, card)
-    context = {"card": card, "sheet": sheet, "file_name": name, "logo_src": ""}
-    logo = None
+    context = {"card": card, "sheet": sheet, "file_name": file_name(sheet, card), "logo_src": ""}
+    files = {}
     if sheet.letterhead is not None and sheet.letterhead.has_logo:
-        logo = logo_of(request.workshop, request.branch, sheet.letterhead.pk)
+        files = logo_files(logo_of(request.workshop, request.branch, sheet.letterhead.pk))
         context["logo_src"] = LOGO_ADDRESS
-    pdf = render_bill_pdf(request, context, logo)
-    response = HttpResponse(pdf, content_type="application/pdf")
-    response["Content-Disposition"] = content_disposition_header(False, f"{name}.pdf")
-    return response
+    return pdf_answer(request, "billing/bill_pdf.html", context, files)
 
 
 @page("workshop_profile", "billing.see_workshop_profile")

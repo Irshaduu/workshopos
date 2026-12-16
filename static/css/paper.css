@@ -1,0 +1,122 @@
+/* A printed paper (ADR-0039): the bill, and a shop's statement. Here is what every paper shares: its
+   font, its page, and the sheet, which the paper's own page shows and the server's PDF is made from,
+   so the screen shows what prints (PRINT-2). Each paper's own design is in its app's file, loaded
+   after this one. Its sizes are a printed page's, in millimetres and points (docs/DESIGN.md). */
+
+/* Bill Sans (ADR-0039): three files cut down from Carlito 1.104 and renamed, as its licence
+   asks of a changed copy, kept in the repo with that licence, their SHA-256 tested
+   (tests/test_safe_defaults.py). Each letter has Calibri's width, so a bill keeps the line
+   breaks of the workshop's own bill. "swap": the sheet shows at once, and takes its own font
+   as soon as the file arrives. */
+@font-face {
+  font-family: "Bill Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/bill/regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Bill Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/bill/bold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Bill Sans";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/bill/bold-italic.woff2") format("woff2");
+}
+
+/* The page (PRINT-1, PRINT-20): A4, with the same margins on every page, for the server's PDF
+   and for a print of the paper's own page. A browser's own print may add its header and footer in
+   these margins, and print at its own scale; the PDF has neither, which is why the page
+   offers it (PRINT-7). */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+}
+
+@layer page {
+  /* The sheet: A4 wide on a screen too. A narrow screen scales it down whole (static/js/paper.js),
+     because a paper that reflowed on a phone would not be the paper that prints. */
+  .sheet-wrap {
+    margin: var(--space-2) 0 var(--space-8);
+    overflow: hidden;
+  }
+
+  .sheet {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto;
+    padding: 12mm;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    transform-origin: top left;
+  }
+
+  /* A paper's type: on the sheet, and around the letterhead the Workshop profile shows
+     (PROFILE-16). */
+  .sheet,
+  .sheet-type {
+    color: var(--color-paper-text);
+    font-family: var(--font-bill);
+    font-size: 10pt;
+    line-height: 1.15;
+  }
+
+  /* On paper (PRINT-11, PRINT-20, PRINT-21): the sheet at its true size, with nothing of the
+     screen around it, and v1's rules for a table longer than a page. */
+  @media print {
+    html,
+    body {
+      min-height: 0;
+      background: var(--color-surface);
+    }
+
+    /* A screen's fit never reaches paper. paper.js sets the scale and the height on the page
+       itself, so these two win with !important, even where a browser prints without telling
+       the page first (v1's rule). */
+    .sheet-wrap {
+      height: auto !important;
+      margin: 0;
+      overflow: visible;
+    }
+
+    /* The page's margins are the sheet's own on paper, so a second page has them too. */
+    .sheet {
+      width: auto;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      box-shadow: none;
+      transform: none !important;
+    }
+
+    /* The bands and colours are the design: a browser drops them by default. */
+    .sheet,
+    .sheet * {
+      print-color-adjust: exact;
+    }
+
+    /* A table's headings repeat on every page it reaches, never alone at a page's foot, and a row
+       never splits. */
+    .sheet thead {
+      display: table-header-group;
+    }
+
+    .sheet thead tr {
+      break-after: avoid;
+    }
+
+    .sheet tr {
+      break-inside: avoid;
+    }
+  }
+}

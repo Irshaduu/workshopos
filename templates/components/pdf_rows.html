@@ -1,0 +1,9 @@
+{% load i18n static %}
+{% comment %}
+The same paper's rows in its page's menu, behind the three dots: Open PDF shows only where Share has
+taken PDF's place (PRINT-7); Download PDF saves the file (PRINT-26). In an app installed on an iPhone,
+paper.js takes both away, because a PDF opened there has no way back, and the menu with them when it
+holds nothing else.
+{% endcomment %}
+<a class="card-menu__item" href="{{ pdf_address }}" target="_blank" data-pdf-row data-open-pdf hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "Open PDF" %}</a>
+<a class="card-menu__item" href="{{ pdf_address }}" download="{{ pdf_name }}" data-pdf-row><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#download"></use></svg>{% translate "Download PDF" %}</a>

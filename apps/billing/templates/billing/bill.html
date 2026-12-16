@@ -10,11 +10,13 @@ settle box, and a settled bill the change box (SETTLE-38).
 {% block title %}{% if sheet.settled %}{{ sheet.bill.number }}{% else %}{% blocktranslate with number=card.number %}Bill of {{ number }}{% endblocktranslate %}{% endif %}{% endblock %}
 
 {% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/paper.css' %}">
   <link rel="stylesheet" href="{% static 'billing/sheet.css' %}">
+  <link rel="stylesheet" href="{% static 'css/paper-page.css' %}">
   <link rel="stylesheet" href="{% static 'billing/bill.css' %}">
 {% endblock %}
 {% block page_js %}
-  <script src="{% static 'billing/bill.js' %}" type="module"></script>
+  <script src="{% static 'js/paper.js' %}" type="module"></script>
   <script src="{% static 'js/card-menu.js' %}" type="module"></script>
   <script src="{% static 'js/date-chip.js' %}" type="module"></script>
 {% endblock %}
@@ -31,22 +33,22 @@ settle box, and a settled bill the change box (SETTLE-38).
   <a class="back" href="{% url 'jobs:edit' card.pk %}">{{ card.number }}</a>
 {% endif %}
 
-<div class="bill-bar">
-  <h1 class="bill-bar__title">{% translate "Bill" %}</h1>
+<div class="paper-bar">
+  <h1 class="paper-bar__title">{% translate "Bill" %}</h1>
   {% comment %}A card that ended with no bill, after its bill was cancelled, shows only that bill's line: its state, and no sheet, PDF or menu (SETTLE-4, SETTLE-66).{% endcomment %}
   {% if card.has_no_bill %}
-    <span class="badge bill-bar__no-bill">{{ card.get_status_display }}</span>
+    <span class="badge bill-no-bill">{{ card.get_status_display }}</span>
   {% elif sheet.settled %}
     <span class="badge badge--success">{% translate "Settled" %}</span>
   {% else %}
     <span class="badge badge--warning">{% translate "Preview" %}</span>
   {% endif %}
-  <span class="bill-bar__spacer"></span>
+  <span class="paper-bar__spacer"></span>
   {% if not card.has_no_bill %}
-  {% comment %}What is done with the bill most, as buttons in one group: on a phone the group has the rows under the bill's state, its buttons sharing a row while their words fit (bill.css). How the bill leaves, for a preview and a settled bill alike (PRINT-10): PDF opens the server's PDF in a new tab, where a laptop prints it (PRINT-7); Share sends that file itself, named as PRINT-4 says, and bill.js shows it in PDF's place on a touch screen that can share a file, busy until the file is ready (PRINT-8); WhatsApp opens the customer's own chat, for owners, and only for a mobile number (PRINT-9). Settle bill stays a button: at the counter it is the main thing to do.{% endcomment %}
-  <div class="bill-bar__actions">
-    <a class="btn" href="{% url 'billing:bill_pdf' card.pk %}" target="_blank" data-pdf-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "PDF" %}</a>
-    <button class="btn" type="button" data-share-pdf="{% url 'billing:bill_pdf' card.pk %}" data-share-name="{{ pdf_name }}" hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#share-2"></use></svg>{% translate "Share" %}</button>
+  {% comment %}What is done with the bill most, as buttons in one group: on a phone the group has the rows under the bill's state, its buttons sharing a row while their words fit (paper-page.css). How the bill leaves, for a preview and a settled bill alike (PRINT-10): PDF or Share, as every paper does (components/pdf_buttons.html), and WhatsApp, which opens the customer's own chat, for owners, and only for a mobile number (PRINT-9). Settle bill stays a button: at the counter it is the main thing to do.{% endcomment %}
+  {% url 'billing:bill_pdf' card.pk as pdf_address %}
+  <div class="paper-bar__actions">
+    {% include "components/pdf_buttons.html" %}
     {% if whatsapp_url %}
       <a class="btn" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#message-circle"></use></svg>{% translate "WhatsApp" %}</a>
     {% endif %}
@@ -57,13 +59,12 @@ settle box, and a settled bill the change box (SETTLE-38).
       <a class="btn" href="{% url 'jobs:no_charge' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#gift"></use></svg>{% translate "No charge" %}</a>
     {% endif %}
   </div>
-  {% comment %}The bill's menu behind three dots, the card menu of the board and the job card's head (his idea, 2026-12-12): what is done less. Open PDF shows only where Share has taken PDF's place (PRINT-7); Download PDF saves the file (PRINT-26). In an app installed on an iPhone, bill.js takes away PDF, Open PDF and Download PDF, because a PDF opened there has no way back (PRINT-26). Change payments, for who may change the bill now, opens its box over the page; with no script, its address sends the page with the box open (SETTLE-38). Cancel bill comes last, in red, after a thin line, and asks first (SETTLE-61).{% endcomment %}
-  <details class="card-menu bill-bar__menu">
+  {% comment %}The bill's menu behind three dots, the card menu of the board and the job card's head (his idea, 2026-12-12): what is done less. Open PDF and Download PDF are every paper's (components/pdf_rows.html). Change payments, for who may change the bill now, opens its box over the page; with no script, its address sends the page with the box open (SETTLE-38). Cancel bill comes last, in red, after a thin line, and asks first (SETTLE-61).{% endcomment %}
+  <details class="card-menu paper-bar__menu">
     <summary aria-label="{% blocktranslate with plate=card.plate %}More for the bill of {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
     <div class="card-menu__list">
       <a class="card-menu__item" href="{% url 'jobs:edit' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Job card" %}</a>
-      <a class="card-menu__item" href="{% url 'billing:bill_pdf' card.pk %}" target="_blank" data-pdf-row data-open-pdf hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "Open PDF" %}</a>
-      <a class="card-menu__item" href="{% url 'billing:bill_pdf' card.pk %}" download="{{ pdf_name }}" data-pdf-row><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#download"></use></svg>{% translate "Download PDF" %}</a>
+      {% include "components/pdf_rows.html" %}
       {% if change_form %}
         <a class="card-menu__item" href="{% url 'billing:change_payments' card.pk change_key %}{{ back_query }}" data-dialog-open="change-box"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wallet"></use></svg>{% translate "Change payments" %}</a>
       {% endif %}
@@ -75,13 +76,13 @@ settle box, and a settled bill the change box (SETTLE-38).
   </details>
   {% else %}
     {% comment %}A card with no bill keeps a way to its job card, which its own menu has no Bill row back from (SETTLE-4).{% endcomment %}
-    <div class="bill-bar__actions">
+    <div class="paper-bar__actions">
       <a class="btn" href="{% url 'jobs:edit' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Job card" %}</a>
     </div>
   {% endif %}
 </div>
 {% comment %}A share that failed says so here, and Share stays for another try: it never opens the PDF in its place (PRINT-8). Empty, and so unseen, until then; a screen reader hears the words.{% endcomment %}
-<p class="bill-share-failed" role="status" data-share-failed="{% translate 'This phone could not share the bill. Please try again.' %}"></p>
+<p class="paper-share-failed" role="status" data-share-failed="{% translate 'This phone could not share the bill. Please try again.' %}"></p>
 {% if nothing_to_bill %}
   {% comment %}A bill of 0.00 is never settled, so it offers no Settle that could only be refused, and its words point to No charge (SETTLE-18, NOCHARGE-4, ROLE-12).{% endcomment %}
   <p class="bill-who">{{ nothing_to_bill }}</p>

@@ -42,4 +42,4 @@ def test_settle_10_20_25_a_bill_settles_through_its_check_and_a_second_send_send
             re.compile(r"^KL07EF4321 settled\. Its bill number is INV-\d\d-\d\d-0001\.$")
         )
     ).to_be_visible()
-    expect(page.locator(".bill-bar").get_by_text("Settled", exact=True)).to_be_visible()
+    expect(page.locator(".paper-bar").get_by_text("Settled", exact=True)).to_be_visible()

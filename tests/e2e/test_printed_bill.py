@@ -45,7 +45,7 @@ def test_print_7_8_26_share_sends_the_pdf_itself_from_a_phone_and_a_laptop_keeps
     share = page.get_by_role("button", name="Share")
     pdf = page.get_by_role("link", name="PDF", exact=True)
     settle = page.get_by_role("button", name="Settle bill")
-    page.locator(".bill-bar__menu summary").click()
+    page.locator(".paper-bar__menu summary").click()
     open_pdf = page.get_by_role("link", name="Open PDF")
     download = page.get_by_role("link", name="Download PDF")
 
@@ -72,7 +72,7 @@ def test_print_7_8_26_share_sends_the_pdf_itself_from_a_phone_and_a_laptop_keeps
     assert shared_box["y"] == settle_box["y"]
     assert round(shared_box["width"]) == round(settle_box["width"])
 
-    page.locator(".bill-bar__menu summary").click()
+    page.locator(".paper-bar__menu summary").click()
     share.click()
     page.wait_for_function("window.shared.length > 0")
 
@@ -86,7 +86,7 @@ def test_print_7_8_26_share_sends_the_pdf_itself_from_a_phone_and_a_laptop_keeps
     address = page.url
     page.evaluate("window.shareFails = true")
     share.click()
-    expect(page.locator(".bill-share-failed")).to_have_text(
+    expect(page.locator(".paper-share-failed")).to_have_text(
         "This phone could not share the bill. Please try again."
     )
     assert page.url == address
@@ -120,7 +120,7 @@ def test_print_11_a_print_of_the_bill_page_holds_only_the_sheet_at_its_true_size
     # On the iPhone the sheet is scaled down to fit the screen; paper takes none of it.
     page.emulate_media(media="print")
 
-    for part in (".tab-bar", ".back", ".bill-bar", ".bill-cancelled"):
+    for part in (".tab-bar", ".back", ".paper-bar", ".bill-cancelled"):
         expect(page.locator(part).first).to_be_hidden()
     sheet = page.locator(".sheet")
     expect(sheet).to_be_visible()
