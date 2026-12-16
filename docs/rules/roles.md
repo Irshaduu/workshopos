@@ -99,19 +99,21 @@ checks its own line again, and its pages' marks follow it.
   (SETTLE-60), No charge, the Follow-up list, the
   completed list with its undo, the
   live report, the read-only job card, pending and paid bills, the
-  cashbook, rent deposits, salary and advances, estimates,
+  cashbook, salary and advances, estimates,
   car profiles, warranty claims, master lists, old bills, stock and its
   categories, stock shops with their restock bills, and spare shops with
-  Parts in hand. *v1: `office_required`.*
+  Parts in hand. *v1: `office_required`. v1, changed: v1 had a page for rent
+  deposits; each rent payment is a line in the cashbook now.*
 - **ROLE-20** Office sees the paid bills of the last 7 days only; owners
   see every bill. The server keeps to it, not a hidden filter. *v1:
   `paid_bills_list`.*
 - **ROLE-21** Owners may do everything in the workshop. Only owners open:
   profit and deep analysis, owner withdrawals, the change history, the
   discount audit, opening stock and opening balances, the go-live lock,
-  staff logins and the staff list, setting the rent, deleting a salary
-  payment, undoing a No charge (NOCHARGE-11), the alerts, and the guide.
-  *v1: `owner_required`. Undoing a No charge is new.*
+  staff logins and the staff list, deleting a salary payment, undoing a
+  No charge (NOCHARGE-11), the alerts, and the guide. *v1:
+  `owner_required`. Undoing a No charge is new. v1's owners also set the
+  rent, which went with its page (ROLE-19).*
 - **ROLE-22** Only owners get alerts, so only owners see the bell. *v1.
   Built with the bell (Phase 6).*
 
@@ -173,9 +175,10 @@ checks its own line again, and its pages' marks follow it.
 - **ROLE-36** For Office and Owners the menu has these sections, in this
   order. A semicolon marks where a thin line splits a section into its
   smaller groups.
-  - Money: General Cashbook, Deposit & Rent; Paid bills, Discount audit
-    (owners only, PAID-16); Salary & Advance, Owner Withdrawals. v1's
-    Pending Bills is the Completed tab (PAID-1)
+  - Money: General Cashbook; Paid bills, Discount audit (owners only,
+    PAID-16); Salary & Advance, Owner Withdrawals. v1's Pending Bills is
+    the Completed tab (PAID-1), and its Deposit & Rent went into the
+    Cashbook (ROLE-19)
   - Stock and shops: Inventory; Stock shops, Spare shops, Parts in hand
     (SHOP-39)
   - Records: Follow-up (FOLLOW-12); Car Profiles, Warranty; Estimates,
