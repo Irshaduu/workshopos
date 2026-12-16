@@ -33,9 +33,10 @@ jobs:
   tests:
     name: Tests
     runs-on: ubuntu-latest
-    # About 3 times the job's slowest run when last checked, so a slow suite fails loudly.
-    # Checked again at the end of each phase (ADR-0033).
-    timeout-minutes: 4
+    # About 3 times the job's slowest run when last checked, so a slow suite fails loudly
+    # (ADR-0033). Checked on 2026-12-17: the 25 runs since 2026-12-12 took 81 to 213 seconds,
+    # the suite having grown with each module, so 4 minutes was 27 seconds away.
+    timeout-minutes: 11
     services:
       postgres:
         image: postgres:18
@@ -127,9 +128,9 @@ jobs:
         run: sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - name: Browser tests in both engines (ADR-0033)
         # About 3 times the step's slowest run when last checked, so a slow suite fails
-        # loudly (ADR-0035). Checked on 2026-12-12: the last 14 runs took 91 to 119 seconds,
-        # the suite having grown with each module, so 2 minutes was one second away.
-        timeout-minutes: 6
+        # loudly (ADR-0035). Checked on 2026-12-17: the 24 runs since 2026-12-12 took 91 to 288
+        # seconds, the suite having grown with each module, so 6 minutes was 72 seconds away.
+        timeout-minutes: 15
         run: uv run pytest tests/e2e --browser chromium --browser webkit --tracing retain-on-failure
       # Fake data only, so a trace is safe in public.
       - name: Keep the traces of the tests that failed
