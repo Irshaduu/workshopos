@@ -52,8 +52,11 @@
       order: 1;
     }
 
+    /* A button is never narrower than its words on one line, so a tight row sends it down
+       instead of breaking them. */
     .paper-bar__actions .btn {
       flex: 1 1 0;
+      min-width: max-content;
     }
   }
 

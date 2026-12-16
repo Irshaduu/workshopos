@@ -255,21 +255,25 @@ export function breaks(pieces) {
   return others.some((piece) => piece.top > first.top + first.height / 2);
 }
 
-/** Figures that break over two lines, or run past the edge of their tile: a figure keeps to one
- * line, and gets smaller on a narrow phone instead (docs/DESIGN.md). Only the figure: words
- * beside it, like the discount under what was paid, may break. */
-function figureFindings() {
+/** Figures and buttons' words that break over two lines, and figures past the edge of their
+ * tile. A figure keeps to one line, and gets smaller on a narrow phone instead; a button keeps
+ * its words on one line, and goes to the next row instead (docs/DESIGN.md). Other words, like
+ * the discount under what was paid, may break. */
+function lineFindings() {
   const findings = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
-    const figure = walker.currentNode;
-    const holder = figure.parentElement;
-    if (!/\d/.test(figure.textContent) || !holder.closest(".num") || !shown(holder)) continue;
+    const text = walker.currentNode;
+    const holder = text.parentElement;
+    const isFigure = /\d/.test(text.textContent) && holder.closest(".num") !== null;
+    if (!(isFigure || holder.closest(".btn")) || !shown(holder)) continue;
     const range = document.createRange();
-    range.selectNodeContents(figure);
+    range.selectNodeContents(text);
     const pieces = [...range.getClientRects()].filter((piece) => piece.width > 0);
     if (!pieces.length) continue;
-    if (breaks(pieces)) findings.push(`figure on two lines: ${named(holder)}`);
+    const what = isFigure ? "figure" : "button's words";
+    if (breaks(pieces)) findings.push(`${what} on two lines: ${named(holder)}`);
+    if (!isFigure) continue;
     const tile = holder.closest(".tile")?.getBoundingClientRect();
     if (!tile) continue;
     const past = Math.max(
@@ -340,5 +344,5 @@ async function settled() {
 /** Every finding on the page open now, at the width it is shown at. */
 export async function findings() {
   await settled();
-  return [...contrastFindings(), ...tapFindings(), ...reflowFindings(), ...figureFindings()];
+  return [...contrastFindings(), ...tapFindings(), ...reflowFindings(), ...lineFindings()];
 }
