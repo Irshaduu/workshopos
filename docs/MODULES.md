@@ -73,7 +73,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 | Pending and paid bills | Every bill paid, newest first, with a search; a cancelled bill keeps its place, marked Cancelled. Owners choose a period, Today first, and see its total, discount and net; Office sees the last 7 days. The cars still waiting for their bill are the Completed list, and bills still owed come with Pay later | `billing` | Go-live |
 | Discount audit | For owners: the bills settled with a large discount, above the workshop's own line (3,500 unless a workshop chose its own), newest first, each with its share of the bill and who settled it, so a large discount given by mistake is seen | `billing` | Go-live |
 | **UPI QR** (new in v2) | A QR on printed papers that a customer scans to pay by UPI, only if the owners ask. It holds no amount, because the discount is agreed at payment | `billing` | After |
-| Cashbook | Money in and out by the day it moved; asks before a double count | `finance` | Go-live |
+| Cashbook | Money in and out by the day it moved; asks before a double count. Rent is typed here too: each payment is one line, on the day the cash leaves, and the month's rent is never typed again on top | `finance` | Go-live |
 | Pay later | For a customer who pays part of a bill later. At each payment the rest of that bill is either still owed or the discount, and the person decides; what is still owed shows in a list of the bills still owed. A payment for several bills, like a company's for its cars, is typed bill by bill, by hand, and never split by the system, so each bargain stays on its own bill; the customer's bills still owed are listed with their total, so the figures are in view. Each later payment keeps its own date, so it needs an ADR first (ADR-0032). The bill already keeps its discount as its own amount. It replaces v1's Fleet accounts: a company is a customer with many cars | `billing` | After |
 
 ## Spare shops
@@ -105,7 +105,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 | Fill old bills from PDF | The bill's own PDF fills in the form | `onboarding` | Go-live |
 | Opening stock and balances | The starting position, locked once it matches the books | `onboarding` | Go-live |
 
-## Staff, rent and owners
+## Staff and owners
 
 | Module | What it does | App | When |
 |---|---|---|---|
@@ -114,7 +114,6 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 | **OT** (new in v2) | Extra pay for staying late, or for work on a weekly off or a paid holiday, each with its day, a note and its amount. On the floor tablet, Floor asks for OT with no amount, and sees each request as Waiting, Accepted or Declined. Office or an owner accepts it with the amount, or declines it, and can also add OT directly. Each request shows what that day was, so a wrong one is easy to see. The month's salary cannot be settled while one of its requests waits. It replaces v1's one OT amount typed for the month. It is a new page for Floor, so ROLE-18 (`docs/rules/roles.md`) gets a line when it is built | `staff` | After |
 | Monthly salary | Each leave day takes off one day's pay, the salary divided by 30. Leave days come from Attendance and the month's OT from OT, so nothing is counted by hand at month end. The month's advances are taken off. A settled month locks, with its attendance and OT. A staff member who joins or leaves in a month needs a joining date, which the Staff list does not keep yet | `staff` | After |
 | Salary advances | Given any day, taken off at settlement | `staff` | After |
-| Rent | How much to hand over today, and every month's position | `finance` | After |
 | Owner withdrawals | What each owner took, never counted as an expense | `finance` | After |
 
 ## Owner analysis

@@ -64,7 +64,7 @@ workshopos/
 | `suppliers` | the shops, spare shops and stock shops, as one set of records (ADR-0044): shop parts and Parts in hand, payments, discounts, Cash purchase, statements, opening balances |
 | `jobs` | job cards, concerns, jobs with their Done tick (ADR-0042), parts used, warranty, estimates, known plate, No charge, follow-up |
 | `billing` | invoices, settling and cancelling (ADR-0043), pay later, GST, old bills, printed documents, and the Workshop profile's page (ADR-0040) |
-| `finance` | cashbook, rent, owner withdrawals |
+| `finance` | cashbook, owner withdrawals |
 | `reports` | profit, cash tracking, deep analysis, dashboard; read-only |
 | `assistant` | the AI assistant: tools over read-only selectors (ADR-0008); read-only |
 | `onboarding` | go-live import tools; the whole app can be removed once go-live import is done (but see open decision 9) |
@@ -280,7 +280,7 @@ How each workshop's data stays its own: ADR-0023.
 | Invoice, settle, printed documents, old bills | `billing` |
 | Spare shops, unassigned spares (now Parts in hand), Supplies Shops (now Stock shops), payments, shop discounts, opening balances | `suppliers` |
 | Inventory items, categories, stock, costing replay, opening stock, stock history | `inventory` |
-| Cashbook, rent, owner withdrawals | `finance` |
+| Cashbook, owner withdrawals | `finance` |
 | Staff roster, salary and advances | `staff` |
 | Car profiles, brands and models, chassis code and VIN | `vehicles` |
 | Spare-part and concern master lists | `jobs` |
@@ -304,6 +304,10 @@ How each workshop's data stays its own: ADR-0023.
 - a module left by choice: Fleet accounts (`BulkPayer`, `BulkPaymentHistory`
   and their pages, the old `bulk_payments.html` too). A company is a customer
   with many cars, and Pay later covers a bill paid in parts (`docs/MODULES.md`)
+- a module left by choice: Deposit & Rent (`RentRate`, `RentDeposit` and their
+  page). Each rent payment is a line in the Cashbook, so a sum has one place
+  (`docs/MODULES.md`). A month's profit then shows the rent paid in that month,
+  where v1 showed the rent due for it
 
 ---
 

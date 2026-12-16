@@ -252,7 +252,7 @@ sign is written in the template, before the number.
 | Date and time | `{{ datetime }}` | 3 Oct 2026, 3:05 PM | Alerts and change history, in India time |
 | Time | `time` | 10:25 AM | When a device code stops working, on its card (SIGN-54); when a wait on the sign-in page ends, rounded up to the next whole minute (SIGN-68) |
 | Time since | `naturaltime` (Django's humanize) | 12 minutes ago | When a device was last used (SIGN-62), as v1's Last Seen. Over a day it says 2 days, 3 hours ago |
-| Month | `date:"YEAR_MONTH_FORMAT"` | October 2026 | Rent and salary |
+| Month | `date:"YEAR_MONTH_FORMAT"` | October 2026 | Salary |
 | Day and month | `date:"MONTH_DAY_FORMAT"` | 3 Oct | The job list and the live report |
 | Paper date | `date:"j-M-Y"` | 3-Oct-2026 | The printed papers and their PDFs, as on the workshop's own bill (PRINT-14) |
 | Date range | `range_words()` (`apps/core/periods.py`) | 1 to 12 Dec 2026 | A custom period's button, as short as it stays clear (PERIOD-10) |
