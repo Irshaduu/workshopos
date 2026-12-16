@@ -113,7 +113,9 @@ the code (models, functions, files, URLs) and in the docs.
 | Not filled | `unfilled()`, `Unfilled` | preflight, gaps, checklist | What is still empty or not done on a job card, shown before it is settled. An empty price stops the settle (SETTLE-55) |
 | Bill sheet | `bill_sheet()`, `Sheet`, `_sheet.html` | invoice sheet | Everything a bill shows, worked out once, and the bill as it prints |
 | Bill PDF | `bill_pdf` | invoice PDF, printout | The bill as one A4 file made by the server, the same on every device, named after the car (ADR-0039) |
-| Share | `share` | send, export | The button of a printed paper's page that sends its PDF, as a file, to WhatsApp or any app the device offers |
+| Share | `share` | send, export | The button of a printed paper's page that sends its PDF, as a file, to WhatsApp or any app the device offers, from a phone and from a computer |
+| Download PDF | `download`, `downloadRow` | Save PDF | Saves a printed paper's PDF on the device: a button beside Share on a computer, a row of the menu on a phone |
+| Open PDF | `open` | PDF, Print, View | The row of a printed paper's menu that opens its PDF in a new tab, to look at it or to print it |
 | Printed paper | `paper.html`, `paper.css`, `pdf_answer()` | document, printout, report | What leaves the workshop as a PDF or on paper: the bill, to the customer, and a statement, to a shop. Each has a rule for what it never prints |
 | Check | `Check` | confirm, review | What the settle box answers first when a settle has a discount: the total, each payment, the discount and the net, before anything is saved. A change of a settled bill's payments that leaves a discount answers with one too, showing what each figure was |
 | Payment | `Payment` | receipt, received amount | Money a customer paid toward a bill, by one method. Always above zero |

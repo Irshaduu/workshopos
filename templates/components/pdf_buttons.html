@@ -1,9 +1,11 @@
 {% load i18n static %}
 {% comment %}
-How a printed paper leaves its page, as buttons: PDF opens the server's PDF in a new tab, where a
-laptop prints it (PRINT-7); Share sends that file itself, named as `pdf_name` says, and paper.js shows
-it in PDF's place on a touch screen that can share a file, busy until the file is ready (PRINT-8).
-`pdf_address` is the PDF's. The page says in its own words, beside its bar, when a share failed.
+How a printed paper leaves its page, as buttons: by the device, never by the role. Share sends the
+server's PDF itself, as a file named as `pdf_name` says, from a phone and from a computer alike
+(PRINT-8). Download PDF saves that file, and stands beside Share on a computer, because WhatsApp is not
+in a Mac's share list (PRINT-26). paper.js shows each way out by its data-way; with no script, Download
+PDF is here and Open PDF in the menu (pdf_rows.html). `pdf_address` is the PDF's. The page says in its
+own words, under its bar, when a share failed.
 {% endcomment %}
-<a class="btn" href="{{ pdf_address }}" target="_blank" data-pdf-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "PDF" %}</a>
-<button class="btn" type="button" data-share-pdf="{{ pdf_address }}" data-share-name="{{ pdf_name }}" hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#share-2"></use></svg>{% translate "Share" %}</button>
+<button class="btn" type="button" data-way="share" data-share-pdf="{{ pdf_address }}" data-share-name="{{ pdf_name }}" hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#share-2"></use></svg>{% translate "Share" %}</button>
+<a class="btn" href="{{ pdf_address }}" download="{{ pdf_name }}" data-way="download"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#download"></use></svg>{% translate "Download PDF" %}</a>

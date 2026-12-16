@@ -11,12 +11,24 @@ export function scaleFor(available, natural) {
   return available / natural;
 }
 
-// Whether Share takes PDF's place (PRINT-8): on a touch screen whose browser can share a file.
-// A laptop keeps PDF, which is how it prints the paper (PRINT-7).
-export function offersShare(nav, touch) {
-  return Boolean(
-    touch && nav && typeof nav.share === "function" && typeof nav.canShare === "function",
-  );
+// Whether Share shows (PRINT-8): where the browser says it can share this file, on a phone and
+// on a computer alike. One that can share nothing, or only text, does not.
+export function offersShare(nav, file) {
+  return typeof nav?.canShare === "function" && nav.canShare({ files: [file] });
+}
+
+// Where the ways out stand, by the device and never by the role, each named as the page's
+// data-way names it (PRINT-7, PRINT-8, PRINT-26). A computer keeps Download PDF beside Share; on
+// a phone or a tablet Share stands alone, so the bar takes the fewest rows, and Download PDF is a
+// row of the menu. With no share at all, every device has what the server sent.
+export function waysOut({ shares, touch, trapped }) {
+  const alone = shares && touch;
+  return {
+    share: shares,
+    download: !trapped && !alone,
+    open: !trapped,
+    downloadRow: !trapped && alone,
+  };
 }
 
 // What a share that did not finish does (PRINT-8): nothing when the person closed the share
@@ -25,6 +37,21 @@ export function offersShare(nav, touch) {
 // no way back (WebKit bug 290847).
 export function afterShareFails(error) {
   return error?.name === "AbortError" ? "nothing" : "say-so";
+}
+
+// How long a PDF the page holds may still be shared, in milliseconds: five minutes. An older
+// one is asked for again, so a page left open never sends a bill as it was before it changed.
+export const KEPT_FOR = 5 * 60 * 1000;
+
+export function stillGood(kept, now) {
+  return kept !== null && now - kept.at < KEPT_FOR;
+}
+
+// The name the server gave a PDF in its answer, in the plain letters PRINT-4 allows; the page's
+// own when the answer has none. The answer's is the true one: a bill settled since the page
+// opened has its number by now.
+export function nameOf(disposition, pages) {
+  return /filename="([^"]+)"/.exec(disposition ?? "")?.[1] ?? pages;
 }
 
 // Whether a PDF opened here would leave no way back (PRINT-26): an app installed on an
@@ -66,76 +93,101 @@ if (typeof document !== "undefined") {
     window.addEventListener("afterprint", () => fit(true));
   }
 
-  // Share (PRINT-8). It shows at once, busy, in PDF's place, so the bar never changes under a
-  // finger, and the PDF is fetched as the page opens, so the file is ready at the tap: an
-  // iPhone forgets a tap that waits for the network. It goes alone, with no text beside it,
-  // because Safari drops a file shared with text (WebKit bug 244408). The server named it.
-  const share = document.querySelector("[data-share-pdf]");
-  const pdfLink = document.querySelector("[data-pdf-link]");
-  const openRow = document.querySelector("[data-open-pdf]");
-  const failed = document.querySelector("[data-share-failed]");
-  const trapped = trapsPdf(navigator);
+  // The ways the paper leaves (components/pdf_buttons.html, pdf_rows.html). A page with no paper,
+  // like a statement too long for one, has none of them.
+  const share = document.querySelector('[data-way="share"]');
 
-  // In an app installed on an iPhone, nothing opens the PDF itself (PRINT-26). A menu left with
-  // no row, like a statement's, goes too, so its three dots never open an empty list.
-  if (trapped) {
-    const rows = document.querySelectorAll("[data-pdf-row]");
-    for (const way of [pdfLink, ...rows]) {
-      if (way) {
-        way.hidden = true;
-      }
+  if (share) {
+    const touch = matchMedia("(pointer: coarse)").matches;
+    const standIn = new File(["%PDF"], share.dataset.shareName, { type: "application/pdf" });
+    const ways = waysOut({
+      shares: offersShare(navigator, standIn),
+      touch,
+      trapped: trapsPdf(navigator),
+    });
+    for (const way of document.querySelectorAll("[data-way]")) {
+      way.hidden = !ways[way.dataset.way];
     }
-    const menu = rows[0]?.closest(".card-menu");
+    // A menu left with no row, like a statement's in an app installed on an iPhone, goes too, so
+    // its three dots never open an empty list.
+    const menu = document.querySelector(".paper-bar__menu");
     if (menu && !menu.querySelector(".card-menu__item:not([hidden])")) {
       menu.hidden = true;
     }
-  }
 
-  // Share could not be made ready: PDF comes back, with Open PDF out of the menu, except where
-  // a PDF has no way back.
-  const noShare = () => {
-    share.hidden = true;
-    share.removeAttribute("aria-busy");
-    if (pdfLink && !trapped) {
-      pdfLink.hidden = false;
-    }
-    if (openRow) {
-      openRow.hidden = true;
-    }
-  };
+    const failed = document.querySelector("[data-share-failed]");
+    // The PDF the next press shares at once; with none, or an old one, the press asks for it.
+    let kept = null;
 
-  if (share && offersShare(navigator, matchMedia("(pointer: coarse)").matches)) {
-    share.hidden = false;
-    share.setAttribute("aria-busy", "true");
-    if (pdfLink) {
-      pdfLink.hidden = true;
+    // The paper's PDF, as the file the server named, with when it came. Share is busy until it
+    // is here. With no PDF in the answer this page is out of date: signed out since it opened,
+    // or its bill is gone.
+    const fetchPdf = async () => {
+      share.setAttribute("aria-busy", "true");
+      try {
+        const answer = await fetch(share.dataset.sharePdf);
+        if (answer.status >= 500) {
+          throw new Error("The server could not make the PDF");
+        }
+        if (answer.headers.get("Content-Type") !== "application/pdf") {
+          return null;
+        }
+        const name = nameOf(answer.headers.get("Content-Disposition"), share.dataset.shareName);
+        const file = new File([await answer.blob()], name, { type: "application/pdf" });
+        return { file, at: Date.now() };
+      } finally {
+        share.removeAttribute("aria-busy");
+      }
+    };
+
+    // On a phone or a tablet the PDF is asked for as the page opens, so it is ready at the tap,
+    // on a slow network too; one that did not come is asked for again at the tap. A computer asks
+    // at the click, so a bill opened only to be read makes no PDF: it comes well inside the 5
+    // seconds a browser remembers a click for (PRINT-8).
+    if (ways.share && touch) {
+      fetchPdf().then(
+        (pdf) => {
+          kept = pdf;
+        },
+        () => {},
+      );
     }
-    if (openRow && !trapped) {
-      openRow.hidden = false;
-    }
-    fetch(share.dataset.sharePdf, { credentials: "same-origin" })
-      .then((answer) =>
-        answer.ok && answer.headers.get("Content-Type") === "application/pdf" ? answer.blob() : null,
-      )
-      .then((blob) => {
-        const file = blob && new File([blob], share.dataset.shareName, { type: "application/pdf" });
-        if (!file || !navigator.canShare({ files: [file] })) {
-          noShare();
+
+    share.addEventListener("click", async () => {
+      // Enter on a busy button still clicks it: its look stops only a finger and a mouse.
+      if (share.hasAttribute("aria-busy")) {
+        return;
+      }
+      failed.textContent = "";
+      let pdf = stillGood(kept, Date.now()) ? kept : null;
+      try {
+        pdf ??= await fetchPdf();
+        if (!pdf) {
+          // The page opens again and says why, the sign-in page too (SIGN-39). Only at a press,
+          // never as the page opens, so it can never go round and round. Never a reload: a page
+          // that answers a settle would send that settle again.
+          window.location.assign(window.location.pathname + window.location.search);
           return;
         }
+        // A phone keeps its PDF. A computer asks again at each press, so a bill that changed
+        // since is never sent as it was.
+        kept = touch ? pdf : null;
+        if (!touch) {
+          // Windows takes up to a second more to open its list: still busy, so nobody presses
+          // twice.
+          share.setAttribute("aria-busy", "true");
+        }
+        // The file goes alone, because Safari drops a file shared with text (WebKit bug 244408).
+        await navigator.share({ files: [pdf.file] });
+      } catch (error) {
+        if (afterShareFails(error) === "say-so") {
+          // A PDF that came too late for its click is kept, so the next press shares it at once.
+          kept = pdf;
+          failed.textContent = failed.dataset.shareFailed;
+        }
+      } finally {
         share.removeAttribute("aria-busy");
-        share.addEventListener("click", () => {
-          if (failed) {
-            failed.textContent = "";
-          }
-          navigator.share({ files: [file] }).catch((error) => {
-            if (failed && afterShareFails(error) === "say-so") {
-              failed.textContent = failed.dataset.shareFailed;
-            }
-          });
-        });
-      })
-      // No network, or no PDF.
-      .catch(noShare);
+      }
+    });
   }
 }

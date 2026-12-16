@@ -18,14 +18,25 @@
     font-weight: var(--weight-bold);
   }
 
+  /* Pushes what follows it to the right end. It takes back one of the two gaps beside it, so a
+     statement's title, Share and three dots share one row on the narrowest phone too. */
   .paper-bar__spacer {
     flex: 1 1 auto;
+    margin-inline-start: calc(var(--space-3) * -1);
   }
 
-  /* Share shows, and PDF hides, only when paper.js finds the device can share the file
-     (PRINT-8). */
+  /* paper.js shows each way out where the device needs it (PRINT-7, PRINT-8, PRINT-26). */
   .paper-bar [hidden] {
     display: none;
+  }
+
+  /* The buttons and the three dots. Where the title leaves them no room, as an owner's four
+     buttons in half a screen, they go down together, so the dots never stand alone on a row. */
+  .paper-bar__end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-inline-start: auto;
   }
 
   /* What is done with the paper most: one group, so a narrow screen moves it under the paper's
@@ -47,6 +58,10 @@
      tight sends the last one down, where it takes the whole row: an owner's Settle bill, after
      Share and WhatsApp. */
   @media (max-width: 640px) {
+    .paper-bar__end {
+      display: contents;
+    }
+
     .paper-bar__actions {
       flex-basis: 100%;
       order: 1;
@@ -57,6 +72,13 @@
     .paper-bar__actions .btn {
       flex: 1 1 0;
       min-width: max-content;
+    }
+
+    /* A statement's one button on a phone, Share, stays on its title's row. With Download PDF
+       out too, as in a narrow window of a computer, they take the row under it, as a bill's do. */
+    .paper-bar__actions--one:has([data-way="download"][hidden]) {
+      flex-basis: auto;
+      order: 0;
     }
   }
 

@@ -423,28 +423,30 @@ def test_shop_74_and_86_a_statement_leaves_as_a_bill_does_and_goes_back_to_its_s
     page.get_by_role("link", name="Statement").click()
     expect(page.get_by_role("heading", name="Statement", level=1)).to_be_visible()
     share = page.get_by_role("button", name="Share")
-    pdf = page.get_by_role("link", name="PDF", exact=True)
+    download = page.locator(".paper-bar__actions").get_by_role("link", name="Download PDF")
     menu = page.get_by_label("More for the statement")
 
+    # Share sends the file itself, named after the shop and the days: from the iPhone, where it was
+    # ready before the tap, and from the office laptop, which asks for it at the click (PRINT-8).
+    expect(share).not_to_have_attribute("aria-busy", "true", timeout=20_000)
+    share.click()
+    expect(share).not_to_have_attribute("aria-busy", "true", timeout=20_000)
+    ((name, kind, has_content),) = page.evaluate("window.shared[0]")
+    assert name.startswith("Kochi Spares Statement 1-")
+    assert (kind, has_content) == ("application/pdf", True)
+
     if browser_name == "chromium":
-        # The office laptop: PDF is the button, and a print of the page itself holds only the paper
-        # (PRINT-7, PRINT-11).
-        expect(pdf).to_be_visible()
-        expect(share).to_be_hidden()
+        # The laptop has Download PDF beside Share, and a print of the page itself holds only the
+        # paper (PRINT-26, PRINT-11).
+        expect(download).to_be_visible()
         page.emulate_media(media="print")
         for part in (".page-top", ".paper-bar"):
             expect(page.locator(part)).to_be_hidden()
         expect(page.locator(".sheet")).to_be_visible()
         return
-
-    # The iPhone: Share sends the file itself, named after the shop and the days.
-    expect(share).not_to_have_attribute("aria-busy", "true", timeout=20_000)
-    expect(pdf).to_be_hidden()
-    share.click()
-    page.wait_for_function("window.shared.length > 0")
-    ((name, kind, has_content),) = page.evaluate("window.shared[0]")
-    assert name.startswith("Kochi Spares Statement 1-")
-    assert (kind, has_content) == ("application/pdf", True)
+    # On the iPhone Share stands alone, beside the title, so the paper starts higher.
+    expect(download).to_be_hidden()
+    assert share.bounding_box()["y"] == menu.bounding_box()["y"]
 
     # In an app installed on an iPhone nothing opens the PDF itself (PRINT-26), so this menu would
     # hold nothing: its three dots go too.

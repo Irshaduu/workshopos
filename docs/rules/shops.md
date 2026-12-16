@@ -463,7 +463,7 @@ Built with the statement.
   on". v1, changed: v1's dated statement showed only the period's own sum as its Balance to Pay.*
 - **SHOP-73** Two periods back to back join with no gap: the first one's last line is the second
   one's first. *New.*
-- **SHOP-74** It is one PDF made by the server (ADR-0039), with Open PDF, Download PDF and Share, as
+- **SHOP-74** It is one PDF made by the server (ADR-0039), with Share, Download PDF and Open PDF, as
   the bill has (PRINT-7, PRINT-8, PRINT-26); its menu, with no other row, goes where they go, in an
   app installed on an iPhone. It is the plainest paper we make: the shop's name, the word Statement,
   the period, the lines, and at its foot the workshop's name with when it was made. It has no

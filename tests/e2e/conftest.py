@@ -41,6 +41,12 @@ Object.defineProperty(navigator, "share", {
       return Promise.reject(new DOMException("Refused", "NotAllowedError"));
     }
     window.shared.push(data.files.map((file) => [file.name, file.type, file.size > 0]));
+    if (window.shareOpensSlowly) {
+      document.documentElement.dataset.share = "opening";
+      return new Promise((opened) => {
+        window.openShare = opened;
+      });
+    }
     return Promise.resolve();
   },
 });
@@ -85,9 +91,12 @@ def sign_in(live_server):
 @pytest.fixture
 def share_sheet(page):
     """Gives the page a share sheet that remembers each file in window.shared, as its name, its
-    kind and whether it holds anything (PRINT-8); with window.shareFails, it refuses. A page that
-    offers Share asks for its PDF as it opens, so a test waits for the last one it opened before
-    it ends: else the server may still be making it while the tables are emptied."""
+    kind and whether it holds anything (PRINT-8). With window.shareFails it refuses, and with
+    window.shareOpensSlowly it marks the page as data-share="opening" and waits for
+    window.openShare(), as Windows' own list takes a moment.
+    On a phone a page that offers Share asks for its PDF as it opens, so a test there waits for
+    the last one it opened before it ends: else the server may still be making it while the
+    tables are emptied."""
     page.add_init_script(SHARE_SHEET)
 
 

@@ -3,7 +3,7 @@
 {% comment %}
 A shop's statement (docs/rules/shops.md, SHOP-86): the paper, as the Spare shops lab chose it, under the
 shop's back control and the period filter, as on the shop's page. How it leaves is the bill page's:
-PDF or Share, and behind its three dots Open PDF and Download PDF (components/pdf_buttons.html,
+Share and Download PDF, and behind its three dots Open PDF (components/pdf_buttons.html,
 pdf_rows.html). The paper itself is suppliers/_statement.html. A period with more lines than one
 paper holds shows what to do in its place (SHOP-88).
 {% endcomment %}
@@ -17,7 +17,8 @@ paper holds shows what to do in its place (SHOP-88).
   <link rel="stylesheet" href="{% static 'css/paper-page.css' %}">
 {% endblock %}
 {% block page_js %}
-  <script src="{% static 'js/paper.js' %}" type="module"></script>
+  {% comment %}Before the first paint, so the bar and the sheet never change as the page opens.{% endcomment %}
+  <script src="{% static 'js/paper.js' %}" type="module" blocking="render"></script>
   <script src="{% static 'js/card-menu.js' %}" type="module"></script>
 {% endblock %}
 
@@ -30,19 +31,22 @@ paper holds shows what to do in its place (SHOP-88).
   <h1 class="paper-bar__title">{% translate "Statement" %}</h1>
   {% if statement %}
     <span class="paper-bar__spacer"></span>
-    {% comment %}One button alone stays on the title's row, on a phone too.{% endcomment %}
-    {% include "components/pdf_buttons.html" %}
-    <details class="card-menu paper-bar__menu">
-      <summary aria-label="{% translate 'More for the statement' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
-      <div class="card-menu__list">
-        {% include "components/pdf_rows.html" %}
+    <div class="paper-bar__end">
+      <div class="paper-bar__actions paper-bar__actions--one">
+        {% include "components/pdf_buttons.html" %}
       </div>
-    </details>
+      <details class="card-menu paper-bar__menu">
+        <summary aria-label="{% translate 'More for the statement' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+        <div class="card-menu__list">
+          {% include "components/pdf_rows.html" %}
+        </div>
+      </details>
+    </div>
   {% endif %}
 </div>
 {% if statement %}
   {% comment %}A share that failed says so here, and Share stays for another try (PRINT-8). Empty, and so unseen, until then.{% endcomment %}
-  <p class="paper-share-failed" role="status" data-share-failed="{% translate 'This phone could not share the statement. Please try again.' %}"></p>
+  <p class="paper-share-failed" role="status" data-share-failed="{% translate 'This device could not share the statement. Please try again.' %}"></p>
   <div class="sheet-wrap">
     {% include "suppliers/_statement.html" %}
   </div>
