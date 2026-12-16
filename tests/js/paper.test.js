@@ -1,4 +1,4 @@
-// Tests for apps/billing/static/billing/bill.js, with Node's own test runner (ADR-0020):
+// Tests for static/js/paper.js, with Node's own test runner (ADR-0020):
 //
 //     node --test "tests/js/*.test.js"
 //
@@ -12,18 +12,18 @@ import {
   offersShare,
   scaleFor,
   trapsPdf,
-} from "../../apps/billing/static/billing/bill.js";
+} from "../../static/js/paper.js";
 
-test("a bill wider than the screen is scaled down to fit it", () => {
+test("a paper wider than the screen is scaled down to fit it", () => {
   assert.equal(scaleFor(397, 794), 0.5);
 });
 
-test("a bill is never scaled up, and a screen as wide as it leaves it as it prints", () => {
+test("a paper is never scaled up, and a screen as wide as it leaves it as it prints", () => {
   assert.equal(scaleFor(1200, 794), 1);
   assert.equal(scaleFor(794, 794), 1);
 });
 
-test("a bill not drawn yet, or no room at all, is left as it is", () => {
+test("a paper not drawn yet, or no room at all, is left as it is", () => {
   assert.equal(scaleFor(400, 0), 1);
   assert.equal(scaleFor(0, 794), 1);
 });
@@ -32,7 +32,7 @@ test("a bill not drawn yet, or no room at all, is left as it is", () => {
 test("Share takes PDF's place only on a touch screen whose browser can share a file", () => {
   const phone = { share() {}, canShare() {} };
   assert.equal(offersShare(phone, true), true);
-  // A laptop keeps PDF, which is how it prints the bill (PRINT-7).
+  // A laptop keeps PDF, which is how it prints the paper (PRINT-7).
   assert.equal(offersShare(phone, false), false);
   // A browser that shares only text cannot share the file.
   assert.equal(offersShare({ share() {} }, true), false);

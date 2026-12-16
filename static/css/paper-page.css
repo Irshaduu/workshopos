@@ -1,0 +1,96 @@
+/* The page that shows a printed paper, the bill's and a shop's statement's: its own row, with the
+   paper's name and the ways it leaves (templates/components/pdf_buttons.html and pdf_rows.html), and
+   a print of the page itself. The paper is paper.css and its app's own file. Every size is a
+   token. */
+
+@layer page {
+  /* ---------- The page's own row: its title, the paper's state, what can be done ---------- */
+  .paper-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .paper-bar__title {
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-bold);
+  }
+
+  .paper-bar__spacer {
+    flex: 1 1 auto;
+  }
+
+  /* Share shows, and PDF hides, only when paper.js finds the device can share the file
+     (PRINT-8). */
+  .paper-bar [hidden] {
+    display: none;
+  }
+
+  /* What is done with the paper most: one group, so a narrow screen moves it under the paper's
+     state whole, never one button at a time. */
+  .paper-bar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  /* The paper's menu (components.css), its three dots at the bar's end: the bar is as tall as a
+     tap, so the button needs none of the room a board card gives it. */
+  .paper-bar__menu {
+    margin: 0;
+  }
+
+  /* On a phone, the fewest rows (his idea, 2026-12-12): the paper's state and the three dots
+     on the first, then the buttons, sharing a row equally while their words fit. A row too
+     tight sends the last one down, where it takes the whole row: an owner's Settle bill, after
+     Share and WhatsApp. */
+  @media (max-width: 640px) {
+    .paper-bar__actions {
+      flex-basis: 100%;
+      order: 1;
+    }
+
+    .paper-bar__actions .btn {
+      flex: 1 1 0;
+    }
+  }
+
+  /* A share that failed (PRINT-8): empty, and so unseen, until paper.js puts its words in. */
+  .paper-share-failed {
+    margin: calc(var(--space-2) * -1) 0 var(--space-4);
+    color: var(--color-warning-text);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .paper-share-failed:empty {
+    margin: 0;
+  }
+
+  /* ---------- A print of the page itself (PRINT-11): only the sheet, never the frame, the
+     bar, the notices or a box over the page. paper.css prints the sheet. ---------- */
+  @media print {
+    body {
+      padding: 0;
+    }
+
+    body::before,
+    .tab-bar,
+    .menu,
+    .app-main > .notice,
+    .back,
+    .paper-bar,
+    .paper-share-failed,
+    dialog {
+      display: none;
+    }
+
+    .app-main {
+      max-width: none;
+      margin: 0;
+      padding: 0;
+    }
+  }
+}

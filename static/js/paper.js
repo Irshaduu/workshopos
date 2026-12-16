@@ -1,7 +1,8 @@
-// A job card's bill (docs/rules/settle-bill.md). It only shows: the server works out every
-// figure, the check included, and a script never works out money (CONTRIBUTING.md).
+// The page that shows a printed paper, the bill's and a shop's statement's: the sheet's fit, and
+// the ways the paper leaves (docs/rules/printed-bill.md). It only shows: the server works out
+// every figure, and a script never works out money (CONTRIBUTING.md).
 
-// How much to scale the bill so it fits: never bigger than it prints, and smaller only on a
+// How much to scale the sheet so it fits: never bigger than it prints, and smaller only on a
 // screen narrower than A4 (v1's fitSheet).
 export function scaleFor(available, natural) {
   if (!natural || available <= 0 || available >= natural) {
@@ -11,7 +12,7 @@ export function scaleFor(available, natural) {
 }
 
 // Whether Share takes PDF's place (PRINT-8): on a touch screen whose browser can share a file.
-// A laptop keeps PDF, which is how it prints the bill (PRINT-7).
+// A laptop keeps PDF, which is how it prints the paper (PRINT-7).
 export function offersShare(nav, touch) {
   return Boolean(
     touch && nav && typeof nav.share === "function" && typeof nav.canShare === "function",
@@ -38,8 +39,8 @@ if (typeof document !== "undefined") {
   const sheet = document.querySelector(".sheet");
   let width = 0;
 
-  // Fits the bill again only when the room for it changed, unless asked to, as after its
-  // fonts load or a print, when the bill itself may have changed size.
+  // Fits the sheet again only when the room for it changed, unless asked to, as after its
+  // fonts load or a print, when the sheet itself may have changed size.
   const fit = (again = false) => {
     if (!again && wrap.clientWidth === width) {
       return;
@@ -75,12 +76,18 @@ if (typeof document !== "undefined") {
   const failed = document.querySelector("[data-share-failed]");
   const trapped = trapsPdf(navigator);
 
-  // In an app installed on an iPhone, nothing opens the PDF itself (PRINT-26).
+  // In an app installed on an iPhone, nothing opens the PDF itself (PRINT-26). A menu left with
+  // no row, like a statement's, goes too, so its three dots never open an empty list.
   if (trapped) {
-    for (const way of [pdfLink, ...document.querySelectorAll("[data-pdf-row]")]) {
+    const rows = document.querySelectorAll("[data-pdf-row]");
+    for (const way of [pdfLink, ...rows]) {
       if (way) {
         way.hidden = true;
       }
+    }
+    const menu = rows[0]?.closest(".card-menu");
+    if (menu && !menu.querySelector(".card-menu__item:not([hidden])")) {
+      menu.hidden = true;
     }
   }
 

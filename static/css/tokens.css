@@ -316,13 +316,16 @@
       0 2px 6px rgb(15 23 42 / 0.08);
     --shadow-menu: -12px 0 40px rgb(23 24 27 / 0.18);
 
-    /* Colour and type: the bill, as it prints (docs/design/bill.jpg). v1's navy
-       and its bands, measured off the workshop's own printed bill, and the green
-       of its Payments box. The paper has its own colours, so a change of the
-       screens' look never changes a bill (ADR-0036). Its type is Bill Sans, kept
-       in the repo and inside the bill's PDF, with Calibri's widths (ADR-0039).
-       Calibri, which has them too, stands in until the file arrives. */
-    --color-bill-text: #000000;
+    /* Colour and type: the printed papers. They have their own colours, so a
+       change of the screens' look never changes a paper (ADR-0036, PRINT-21).
+       Their type is Bill Sans, kept in the repo and inside each PDF, with
+       Calibri's widths (ADR-0039). Calibri, which has them too, stands in until
+       the file arrives. */
+    --color-paper-text: #000000;
+    --font-bill: "Bill Sans", Calibri, "Segoe UI", Arial, sans-serif;
+
+    /* The bill's own (docs/design/bill.jpg): v1's navy and its bands, measured
+       off the workshop's own printed bill, and the green of its Payments box. */
     --color-bill-ink: #1f4e79;
     --color-bill-band: #dce6f1;
     --color-bill-grand: #bdd7ee;
@@ -330,7 +333,6 @@
     --color-bill-payments: #ecfdf3;
     --color-bill-payments-edge: #abefc6;
     --color-bill-payments-text: #067647;
-    --font-bill: "Bill Sans", Calibri, "Segoe UI", Arial, sans-serif;
 
     /* The frame of every screen (docs/DESIGN.md): its width, and the room at
        its sides from 768 pixels wide; a phone keeps --space-4 */

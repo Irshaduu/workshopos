@@ -1,78 +1,14 @@
 /* A job card's bill (docs/design/bill.jpg): v1's bill page, chosen in the lab. Its own parts,
-   which take their sizes from the tokens. The bill as it prints, which the server's PDF
-   shows too, is sheet.css. */
+   which take their sizes from the tokens. Its row of buttons is static/css/paper-page.css, which
+   every paper's page shares; the bill as it prints, which the server's PDF shows too, is
+   sheet.css. */
 
 @layer page {
-  /* ---------- The page's own row: its title, the bill's state, what can be done ---------- */
-  .bill-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    margin-bottom: var(--space-4);
-  }
-
-  .bill-bar__title {
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-  }
-
   /* The state of a card that ended with no bill: a plain badge on the page itself, so white
      with a thin line (docs/DESIGN.md). */
-  .bill-bar__no-bill {
+  .bill-no-bill {
     background: var(--color-surface);
     box-shadow: var(--line-quiet);
-  }
-
-  .bill-bar__spacer {
-    flex: 1 1 auto;
-  }
-
-  /* Share shows, and PDF hides, only when bill.js finds the device can share the file
-     (PRINT-8). */
-  .bill-bar [hidden] {
-    display: none;
-  }
-
-  /* What is done with the bill most: one group, so a narrow screen moves it under the bill's
-     state whole, never one button at a time. */
-  .bill-bar__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
-  }
-
-  /* The bill's menu (components.css), its three dots at the bar's end: the bar is as tall as a
-     tap, so the button needs none of the room a board card gives it. */
-  .bill-bar__menu {
-    margin: 0;
-  }
-
-  /* On a phone, the fewest rows (his idea, 2026-12-12): the bill's state and the three dots
-     on the first, then the buttons, sharing a row equally while their words fit. A row too
-     tight sends the last one down, where it takes the whole row: an owner's Settle bill, after
-     Share and WhatsApp. */
-  @media (max-width: 640px) {
-    .bill-bar__actions {
-      flex-basis: 100%;
-      order: 1;
-    }
-
-    .bill-bar__actions .btn {
-      flex: 1 1 0;
-    }
-  }
-
-  /* A share that failed (PRINT-8): empty, and so unseen, until bill.js puts its words in. */
-  .bill-share-failed {
-    margin: calc(var(--space-2) * -1) 0 var(--space-4);
-    color: var(--color-warning-text);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
-  }
-
-  .bill-share-failed:empty {
-    margin: 0;
   }
 
   /* It names who settled, by a login's name that an owner typed: a long name with no
@@ -308,31 +244,13 @@
     font-size: var(--text-sm);
   }
 
-  /* ---------- A print of the page itself (PRINT-11): only the sheet, never the frame, the
-     bar, the notices or a box over the page. sheet.css prints the sheet. ---------- */
+  /* ---------- A print of the page itself (PRINT-11) holds only the sheet: the bill's own lines
+     go too, besides what paper-page.css hides ---------- */
   @media print {
-    body {
-      padding: 0;
-    }
-
-    body::before,
-    .tab-bar,
-    .menu,
-    .app-main > .notice,
-    .back,
-    .bill-bar,
-    .bill-share-failed,
     .bill-who,
     .bill-late,
-    .bill-cancelled,
-    dialog {
+    .bill-cancelled {
       display: none;
-    }
-
-    .app-main {
-      max-width: none;
-      margin: 0;
-      padding: 0;
     }
   }
 }

@@ -1,10 +1,20 @@
-"""Tidying what a person typed, for every app that keeps a name."""
+"""Tidying what a person typed, for every app that keeps a name or gives a file one."""
 
+import re
 import unicodedata
 
 #: The two joiners that Malayalam and other Indian scripts put between letters. Nobody
 #: sees them, and the letters need them.
 JOINERS = "\u200c\u200d"
+
+#: What may reach a file's name: letters, digits, spaces and dashes, so no app refuses the file
+#: and no device renames it (PRINT-4, v1's safe_filename).
+NOT_IN_A_FILE_NAME = re.compile(r"[^A-Za-z0-9 \-]")
+#: A file's longest name: room for any car or shop and what follows it, and short enough that no
+#: device cuts it (PRINT-4).
+FILE_NAME_LENGTH = 120
+#: Every dash a person may type or paste, read as the plain one, so Mercedes–Benz keeps its dash.
+DASHES = dict.fromkeys(range(0x2010, 0x2016), "-") | {0x2212: "-"}
 
 
 def drop_unseen(typed):
@@ -49,3 +59,25 @@ def tidy_name(typed):
     """
     name = tidy_spaces(typed)
     return name.title() if name.islower() else name[:1].upper() + name[1:]
+
+
+def file_word(text):
+    """Text as a file's name may hold it: an accent dropped from its letter, so Škoda reads
+    Skoda; anything else but letters, digits, spaces and dashes taken out, not replaced, so A/4
+    reads A4; and its spaces tidied (PRINT-4)."""
+    plain = unicodedata.normalize("NFKD", str(text or "")).translate(DASHES)
+    plain = "".join(char for char in plain if not unicodedata.combining(char))
+    return tidy_spaces(NOT_IN_A_FILE_NAME.sub("", tidy_spaces(plain)))
+
+
+def named_file(words, ending):
+    """A file's name, with no ".pdf": what it is about, in words people typed, like a car or a
+    shop, then an ending that says which one, like a bill's number or a statement's days. A word
+    that is missing is left out. The ending is never cut: the words are cut to fit (PRINT-4,
+    SHOP-74). Empty when nothing is left."""
+    start = " ".join(word for word in map(file_word, words) if word)
+    ending = file_word(ending)
+    if not ending:
+        return start[:FILE_NAME_LENGTH].strip()
+    start = start[: FILE_NAME_LENGTH - len(ending) - 1].strip()
+    return f"{start} {ending}" if start else ending

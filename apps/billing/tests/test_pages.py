@@ -171,7 +171,7 @@ def test_nocharge_4_a_bill_of_zero_has_no_charge_in_settles_place(client, office
 
     html = client.get(address("billing:bill", card)).text
 
-    start = html.index('<div class="bill-bar__actions">')
+    start = html.index('<div class="paper-bar__actions">')
     bar = html[start : html.index("</div>", start)]
     assert f'<a class="btn" href="{address("jobs:no_charge", card)}">' in bar
     assert ">No charge</a>" in bar

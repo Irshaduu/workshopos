@@ -5,8 +5,6 @@ only shows the same figures (ADR-0032, decision 10 of the build plan).
 """
 
 import datetime
-import re
-import unicodedata
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
@@ -20,7 +18,7 @@ from apps.billing.models import Bill, BillingSettings, Payment
 from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Period, chosen_period
-from apps.core.text import tidy_spaces
+from apps.core.text import named_file, tidy_spaces
 from apps.jobs.models import JobLine
 from apps.jobs.selectors import SEARCH, bill_total
 from apps.vehicles.models import tidy_plate
@@ -48,17 +46,9 @@ SETTLED_AGO = gettext_lazy("Settled %(ago)s.")
 #: The boxes of a settled bill a person may change: the date paid and one for each method
 #: (SETTLE-39).
 BOXES = ("paid_on", *PaymentMethod.values)
-#: What may reach a PDF's name: letters, digits, spaces and dashes, so no app refuses the file
-#: and no device renames it (PRINT-4, v1's safe_filename).
-NOT_IN_A_FILE_NAME = re.compile(r"[^A-Za-z0-9 \-]")
-#: A file's longest name: room for any car and its number, and short enough that no device
-#: cuts it (PRINT-4).
-FILE_NAME_LENGTH = 120
 #: A file's name when nothing else is left (PRINT-4). Never translated: only the letters A to Z
 #: reach a file's name.
 FILE_NAME_FALLBACK = "Bill"
-#: Every dash a person may type or paste, read as the plain one, so Mercedes–Benz keeps its dash.
-DASHES = dict.fromkeys(range(0x2010, 0x2016), "-") | {0x2212: "-"}
 
 
 def financial_year_of(day):
@@ -568,24 +558,9 @@ def bill_sheet(workshop, branch, card):
     )
 
 
-def _file_word(text):
-    """Text as a file's name may hold it: an accent dropped from its letter, so Škoda reads
-    Skoda; anything else but letters, digits, spaces and dashes taken out, not replaced, so A/4
-    reads A4; and its spaces tidied (PRINT-4)."""
-    plain = unicodedata.normalize("NFKD", str(text or "")).translate(DASHES)
-    plain = "".join(char for char in plain if not unicodedata.combining(char))
-    return " ".join(NOT_IN_A_FILE_NAME.sub("", " ".join(plain.split())).split())
-
-
 def file_name(sheet, card):
     """The name of the bill's PDF, with no ".pdf": the car's brand, model and plate, then the
     bill's number, or the job card's while the bill is a preview, like BMW 520d KL10AA1000
-    INV-26-27-0045 (PRINT-4). A part that is missing is left out. The number is never cut: the
-    car's part is cut to fit."""
-    words = (_file_word(text) for text in (sheet.brand, sheet.car_model, sheet.plate))
-    car = " ".join(word for word in words if word)
-    number = _file_word(sheet.bill.number if sheet.settled else card.number)
-    if not number:
-        return car[:FILE_NAME_LENGTH].strip() or FILE_NAME_FALLBACK
-    car = car[: FILE_NAME_LENGTH - len(number) - 1].strip()
-    return f"{car} {number}" if car else number
+    INV-26-27-0045 (PRINT-4)."""
+    number = sheet.bill.number if sheet.settled else card.number
+    return named_file((sheet.brand, sheet.car_model, sheet.plate), number) or FILE_NAME_FALLBACK

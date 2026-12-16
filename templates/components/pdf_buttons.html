@@ -1,0 +1,9 @@
+{% load i18n static %}
+{% comment %}
+How a printed paper leaves its page, as buttons: PDF opens the server's PDF in a new tab, where a
+laptop prints it (PRINT-7); Share sends that file itself, named as `pdf_name` says, and paper.js shows
+it in PDF's place on a touch screen that can share a file, busy until the file is ready (PRINT-8).
+`pdf_address` is the PDF's. The page says in its own words, beside its bar, when a share failed.
+{% endcomment %}
+<a class="btn" href="{{ pdf_address }}" target="_blank" data-pdf-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "PDF" %}</a>
+<button class="btn" type="button" data-share-pdf="{{ pdf_address }}" data-share-name="{{ pdf_name }}" hidden><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#share-2"></use></svg>{% translate "Share" %}</button>
