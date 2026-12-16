@@ -1,6 +1,7 @@
 # 0014: CI on GitHub Actions
 
 **Status:** Accepted (2026-10-15). Its four jobs are five with ADR-0033, Browser tests.
+The PostgreSQL image comes from Amazon's public copy of Docker's official images (2026-12-17).
 
 ## Context
 

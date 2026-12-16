@@ -39,7 +39,9 @@ jobs:
     timeout-minutes: 11
     services:
       postgres:
-        image: postgres:18
+        # Docker's official image, from Amazon's public copy of it: Docker Hub refuses GitHub's
+        # shared machines when they ask too often (2026-12-17).
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_USER: workshopos
           POSTGRES_PASSWORD: ci-only
@@ -92,7 +94,9 @@ jobs:
     # The same database and settings as Tests.
     services:
       postgres:
-        image: postgres:18
+        # Docker's official image, from Amazon's public copy of it: Docker Hub refuses GitHub's
+        # shared machines when they ask too often (2026-12-17).
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_USER: workshopos
           POSTGRES_PASSWORD: ci-only
