@@ -165,6 +165,11 @@ class Chosen:
             }
         return {PERIOD: self.period}
 
+    @property
+    def query(self):
+        """The same keys as the end of an address, for a page that asks for nothing else."""
+        return f"?{urlencode(self.keys)}" if self.keys else ""
+
     def menu(self, address, keep=None):
         """The page's menu: its groups of periods, each row an address that keeps the list's
         other keys, like its search, and goes back to the first page (PERIOD-14). A group left

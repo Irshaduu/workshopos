@@ -1,0 +1,158 @@
+/* A shop's statement as it prints (docs/rules/shops.md), the plainest paper we make, as the Spare shops
+   lab chose it: the shop's name, what it is, the period and the lines. No letterhead, and none of the
+   bill's bands, so nothing on it can pass for a bill (SHOP-74). Its page shows it, and the server's PDF
+   is made from it (PRINT-2). What every paper shares is static/css/paper.css, loaded before this. Its
+   sizes are a printed page's, in millimetres and points (docs/DESIGN.md). */
+
+/* Each page after the first names the shop and its own number, like 2 / 5 (SHOP-85). The PDF does; a
+   browser's own print leaves out what it does not know. */
+@media print {
+  @page {
+    @top-left {
+      padding-bottom: 2mm;
+      content: string(statement-shop);
+      overflow-wrap: anywhere;
+      vertical-align: bottom;
+      font: 8pt / 1.15 "Bill Sans";
+    }
+
+    @top-right {
+      padding-bottom: 2mm;
+      content: counter(page) " / " counter(pages);
+      vertical-align: bottom;
+      white-space: nowrap;
+      font: 8pt / 1.15 "Bill Sans";
+    }
+  }
+
+  @page :first {
+    @top-left {
+      content: none;
+    }
+
+    @top-right {
+      content: none;
+    }
+  }
+}
+
+@layer page {
+  .statement-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8mm;
+  }
+
+  .statement-who {
+    min-width: 0;
+  }
+
+  .statement-shop {
+    font-size: 18pt;
+    font-weight: var(--weight-bold);
+    overflow-wrap: anywhere;
+    string-set: statement-shop content();
+  }
+
+  .statement-days {
+    margin-top: 1mm;
+    font-size: 11pt;
+  }
+
+  .statement-word {
+    flex: none;
+    color: var(--color-paper-muted);
+    font-size: 18pt;
+  }
+
+  /* The two days, what it was, then Purchased, Paid, Discount and To pay: Paid is cash only, so a
+     discount has a column of its own (SHOP-55). A column of money holds a crore with its paise on one
+     line (SHOP-85), measured in Bill Sans. */
+  .statement-table {
+    width: 100%;
+    margin-top: 5mm;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .statement-col-day {
+    width: 11.8%;
+  }
+
+  .statement-col-money {
+    width: 13.2%;
+  }
+
+  .statement-col-discount {
+    width: 11%;
+  }
+
+  .statement-table th,
+  .statement-table td {
+    padding: 1.2mm 1.5mm;
+    font-size: 10pt;
+    font-weight: var(--weight-normal);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .statement-table thead th {
+    border-bottom: 2px solid var(--color-paper-text);
+    font-weight: var(--weight-bold);
+    vertical-align: bottom;
+  }
+
+  .statement-table tbody td {
+    height: 7mm;
+    border-bottom: 1px solid var(--color-paper-line);
+  }
+
+  .statement-table .statement-money {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* What was to pay before, and what is to pay at the end: the two lines a cross-check starts
+     from. */
+  .statement-table .statement-edge td {
+    border-color: var(--color-paper-band);
+    background: var(--color-paper-band);
+    font-weight: var(--weight-bold);
+  }
+
+  /* The small words under another: a part's quantity and price, whose money it is. */
+  .statement-under {
+    display: block;
+    color: var(--color-paper-muted);
+    font-size: 9pt;
+    font-weight: var(--weight-normal);
+  }
+
+  .statement-table thead .statement-under {
+    color: inherit;
+    font-size: 8pt;
+  }
+
+  /* Still open on this line: no price yet, or not received. */
+  .statement-open {
+    color: var(--color-paper-muted);
+    font-style: italic;
+    font-weight: var(--weight-bold);
+  }
+
+  .statement-note {
+    margin-top: 4mm;
+    font-size: 9pt;
+  }
+
+  /* A statement longer than a page (SHOP-85), besides paper.css's own rules: its last line never
+     stands alone at the top of a page, and its notes follow it. */
+  @media print {
+    .statement-end,
+    .statement-note {
+      break-before: avoid;
+    }
+  }
+}

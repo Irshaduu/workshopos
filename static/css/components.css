@@ -1787,8 +1787,10 @@
     font-size: var(--text-sm);
   }
 
+  /* Two side by side start at one height, with an icon or without. */
   .empty .btn {
     margin-top: var(--space-4);
+    vertical-align: top;
   }
 
   /* A page of its own (v1's error pages): not found, permission denied,

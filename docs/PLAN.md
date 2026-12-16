@@ -17,11 +17,11 @@ visit where someone looked at the car, and the customer pays nothing, ends as No
 the job card's menu. The jobs a visit left not done show on the car's next job card, and on the
 Follow-up list until it comes back. A bill settled by mistake is cancelled: it keeps its number,
 counts in nothing, and its job card is settled again with a new one; every report reads the one
-sales register (ADR-0043). In progress: the spare shops, Parts in hand and payments, on one set
-of shop records for every kind of shop (ADR-0044); the shops are built, with each part bought
-from them, Parts in hand, what is to pay, the payments and discounts, and Cash purchase, for a
-part paid on the spot at any shop; the statement comes next. The read-only Job card view comes
-after go-live, with Car profiles, and the Live report with Overview.
+sales register (ADR-0043). The spare shops are built, on one set of shop records for every kind
+of shop (ADR-0044): each part bought from them, Parts in hand, what is to pay, the payments and
+discounts, Cash purchase, for a part paid on the spot at any shop, and a shop's statement, one
+plain PDF for a cross-check. Stock shops come next, on the same records. The read-only Job card
+view comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -209,7 +209,7 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built, as a rule: one sales register: every settled sale is in the
     reports and in the accountant's export, and every query on bills says
     which bills it reads (ADR-0043); the export comes with the reports or GST
-- [~] Spare shops, Parts in hand and payments, with the discount, Cash purchase
+- [x] Spare shops, Parts in hand and payments, with the discount, Cash purchase
       and the statement: one set of shop records for every kind of shop, and
       one record for a shop part (ADR-0044, `docs/rules/shops.md`)
   - built: the shops: their list, a page for each, New shop, Edit shop, Turn
@@ -225,6 +225,9 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built: Cash purchase, each workshop's ready-made shop for parts paid on the
     spot: a part with a price there is paid as it is saved, and its payment
     follows it
+  - built: the statement, for a period of a shop: what was to pay before it, each
+    part, payment and discount with what is to pay after it, and what is to pay
+    at its end, as one PDF that holds only the two names
 - [ ] Stock shops, inventory and stock costing, on the same shop records
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
@@ -254,8 +257,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       can be renamed to match. The address is chosen once, before go-live,
       because sessions and the installed app belong to it (ADR-0027)
 - [ ] Staging (fake data) and production
-- [ ] Load test on staging with fake workshops; the worker count and the
-      server size come from it
+- [ ] Load test on staging with fake workshops, with a long statement's PDF in
+      it (SHOP-88); the worker count and the server size come from it
 - [ ] `config/settings/production.py`: hosts and security settings from the
       environment (`wsgi.py` and `asgi.py` already point to it); errors
       written to the console, database connections kept open, and a

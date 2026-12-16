@@ -1,8 +1,9 @@
 """The Spare shops list, a shop's page and Parts in hand in a real browser (docs/rules/shops.md):
 the cards over the page, the cards that come from the server alone, a part's sum as it is typed,
-Pay's question, a refused box brought into view, and the way to the turned-off shops, which are
-closed until asked for. The rules themselves are tested at their services; the pages' wiring, in
-apps/suppliers/tests/test_pages.py, test_part_pages.py and test_payment_pages.py."""
+Pay's question, a refused box brought into view, a statement shared from a phone, and the way to the
+turned-off shops, which are closed until asked for. The rules themselves are tested at their
+services; the pages' wiring, in apps/suppliers/tests/test_pages.py, test_part_pages.py,
+test_payment_pages.py and test_statement_pages.py."""
 
 import contextlib
 import re
@@ -410,3 +411,50 @@ def test_shop_47_and_62_a_payment_is_deleted_from_the_card_of_the_shops_payments
     assert not ShopPayment.objects.exists()
     kept = Change.objects.get()
     assert (kept.record_key, kept.reason) == (payment.pk, "Typed two times")
+
+
+def test_shop_74_and_86_a_statement_leaves_as_a_bill_does_and_goes_back_to_its_shop(
+    page, sign_in, share_sheet, office, workshop, browser_name
+):
+    shop = ShopFactory(workshop=workshop, name="Kochi Spares")
+    ShopPartFactory(workshop=workshop, shop=shop)
+    sign_in(page.context, office)
+    page.goto(reverse("suppliers:shop", kwargs={"key": shop.pk}) + "?period=this_month")
+    page.get_by_role("link", name="Statement").click()
+    expect(page.get_by_role("heading", name="Statement", level=1)).to_be_visible()
+    share = page.get_by_role("button", name="Share")
+    pdf = page.get_by_role("link", name="PDF", exact=True)
+    menu = page.get_by_label("More for the statement")
+
+    if browser_name == "chromium":
+        # The office laptop: PDF is the button, and a print of the page itself holds only the paper
+        # (PRINT-7, PRINT-11).
+        expect(pdf).to_be_visible()
+        expect(share).to_be_hidden()
+        page.emulate_media(media="print")
+        for part in (".page-top", ".paper-bar"):
+            expect(page.locator(part)).to_be_hidden()
+        expect(page.locator(".sheet")).to_be_visible()
+        return
+
+    # The iPhone: Share sends the file itself, named after the shop and the days.
+    expect(share).not_to_have_attribute("aria-busy", "true", timeout=20_000)
+    expect(pdf).to_be_hidden()
+    share.click()
+    page.wait_for_function("window.shared.length > 0")
+    ((name, kind, has_content),) = page.evaluate("window.shared[0]")
+    assert name.startswith("Kochi Spares Statement 1-")
+    assert (kind, has_content) == ("application/pdf", True)
+
+    # In an app installed on an iPhone nothing opens the PDF itself (PRINT-26), so this menu would
+    # hold nothing: its three dots go too.
+    expect(menu).to_be_visible()
+    page.add_init_script('Object.defineProperty(navigator, "standalone", {value: true});')
+    page.reload()
+    expect(share).to_be_visible()
+    expect(menu).to_be_hidden()
+    expect(share).not_to_have_attribute("aria-busy", "true", timeout=20_000)
+
+    # Back to the shop's page as it was left.
+    page.locator(".back").click()
+    expect(page).to_have_url(re.compile(r"/spare-shops/[0-9a-f-]+/\?period=this_month$"))

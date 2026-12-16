@@ -27,6 +27,25 @@ os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
 #: The office laptop's page: 1,920 pixels wide at 150%, measured on 2026-11-29.
 LAPTOP = {"viewport": {"width": 1280, "height": 720}}
 
+#: A share sheet that only remembers what it was given: a test cannot open the device's own.
+SHARE_SHEET = """
+window.shared = [];
+Object.defineProperty(navigator, "canShare", {
+  configurable: true,
+  value: (data) => Boolean(data && data.files && data.files.length),
+});
+Object.defineProperty(navigator, "share", {
+  configurable: true,
+  value: (data) => {
+    if (window.shareFails) {
+      return Promise.reject(new DOMException("Refused", "NotAllowedError"));
+    }
+    window.shared.push(data.files.map((file) => [file.name, file.type, file.size > 0]));
+    return Promise.resolve();
+  },
+});
+"""
+
 
 @pytest.fixture(scope="session")
 def browser_context_args(browser_context_args, browser_name, playwright, live_server):
@@ -61,6 +80,15 @@ def sign_in(live_server):
         return device
 
     return into
+
+
+@pytest.fixture
+def share_sheet(page):
+    """Gives the page a share sheet that remembers each file in window.shared, as its name, its
+    kind and whether it holds anything (PRINT-8); with window.shareFails, it refuses. A page that
+    offers Share asks for its PDF as it opens, so a test waits for the last one it opened before
+    it ends: else the server may still be making it while the tables are emptied."""
+    page.add_init_script(SHARE_SHEET)
 
 
 @pytest.fixture

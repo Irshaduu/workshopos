@@ -1,8 +1,9 @@
 """Pages of suppliers: thin, from the request to a form, a service and the answer (ADR-0005).
 
-Three pages: the Spare shops list, a shop's page, and Parts in hand. A GET on an address that saves
-shows the page it belongs to, with its card open when it has one: so a card works with no script
-(docs/DESIGN.md), and a session that ended while someone saved comes back to a real page (SIGN-38).
+Four pages: the Spare shops list, a shop's page, its statement, and Parts in hand. A GET on an
+address that saves shows the page it belongs to, with its card open when it has one: so a card
+works with no script (docs/DESIGN.md), and a session that ended while someone saved comes back to a
+real page (SIGN-38).
 
 Some cards come only when they are asked for: a part's change, a delete, and a shop's payments.
 Each opens over the page its link is on, a shop's page as it was left or Parts in hand. Its address
@@ -34,6 +35,7 @@ from apps.core.forms import PeriodForm, old_form_change_words, old_form_words
 from apps.core.htmx import asks_for_a_part, whole_page_to
 from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, page_number
+from apps.core.pdf import pdf_answer
 from apps.core.text import kept_as_typed
 from apps.suppliers import services
 from apps.suppliers.forms import (
@@ -51,6 +53,7 @@ from apps.suppliers.selectors import (
     SEEN_BY,
     SHOP_FIRST_PERIOD,
     SHOP_PERIODS,
+    STATEMENT_LINES,
     HistoryAsk,
     SeenBy,
     ShopMoney,
@@ -72,6 +75,8 @@ from apps.suppliers.selectors import (
     saved_shop,
     shop_of,
     spare_shops_for,
+    statement_file_name,
+    statement_of,
     was_deleted,
     window_refusal,
 )
@@ -486,6 +491,58 @@ def payments(request, key):
         page_number(request.GET.get(PAYMENTS_PAGE)),
     )
     return _card(request, AskedCard(PAYMENTS_CARD, Behind(found, asked), payments=listed))
+
+
+# ---------------------------------------------------------------------------------------
+# A shop's statement
+# ---------------------------------------------------------------------------------------
+
+
+@page("printed_shop_statement", "suppliers.see_shops")
+@require_GET
+def statement(request, key):
+    """A shop's statement for the period its address asks, as it prints, with its PDF, turned on or
+    off (SHOP-72 to SHOP-75, SHOP-86). Its address keeps the shop's page as it was left, so the back
+    control goes there. A period too long for one paper says so in its place (SHOP-88). Cash
+    purchase has none (SHOP-87)."""
+    found = shop_of(request.workshop, key, is_cash_purchase=False)
+    asked = _history_asked(request)
+    address = _statement_address("statement", found)
+    made = statement_of(request.workshop, request.branch, found, asked.chosen)
+    context = {
+        "shop": found,
+        "statement": made,
+        "most_lines": STATEMENT_LINES,
+        "back_address": _page_of(found) + asked.query,
+        "chosen": asked.chosen,
+        "statement_address": address,
+        "period_menu": asked.chosen.menu(address, asked.period_keep),
+        "period_keep": asked.period_keep,
+        "own_tab": "suppliers:spare_shops",
+    }
+    if made is not None:
+        # The PDF reads the period alone: the day the history is seen by is not the paper's.
+        context["pdf_address"] = _statement_address("statement_pdf", found) + asked.chosen.query
+        context["pdf_name"] = f"{statement_file_name(made)}.pdf"
+    return render(request, "suppliers/statement.html", context)
+
+
+@page("printed_shop_statement", "suppliers.see_shops")
+@require_GET
+def statement_pdf(request, key):
+    """The same statement as one A4 PDF, named after the shop and the days (SHOP-74). A period too
+    long for one goes to the statement's page, which says so (SHOP-88)."""
+    found = shop_of(request.workshop, key, is_cash_purchase=False)
+    chosen = _history_asked(request).chosen
+    made = statement_of(request.workshop, request.branch, found, chosen)
+    if made is None:
+        return redirect(_statement_address("statement", found) + chosen.query)
+    context = {"statement": made, "file_name": statement_file_name(made)}
+    return pdf_answer(request, "suppliers/statement_pdf.html", context)
+
+
+def _statement_address(name, shop):
+    return reverse(f"suppliers:{name}", kwargs={"key": shop.pk})
 
 
 # ---------------------------------------------------------------------------------------

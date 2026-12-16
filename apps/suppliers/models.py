@@ -165,6 +165,8 @@ class ShopPart(BranchModel):
     never changes: a part typed at the wrong shop is deleted and added again (SHOP-29).
     """
 
+    #: The name of its day's column: its day in the money (SHOP-28).
+    DAY = "ordered_on"
     #: Its kind in the change history (CHANGE-8).
     CHANGED_AS = ChangedRecord.SHOP_PART
 
@@ -264,6 +266,11 @@ class ShopPart(BranchModel):
         """What its delete keeps: its day and its amount, or no amount while it is not priced
         (SHOP-31)."""
         return {"ordered_on": self.ordered_on, "amount": self.amount}
+
+    @property
+    def day(self):
+        """Its day in the money: the day it was ordered (SHOP-28)."""
+        return getattr(self, self.DAY)
 
     @property
     def is_priced(self):

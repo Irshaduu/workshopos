@@ -322,6 +322,12 @@
        Calibri's widths (ADR-0039). Calibri, which has them too, stands in until
        the file arrives. */
     --color-paper-text: #000000;
+    /* A plain paper, a shop's statement (SHOP-74): its small words, 9.29 to 1 on
+       white; the thin line under a row; and the sand of its first and last
+       lines. */
+    --color-paper-muted: #45474d;
+    --color-paper-line: #e1e0da;
+    --color-paper-band: #f3efe7;
     --font-bill: "Bill Sans", Calibri, "Segoe UI", Arial, sans-serif;
 
     /* The bill's own (docs/design/bill.jpg): v1's navy and its bands, measured

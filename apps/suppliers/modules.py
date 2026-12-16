@@ -11,4 +11,6 @@ MODULES = (
     Module("shop_discounts", _("Shop discounts")),
     # The shop parts on no car, and Add a part, Floor's too.
     Module("parts_in_hand", _("Parts in hand")),
+    # A shop's statement: its page and its PDF.
+    Module("printed_shop_statement", _("Printed shop statement")),
 )

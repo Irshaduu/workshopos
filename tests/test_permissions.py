@@ -59,6 +59,7 @@ NOT_A_PAGE = {
     "billing:bill_pdf": "the bill's PDF, a file and not a page (PRINT-1)",
     "billing:logo": "a letterhead's logo, a picture and not a page (PROFILE-17)",
     "suppliers:part_sum": "the sum inside a part's card, as it is typed (SHOP-24)",
+    "suppliers:statement_pdf": "a shop's statement as its PDF, a file and not a page (SHOP-74)",
 }
 
 SIGNED_OUT = "signed out"
@@ -288,6 +289,9 @@ MATRIX = {
     "suppliers:payments": OFFICE_AND_OWNERS,
     "suppliers:delete_payment": OFFICE_AND_OWNERS,
     "suppliers:delete_discount": OFFICE_AND_OWNERS,
+    # A shop's statement and its PDF are for the roles that see the shops' money (SHOP-74).
+    "suppliers:statement": OFFICE_AND_OWNERS,
+    "suppliers:statement_pdf": OFFICE_AND_OWNERS,
     # Every role sees Parts in hand and adds a part there, Floor with no price (SHOP-32,
     # SHOP-77). Only Office and owners type a shop price, and change or delete a part. A GET of
     # each card's address shows its page with the card open, for no script.
@@ -357,6 +361,8 @@ RECORD_PAGES = {
     "suppliers:turn_on_shop": partial(ShopFactory, is_active=False),
     "suppliers:pay_shop": ShopFactory,
     "suppliers:payments": ShopFactory,
+    "suppliers:statement": ShopFactory,
+    "suppliers:statement_pdf": ShopFactory,
     "suppliers:delete_payment": ShopPaymentFactory,
     "suppliers:delete_discount": ShopDiscountFactory,
     "suppliers:change_part": ShopPartFactory,
@@ -375,6 +381,8 @@ WORKSHOP_WIDE_PAGES = {
     "suppliers:turn_on_shop": A_SHOP_IS_SHARED,
     "suppliers:pay_shop": A_SHOP_IS_SHARED,
     "suppliers:payments": A_SHOP_IS_SHARED,
+    "suppliers:statement": A_SHOP_IS_SHARED,
+    "suppliers:statement_pdf": A_SHOP_IS_SHARED,
 }
 
 #: Each page whose key is a new record's, not yet saved (ADR-0022).

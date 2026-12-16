@@ -9,8 +9,9 @@ from django.contrib.staticfiles import finders
 
 EXTENDS_PAPER = '{% extends "paper.html" %}'
 STYLESHEET = re.compile(r"""{% static ['"]([^'"]+\.css)['"] %}""")
-#: The papers' own colours, shared or one paper's, and white.
-OWN_COLOUR = re.compile(r"--color-(paper|bill)-")
+#: The colours a paper may take, besides white: those every paper shares, and the bill's own only
+#: on billing's papers, so nothing else can pass for a bill (SHOP-74).
+SHARED, THE_BILLS = "--color-paper-", "--color-bill-"
 WHITE = {"--color-surface", "--color-text-on-strong"}
 
 
@@ -38,13 +39,14 @@ def test_the_papers_are_found():
 
 def test_print_21_a_paper_takes_no_colour_from_the_screens():
     """So a paper prints as it did before, whatever the app's look becomes: each colour is one of
-    the papers' own tokens, or white."""
+    the papers' own tokens, or white. Only the bill has the bill's bands (SHOP-74)."""
     for paper, stylesheets in papers().items():
         used = colours_of("".join(map(stylesheet, ["css/paper.css", *stylesheets])))
 
         assert used, f"{paper} names no colour: check how it is read."
-        theirs = {name for name in used - WHITE if not OWN_COLOUR.match(name)}
-        assert theirs == set(), f"{paper} takes a colour of the screens."
+        own = (SHARED, THE_BILLS) if paper.startswith("apps/billing/") else (SHARED,)
+        theirs = {name for name in used - WHITE if not name.startswith(own)}
+        assert theirs == set(), f"{paper} takes a colour that is not its own."
 
 
 def test_print_21_every_paper_prints_its_bands_and_colours():

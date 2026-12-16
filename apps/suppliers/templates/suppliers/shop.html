@@ -131,6 +131,8 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
     {% else %}
       <p class="empty__text">{% translate "The parts bought from this shop will show here." %}</p>
     {% endif %}
+    {% comment %}With an advance paid and nothing bought yet, there is something to state (SHOP-86). Cash purchase never comes here paid, because a payment there has its part.{% endcomment %}
+    {% if money.covered %}{% include "suppliers/_statement_button.html" %}{% endif %}
   </div>
 {% endif %}
 {% endblock %}

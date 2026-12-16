@@ -412,7 +412,8 @@ Built with payments.
   part paid in cash had no shop, and its cash was in no record.*
 - **SHOP-67** Its name is the word Cash purchase, written in the code, so it shows in each language
   and nobody types it; a typed shop may not take that name, in any capitals. It has no phone and no
-  address, no Edit and no Turn off, and PostgreSQL keeps it so; and no Record a payment (SHOP-71).
+  address, no Edit and no Turn off, and PostgreSQL keeps it so; no Record a payment (SHOP-71); and
+  no statement (SHOP-87).
   Its card and its page have one line of help: "For parts paid on the spot at any shop. A part with
   a price is paid when it is saved." *New.*
 - **SHOP-68** It is made by one service: from one tap on the Spare shops list while the workshop has
@@ -451,16 +452,20 @@ Built with the statement.
 
 - **SHOP-72** A shop's statement is for the period chosen on its page: what was to pay before its
   first day, its parts, payments and discounts in the order of their days, each with what is to
-  pay after it, and what is to pay on its last day, or today when the period ends later. All time
-  starts at nothing. A part's line has its quantity, its price each, its amount, or Not priced, and
-  both its days: the day it was ordered, which is its day in the money (SHOP-28), and the day it was
-  received, or Not received. Its head says the period and how many parts it lists, and its foot when
-  it was made. *v1: both days, Not Received, the count and "Generated ... on". v1, changed: v1's
-  dated statement showed only the period's own sum as its Balance to Pay.*
+  pay after it, and what is to pay on its last day, or today when the period ends later, so it
+  never has a day in the future. All time starts at nothing, with no line before it, and its head
+  reads Up to today's date. A part's line has its quantity, its price each, its amount, or Not
+  priced, and both its days: the day it was ordered, which is its day in the money (SHOP-28),
+  whichever day its page is seen by, and the day it was received, or Not received. Its last line
+  adds up what the period bought, paid and was let off. Its head says the period and how many parts
+  it lists, and its foot when it was made. It is worked out each time it is read, from the same
+  figures as the shop's page (SHOP-42). *v1: both days, Not Received, the count and "Generated ...
+  on". v1, changed: v1's dated statement showed only the period's own sum as its Balance to Pay.*
 - **SHOP-73** Two periods back to back join with no gap: the first one's last line is the second
   one's first. *New.*
 - **SHOP-74** It is one PDF made by the server (ADR-0039), with Open PDF, Download PDF and Share, as
-  the bill has (PRINT-26). It is the plainest paper we make: the shop's name, the word Statement,
+  the bill has (PRINT-7, PRINT-8, PRINT-26); its menu, with no other row, goes where they go, in an
+  app installed on an iPhone. It is the plainest paper we make: the shop's name, the word Statement,
   the period, the lines, and at its foot the workshop's name with when it was made. It has no
   letterhead and none of the bill's bands, so nothing on it can pass for a bill (SHOP-80). Only the
   roles that see the shops' money get it (SHOP-77). Its file is named after the shop and the period,
@@ -468,6 +473,31 @@ Built with the statement.
   workshop, for Office and owners, its file named after the shop. v1, changed: v1 printed its page
   from the browser.*
 - **SHOP-75** A turned-off shop's statement still prints (SHOP-12). *New.*
+- **SHOP-83** Of one day, the parts come first, then the payments, then the discounts, each in the
+  order they were typed. So a part paid on the day it was bought comes before its payment, and a
+  line shows an advance only when there really was one. *New.*
+- **SHOP-84** What a figure says on the paper: above zero it is to pay; below zero the word Advance
+  stands under it, never a minus; at zero the line reads Nothing to pay (SHOP-41). The last line
+  also names who pays, like "To pay, by Workshop A", because the paper carries the shop's name at
+  its top and the shop reads it. The first line says how many earlier parts are not priced yet, and
+  a line under the table that they add nothing, because they may be why the shop's own figure is
+  higher. *New. v1: Balance to Pay, with no word for an advance.*
+- **SHOP-85** A long statement goes on to the next page with the same margins: the column headings
+  repeat, a row never splits, and the last line never stands alone at the top of a page. Each page
+  after the first names the shop and its own number, like 2 / 5, so loose pages find each other. A
+  figure never breaks over two lines, a crore with its paise too. *New, as a long bill (PRINT-20).*
+- **SHOP-86** Its page shows the paper, scaled down whole on a phone (PRINT-2), under the period
+  filter, so the period can be changed there too, and its back control goes to the shop's page as it
+  was left, in the period shown. It is reached from the purchase history's head, and from a shop
+  with nothing bought once something is paid, like an advance. *v1: Back, and Print to PDF. New: the
+  period on the paper's own page.*
+- **SHOP-87** Cash purchase has no statement: the paper goes to a shop, and no shop stands behind
+  it. *New (his decision, 2026-12-17).*
+- **SHOP-88** One statement holds at most 1,000 lines, about 40 pages. For a longer period its page
+  says so and asks for a shorter one, and makes no PDF; two statements join with no gap (SHOP-73).
+  *New: a PDF is laid out in memory, about 0.2 MB for each line, and 2,600 lines took 612 MB
+  (measured on 2026-12-17), so one with no limit could stop a small server for everybody. The load
+  test on staging (Phase 7) checks the number.*
 - **SHOP-80** The statement leaves the workshop, and a file that is sent can be passed on. Its job
   is a cross-check between two sides who know each other, so it prints only what that needs. Of the
   shop and of the workshop it has only the name: no logo, address, phone, email or person (his
@@ -477,7 +507,8 @@ Built with the statement.
   price; a job card's or a bill's number; who typed a line; and what a person typed for the workshop
   itself, which is Ordered for and the note of a payment or a discount, because either can hold a
   plate, a name or a private word. So a part in hand names no car. A test fills every one of these
-  with a marked value and looks for it on the paper. *v1: its statement named a car by its brand and
+  with a marked value and looks for it on the paper; what a car brings joins it with Parts on the job
+  card, and until then no line names a car. *v1: its statement named a car by its brand and
   model only, with no test. v1, changed: v1 also printed Ordered for, and when a part was taken off
   a car, v1 wrote that car's plate into it (`spare_shop_unassign_item`), so those plates did go to
   the shop; and it printed each payment's note.*

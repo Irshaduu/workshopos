@@ -35,10 +35,10 @@ one repository -> CI -> staging -> production servers
 workshopos/
 ├── apps/              all Django apps (below)
 ├── config/            settings (base, local, test, production), urls, wsgi, health check
-├── templates/         base layouts (base.html, app.html), shared components, state pages
+├── templates/         base layouts (base.html, app.html, and paper.html for a PDF), shared components, state pages
 ├── static/            design system CSS (ADR-0017), icons (ADR-0018), fonts (ADR-0037, ADR-0039), shared JS modules, vendor/htmx (ADR-0016)
 ├── locale/            translations (Malayalam later, ADR-0015); the folder comes with the first one
-├── tests/             project-wide tests (settings, safe defaults, layers, keys, tenancy, queries, query counts, money); js/ JavaScript unit tests (ADR-0020); e2e/ browser tests (Playwright, ADR-0033)
+├── tests/             project-wide tests (settings, safe defaults, layers, keys, tenancy, queries, query counts, money, printed papers); js/ JavaScript unit tests (ADR-0020); e2e/ browser tests (Playwright, ADR-0033)
 ├── design/lab/        UI lab prototypes, never imported by the app
 ├── docs/
 ├── .github/workflows/ CI
@@ -52,7 +52,7 @@ workshopos/
 
 | App | Holds |
 |---|---|
-| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, money with its one rule for rounding and the ways it is paid, dates and the period filter (`docs/rules/period.md`), a long list's pages, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
+| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, money with its one rule for rounding and the ways it is paid, dates and the period filter (`docs/rules/period.md`), a long list's pages, a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
 | `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, each branch's letterhead with its logo (ADR-0040), status, the module list and switches (ADR-0011) |
 | `accounts` | users, memberships, roles, platform staff, login security, devices (each browser's session, ADR-0027) |
 | `audit` | change history: deleted, edited, back-dated |
@@ -136,6 +136,7 @@ jobs/
 | HTML | `templates/<app>/`; a page of the app extends `app.html` |
 | page-specific CSS or JS | `static/<app>/` |
 | a component used by several pages | `templates/components/` and `static/` |
+| a printed paper | its sheet in `templates/<app>/`, shown on its page and in a PDF template that extends `paper.html`, answered by `pdf_answer()` (`apps/core/pdf.py`) |
 | a rule used by many apps (money, dates) | `core` |
 | a test | `<app>/tests/` |
 

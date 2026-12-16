@@ -1,8 +1,8 @@
 """Reads for suppliers: rules that read data, never change it (ADR-0005).
 
 What is to pay to a shop has one home here, ShopMoney, worked out from its rows each time it is
-read (SHOP-40): the Spare shops list, a shop's page, its paid marks, Pay and Turn off all ask it
-(SHOP-42).
+read (SHOP-40): the Spare shops list, a shop's page, its paid marks, its statement, Pay and Turn
+off all ask it (SHOP-42).
 """
 
 import datetime
@@ -18,6 +18,7 @@ from django.db.models import Count, F, Max, Q, Sum, Value, Window
 from django.db.models.functions import Lower
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.models import Change
@@ -25,6 +26,7 @@ from apps.audit.selectors import kept_change, kept_delete, limits, money_change_
 from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Chosen, Period
+from apps.core.text import named_file
 from apps.suppliers.models import PAID_BY, Shop, ShopDiscount, ShopPart, ShopPayment
 
 ZERO = Decimal("0")
@@ -45,6 +47,9 @@ OLDEST_FIRST = ("ordered_on", "typed_at", "pk")
 NEWEST_FIRST = tuple(f"-{column}" for column in OLDEST_FIRST)
 #: The payments and discounts to a page of their card, v1's own (SHOP-47).
 PAYMENTS_PAGE_SIZE = 15
+#: The most lines of one statement, about 40 pages (SHOP-88). Its PDF is laid out in memory, about
+#: 0.2 MB for each line (measured on 2026-12-17), so one with no limit could stop a small server.
+STATEMENT_LINES = 1000
 #: What a refusal says first (CHANGE-12): of a payment or a discount (SHOP-61), and of a part paid
 #: on the spot (SHOP-71).
 TYPED_AGO = _("Typed %(ago)s.")
@@ -256,6 +261,21 @@ def money_without(workshop, branch, record):
     money = money_of(workshop, branch, record.shop)
     figure = COUNTED_IN[type(record)]
     return replace(money, **{figure: getattr(money, figure) - (record.amount or ZERO)})
+
+
+def money_with(money, record):
+    """A shop's figures with one more of its parts, payments or discounts counted in: what
+    _money_by() adds up for all of them at once, one record at a time, for the statement's what is
+    to pay after each line (SHOP-72). The records come in the order of their days."""
+    figure = COUNTED_IN[type(record)]
+    counted = {figure: getattr(money, figure) + (record.amount or ZERO)}
+    if isinstance(record, ShopPart):
+        counted |= {
+            "items": money.items + 1,
+            "not_priced": money.not_priced + (not record.is_priced),
+            "last_ordered": record.ordered_on,
+        }
+    return replace(money, **counted)
 
 
 def to_pay_everywhere(workshop, shop):
@@ -681,6 +701,129 @@ def payments_of(workshop, branch, user, shop, chosen, page):
             if record is not None
         ],
     )
+
+
+# ---------------------------------------------------------------------------------------
+# A shop's statement (SHOP-72 to SHOP-75, SHOP-80, SHOP-83 to SHOP-88)
+# ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class StatementLine:
+    """One line of a statement: a part, a payment or a discount, and the shop's figures after it
+    (SHOP-72)."""
+
+    record: ShopPart | ShopPayment | ShopDiscount
+    after: ShopMoney
+
+    @property
+    def is_part(self):
+        return isinstance(self.record, ShopPart)
+
+    @property
+    def is_payment(self):
+        return isinstance(self.record, ShopPayment)
+
+
+@dataclass(frozen=True)
+class Statement:
+    """A shop's statement, worked out when it is read (SHOP-72): its days, with no first one for
+    All time; the shop's figures before them; and a line for each part, payment and discount. The
+    paper reads nothing else of the shop or of the workshop but their names (SHOP-80)."""
+
+    shop: Shop
+    first: datetime.date | None
+    last: datetime.date
+    before: ShopMoney
+    lines: list
+    made_at: datetime.datetime
+
+    @property
+    def day_before(self):
+        """The day of its first line: what was to pay before the period (SHOP-84). None before the
+        first day there is: a date box takes the year 1."""
+        if self.first == datetime.date.min:
+            return None
+        return self.first - datetime.timedelta(days=1)
+
+    @property
+    def after(self):
+        """The shop's figures at the end, for its last line."""
+        return self.lines[-1].after if self.lines else self.before
+
+    @property
+    def parts(self):
+        """How many parts it lists, for its head."""
+        return self.after.items - self.before.items
+
+    @property
+    def purchased(self):
+        return self.after.purchased - self.before.purchased
+
+    @property
+    def paid(self):
+        return self.after.paid - self.before.paid
+
+    @property
+    def discount(self):
+        return self.after.discount - self.before.discount
+
+
+def _by_day(rows, compare, day):
+    """Of these parts, payments or discounts, those whose day in the money compares so with `day`:
+    "lt", "lte" or "gte"."""
+    return rows.filter(**{f"{rows.model.DAY}__{compare}": day})
+
+
+def statement_of(workshop, branch, shop, chosen, now=None):
+    """A shop's statement for the chosen period (SHOP-72); None when the period has more lines than
+    one statement holds (SHOP-88). It never has a day in the future: it ends today when the period
+    ends later. Of one day, the parts come first, then the payments, then the discounts, each as
+    they were typed (SHOP-83). Six queries, however many lines."""
+    now = now or timezone.now()
+    today = timezone.localdate(now)
+    last = min(chosen.last or today, today)
+    first = min(chosen.first, last) if chosen.first is not None else None
+    kinds = _rows_of(workshop, branch, shop=shop)
+    before = ShopMoney()
+    if first is not None:
+        earlier = (_by_day(rows, "lt", first) for rows in kinds)
+        before = _money_by("shop", *earlier).get(shop.pk, before)
+        kinds = [_by_day(rows, "gte", first) for rows in kinds]
+    records = []
+    for rows in kinds:
+        rows = _by_day(rows, "lte", last).order_by(rows.model.DAY, "typed_at", "pk")
+        # One more than it holds is enough to know, so a very long period is never read whole.
+        records += rows[: STATEMENT_LINES + 1]
+    if len(records) > STATEMENT_LINES:
+        return None
+    # A stable sort, so the records of one day stay in the order they were read: part, payment,
+    # discount, and each as it was typed.
+    records.sort(key=lambda record: record.day)
+    lines, money = [], before
+    for record in records:
+        money = money_with(money, record)
+        lines.append(StatementLine(record, money))
+    return Statement(shop, first, last, before, lines, made_at=now)
+
+
+def _file_day(day):
+    """A day in a file's name, as the paper prints it, like 1-Dec-2026, in English whatever the
+    reader's language: only the letters A to Z reach a file's name (PRINT-4)."""
+    return f"{day.day}-{day:%b}-{day.year}"
+
+
+def statement_file_name(statement):
+    """The name of the statement's PDF, with no ".pdf": the shop, then the word and the days, which
+    are never cut, like Bosch Car Service Kochi Statement 1-Dec-2026 to 15-Dec-2026 (SHOP-74)."""
+    last = _file_day(statement.last)
+    if statement.first is None:
+        days = f"up to {last}"
+    elif statement.first == statement.last:
+        days = last
+    else:
+        days = f"{_file_day(statement.first)} to {last}"
+    return named_file([statement.shop.name], f"Statement {days}")
 
 
 # ---------------------------------------------------------------------------------------

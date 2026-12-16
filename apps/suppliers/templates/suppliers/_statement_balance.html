@@ -1,0 +1,1 @@
+{% load i18n %}{% comment %}What is to pay after a line of the statement, or the word Advance under it, never a minus (SHOP-84).{% endcomment %}{% if money.advance %}{{ money.advance|floatformat:"2g" }}<span class="statement-under">{% translate "Advance" %}</span>{% else %}{{ money.to_pay|floatformat:"2g" }}{% endif %}
