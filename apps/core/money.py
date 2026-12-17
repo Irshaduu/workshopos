@@ -140,6 +140,9 @@ class MoneyFormField(forms.DecimalField):
     zero_is_empty is for a column that cannot be empty. If its box may be left empty, like
     labour's, empty means 0. Anywhere else, empty means not filled yet and 0 means free, so
     a saved 0 stays on show (v1's lesson: a free part came back as "no cost recorded").
+
+    is_per_unit is for the price of one, like a shop price: a template puts the words "per unit",
+    small, after the label, so the label itself stays short in an error (docs/GLOSSARY.md).
     """
 
     widget = forms.TextInput(attrs={"inputmode": "decimal"})
@@ -148,8 +151,9 @@ class MoneyFormField(forms.DecimalField):
     #: that had to say which box is money could say it of every box by accident.
     is_money = True
 
-    def __init__(self, *, allow_zero=False, zero_is_empty=False, **kwargs):
+    def __init__(self, *, allow_zero=False, zero_is_empty=False, is_per_unit=False, **kwargs):
         self.zero_is_empty = zero_is_empty
+        self.is_per_unit = is_per_unit
         # One size, always: clean() relies on it to round nothing.
         kwargs["max_digits"] = MAX_DIGITS
         kwargs["decimal_places"] = DECIMAL_PLACES

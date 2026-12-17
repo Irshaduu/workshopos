@@ -29,7 +29,7 @@ htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
             <th scope="col">{% translate "Ordered for" %}</th>
             <th scope="col">{% translate "Part" %}</th>
             <th class="parts-table__num" scope="col">{% translate "Qty" %}</th>
-            <th class="parts-table__num" scope="col">{% translate "Price each" %}</th>
+            <th class="parts-table__num" scope="col">{% translate "Price" %} {% include "components/per_unit.html" %}</th>
             <th class="parts-table__num" scope="col">{% translate "Amount" %}</th>
             <th scope="col">{% if asked.by_received %}{% translate "Ordered" %}{% else %}{% translate "Received" %}{% endif %}</th>
             <th scope="col">{% translate "Status" %}</th>

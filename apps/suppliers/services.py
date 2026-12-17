@@ -359,16 +359,16 @@ def _same_reason(saved, reason):
 
 
 def _figures(part, payment):
-    """The figures of a part that a change may move: its price each, its amount, and what was paid
-    for it on the spot (SHOP-30, SHOP-71). Worked out here, because PostgreSQL works the amount out
-    only as the part is saved."""
+    """The figures of a part that a change may move: its price per unit, its amount, and what was
+    paid for it on the spot (SHOP-30, SHOP-71). Worked out here, because PostgreSQL works the amount
+    out only as the part is saved."""
     figures = {"shop_price": part.shop_price, "amount": amount_of(part.quantity, part.shop_price)}
     return figures | (payment.figures_of_its_part() if payment is not None else {})
 
 
 def _money_moved(before, after):
     """Whether money moved between these figures: an amount, or how or when it was paid. A price
-    each that moves with its quantity, like 2 x 90 typed as 1 x 180, moves none."""
+    per unit that moves with its quantity, like 2 x 90 typed as 1 x 180, moves none."""
     return any(
         before.get(name) != after.get(name) for name in before | after if name != "shop_price"
     )

@@ -178,7 +178,7 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       history: on hold and back, and completed and back; a delivered step
       only if the client asks (v1 had none)
 - [x] The rule for rounding money, half up as in v1 (ADR-0029), built with a
-      shop part's amount, its quantity times its price each
+      shop part's amount, its quantity times its price per unit
 - [x] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
       bills of SETTLE-53), discount audit
   - built: the printed bill as one PDF made by the server, the same on

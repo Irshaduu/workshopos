@@ -151,8 +151,8 @@ def day_box():
 
 
 def sum_parts(quantity, shop_price):
-    """What the line of a sum shows (SHOP-24): the quantity, the price each and their amount, or
-    why the two come to too much (SHOP-25). With no price it has no amount: the part is not
+    """What the line of a sum shows (SHOP-24): the quantity, the price per unit and their amount,
+    or why the two come to too much (SHOP-25). With no price it has no amount: the part is not
     priced."""
     return {
         "quantity": quantity_words(quantity),
@@ -221,7 +221,13 @@ class PartForm(RowForm):
         widget=text_box(),
     )
     quantity = QuantityFormField(label=_("Quantity"))
-    shop_price = MoneyFormField(label=_("Shop price each"), allow_zero=True, required=False)
+    shop_price = MoneyFormField(
+        label=_("Shop price"),
+        is_per_unit=True,
+        allow_zero=True,
+        required=False,
+        help_text=_("With GST, as you pay it."),
+    )
     ordered_on = forms.DateField(
         label=_("Ordered"),
         error_messages={

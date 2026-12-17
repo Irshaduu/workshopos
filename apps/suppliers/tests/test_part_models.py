@@ -54,7 +54,7 @@ def refused(part):
 @pytest.mark.parametrize(
     ("quantity", "price", "amount"),
     [
-        pytest.param("4", "3400", "13600.00", id="four at one price each"),
+        pytest.param("4", "3400", "13600.00", id="four at one price per unit"),
         pytest.param("6.5", "850", "5525.00", id="six and a half litres"),
         pytest.param("0.05", "0.10", "0.01", id="half a paisa goes up"),
         pytest.param("1.5", "0.03", "0.05", id="four and a half paise go up, not to the even one"),
@@ -65,7 +65,7 @@ def refused(part):
         pytest.param("999999.99", "9999.99", "9999989900.00", id="nearly the most a column holds"),
     ],
 )
-def test_shop_23_the_amount_is_the_quantity_times_the_price_each_rounded_half_up(
+def test_shop_23_the_amount_is_the_quantity_times_the_price_per_unit_rounded_half_up(
     quantity, price, amount
 ):
     quantity, price = Decimal(quantity), None if price is None else Decimal(price)

@@ -123,26 +123,29 @@ Built with shop parts.
   (ADR-0044). With Parts on the job card, the card's part row points to it; until then every shop
   part is a part in hand. *v1, changed: v1 copied the row into the job card and deleted the old
   one, and once lost a shop's balance that way (AUD-0109).*
-- **SHOP-20** A shop part has its shop, its name, its quantity, its shop price each, the day it was
-  ordered, the day it was received, and Ordered for: the car it was bought for, in words, like BMW
-  X5 KL07AB1234. The name is required, up to 100 characters; Ordered for may be empty, up to 255.
+- **SHOP-20** A shop part has its shop, its name, its quantity, its shop price per unit, the day it
+  was ordered, the day it was received, and Ordered for: the car it was bought for, in words, like
+  BMW X5 KL07AB1234. The name is required, up to 100 characters; Ordered for may be empty, up to 255.
   It also keeps who typed it, and when. *v1: `JobCardSpareItem`, with its Ordered For note. Who
   typed it is new.*
 - **SHOP-21** The quantity is required: it starts at 1, is above zero and at most 999999.99, and has
   at most 2 decimals, so 6.5 litres can be typed. Its box reads what a money box reads: digits and
   one point, never a comma (ADR-0029). *v1: `MAX_QUANTITY`. v1, changed: v1's quantity could be
   empty, read as 1.*
-- **SHOP-22** The shop price each is what the shop asks for one. It may stay empty, as Not priced,
-  which adds nothing to what is to pay, while 0 typed is a free part. It is typed in a money box
-  (ADR-0029). *v1: an empty price stored nothing, because "zero is reserved" for free. v1, changed:
-  a price each, never the whole line (SHOP-23).*
-- **SHOP-23** A part's amount is its quantity times its price each, rounded half up to the paisa,
+- **SHOP-22** The shop price per unit is what the shop asks for one, with GST, as the workshop pays
+  it. A line of help says so wherever it is typed: "With GST, as you pay it." It may stay empty, as
+  Not priced, which adds nothing to what is to pay, while 0 typed is a free part. It is typed in a
+  money box (ADR-0029). *v1: an empty price stored nothing, because "zero is reserved" for free. v1,
+  changed: the price of one, never the whole line (SHOP-23). The line about GST is new (his yes,
+  2026-12-18): a bearing at 2,000 with a GST of 360 under it, typed as 2,000, shows 2,000 to pay
+  where the shop says 2,360.*
+- **SHOP-23** A part's amount is its quantity times its price per unit, rounded half up to the paisa,
   worked out by PostgreSQL for each row. Nobody types an amount, and a part not priced has none.
   *v1, changed: from 2026-08-17 v1's shop price was the whole line, never times the quantity, while
   a shelf part's cost was for one; now every part row is one way (ADR-0044). It is the first
   calculation that rounds (ADR-0029).*
-- **SHOP-24** A part's row shows its quantity, its price each and its amount side by side, and its
-  card shows the sum while it is typed, like 4 x 3,400 = 13,600, so a price typed for all four,
+- **SHOP-24** A part's row shows its quantity, its price per unit and its amount side by side, and
+  its card shows the sum while it is typed, like 4 x 3,400 = 13,600, so a price typed for all four,
   with a quantity of 4, is seen at once. The server works the sum out, with SHOP-23's own rounding,
   because a script never works out money (ADR-0016). An odd line, like 3 for 1,000, is typed as 1
   set at 1,000. *New.*
@@ -165,13 +168,14 @@ Built with shop parts.
   switch. v1, changed: Ordered first, and the money always on the ordered day (his point,
   2026-12-15: the shop knows the ordered day, the workshop the received one); a part with no day
   showed in every period.*
-- **SHOP-29** A part is changed in a card over the page: its name, quantity, price each, days and
-  Ordered for. Its shop never changes: a part typed at the wrong shop is deleted (SHOP-31) and
+- **SHOP-29** A part is changed in a card over the page: its name, quantity, price per unit, days
+  and Ordered for. Its shop never changes: a part typed at the wrong shop is deleted (SHOP-31) and
   added again at the right one, so every row of a shop's page was typed at that shop. *v1, changed:
   v1's Edit moved a part, with its debt, to another shop (his yes, 2026-12-15).*
 - **SHOP-30** A change that moves a priced part's amount, by a new price, a new quantity or a price
-  emptied, is kept in the change history: each figure that moved, its price each and its amount,
-  before and after, with who, when and why, in a box that must be filled (CHANGE-1, CHANGE-5).
+  emptied, is kept in the change history: each figure that moved, its price per unit and its
+  amount, before and after, with who, when and why, in a box that must be filled (CHANGE-1,
+  CHANGE-5).
   Typing a part's first price is not a change (CHANGE-7). Whoever may change a part may do it at
   any time: a part is a purchase, checked against the shop's paper days later, and the edit window
   is for money that moved (CHANGE-19). *v1, changed: v1 kept no trail of a changed price, so a price
@@ -213,14 +217,14 @@ Built with shop parts.
 - **SHOP-35** The Parts in hand page, in v1's layout (ADR-0045), lists them in one card for each
   shop, the shops by name, each card with its shop's name, Turned off when it is, and its count,
   then a table, the newest ordered first: the part, with Ordered for under it; its quantity; for
-  Office and owners its price each and amount, or Not priced; Ordered; and Received or On the way.
-  *v1: `unassigned_hub.html`. v1, changed: the price each and the amount (SHOP-23).*
+  Office and owners its price per unit and amount, or Not priced; Ordered; and Received or On the
+  way. *v1: `unassigned_hub.html`. v1, changed: the price per unit and the amount (SHOP-23).*
 - **SHOP-36** The page's head shows how many parts are in hand, as v1's count. For Office and
   owners, its line also shows their amounts added up, and how many are not priced. *v1: the
   count. The total is new.*
 - **SHOP-37** Add a part is on Parts in hand, for every role, as v1's Add a Purchase: a card closed
   until it is tapped, then one row, which scrolls sideways on a phone in the order it is filled:
-  the shop, the part, Ordered for, the quantity, the shop price each (Office and owners only),
+  the shop, the part, Ordered for, the quantity, the shop price per unit (Office and owners only),
   Paid by at Cash purchase (SHOP-69), the two days, and Save. With no shop turned on there is
   nothing to choose, so the card says that instead. A shop's page has no Add a part, as in v1; with
   Parts on the job card, a part is also ordered from its job card. *v1: Add a Purchase on
@@ -234,8 +238,8 @@ Built with shop parts.
   was. *v1: the shop page's price pencil and the hub's edit and delete. v1, changed: v1 went back to
   the top of the page after each part.*
 - **SHOP-81** On its shop's page, a part that is on a car is changed only on the shop's side: its
-  shop price each and its two days, on an open and on a settled job card alike, because the shop's
-  paper is often checked after the car has gone. Its name and its quantity are on the customer's
+  shop price per unit and its two days, on an open and on a settled job card alike, because the
+  shop's paper is often checked after the car has gone. Its name and its quantity are on the customer's
   bill too, so they change only on the job card, and a part leaves its car only there, so its card
   has no Delete. A settled card's shop price is never emptied (SETTLE-55). A new amount asks why and
   is kept, as any other (SHOP-30). It moves what is to pay to the shop and that car's profit; the
@@ -289,11 +293,11 @@ advance and the paid marks with payments.
   was ordered, a flat sand band, the newest first: its row number, which stays in view while a wide
   table scrolls on a phone; the car, as its name, colour and plate, which opens its job card, open
   or settled, once a part can be on a car (Parts on the job card), or for a part in hand what it was
-  ordered for; the part; its quantity, price each and amount; Received or On the way; and its paid
-  mark (SHOP-63). It shows 45 parts to a page, as v1, and its count is the period's. The Statement
+  ordered for; the part; its quantity, price per unit and amount; Received or On the way; and its
+  paid mark (SHOP-63). It shows 45 parts to a page, as v1, and its count is the period's. The Statement
   and the Ordered and Received switch (SHOP-28) are at its head, where v1 had Print and its switch.
-  *v1: the Purchase History table. v1, changed: the price each and the amount (SHOP-23); the Job card
-  and Photos columns come with Parts on the job card and Photos, and the car itself opens the card,
+  *v1: the Purchase History table. v1, changed: the price per unit and the amount (SHOP-23); the Job
+  card and Photos columns come with Parts on the job card and Photos, and the car itself opens the card,
   in place of v1's column (his idea, 2026-12-15).*
 - **SHOP-47** Its payments and discounts of the period open from the top block's Payments button,
   with their count, as v1's Payment History: each with its day, its method or Discount, its note and
@@ -454,7 +458,7 @@ Built with the statement.
   first day, its parts, payments and discounts in the order of their days, each with what is to
   pay after it, and what is to pay on its last day, or today when the period ends later, so it
   never has a day in the future. All time starts at nothing, with no line before it, and its head
-  reads Up to today's date. A part's line has its quantity, its price each, its amount, or Not
+  reads Up to today's date. A part's line has its quantity, its price per unit, its amount, or Not
   priced, and both its days: the day it was ordered, which is its day in the money (SHOP-28),
   whichever day its page is seen by, and the day it was received, or Not received. Its last line
   adds up what the period bought, paid and was let off. Its head says the period and how many parts

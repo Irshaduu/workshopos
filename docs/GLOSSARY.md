@@ -156,10 +156,10 @@ the code (models, functions, files, URLs) and in the docs.
 | Spare shops | `spare_shops`, the page `spare-shops/` | | The list of the workshop's spare shops, with what is to pay to all of them, for Office and owners |
 | Stock shop | a `Shop` on the Stock shops list | Supplies shop, supplier shop | A shop the workshop buys stock from, for the shelf. Not built yet |
 | Stock shops | `stock_shops`, the page `stock-shops/` | Supplies Shops | The list of the workshop's stock shops, the twin of Spare shops, for Office and owners. Not built yet |
-| Shop part | `ShopPart` | spare item, purchase line | One part really ordered or bought from a shop, with its quantity and its shop price each. It is owed from the day it is ordered, priced or not, and stays one record until it is on a car (ADR-0044) |
+| Shop part | `ShopPart` | spare item, purchase line | One part really ordered or bought from a shop, with its quantity and its shop price per unit. It is owed from the day it is ordered, priced or not, and stays one record until it is on a car (ADR-0044) |
 | Parts in hand | `parts_in_hand`, the page `parts-in-hand/` | Unassigned spares, unassigned, loose parts | The shop parts on no car: bought ahead, or ordered for a car, and put on its job card later. One may still be On the way |
-| Shop price | `shop_price` | cost, rate, unit price | What a shop asks for one of a part. Its box is called Shop price each. Empty is Not priced, and 0 is a free part |
-| Amount, of a part | `ShopPart.amount` | line total, total price | A part's quantity times its shop price each, rounded half up to the paisa, worked out by PostgreSQL. Never typed |
+| Shop price per unit | `shop_price` | cost, rate, unit price, price each | What a shop asks for one of a part, with GST, as the workshop pays it. The words per unit stand small after the name, on this price as on every other. Empty is Not priced, and 0 is a free part |
+| Amount, of a part | `ShopPart.amount` | line total, total price | A part's quantity times its shop price per unit, rounded half up to the paisa, worked out by PostgreSQL. Never typed |
 | Purchase history | `History`, `history_of()` | ledger, purchases | The parts bought from a shop in a period, each under its day, on the shop's page |
 | Items, of a shop | `ShopMoney.items` | | How many parts were ever bought from a shop, each row counted once, whatever its quantity |
 | Purchased, Total purchased | `ShopMoney.purchased` | spent, total cost | The amounts of every part bought from a shop, added up. A part not priced adds nothing |
