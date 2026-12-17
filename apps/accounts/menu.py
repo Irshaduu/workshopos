@@ -60,6 +60,9 @@ COMPLETED = Link("jobs:completed_list", _("Completed"), "circle-check")
 
 #: The shop parts on no car, for every role, Floor too (SHOP-39).
 PARTS_IN_HAND = Link("suppliers:parts_in_hand", _("Parts in hand"), "package")
+#: What the workshop keeps on its shelf, for every role: a menu row for Office and owners, and a tab
+#: of its own for Floor (ROLE-24, STOCK-34).
+STOCK = Link("inventory:stock_list", _("Stock"), "boxes")
 
 
 #: The menu of Owner and Office, one shape as in v1 (ROLE-36). A row shows only to
@@ -76,10 +79,10 @@ OFFICE_SECTIONS = (
             ),
         ),
     ),
-    # Its other rows, the stock and Stock shops, come with their pages (ROLE-32).
+    # Its last row, Stock shops, comes with its page (ROLE-32).
     Section(
         _("Stock and shops"),
-        groups=((Link("suppliers:spare_shops", _("Spare shops"), "cog"), PARTS_IN_HAND),),
+        groups=((Link("suppliers:spare_shops", _("Spare shops"), "cog"), PARTS_IN_HAND, STOCK),),
     ),
     # v1's Records section; its other rows come with their pages (ROLE-32). No count on the
     # Follow-up row, because a count would ask the database on every page (FOLLOW-12).
@@ -108,10 +111,11 @@ ROLE_MENUS = {
     Role.OFFICE: RoleMenu(
         tabs=(_home(Role.OFFICE), COMPLETED), menu_word=_("Manage"), sections=OFFICE_SECTIONS
     ),
-    # Floor makes most job cards, so its New is on the bar (ROLE-26). Low Stock and Stock History
-    # join its section with the stock (ROLE-36).
+    # Floor makes most job cards, so its New is on the bar (ROLE-26), and so is the stock it takes
+    # parts from (ROLE-24). The page of what was used joins its section with Parts on the job card
+    # (ROLE-36).
     Role.FLOOR: RoleMenu(
-        tabs=(_home(Role.FLOOR), Link("jobs:new", _("New"), "plus")),
+        tabs=(_home(Role.FLOOR), Link("jobs:new", _("New"), "plus"), STOCK),
         menu_word=_("Menu"),
         sections=(Section(_("Stock and shops"), groups=((PARTS_IN_HAND,),)),),
     ),

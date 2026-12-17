@@ -24,6 +24,11 @@ from test_permissions import PAGES
 
 from apps.accounts.tests.factories import DeviceCodeFactory, MembershipFactory, signed_in_device
 from apps.billing.tests.factories import BillFactory, PaymentFactory
+from apps.inventory.tests.factories import (
+    CategoryFactory,
+    ProductFactory,
+    StockMovementFactory,
+)
 from apps.jobs.models import HoldReason, JobCardStatus, StepKind
 from apps.jobs.tests.factories import (
     ConcernFactory,
@@ -84,6 +89,13 @@ NO_ROWS = {
     "billing:workshop_profile",
     "billing:workshop_profile_save",
     "billing:logo",
+    # These four show a product's page, through the same selectors as inventory:product.
+    "inventory:edit_product",
+    "inventory:turn_off_product",
+    "inventory:turn_on_product",
+    "inventory:count_product",
+    # One product's number.
+    "inventory:count_difference",
     # These four show a shop's page, through the same selectors as suppliers:shop.
     "suppliers:edit_shop",
     "suppliers:turn_off_shop",
@@ -485,6 +497,72 @@ def part_card_rows(member):
     return f"{address}?back={shop.pk}", lambda: bought_parts(shop)
 
 
+def stocked_category(member):
+    """What adds one category to the Stock list, with a product in each state a row shows: full,
+    with the widest number, so the accessibility test measures it; low, none left and below zero;
+    and one turned off (STOCK-5, STOCK-14)."""
+    common = {"workshop": member.workshop}
+    widest = Decimal("999999.99")
+
+    def add_row():
+        category = CategoryFactory(**common)
+        full, low, _none, below = ProductFactory.create_batch(
+            4, category=category, usually_kept=widest, **common
+        )
+        StockMovementFactory(product=full, quantity=widest, **common)
+        StockMovementFactory(product=low, quantity=Decimal("0.5"), **common)
+        StockMovementFactory(product=below, used=True, quantity=widest, **common)
+        ProductFactory(category=category, is_active=False, **common)
+
+    return add_row
+
+
+def stock_rows(name, **keys):
+    """The Stock list, or a page that shows it through the address of a card (SIGN-38), and Count
+    stock, which has the same products (STOCK-9)."""
+    return lambda member: (reverse(name, kwargs=keys), stocked_category(member))
+
+
+def counted_differently(workshop, product, moment):
+    """A count that was not what the system said, with its reason and the person who counted
+    (STOCK-12)."""
+    StockMovementFactory(
+        workshop=workshop,
+        product=product,
+        counted=True,
+        quantity=Decimal("3"),
+        said=Decimal("4.5"),
+        reason="Used in the workshop, not on a job card",
+        happened_at=moment,
+    )
+
+
+def product_page_rows(member):
+    """A product's page, with its stock history: for each row goods that came, some that were used,
+    and a count that differed (STOCK-13)."""
+    product = ProductFactory(workshop=member.workshop)
+    common = {"workshop": member.workshop, "product": product}
+    hours = itertools.count(1)
+
+    def add_row():
+        moment = timezone.now() - timedelta(hours=next(hours))
+        StockMovementFactory(quantity=Decimal("999999.99"), happened_at=moment, **common)
+        StockMovementFactory(used=True, happened_at=moment, **common)
+        counted_differently(member.workshop, product, moment)
+
+    return reverse("inventory:product", kwargs={"key": product.pk}), add_row
+
+
+def count_history_rows(member):
+    """Count history, with a count of another product by another person for each row (STOCK-56)."""
+
+    def add_row():
+        product = ProductFactory(workshop=member.workshop)
+        counted_differently(member.workshop, product, timezone.now())
+
+    return reverse("inventory:count_history"), add_row
+
+
 #: Each page that shows rows. The function gets a signed-in owner's membership, and
 #: answers with the page's address and a function that adds one row to it.
 WITH_ROWS = {
@@ -505,6 +583,12 @@ WITH_ROWS = {
     "billing:discount_audit": discount_audit_rows,
     "billing:change_payments": settled_bill_rows,
     "billing:cancel_bill": cancel_page_rows,
+    "inventory:stock_list": stock_rows("inventory:stock_list"),
+    "inventory:new_product": stock_rows("inventory:new_product", key=uuid.uuid7()),
+    "inventory:change_category": stock_rows("inventory:change_category"),
+    "inventory:count_stock": stock_rows("inventory:count_stock", key=uuid.uuid7()),
+    "inventory:product": product_page_rows,
+    "inventory:count_history": count_history_rows,
     "suppliers:spare_shops": shop_rows("suppliers:spare_shops"),
     "suppliers:new_shop": shop_rows("suppliers:new_shop", key=uuid.uuid7()),
     "suppliers:add_cash_purchase": shop_rows("suppliers:add_cash_purchase", has_cash=False),
@@ -679,6 +763,20 @@ def test_paid_bills_answer_to_a_search_as_it_is_typed_makes_no_more_queries(clie
     rows = paid_bills_rows(member)[1]
 
     assert_same_queries(client, address, rows, headers={"HX-Request": "true"})
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("asked", ["?show=low", "?show=below", "?search=product"])
+@pytest.mark.parametrize("headers", [None, {"HX-Request": "true"}])
+def test_the_stock_list_by_a_chip_or_a_search_makes_no_more_queries(client, asked, headers):
+    """Each reads the same list (STOCK-53), and so does the answer htmx asks for as the search is
+    typed. Every product the rows function adds is a Product of the factory's."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+
+    address = reverse("inventory:stock_list") + asked
+
+    assert_same_queries(client, address, stocked_category(member), headers=headers)
 
 
 # Planted pages, to prove the check catches what it must. They are public: they only

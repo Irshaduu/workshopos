@@ -1,0 +1,60 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+Count stock (docs/rules/stock.md, STOCK-9 to STOCK-12, STOCK-55, STOCK-58), as the Stock lab chose it: the
+Stock list with a box where each number stands, under the warning. Only the boxes filled are saved. A send
+is first answered with one look at what will change (inventory/_count_look.html), over the page. Three
+things are v1's Opening Stock's: Enter goes to the next box, leaving with something typed asks first
+(inventory/count.js), and a round button that shows once something is typed, because the list is long.
+{% endcomment %}
+{% block title %}{% translate "Count stock" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
+  <link rel="stylesheet" href="{% static 'inventory/stock.css' %}">
+{% endblock %}
+{% block page_js %}
+  <script src="{% static 'inventory/count.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+{% url 'inventory:count_stock' key as count_address %}
+{% if look %}{% include "inventory/_count_look.html" %}{% endif %}
+<div class="page-top"><a class="back" href="{% url 'inventory:stock_list' %}">{% translate "Stock" %}</a></div>
+<div class="page-head"><div class="page-head__text">
+  <h1 class="list-title list-title--sign"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clipboard-list"></use></svg>{% translate "Count stock" %}</h1>
+</div></div>
+{% if shelves %}
+  {% include "inventory/_count_warning.html" %}
+  {% for problem in form.non_field_errors %}<p class="field__error count-problem" role="alert">{{ problem }}</p>{% endfor %}
+  <form id="count-form" action="{{ count_address }}" method="post">
+    {% csrf_token %}
+    <div class="shelves"><div class="shelves__columns">
+      {% for shelf in shelves %}
+        <section class="shelf" aria-labelledby="category-{{ forloop.counter }}">
+          <h2 class="shelf__name" id="category-{{ forloop.counter }}">{{ shelf.category }}</h2>
+          <ul class="shelf__rows">
+            {% for row, box in shelf.rows %}
+              {% with product=row.product %}
+                <li class="stock-row stock-row--count">
+                  <div class="stock-row__who"><label class="stock-row__name stock-row__name--over" for="{{ box.auto_id }}">{{ product.name }}</label><span class="stock-row__under">{% blocktranslate with shown=row.shown %}The system says {{ shown }}{% endblocktranslate %}</span></div>
+                  <div class="unit-box"><input type="hidden" name="said-{{ product.pk }}" value="{{ row.number|stringformat:'s' }}">{{ box }}<span class="unit-box__unit" aria-hidden="true">{{ product.units }}</span></div>
+                  {% if box.errors %}<p class="field__error" id="{{ box.auto_id }}_error">{{ box.errors.0 }}</p>{% endif %}
+                </li>
+              {% endwith %}
+            {% endfor %}
+          </ul>
+        </section>
+      {% endfor %}
+    </div></div>
+    <button class="btn btn--primary round-save" type="submit">{% translate "See what changes" %}<span class="round-save__count num" data-typed hidden></span></button>
+  </form>
+  {% include "components/list_pages.html" with listing=to_count address=count_address %}
+{% else %}
+  <div class="empty">
+    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#boxes"></use></svg>
+    <p class="empty__title">{% translate "Nothing to count" %}</p>
+    <p class="empty__text">{% translate "The products you keep on the shelf will show here." %}</p>
+  </div>
+{% endif %}
+{% endblock %}

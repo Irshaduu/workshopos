@@ -33,6 +33,7 @@ from apps.accounts.tests.factories import (
 )
 from apps.billing.models import Bill
 from apps.billing.tests.factories import BillFactory
+from apps.inventory.tests.factories import ProductFactory
 from apps.jobs.models import HoldReason, JobCardStatus
 from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
@@ -58,6 +59,7 @@ NOT_A_PAGE = {
     "jobs:known_plate": "a part of the job card's page, for the plate lookup (KNOWN-19)",
     "billing:bill_pdf": "the bill's PDF, a file and not a page (PRINT-1)",
     "billing:logo": "a letterhead's logo, a picture and not a page (PROFILE-17)",
+    "inventory:count_difference": "the line in a count's card, as its number is typed (STOCK-9)",
     "suppliers:part_sum": "the sum inside a part's card, as it is typed (SHOP-24)",
     "suppliers:statement_pdf": "a shop's statement as its PDF, a file and not a page (SHOP-74)",
 }
@@ -272,6 +274,22 @@ MATRIX = {
     "staff:edit": ONLY_OWNERS_GO_TO_STAFF_LIST,
     "staff:turn_off": ONLY_OWNERS_GO_TO_STAFF_LIST,
     "staff:turn_on": ONLY_OWNERS_GO_TO_STAFF_LIST,
+    # Every role sees the Stock list and a product's page, with no price on them (STOCK-34). Office
+    # and owners add and change a product, count, and see every count that differed (STOCK-56). A
+    # GET of an address that saves shows the page it belongs to, with its card open when it has one
+    # (SIGN-38).
+    "inventory:stock_list": EVERY_ROLE_OPENS,
+    "inventory:product": EVERY_ROLE_OPENS,
+    "inventory:new_product": OFFICE_AND_OWNERS,
+    "inventory:change_category": OFFICE_AND_OWNERS,
+    "inventory:edit_product": OFFICE_AND_OWNERS,
+    "inventory:turn_off_product": OFFICE_AND_OWNERS,
+    "inventory:turn_on_product": OFFICE_AND_OWNERS,
+    "inventory:count_product": OFFICE_AND_OWNERS,
+    "inventory:count_stock": OFFICE_AND_OWNERS,
+    "inventory:count_history": OFFICE_AND_OWNERS,
+    # It says only what the number on the page says already.
+    "inventory:count_difference": EVERY_ROLE_OPENS,
     # Office and owners see the shops and save them; Floor opens no page about them
     # (SHOP-77, ROLE-18). A GET of an address that saves shows the page it belongs to, with
     # its card open when it has one (SIGN-38).
@@ -355,6 +373,12 @@ RECORD_PAGES = {
     "staff:turn_off": StaffMemberFactory,
     "staff:turn_on": partial(StaffMemberFactory, is_active=False),
     "accounts:remove_device": a_signed_in_device,
+    "inventory:product": ProductFactory,
+    "inventory:edit_product": ProductFactory,
+    "inventory:turn_off_product": ProductFactory,
+    "inventory:turn_on_product": partial(ProductFactory, is_active=False),
+    "inventory:count_product": ProductFactory,
+    "inventory:count_difference": ProductFactory,
     "suppliers:shop": ShopFactory,
     "suppliers:edit_shop": ShopFactory,
     "suppliers:turn_off_shop": ShopFactory,
@@ -369,12 +393,19 @@ RECORD_PAGES = {
     "suppliers:delete_part": ShopPartFactory,
 }
 
+A_PRODUCT_IS_SHARED = "a product is shared by the workshop's branches (STOCK-1)"
 A_SHOP_IS_SHARED = "a shop is shared by the workshop's branches (SHOP-3)"
 
 #: Pages whose record belongs to the workshop, not to one of its branches, and why. The
 #: test for another branch leaves them out.
 WORKSHOP_WIDE_PAGES = {
     "accounts:remove_device": "a device's login belongs to the workshop (ADR-0028)",
+    "inventory:product": A_PRODUCT_IS_SHARED,
+    "inventory:edit_product": A_PRODUCT_IS_SHARED,
+    "inventory:turn_off_product": A_PRODUCT_IS_SHARED,
+    "inventory:turn_on_product": A_PRODUCT_IS_SHARED,
+    "inventory:count_product": A_PRODUCT_IS_SHARED,
+    "inventory:count_difference": A_PRODUCT_IS_SHARED,
     "suppliers:shop": A_SHOP_IS_SHARED,
     "suppliers:edit_shop": A_SHOP_IS_SHARED,
     "suppliers:turn_off_shop": A_SHOP_IS_SHARED,
@@ -391,6 +422,9 @@ NEW_KEY_PAGES = {
     "jobs:create",
     "billing:workshop_profile_save",
     "accounts:link_device",
+    "inventory:new_product",
+    # The key one send's counts are saved under (STOCK-12).
+    "inventory:count_stock",
     "suppliers:new_shop",
     "suppliers:add_part",
 }
@@ -399,6 +433,7 @@ NEW_KEY_PAGES = {
 SECOND_NEW_KEY = {
     "billing:settle": "new_key",
     "billing:change_payments": "change_key",
+    "inventory:count_product": "count_key",
     "suppliers:pay_shop": "new_key",
     "suppliers:delete_payment": "change_key",
     "suppliers:delete_discount": "change_key",

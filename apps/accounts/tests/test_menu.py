@@ -306,6 +306,26 @@ def test_shop_39_owners_and_office_find_parts_in_hand_after_spare_shops(client, 
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE])
+def test_role_36_owners_and_office_find_the_stock_after_parts_in_hand(client, role):
+    response = signed_in(client, role).get("/stock/")
+
+    html = menu_of(response)
+    assert '<a class="menu-link" href="/stock/" aria-current="page">' in html
+    assert html.index("Parts in hand</a>") < html.index("Stock</a>") < html.index(">Records<")
+    assert "/stock/" not in addresses(bar_of(response), "tab")
+
+
+@pytest.mark.django_db
+def test_role_24_the_stock_is_floors_third_tab_and_no_row_of_its_menu(client):
+    response = signed_in(client, Role.FLOOR).get("/stock/")
+
+    assert addresses(bar_of(response), "tab") == ["/", "/job-cards/new/", "/stock/"]
+    assert '<a class="tab" href="/stock/" aria-current="page">' in bar_of(response)
+    assert "/stock/" not in menu_of(response)
+
+
+@pytest.mark.django_db
 def test_shop_39_floor_finds_parts_in_hand_in_its_own_stock_and_shops(client):
     response = signed_in(client, Role.FLOOR).get("/")
 

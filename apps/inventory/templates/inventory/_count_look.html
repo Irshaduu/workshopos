@@ -1,0 +1,29 @@
+{% load i18n static %}
+{% comment %}
+The one look at what a count will change, before anything is saved (STOCK-9): each product that differs,
+with how many more or fewer, and how many are as the system says; then why, once for all of them. One with
+more than the system says may have a purchase nobody typed yet, so that is said first. Its button sends
+what it shows, from boxes of its own, never what was typed behind it since. The other products come along
+with no number, so the page behind stays whole.
+{% endcomment %}
+<dialog class="form-dialog form-dialog--wide page-card" id="count-look" aria-labelledby="count-look-title" open>
+  <div class="form-dialog__head">
+    <h2 class="form-dialog__title" id="count-look-title">{% translate "What changes" %}</h2>
+    <button class="form-dialog__close" type="button" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></button>
+  </div>
+  <form class="form-dialog__form" id="look-form" action="{{ count_address }}" method="post">
+    {% csrf_token %}
+    {% for row, box in form.boxes %}<input type="hidden" name="said-{{ row.product.pk }}" value="{{ row.number|stringformat:'s' }}">{% if box.data %}<input type="hidden" name="{{ box.html_name }}" value="{{ box.data }}">{% endif %}{% endfor %}
+    {% if look.has_more %}<p class="count-more">{% translate "There is more than the system says. Is a purchase not typed yet? Close this, and type that first." %}</p>{% endif %}
+    {% if look.differing %}
+      <ul class="look">
+        {% for row in look.differing %}
+          <li><span class="look__name">{{ row.product.name }}</span><span class="look__change num">{{ row.difference }}</span><span class="look__more">{% blocktranslate with counted=row.shown_counted said=row.shown_said %}{{ counted }} counted, the system says {{ said }}{% endblocktranslate %}</span></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if look.same %}<p class="form-fixed">{% blocktranslate count products=look.same %}{{ products }} product is as the system says.{% plural %}{{ products }} products are as the system says.{% endblocktranslate %}</p>{% endif %}
+    {% if look.differing %}{% include "components/field.html" with field=form.reason %}{% endif %}
+    <button class="btn btn--primary" type="submit" name="seen" value="1"{% if not look.differing %} autofocus{% endif %}>{% translate "Save count" %}</button>
+  </form>
+</dialog>

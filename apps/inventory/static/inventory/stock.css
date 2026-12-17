@@ -1,0 +1,457 @@
+/* The stock (docs/rules/stock.md), as the Stock lab chose it: v1's list by category, each row filled by
+   how full the shelf is (ADR-0045), in flat warm tints on white cards. Here: the Stock list, a
+   product's number and its history, and the count. A page's head, the top block, the panel and the
+   chips: page-parts.css and components.css. Every size is a token. */
+
+@layer page {
+  /* ---------- The Stock list's head: the title, the search and its three dots ---------- */
+  .stock-head .list-title {
+    margin-right: auto;
+  }
+
+  .stock-head .card-menu {
+    z-index: 4;
+  }
+
+  /* On a phone the title and the three dots share the first row, and the search takes the next. */
+  @media (max-width: 767px) {
+    .stock-head .list-search {
+      order: 1;
+      flex-basis: 100%;
+      max-width: none;
+    }
+  }
+
+  /* What a chip's list holds, or what to do about it. */
+  .stock-note {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* ---------- The shelf: a card for each category, two columns on a laptop ---------- */
+  .shelves {
+    container-type: inline-size;
+  }
+
+  .shelves__columns {
+    column-gap: var(--space-4);
+  }
+
+  @container (min-width: 720px) {
+    .shelves__columns {
+      columns: 2;
+    }
+  }
+
+  .shelf {
+    margin-bottom: var(--space-4);
+    break-inside: avoid;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .shelf__name {
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    overflow-wrap: anywhere;
+    font-size: var(--text-base);
+  }
+
+  .shelf__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A product (STOCK-53): v1's row, filled from the left by how full the shelf is. The fill stops
+     where the figures start, so a full shelf ends at one line down the page and every figure stands
+     on white. The whole row is its link. */
+  .stock-row {
+    --figures: var(--stock-figures-width);
+
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(var(--figures) - var(--space-4) - var(--space-3));
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--menu-row-height);
+    padding: var(--space-2) var(--space-4);
+    overflow: hidden;
+  }
+
+  .stock-row + .stock-row {
+    border-top: 1px solid var(--color-line-faint);
+  }
+
+  /* Its fill and its light end at the card's own corners. */
+  .stock-row:last-child {
+    border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+  }
+
+  .shelf__rows:first-child > .stock-row:first-child {
+    border-top-left-radius: calc(var(--radius-card) - 1px);
+    border-top-right-radius: calc(var(--radius-card) - 1px);
+  }
+
+  .stock-row__fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: -1;
+    width: calc(100% - var(--figures));
+    height: 100%;
+    fill: var(--color-neutral-soft);
+  }
+
+  .stock-row--low .stock-row__fill {
+    fill: var(--color-warning-soft);
+  }
+
+  @media (hover: hover) {
+    .stock-row:has(a):hover {
+      background: var(--color-wash-faint);
+    }
+  }
+
+  /* The product a person just added, when the list comes back to it: the soft gold that marks where
+     you are, as a part's row (SHOP-38), with its category's name or the row before it in view. */
+  .stock-row:target {
+    scroll-margin-top: var(--menu-row-height);
+    background: var(--color-primary-soft);
+  }
+
+  .stock-row__who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+    min-width: 0;
+  }
+
+  .stock-row__name {
+    overflow-wrap: anywhere;
+    color: inherit;
+    font-weight: var(--weight-semibold);
+    text-decoration: none;
+  }
+
+  /* Over its category, or over what the system says, on a line of its own. */
+  .stock-row__name--over {
+    flex-basis: 100%;
+  }
+
+  a.stock-row__name::after,
+  a.move__what::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  a.stock-row__name:focus-visible,
+  a.move__what:focus-visible {
+    outline: none;
+  }
+
+  a.stock-row__name:focus-visible::after,
+  a.move__what:focus-visible::after {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+
+  .stock-row__under {
+    overflow-wrap: anywhere;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* A row of two lines has more room. */
+  .stock-row:has(.stock-row__under) {
+    padding-block: var(--space-3);
+  }
+
+  .stock-row .badge {
+    padding-block: 1px;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+  }
+
+  /* Every figure ends at one line down the page, the longest too. */
+  .stock-row__many {
+    display: grid;
+    justify-content: end;
+    justify-items: end;
+    text-align: right;
+  }
+
+  .stock-row__number {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-display);
+    line-height: var(--leading-tight);
+    white-space: nowrap;
+  }
+
+  .stock-row__usually {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .stock-row--low .stock-row__number,
+  .stock-row--below .stock-row__number {
+    color: var(--color-warning-text);
+  }
+
+  .stock-row--none .stock-row__number {
+    color: var(--color-danger-text);
+  }
+
+  /* ---------- A product's number (STOCK-8, STOCK-14) ---------- */
+  .tile--low {
+    background: var(--color-warning-soft);
+  }
+
+  .tile--low dd {
+    color: var(--color-warning-text);
+  }
+
+  .tile--none {
+    background: var(--color-danger-soft);
+  }
+
+  .tile--none dd {
+    color: var(--color-danger-text);
+  }
+
+  /* Its unit on the card, once it is fixed: a word where the box was (STOCK-4). */
+  .fixed-unit {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-min);
+    color: var(--color-text-muted);
+  }
+
+  /* ---------- What moved a product, and Count history ---------- */
+  /* v1's Stock History row: what happened and by how much, then with whom and the number it left. On
+     a wide card the day has a column of its own. */
+  .moves {
+    container-type: inline-size;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .move {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-3);
+    padding: var(--space-2) var(--space-4) var(--space-3);
+  }
+
+  .move + .move {
+    border-top: 1px solid var(--color-line-faint);
+  }
+
+  .move__day {
+    grid-column: 1 / -1;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+  }
+
+  .move__what {
+    overflow-wrap: anywhere;
+    color: inherit;
+    font-weight: var(--weight-semibold);
+    text-decoration: none;
+  }
+
+  .move__under {
+    grid-row: 3;
+    overflow-wrap: anywhere;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  @media (hover: hover) {
+    .move:has(a):hover {
+      background: var(--color-wash-faint);
+    }
+  }
+
+  .move__change,
+  .move__after {
+    grid-column: 2;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .move__change {
+    font-weight: var(--weight-bold);
+  }
+
+  .move__after {
+    grid-row: 3;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  @container (min-width: 640px) {
+    .move {
+      grid-template-columns: var(--stock-day-width) minmax(0, 1fr) auto;
+      padding-block: var(--space-3);
+    }
+
+    .move__day {
+      grid-row: 1 / 3;
+      grid-column: 1;
+      align-self: center;
+      font-size: var(--text-sm);
+    }
+
+    .move__what,
+    .move__change {
+      grid-row: 1;
+    }
+
+    .move__under,
+    .move__after {
+      grid-row: 2;
+    }
+
+    .move__what,
+    .move__under {
+      grid-column: 2;
+    }
+
+    .move__change,
+    .move__after {
+      grid-column: 3;
+    }
+  }
+
+  /* ---------- Counting (STOCK-9, STOCK-58) ---------- */
+  /* What a count is, before anyone types. The first words carry the warning; the rest is ink, to
+     read. */
+  .count-warning {
+    align-items: flex-start;
+    margin-bottom: var(--space-4);
+    font-size: var(--text-sm);
+  }
+
+  .form-dialog .count-warning {
+    margin-bottom: 0;
+  }
+
+  .count-warning > .icon {
+    margin-top: var(--space-1);
+  }
+
+  .count-warning .notice__text {
+    color: var(--color-text);
+    font-weight: var(--weight-normal);
+  }
+
+  .count-warning strong {
+    display: block;
+    color: var(--color-warning-text);
+    font-size: var(--text-base);
+  }
+
+  .count-problem {
+    margin-bottom: var(--space-4);
+  }
+
+  /* Why a count differs is asked only once it does: the line above it says so (_difference.html). */
+  .form-dialog__form:not(:has([data-differs], .count-why .field__error)) > .count-why {
+    display: none;
+  }
+
+  /* A count's box takes the place of the figures, so its column is as wide as the box. */
+  .stock-row--count {
+    --figures: calc(var(--stock-box-width) + var(--space-4) + var(--space-3));
+  }
+
+  .stock-row--count .stock-row__name {
+    cursor: pointer;
+  }
+
+  /* A box that takes the keyboard never stands behind the round button. */
+  .stock-row--count .field__input {
+    scroll-margin-bottom: calc(var(--tap-min) + var(--space-8));
+  }
+
+  .stock-row--count > .field__error {
+    grid-column: 1 / -1;
+  }
+
+  /* v1's round button, shown once a box is filled: the list is long. It stays in view while the list
+     scrolls, above a phone's own bar. */
+  .round-save {
+    position: sticky;
+    bottom: calc(var(--space-4) + var(--bar-inset));
+    z-index: 5;
+    display: flex;
+    width: max-content;
+    margin: 0 0 var(--space-4) auto;
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-lg);
+  }
+
+  @media (max-width: 640px) {
+    .round-save {
+      bottom: calc(var(--bar-height-touch) + var(--space-6) + var(--bar-inset));
+    }
+  }
+
+  form:not(:has(.field__input:not(:placeholder-shown))) > .round-save {
+    display: none;
+  }
+
+  .round-save__count {
+    min-width: var(--board-pill-min-width);
+    padding: 1px var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+  }
+
+  /* The look at what will change: a product, by how much, and the two numbers under it. */
+  .look {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .look li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-line-faint);
+  }
+
+  .look__name {
+    overflow-wrap: anywhere;
+    font-weight: var(--weight-semibold);
+  }
+
+  .look__more {
+    flex-basis: 100%;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .look__change,
+  .count-more {
+    color: var(--color-warning-text);
+    font-weight: var(--weight-bold);
+  }
+}

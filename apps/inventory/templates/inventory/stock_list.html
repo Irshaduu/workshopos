@@ -1,0 +1,140 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+The Stock list (docs/rules/stock.md, STOCK-5, STOCK-14, STOCK-53), as the Stock lab chose it
+(docs/design/stock.jpg), from v1's list by category (ADR-0045): its head with how many products are kept,
+the search and its three dots; the chips; then a card for each category, or for Low stock and Below zero
+one list, the emptiest first. Each row is inventory/_stock_row.html, filled by how full the shelf is.
+Last, closed under their count, the turned-off products, for a role that can turn one on.
+Count stock is the last row of the three dots, in amber after a thin line, never a button on the page,
+because a count changes the numbers (STOCK-58). New product and Change a category are cards over the
+page, sent open when their address asked for it or their save was refused, so they work with no script.
+The search finds as the person types: htmx asks for list_answer, the list under its head with the words
+of the status line, and puts them in place; the head stays.
+{% endcomment %}
+{% block title %}{% translate "Stock" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
+  <link rel="stylesheet" href="{% static 'inventory/stock.css' %}">
+{% endblock %}
+{% block page_js %}
+  {% if listing.count %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
+  <script src="{% static 'js/chips.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+{% url 'inventory:stock_list' as stock_address %}
+{% comment %}How many products the search found, the words a screen reader hears (STOCK-53).{% endcomment %}
+{% partialdef found %}{% if listing.search %}{% if listing.nothing_found %}{% translate "No product matches" %}{% else %}{% blocktranslate count products=listing.found %}{{ products }} product found{% plural %}{{ products }} products found{% endblocktranslate %}{% endif %}{% endif %}{% endpartialdef %}
+{% comment %}
+The answer to the search as it is typed (STOCK-53): the list under its head, and the status line's words,
+which htmx puts into the line already on the page, so a screen reader hears them.
+{% endcomment %}
+{% partialdef list_answer %}{% partial list_body %}
+<p id="stock-found" hx-swap-oob="innerHTML">{% partial found %}</p>{% endpartialdef %}
+{% if perms.inventory.save_product %}
+  {% include "inventory/_product_card.html" with card=new id="new-product" open=new_open product=None %}
+  {% include "inventory/_category_card.html" with card=category open=category_open %}
+{% endif %}
+
+<section aria-labelledby="stock-title">
+  <div class="list-head stock-head">
+    <h1 class="list-title" id="stock-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#boxes"></use></svg>{% translate "Stock" %} <span class="title-count num">{{ listing.count }}</span></h1>
+    {% comment %}With no product there is nothing to search.{% endcomment %}
+    {% if listing.count %}
+      <form class="search list-search" role="search" action="{{ stock_address }}">
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+        {{ search_form.search }}
+        <a class="search__clear" href="{{ stock_address }}" aria-label="{% translate 'Clear the search' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+      </form>
+    {% endif %}
+    {% comment %}Each row of the three dots is for the roles that may (STOCK-34).{% endcomment %}
+    {% if perms.inventory.save_product or perms.inventory.count_stock %}
+      <details class="card-menu">
+        <summary aria-label="{% translate 'More for the stock' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+        <div class="card-menu__list">
+          {% if perms.inventory.save_product %}
+            <a class="card-menu__item" href="{% url 'inventory:new_product' new.key %}" data-dialog-open="new-product"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% translate "New product" %}</a>
+            <a class="card-menu__item" href="{% url 'inventory:change_category' %}" data-dialog-open="change-category"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Change a category" %}</a>
+            {% if listing.any_turned_off %}
+              {% comment %}Its whole address, because a search may have left them out of this page.{% endcomment %}
+              <a class="card-menu__item" href="{{ stock_address }}#turned-off-products"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turned-off products" %}</a>
+            {% endif %}
+          {% endif %}
+          {% if perms.inventory.see_count_history %}
+            <a class="card-menu__item" href="{% url 'inventory:count_history' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw-clock"></use></svg>{% translate "Count history" %}</a>
+          {% endif %}
+          {% if perms.inventory.count_stock and listing.count %}
+            <hr class="card-menu__line">
+            <a class="card-menu__item card-menu__warn" href="{% url 'inventory:count_stock' count_key %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clipboard-list"></use></svg>{% translate "Count stock" %}</a>
+          {% endif %}
+        </div>
+      </details>
+    {% endif %}
+  </div>
+  {% if listing.count %}
+    <p class="sr-only" id="stock-found" role="status">{% partial found %}</p>
+    <div class="progress progress--part" id="stock-progress" aria-hidden="true"></div>
+  {% endif %}
+
+  <div id="stock-body">{% partialdef list_body inline %}
+  {% url 'inventory:stock_list' as stock_address %}
+  {% if listing.chips %}
+    {% translate 'Show' as chips_label %}
+    {% include "components/chips.html" with chips=listing.chips address=stock_address label=chips_label %}
+  {% endif %}
+
+  {% if listing.nothing_found %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg>
+      <p class="empty__title">{% translate "No product matches" %}</p>
+      <p class="empty__text">{% translate "Check the spelling, or search by its category." %}</p>
+      <a class="btn" href="{{ stock_address }}">{% translate "Clear the search" %}</a>
+    </div>
+  {% elif listing.show and listing.rows %}
+    <p class="stock-note">{% if listing.show == "below" %}{% include "inventory/_below_zero.html" %}{% else %}{% translate "A quarter or less of what you usually keep, the emptiest first." %}{% endif %}</p>
+    <div class="shelf"><ul class="shelf__rows">{% for row in listing.rows %}{% include "inventory/_stock_row.html" with flat=True %}{% endfor %}</ul></div>
+  {% elif listing.show %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>
+      <p class="empty__title">{% translate "Nothing is low" %}</p>
+      <p class="empty__text">{% translate "A product shows here when a quarter or less of it is left." %}</p>
+    </div>
+  {% elif listing.shelves %}
+    <div class="shelves"><div class="shelves__columns">
+      {% for shelf in listing.shelves %}
+        <section class="shelf" aria-labelledby="category-{{ forloop.counter }}">
+          <h2 class="shelf__name" id="category-{{ forloop.counter }}">{{ shelf.category }}</h2>
+          <ul class="shelf__rows">{% for row in shelf.rows %}{% include "inventory/_stock_row.html" %}{% endfor %}</ul>
+        </section>
+      {% endfor %}
+    </div></div>
+  {% else %}
+    <div class="empty">
+      <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#boxes"></use></svg>
+      <p class="empty__title">{% if listing.turned_off %}{% translate "No product is turned on" %}{% else %}{% translate "No products yet" %}{% endif %}</p>
+      {% if perms.inventory.save_product %}
+        <p class="empty__text">{% translate "Add what you keep on the shelf, like oil and filters." %}</p>
+        <a class="btn btn--primary" href="{% url 'inventory:new_product' new.key %}" data-dialog-open="new-product"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% translate "New product" %}</a>
+      {% else %}
+        <p class="empty__text">{% translate "The office adds what the workshop keeps on its shelf." %}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+  {% include "components/list_pages.html" with address=stock_address %}
+
+  {% if perms.inventory.save_product and listing.turned_off %}
+    <details class="turned-off">
+      <summary class="turned-off__word"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turned-off products" %} <span class="title-count num">{{ listing.turned_off|length }}</span><svg class="icon turned-off__chevron" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg></summary>
+      <div class="shelf"><ul class="shelf__rows" id="turned-off-products">
+        {% for product in listing.turned_off %}
+          <li class="stock-row"><div class="stock-row__who"><a class="stock-row__name" href="{% url 'inventory:product' product.pk %}">{{ product.name }}</a><span class="stock-row__under">{{ product.category }}</span></div><div class="stock-row__many"><span class="badge">{% translate "Turned off" %}</span></div></li>
+        {% endfor %}
+      </ul></div>
+    </details>
+  {% endif %}
+  {% endpartialdef %}</div>
+</section>
+{% endblock %}

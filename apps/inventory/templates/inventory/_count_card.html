@@ -1,0 +1,30 @@
+{% load i18n static %}
+{% comment %}
+The card that counts one product (STOCK-9, STOCK-58): the warning, what the system says, and the box. The
+line under the box says what the number typed would change, worked out by the server as it is typed
+(inventory/_difference.html). Only a count that differs is asked why: that box shows with the line
+(stock.css), so with no script it comes with the answer to the first send.
+{% endcomment %}
+{% with form=card.form box=card.box %}
+<dialog class="form-dialog page-card" id="count-product" aria-labelledby="count-product-title"{% if open %} open{% endif %}>
+  <div class="form-dialog__head">
+    <h2 class="form-dialog__title" id="count-product-title">{% blocktranslate with name=product.name %}Count {{ name }}{% endblocktranslate %}</h2>
+    <a class="form-dialog__close" href="{% url 'inventory:product' product.pk %}" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+  </div>
+  <form class="form-dialog__form" action="{% url 'inventory:count_product' product.pk card.key %}" method="post">
+    {% csrf_token %}
+    {% include "inventory/_count_warning.html" with one=True %}
+    <p class="form-fixed">{% blocktranslate with shown=shelf.shown_with_unit %}The system says <strong>{{ shown }}</strong>.{% endblocktranslate %}</p>
+    <input type="hidden" name="said-{{ product.pk }}" value="{{ shelf.number|stringformat:'s' }}">
+    <div class="field">
+      <label class="field__label" for="{{ box.auto_id }}">{% translate "How many are really there?" %}</label>
+      <div class="unit-box">{{ box }}<span class="unit-box__unit" aria-hidden="true">{{ product.units }}</span></div>
+      {% if box.errors %}<p class="field__error" id="{{ box.auto_id }}_error">{{ box.errors.0 }}</p>{% endif %}
+    </div>
+    <p class="sum-line" id="count-difference" aria-live="polite">{% include "inventory/_difference.html" with look=card.look %}</p>
+    <div class="count-why">{% include "components/field.html" with field=form.reason %}</div>
+    {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
+    <button class="btn btn--primary" type="submit">{% translate "Save count" %}</button>
+  </form>
+</dialog>
+{% endwith %}

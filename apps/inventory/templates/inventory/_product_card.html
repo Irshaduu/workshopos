@@ -1,0 +1,40 @@
+{% load i18n static %}
+{% comment %}
+A product's card, for New product and Edit product (STOCK-1, STOCK-54), from v1's Add product. The
+category is chosen from those there are, or typed (STOCK-2). Edit product has no box for the unit once the
+product has moved, only its word (STOCK-4). When another category has a product of the same name, the card
+comes back with that question in place of its button, and one answer says it is another product (STOCK-3).
+{% endcomment %}
+{% with form=card.form same_name=card.same_name %}
+<dialog class="form-dialog page-card" id="{{ id }}" aria-labelledby="{{ id }}-title"{% if open %} open{% endif %}>
+  <div class="form-dialog__head">
+    <h2 class="form-dialog__title" id="{{ id }}-title">{% if product %}{% translate "Edit product" %}{% else %}{% translate "New product" %}{% endif %}</h2>
+    <a class="form-dialog__close" href="{% if product %}{% url 'inventory:product' product.pk %}{% else %}{% url 'inventory:stock_list' %}{% endif %}" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+  </div>
+  <form class="form-dialog__form" action="{% if product %}{% url 'inventory:edit_product' product.pk %}{% else %}{% url 'inventory:new_product' card.key %}{% endif %}" method="post">
+    {% csrf_token %}
+    {% include "components/field.html" with field=form.category %}
+    <datalist id="product-categories">{% for category in categories %}<option value="{{ category.name }}"></option>{% endfor %}</datalist>
+    {% include "components/field.html" with field=form.name %}
+    <div class="form-row">
+      {% if form.unit %}
+        {% include "components/field.html" with field=form.unit %}
+      {% else %}
+        <div class="field"><span class="field__label">{% translate "Unit" %}</span><p class="fixed-unit">{{ product.get_unit_display }}</p></div>
+      {% endif %}
+      {% include "components/field.html" with field=form.usually_kept %}
+    </div>
+    {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
+    {% if same_name %}
+      <div class="notice notice--warning" role="alert">
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg>
+        <p class="notice__text">{% blocktranslate with name=same_name.name category=same_name.category %}{{ name }} is already there, in {{ category }}. Is it the same product?{% endblocktranslate %}{% if not same_name.is_active %} {% translate "It is turned off." %}{% endif %}</p>
+      </div>
+      <a class="btn btn--primary" href="{% url 'inventory:product' same_name.pk %}">{% translate "Yes, open that one" %}</a>
+      <button class="btn" type="submit" name="another" value="{{ same_name.pk }}">{% translate "No, it is another product" %}</button>
+    {% else %}
+      <button class="btn btn--primary" type="submit">{% if product %}{% translate "Save" %}{% else %}{% translate "Add product" %}{% endif %}</button>
+    {% endif %}
+  </form>
+</dialog>
+{% endwith %}
