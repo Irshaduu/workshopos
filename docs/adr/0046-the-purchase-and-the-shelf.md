@@ -1,7 +1,8 @@
 # 0046: The purchase in suppliers, the shelf in inventory, and a cost worked out from the shelf's own movements
 
 **Status:** Accepted (2026-12-17). It closes open decision 8 of `docs/ARCHITECTURE.md`, stock costing
-and purchases.
+and purchases. Goods on the shelf before their bill wait until a workshop asks (`docs/rules/stock.md`,
+STOCK-20): until then every Came in movement has its cost.
 
 ## Context
 
