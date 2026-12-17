@@ -90,18 +90,20 @@ checks its own line again, and its pages' marks follow it.
   The job card's note about the car is open to every role. Its box is
   called "Customer & Notes" for Office and Owners, and "Workshop Note" for
   Floor. *v1: `OFFICE_ONLY_CARD_FIELDS`.*
-- **ROLE-18** Floor's other pages: the stock list, low stock, stock
-  history and use by mechanic, all read only; Parts in hand, where it adds
-  a part with no price (SHOP-32); and the warranty card of a claim Office
-  has started. Floor opens no other page about stock, shops or money. *v1.*
+- **ROLE-18** Floor's other pages: the Stock list with Low stock, and a
+  product's page, with no price and no shop's name (STOCK-34), and what each
+  mechanic used, all read only; Parts in hand, where it adds a part with no
+  price (SHOP-32); and the warranty card of a claim Office has started. Floor
+  opens no other page about stock, shops or money. *v1. v1, changed: Low Stock
+  was a page of its own (STOCK-14).*
 - **ROLE-19** Office does the daily work and the money: all that Floor
   does, and also bills and settling, a bill's cancel within the edit window
   (SETTLE-60), No charge, the Follow-up list, the
   completed list with its undo, the
   live report, the read-only job card, pending and paid bills, the
   cashbook, salary and advances, estimates,
-  car profiles, warranty claims, master lists, old bills, stock and its
-  categories, stock shops with their restock bills, and spare shops with
+  car profiles, warranty claims, master lists, old bills, the stock with its
+  products and counts, stock shops with their purchases, and spare shops with
   Parts in hand. *v1: `office_required`. v1, changed: v1 had a page for rent
   deposits; each rent payment is a line in the cashbook now.*
 - **ROLE-20** Office sees the paid bills of the last 7 days only; owners
@@ -128,7 +130,7 @@ checks its own line again, and its pages' marks follow it.
   no sidebar.*
 - **ROLE-24** Owners and Office have five tabs: the home tab, Completed,
   Live, Alerts (owners only) and Manage. Floor has four: the home tab,
-  New, Inventory and Menu. *v1.*
+  New, Stock and Menu. *v1, whose Inventory tab is Stock now.*
 - **ROLE-25** The home tab is named after the role: Owner, Office or
   Floor. It opens the live board. *v1, changed: v1 named the owner's tab
   "Admin". One name per thing (`docs/GLOSSARY.md`), and "admin" is
@@ -141,7 +143,7 @@ checks its own line again, and its pages' marks follow it.
   sits at the top, unless the sidebar takes its place (ROLE-40). *v1.*
 - **ROLE-28** Exactly one tab is lit on every page: the page's own tab, or
   Manage (Menu for Floor) for a page reached from the menu. Floor's stock
-  pages light Inventory, not Menu. In the sidebar, one row is lit
+  pages light Stock, not Menu. In the sidebar, one row is lit
   (ROLE-41). *v1: `ExactlyOneTabIsLitTests`.*
 - **ROLE-29** Every tab has its word. On a tablet and a laptop the bell
   shows only its icon, with its name for a screen reader; on a phone it
@@ -173,25 +175,30 @@ checks its own line again, and its pages' marks follow it.
   (SIGN-40). It is the app's one Sign out control: in the menu, or in the
   sidebar, never both on one screen. *v1: `LogoutConfirmationTests`.*
 - **ROLE-36** For Office and Owners the menu has these sections, in this
-  order. A semicolon marks where a thin line splits a section into its
-  smaller groups.
-  - Money: General Cashbook; Paid bills, Discount audit (owners only,
+  order. In each, the pages opened most come first and the rare ones last. A
+  semicolon marks where a thin line splits a section into its smaller groups,
+  and there is never a line after a single row.
+  - Money: General Cashbook, Paid bills, Discount audit (owners only,
     PAID-16); Salary & Advance, Owner Withdrawals. v1's Pending Bills is
     the Completed tab (PAID-1), and its Deposit & Rent went into the
     Cashbook (ROLE-19)
-  - Stock and shops: Inventory; Stock shops, Spare shops, Parts in hand
-    (SHOP-39)
-  - Records: Follow-up (FOLLOW-12); Car Profiles, Warranty; Estimates,
-    Master Data, Legacy Data, Change History
-  - Administration: Staff list (STAFF-26), Logins and devices (SIGN-62)
+  - Stock and shops: Spare shops, Parts in hand (SHOP-39), Stock, Stock shops
+  - Records: Follow-up (FOLLOW-12), Car Profiles, Warranty, Estimates; Change
+    History, Master Data, Legacy Data
+  - Administration: Staff list (STAFF-26), Logins and devices (SIGN-62),
+    Workshop profile (PROFILE-1)
   - Insights: Analysis & Reports
   - Guide: About
 
-  For Floor: Stock and shops, with Low Stock and Stock History, then Parts
-  in hand. Each item shows only to the roles its page lets in (ROLE-12),
-  so Office never sees the owners' items. *v1, changed: v1's Floor had two
-  sections, Stock and Spares; now every role has one, Stock and shops, and
-  Office has Parts in hand in its menu too (SHOP-39).*
+  For Floor: Stock and shops, with Parts in hand, then v1's Stock History, the
+  page of what was used, when it is built with Parts on the job card, under a
+  name of its own (`docs/GLOSSARY.md`). Each item shows only to the roles its
+  page lets in (ROLE-12), so Office never sees the owners' items. *v1, changed:
+  v1 had the stock first, with a line under it; parts for cars are bought
+  almost every day and the shelf is filled about once a week, so Spare shops
+  comes first (his choice, 2026-12-17). v1's Floor had two sections, Stock and
+  Spares; now every role has one, Stock and shops, and Office has Parts in hand
+  in its menu too (SHOP-39). Low Stock is a chip of the Stock list (STOCK-14).*
 - **ROLE-37** The page you are on is lit in the menu too. *v1.*
 - **ROLE-38** The words of a page not built yet are settled in its own
   module's loop, in `docs/GLOSSARY.md` first. Until then the menu keeps
@@ -224,7 +231,7 @@ Built in Phase 6, after Slice 1.
 - **ROLE-41** Exactly one row of the sidebar is lit: the menu's lit row
   (ROLE-37), or the bar's lit tab when the page has no row in the menu
   (ROLE-28). *New: in one list, one of Floor's stock pages would otherwise
-  light both its own row and Inventory.*
+  light both its own row and Stock.*
 - **ROLE-42** When the sidebar's rows are taller than the window, they
   scroll on their own, under who is signed in, and a page opens with its lit
   row in view. *New.*
