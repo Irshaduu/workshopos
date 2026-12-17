@@ -178,12 +178,12 @@ the code (models, functions, files, URLs) and in the docs.
 | Statement | `Statement`, `statement_of()`, the page `statement/` of a shop | Purchase Report, ledger print | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF. It goes to the shop, so it never shows a plate or a customer |
 | Cash purchase | `Shop.is_cash_purchase`, `add_cash_purchase()` | cash shop, petty purchase | The ready-made shop for parts paid on the spot at any shop. A part saved there with a price is paid when it is saved, and its payment follows it, so nothing is ever to pay there. It stands on the Spare shops list under Paid on the spot |
 | Paid by | `PaidByField`, the payment's `method` | mode | How a part at Cash purchase is paid, on Add a part and on its card: in cash unless another method is chosen |
-| Purchase | `Purchase` | restock bill, stock entry, supplier bill; delivery, which is a car going back | The goods that came from a stock shop on one day, with their lines. It is typed when they come, with the shop's bill or before it. Not built yet |
+| Purchase | `Purchase` | restock bill, stock entry, supplier bill; delivery, which is a car going back | The goods that came from a stock shop on one day, with their lines. It is typed from the shop's bill, every line with its amount. Not built yet |
 | Purchase line | `PurchaseLine` | bill item | One product of a purchase, with its quantity and its amount. Not built yet |
 | New purchase | `new_purchase` | New Stock Entry, New Bill | The page where a purchase is typed, from its shop's page. Not built yet |
 | Came on | `came_on` | bill date, delivery date | The day a purchase's goods came: its place among the stock movements, and its day in the money. Not built yet |
 | Bill number and Bill date, of a purchase | `Purchase.bill_number`, `Purchase.bill_date` | invoice number | What the shop's own bill prints at its top. Both may stay empty. The workshop's own bill has its own Bill number. Not built yet |
-| Total on the bill | | grand total | The box that checks a purchase's lines against the shop's bill. Not built yet |
+| Total on the bill | | grand total | The box that checks a purchase's lines against the shop's bill. Always typed. Not built yet |
 | Tax or charge | `tax_or_charge` | | What a shop adds at the bottom of its bill, like a tax or a parcel. It is owed, and each line's cost takes its share. Not built yet |
 | Stock | `stock_list`, the page `stock/` | inventory, on screen | What the workshop keeps on its shelf, and the page that lists it, the Stock list. Not built yet |
 | Product | `Product` | item | A thing the workshop keeps on its shelf, with its category, its name, its unit and how many are usually kept. A part bought for one car is a shop part. Not built yet |
@@ -200,7 +200,7 @@ the code (models, functions, files, URLs) and in the docs.
 | None left | | out of stock, nil | A product whose number is 0. Not built yet |
 | Below zero | | stock discrepancy, negative stock | A product of which more was used than was typed in: a purchase is missing, or a count is wrong. Never in Low stock, because ordering is not its answer. Not built yet |
 | Price per unit | | rate, price each | What one of a product cost on one purchase: its line's amount over its quantity. Not built yet |
-| Cost per unit | `cost_per_unit()` | average cost, cost price | What one of a product costs the workshop now, the average of what was really paid. While nothing is priced it is Not known, never 0. Not built yet |
+| Cost per unit | `cost_per_unit()` | average cost, cost price | What one of a product costs the workshop now, the average of what was really paid. For a product that was only counted it is Not known, never 0. Not built yet |
 | Selling price per unit | `selling_price` | MRP, sale price; customer price, which is one job card's | What a customer usually pays for one of a product, typed on its card. Not built yet |
 | Profit per unit, Markup | | margin | What is left on each one: the selling price less the cost per unit, in rupees, and as a percent of the cost. Only shown, never typed. Not built yet |
 | Price rose | `price_rose` | | The mark of a product whose last two purchases cost more than before, while its selling price stayed. Not built yet |
