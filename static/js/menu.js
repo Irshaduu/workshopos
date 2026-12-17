@@ -16,6 +16,10 @@ menu.addEventListener("close", () => {
   opener.setAttribute("aria-expanded", "false");
 });
 
+// Safari on an iPhone shows a pressed row or tab only on a page that listens for a
+// touch, so this listens and does nothing (ROLE-43).
+document.addEventListener("touchstart", () => {}, { passive: true });
+
 // Sounds on or off, for this device only: the Floor tablet and an owner's
 // phone want different answers. The menu and the sidebar each have the
 // switch, and both always show the same answer, as the window can change

@@ -447,11 +447,27 @@
     font-size: var(--text-sm);
   }
 
-  .menu__body {
+  /* The rows of the menu, and of the sidebar, scroll on their own under who is signed in
+     (ROLE-42, ROLE-43), and a soft shade under the head, or at the bottom, says rows are
+     hidden there (his word of 2026-12-10). CSS only: the white covers move with the rows and
+     the shades stay, so a shade shows only where a row is hidden. The end clears the iPhone's
+     home strip. */
+  .menu__body,
+  .sidebar__body {
     flex: 1 1 auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: var(--space-2) var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-2) calc(var(--bar-inset) + var(--space-4));
+    background:
+      linear-gradient(var(--color-surface) 30%, transparent) top / 100% var(--rows-shade-cover)
+        no-repeat local,
+      linear-gradient(transparent, var(--color-surface) 70%) bottom / 100%
+        var(--rows-shade-cover) no-repeat local,
+      radial-gradient(farthest-side at 50% 0, var(--color-border-strong), transparent) top /
+        100% var(--rows-shade) no-repeat scroll,
+      radial-gradient(farthest-side at 50% 100%, var(--color-border-strong), transparent)
+        bottom / 100% var(--rows-shade) no-repeat scroll,
+      var(--color-surface);
   }
 
   /* A section's name: a small label in the device's font, though it is a heading. */
@@ -471,9 +487,9 @@
     list-style: none;
   }
 
-  /* A row: its icon and its words, plain, with no tile and no arrow, as tall as a finger
-     needs, as an iPhone's own list rows (his word of 2026-12-10: the menu in the sidebar's
-     design). A long word wraps to a second line, never cut. Grey under the pointer. */
+  /* A row, as the sidebar has it, for a mouse: its icon and its words, plain, as tall as a
+     finger needs all the same. A long word wraps to a second line, never cut. Grey under the
+     pointer. The menu's rows add to it (below). */
   .menu-link {
     display: flex;
     align-items: center;
@@ -482,7 +498,7 @@
     padding: 0 var(--space-3);
     border-radius: var(--radius-lg);
     color: var(--color-text-muted);
-    font-size: var(--menu-row-text);
+    font-size: var(--sidebar-row-text);
     font-weight: var(--weight-medium);
     line-height: var(--leading-tight);
     text-decoration: none;
@@ -522,6 +538,64 @@
     margin-left: auto;
     border-radius: 50%;
     background: var(--color-gold);
+  }
+
+  /* A row of the menu is a button for a thumb (ROLE-43): v1's tall row, its icon on a tile,
+     its words bigger and in ink. The tiles and the sections' names stand on one line, under
+     the letter of who is signed in. */
+  .menu .menu-label {
+    padding-top: var(--space-4);
+  }
+
+  .menu .menu-link {
+    min-height: var(--menu-row-height);
+    padding: 0 var(--space-2);
+    color: var(--color-text);
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+  }
+
+  /* The tile is drawn on the icon itself, so a row is written the same for the menu and the
+     sidebar. */
+  .menu .menu-link > .icon {
+    width: var(--menu-tile-size);
+    height: var(--menu-tile-size);
+    padding: var(--menu-tile-room);
+    border-radius: var(--radius-lg);
+    background: var(--color-neutral-soft);
+  }
+
+  /* The arrow at the row's end, where the page you are on has its gold dot. */
+  .menu .menu-link:not([aria-current="page"])::after {
+    content: "";
+    flex: none;
+    width: var(--menu-arrow-size);
+    height: var(--menu-arrow-size);
+    margin-right: var(--space-1);
+    margin-left: auto;
+    border: solid var(--color-border-control);
+    border-width: 1px 1px 0 0;
+    transform: rotate(45deg);
+  }
+
+  .menu .menu-link[aria-current="page"] {
+    font-weight: var(--weight-bold);
+  }
+
+  /* Under a finger the row turns grey at once. */
+  .menu .menu-link:active:not([aria-current="page"]) {
+    background: var(--color-surface-sunken);
+  }
+
+  /* Sand does not show on a tinted row, so its tile is white there (docs/DESIGN.md). */
+  .menu .menu-link:is([aria-current="page"], :active, :focus-visible) > .icon {
+    background: var(--color-surface);
+  }
+
+  @media (hover: hover) {
+    .menu .menu-link:hover > .icon {
+      background: var(--color-surface);
+    }
   }
 
   /* A thin line splits a section into its smaller groups (ROLE-36), inset to
@@ -591,27 +665,9 @@
     padding-right: var(--space-4);
   }
 
-  /* The rows scroll on their own when they are taller than the window (ROLE-42). Their
-     scroll bar shows only while the pointer or the keyboard is in them, thin and quiet,
-     and a soft shade under the head, or at the bottom, says rows are hidden there (his word
-     of 2026-12-10). CSS only: the white covers move with the rows and the shades stay, so a
-     shade shows only where a row is hidden. The wheel, a touchpad and the keyboard scroll
-     as ever. */
+  /* The rows' scroll bar shows only while the pointer or the keyboard is in them, thin and
+     quiet (his word of 2026-12-10). The wheel, a touchpad and the keyboard scroll as ever. */
   .sidebar__body {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: var(--space-2) var(--space-2) var(--space-4);
-    background:
-      linear-gradient(var(--color-surface) 30%, transparent) top / 100%
-        var(--sidebar-shade-cover) no-repeat local,
-      linear-gradient(transparent, var(--color-surface) 70%) bottom / 100%
-        var(--sidebar-shade-cover) no-repeat local,
-      radial-gradient(farthest-side at 50% 0, var(--color-border-strong), transparent) top /
-        100% var(--sidebar-shade) no-repeat scroll,
-      radial-gradient(farthest-side at 50% 100%, var(--color-border-strong), transparent)
-        bottom / 100% var(--sidebar-shade) no-repeat scroll,
-      var(--color-surface);
     scrollbar-color: transparent transparent;
     scrollbar-width: thin;
   }

@@ -196,6 +196,14 @@ checks its own line again, and its pages' marks follow it.
 - **ROLE-38** The words of a page not built yet are settled in its own
   module's loop, in `docs/GLOSSARY.md` first. Until then the menu keeps
   v1's words. *New.*
+- **ROLE-43** In the menu, a row is a button for a thumb: 56 pixels tall,
+  its icon on a tile, its words in ink, and an arrow at its end. It answers a
+  finger at once, and the page you are on has its gold dot in place of the
+  arrow. Rows that do not fit scroll under who is signed in, and a soft shade
+  says that more are hidden. In the sidebar, for a mouse, a row stays plain
+  and 44 pixels tall. *v1, without its colours (Left out from v1): rows of 50
+  pixels read on a phone as a list, not as buttons, so v1 made them 56. Built
+  in Phase 6.*
 
 ## The sidebar
 

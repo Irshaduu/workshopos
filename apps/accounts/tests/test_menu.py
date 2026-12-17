@@ -2,9 +2,9 @@
 (apps/accounts/menu.py).
 
 Opening and closing the menu needs a browser: tests/e2e/test_sign_in.py does
-both, as an owner signs out. Which of the bar and the sidebar shows, and the
-sidebar's scroll, need one too: tests/e2e/test_sidebar.py. Every page's one lit
-tab and one lit row: tests/test_frame.py.
+both, as an owner signs out. Which of the bar and the sidebar shows, the
+sidebar's scroll and the look of a row need one too: tests/e2e/test_sidebar.py.
+Every page's one lit tab and one lit row: tests/test_frame.py.
 """
 
 import re
@@ -445,15 +445,6 @@ def test_role_39_the_sidebar_and_the_menu_agree_on_a_sample_app_too(client, samp
 
         assert addresses(sidebar_of(response), "menu-link") == bar + rows
         assert rows, role
-
-
-@pytest.mark.django_db
-def test_role_39_no_row_of_the_menu_or_the_sidebar_has_an_arrow_or_a_tile(client):
-    response = signed_in(client, Role.OWNER).get("/")
-
-    for html in (menu_of(response), sidebar_of(response)):
-        assert "chevron-right" not in html
-        assert "menu-link__tile" not in html
 
 
 @pytest.mark.django_db

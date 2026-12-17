@@ -11,8 +11,9 @@ that visitor, with a record of their own workshop for a page with a key. A page 
 rows is measured with a few of them, made the way the query count test makes them, because
 a row brings controls of its own. So a new page is measured with no new line here. The
 browser has a share list, as the office laptop's own has, so a printed paper's bar is measured
-with all its buttons (PRINT-8). What shows only after a tap, like a card over the page, is still
-measured by hand.
+with all its buttons (PRINT-8). The menu is on every page and shows only after a tap, so it is
+opened once for each role, on a phone (ROLE-43). What else shows only after a tap, like a card
+over the page, is still measured by hand.
 
 Chrome's engine only: contrast and sizes do not change with the engine, and the time of the
 browser step is limited (ADR-0035). One test for each visitor, because the browser tests
@@ -39,6 +40,7 @@ MEASURES_ADDRESS = "/accessibility-measures.js"
 #: A phone, a big phone, a tablet, the narrowest window with the sidebar, where the page
 #: beside it is narrowest (ROLE-40), and the office laptop (docs/DESIGN.md, Accessibility).
 WIDTHS = (320, 375, 768, 1232, 1280)
+PHONES = (320, 375)
 HEIGHT = 800
 
 
@@ -86,17 +88,27 @@ def test_every_page_at_every_width(page, sign_in, share_sheet, visitor):
     # The look with no motion, so nothing is measured half-way through a change.
     page.emulate_media(reduced_motion="reduce")
 
+    def found_by(measure):
+        return page.evaluate(f"async () => (await import('{MEASURES_ADDRESS}')).{measure}()")
+
     problems = []
     for address, answer in pages_for(visitor, member, workshop):
         response = page.goto(address)
         assert response.status == answer, f"{address} answered {response.status}"
         assert urlsplit(page.url).path == urlsplit(address).path, f"{address} went to {page.url}"
         for measure in ("idFindings", "sandFindings"):
-            found = page.evaluate(f"async () => (await import('{MEASURES_ADDRESS}')).{measure}()")
-            problems += [f"{address}: {finding}" for finding in found]
+            problems += [f"{address}: {finding}" for finding in found_by(measure)]
         for width in WIDTHS:
             page.set_viewport_size({"width": width, "height": HEIGHT})
-            found = page.evaluate(f"async () => (await import('{MEASURES_ADDRESS}')).findings()")
-            problems += [f"{address} at {width}: {finding}" for finding in found]
+            problems += [f"{address} at {width}: {finding}" for finding in found_by("findings")]
+
+    if member is not None:
+        # Parts in hand is in every role's menu, so one row is lit, as on any page of it.
+        page.goto(reverse("suppliers:parts_in_hand"))
+        for width in PHONES:
+            page.set_viewport_size({"width": width, "height": HEIGHT})
+            page.locator('[aria-controls="app-menu"]').click()
+            problems += [f"the menu at {width}: {finding}" for finding in found_by("findings")]
+            page.keyboard.press("Escape")
 
     assert not problems, f"{len(problems)} found:\n" + "\n".join(problems)
