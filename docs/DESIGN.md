@@ -40,7 +40,8 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   first is a link to a page that sends its card open, so it works with no
   script too.
 - A button's words never break over two lines. Where a row is too tight, the button goes
-  to the next row, as an owner's Settle bill does on a phone.
+  to the next row, as an owner's Settle bill does on a phone. One that is longer than the
+  narrowest phone is wide gets smaller words there, as a figure does.
 - A pop-up, like a part's dates box or a list of suggestions, opens in the
   browser's top layer (a popover, or a card over the page), never as a box
   inside a scrolling table. A table can cut it off: v1's dates box worked in
