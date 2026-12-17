@@ -268,6 +268,16 @@
     margin-top: var(--space-4);
   }
 
+  /* On the narrowest phones, Add the inspection to this card is longer than the card is wide,
+     so the words get smaller there and stay on one line (docs/DESIGN.md). */
+  @media (max-width: 359.98px) {
+    .job-follow__actions .btn {
+      gap: var(--space-1);
+      padding-inline: var(--space-2);
+      font-size: var(--text-xs);
+    }
+  }
+
   .job-state__who {
     margin-top: var(--space-1);
     color: var(--color-text-muted);
