@@ -195,7 +195,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Stock history | `stock_history_of()` | ledger, log | All that moved one product, on its page, the newest first: each stock movement with the number after it. v1 gave this name to a page of what was used, which takes another name with Parts on the job card. Not built yet |
 | Came in, Used, Counted | `MovementKind` | received, issued, drawn, adjusted | The three kinds of stock movement: goods from a purchase, a part on a job card, and a count. Not built yet |
 | Count | `count_stock()`, the page `stock/count/` | stocktake, stock adjustment, physical stock | Typing how many of a product are really there, never a plus or a minus. Not built yet |
-| Counts | `counts`, the page `stock/counts/` | | The list of every count that differed from what the system said, with its reason. Not built yet |
+| Count history | `count_history`, the page `stock/count-history/` | Counts, adjustments | The list of every count that differed from what the system said, with its reason. Not built yet |
 | Low stock | `is_low` | reorder list, shortage | A product with a quarter or less left of what is usually kept; one counted in pieces at its last one too. Not built yet |
 | None left | | out of stock, nil | A product whose number is 0. Not built yet |
 | Below zero | | stock discrepancy, negative stock | A product of which more was used than was typed in: a purchase is missing, or a count is wrong. Never in Low stock, because ordering is not its answer. Not built yet |

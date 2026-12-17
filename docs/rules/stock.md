@@ -122,11 +122,12 @@ value with the cost.
 - **STOCK-12** A count is of now, and is never dated back. It keeps the number counted, what the
   system said, the reason, who and when. When a product's number moved while the page was open, only
   that product comes back, with its new number, to be counted again. *New.*
-- **STOCK-56** The page Counts, from the Stock list's three dots, lists every count that differed,
-  the newest first, 45 to a page: the product, what was counted and what the system said, the
-  difference with its value, the reason, who and when. So the owners see what went missing, until
-  the bell tells them. *New: nothing marks what the workshop used itself, so a count is the only
-  place it shows, like 5 cans of brake cleaner nobody put on a job card.*
+- **STOCK-56** The page Count history, from the Stock list's three dots, lists every count that
+  differed, the newest first, 45 to a page: the product, what was counted and what the system said,
+  the difference with its value, the reason, who and when. So the owners see what went missing,
+  until the bell tells them. *New: nothing marks what the workshop used itself, so a count is the
+  only place it shows, like 5 cans of brake cleaner nobody put on a job card. Its name says history,
+  because a row called Counts beside Count stock reads as the same thing.*
 
 ## Low stock
 
@@ -151,11 +152,11 @@ Built with the products. The chip Price rose comes with the selling price.
   colour. Its chips are All, Low stock, Below zero when there is one, and Price rose for a role that
   sees prices. Its search looks in the whole list for a product's name or its category, as the
   person types, and shows only what matches. 100 products to a page. A tap opens the product's page.
-  Its three dots hold New product, Change a category, Counts and Turned-off products, then Count
-  stock (STOCK-58). *v1: `inventory_list.html`, its order, its fill and its search. v1, changed:
-  v1's search, while typing, saw only the page that was open, and Enter brought whole categories;
-  low was told by a colour alone; and the number stood in a box that looked as if it could be typed
-  into.*
+  Its three dots hold New product, Change a category, Turned-off products and Count history, then
+  Count stock (STOCK-58). *v1: `inventory_list.html`, its order, its fill and its search. v1,
+  changed: v1's search, while typing, saw only the page that was open, and Enter brought whole
+  categories; low was told by a colour alone; and the number stood in a box that looked as if it
+  could be typed into.*
 
 ## The stock shops, and a shop's page
 
