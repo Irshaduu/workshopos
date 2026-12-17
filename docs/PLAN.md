@@ -228,7 +228,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built: the statement, for a period of a shop: what was to pay before it, each
     part, payment and discount with what is to pay after it, and what is to pay
     at its end, as one PDF that holds only the two names
-- [ ] Stock shops, inventory and stock costing, on the same shop records
+- [ ] Stock shops, the stock and its cost, on the same shop records (ADR-0046,
+      `docs/rules/stock.md`), in four pull requests
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received
@@ -249,6 +250,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       on/off choice per workshop, one check for menus, pages and
       assistant tools, the modules each one needs, and "module off" in
       the permission tests (ADR-0011)
+- [ ] Last: Cash purchase among the stock shops, for stock paid on the spot
+      (STOCK-30), after a new look at its design
 
 ### Phase 7: Ready to run live
 

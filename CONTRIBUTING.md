@@ -228,6 +228,9 @@ reads it first.
 - **A balance or total is worked out from its rows when it is read.** It is
   stored only when measured slowness needs it, with a test that it equals
   its rows.
+- **Stock changes only through `inventory`'s services** (ADR-0046), each change one
+  stock movement. A purchase's line in `suppliers`, and a job card's shelf part, point
+  down to theirs, and write it in the same transaction.
 - **Every text a person sees is marked for translation** (ADR-0015):
   `{% translate %}` in templates, `gettext_lazy` in Python.
 - **No business logic in signals.**

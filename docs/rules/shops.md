@@ -22,8 +22,8 @@ Built with the shops.
 
 - **SHOP-1** A shop is a place the workshop buys from. Every kind of shop has the same records
   and the same money rules, built once (ADR-0044). This step builds spare shops, where a part is
-  bought for a car; Stock shops, the next step, use the same records for the shelf. *v1, changed:
-  v1 had two sets of shop tables, and their copies of the money rules drifted.*
+  bought for a car; Stock shops use the same records for the shelf (`docs/rules/stock.md`). *v1,
+  changed: v1 had two sets of shop tables, and their copies of the money rules drifted.*
 - **SHOP-2** Spare shops and Stock shops are two lists, as in v1. A shop's kind comes from the list
   it is added from, and nobody is asked. A shop that sells both is on both lists, with two
   accounts. *v1.*
@@ -253,9 +253,9 @@ Built with shop parts; payments and discounts join it with theirs.
 - **SHOP-40** What is to pay to a shop is what was bought from it, less its payments, less its
   discounts, over all time. What was bought is its parts' amounts, and a part not priced adds
   nothing. It is worked out from these rows each time it is read, in one place, and never stored.
-  The opening balance joins it with Go-live tools, and restock bills with Stock shops. *v1, changed:
-  v1 stored the totals and refreshed them by hand, and a missed refresh once showed 1,000 owed to
-  two shops (AUD-0080).*
+  The opening balance joins it with Go-live tools, and purchases of stock with Stock shops. *v1,
+  changed: v1 stored the totals and refreshed them by hand, and a missed refresh once showed 1,000
+  owed to two shops (AUD-0080).*
 - **SHOP-41** Above zero it reads To pay, like To pay 22,150; below zero, Advance, like Advance
   2,850, never with a minus; at zero, Nothing to pay. *New: v1's "Balance owed" did not say who
   pays.*
@@ -405,11 +405,11 @@ Built with payments.
 Built with payments.
 
 - **SHOP-66** Each workshop has one ready-made shop, Cash purchase, in the Spare shops list, for
-  parts paid on the spot at any shop: a bulb the helper bought, or oil when the supplier did not
-  come. It is the last shop to choose on Add a part: Cash purchase, paid on the spot. Stock shops
-  get their own with the next step. PostgreSQL holds one for each workshop. *New (his idea,
-  2026-12-15). Tally makes a cash purchase in one entry, with Cash in place of the supplier. In v1 a
-  part paid in cash had no shop, and its cash was in no record.*
+  parts paid on the spot at any shop: a bulb or a hose clip the helper bought for a car. It is the
+  last shop to choose on Add a part: Cash purchase, paid on the spot. The stock shops get their own,
+  for oil and other stock paid on the spot (STOCK-30). PostgreSQL holds one for each workshop. *New
+  (his idea, 2026-12-15). Tally makes a cash purchase in one entry, with Cash in place of the
+  supplier. In v1 a part paid in cash had no shop, and its cash was in no record.*
 - **SHOP-67** Its name is the word Cash purchase, written in the code, so it shows in each language
   and nobody types it; a typed shop may not take that name, in any capitals. It has no phone and no
   address, no Edit and no Turn off, and PostgreSQL keeps it so; no Record a payment (SHOP-71); and
@@ -537,8 +537,8 @@ Built with the shops, each permission with its page.
 
 - Each shop's opening balance, typed once by an owner and then locked, the oldest debt: with
   Go-live tools.
-- Restock bills, the catalogue, and Cash purchase among the stock shops: Stock shops, the next
-  step.
+- Purchases of stock, what each shop sells, and the stock shops' own Cash purchase: Stock shops
+  (`docs/rules/stock.md`).
 - Putting a part in hand on a car and taking it off, a part ordered from the job card, and Parts
   transport: with Parts on the job card.
 - The shop's own bill number on a part: later. The client pays a running balance, not bill by

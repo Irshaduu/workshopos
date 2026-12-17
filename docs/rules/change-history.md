@@ -67,9 +67,11 @@ keep that for every money record, in one place.
   delete it at any time. Each change that moves its amount, and each delete, is kept like
   any other change (SHOP-30, SHOP-31). A payment to a shop and a shop's discount keep the
   window (SHOP-61), and so does a part paid on the spot, because its price is also what
-  was paid (SHOP-71). *New (his yes, 2026-12-15): parts are priced, and checked against
-  the shop's paper, days later. v1 changed a part with no window, and kept no trail of a
-  changed price. Built with shop parts.*
+  was paid (SHOP-71). A purchase of stock is the same (STOCK-28), and one paid on the spot
+  keeps the window too (STOCK-30). *New (his yes, 2026-12-15): parts are priced, and
+  checked against the shop's paper, days later. v1 changed a part with no window, and kept
+  no trail of a changed price; it held a bill for stock to Office's 24 hours. Built with
+  shop parts, and for purchases with Stock shops.*
 
 ## Money dates and the back-date limit
 
