@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.staff",
     "apps.vehicles",
+    "apps.inventory",
     "apps.suppliers",
     "apps.jobs",
     "apps.billing",

@@ -11,10 +11,13 @@ from test_queries import form_classes
 
 from apps.core.models import BaseModel
 from apps.core.money import DECIMAL_PLACES, MAX_DIGITS, MoneyField, MoneyFormField
-from apps.suppliers.forms import QuantityFormField
+from apps.core.quantity import QuantityFormField
 
 #: Decimal columns that are not money, and why.
 NOT_MONEY = {
+    "inventory.Product.usually_kept": "how many are usually kept, like 20 litres (STOCK-1)",
+    "inventory.StockMovement.quantity": "how many came in, were used or were counted (STOCK-7)",
+    "inventory.StockMovement.said": "how many the system said before a count (STOCK-12)",
     "suppliers.ShopPart.quantity": "how many of a part, or how much, like 6.5 litres (SHOP-21)",
 }
 #: The decimal boxes: a box of any other kind reads 2_95 as 295, as Django's own does. Each has
