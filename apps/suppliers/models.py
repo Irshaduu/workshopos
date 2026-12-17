@@ -129,7 +129,7 @@ AMOUNT_TOO_BIG = _("This quantity and price come to too much. Check both.")
 
 
 def amount_of(quantity, shop_price):
-    """A part's amount: its quantity times its price each, rounded half up to the paisa; None
+    """A part's amount: its quantity times its price per unit, rounded half up to the paisa; None
     while it is not priced (SHOP-23). The same sum as the amount column's, which PostgreSQL works
     out for every saved part: a test holds the two together. This one answers before anything is
     saved, for the sum a card shows while it is typed (SHOP-24) and for a change that moves the
@@ -180,10 +180,10 @@ class ShopPart(BranchModel):
         decimal_places=QUANTITY_PLACES,
         validators=[MinValueValidator(SMALLEST_QUANTITY, QUANTITY_ABOVE_ZERO)],
     )
-    #: What the shop asks for one. Empty is Not priced, which adds nothing to what is to pay, and
-    #: 0 is a free part (SHOP-22).
-    shop_price = MoneyField(_("shop price each"), allow_zero=True, null=True, blank=True)
-    #: The quantity times the price each, rounded half up to the paisa on purpose (ADR-0029);
+    #: What the shop asks for one, with GST, as it is paid. Empty is Not priced, which adds nothing
+    #: to what is to pay, and 0 is a free part (SHOP-22).
+    shop_price = MoneyField(_("shop price per unit"), allow_zero=True, null=True, blank=True)
+    #: The quantity times the price per unit, rounded half up to the paisa on purpose (ADR-0029);
     #: empty while the part is not priced (SHOP-23).
     amount = models.GeneratedField(
         expression=Round(F("quantity") * F("shop_price"), DECIMAL_PLACES),

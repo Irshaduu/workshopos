@@ -5,7 +5,9 @@ it is filled, which scrolls sideways on a phone. Floor's has no price box (SHOP-
 part with a price at Cash purchase, which is paid as it is saved (SHOP-69): the script shows it only
 then, and with no script it is always there. The row is narrow, so what is wrong with a box shows
 under the row, named by its box, and the first such box takes the keyboard; static/js/box-row.js
-brings both into view. The card is sent open when its address asked for it or its save was refused.
+brings both into view. The price's own line, with GST as it is paid (SHOP-22), stands first in the note
+under the row for the same reason, under the id the box names it by. The card is sent open when its
+address asked for it or its save was refused.
 {% endcomment %}
 <details class="add-card"{% if add_open %} open{% endif %}>
   <summary class="add-card__head">
@@ -24,7 +26,7 @@ brings both into view. The card is sent open when its address asked for it or it
             {% for field in form %}
               <div class="add-row__{{ field.name }}"{% if field.name == "method" %} data-paid-by{% endif %}>
                 <div class="field">
-                  <label class="field__label" for="{{ field.auto_id }}">{{ field.label }}</label>
+                  <label class="field__label" for="{{ field.auto_id }}">{{ field.label }}{% if field.field.is_per_unit %} {% include "components/per_unit.html" %}{% endif %}</label>
                   {% if field.field.is_money %}<div class="pay__money">{{ field }}</div>{% else %}{{ field }}{% endif %}
                 </div>
               </div>
@@ -37,7 +39,7 @@ brings both into view. The card is sent open when its address asked for it or it
           {% if field.errors %}<p class="field__error" id="{{ field.auto_id }}_error">{{ field.label }}: {{ field.errors.0 }}</p>{% endif %}
         {% endfor %}
         {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
-        <p class="add-card__note"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>{% if perms.suppliers.save_shop_price %}{% translate "Leave the price empty until you know it, and Received empty while the part is on the way." %}{% if form.method %} {% translate "At Cash purchase, a part with a price is saved as paid." %}{% endif %}{% else %}{% translate "Inform the office after adding." %}{% endif %}</p>
+        <p class="add-card__note"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>{% if perms.suppliers.save_shop_price %}<span><span id="{{ form.shop_price.auto_id }}_helptext">{% translate "Type the shop price with GST, as you pay it." %}</span> {% translate "Leave it empty until you know it, and Received empty while the part is on the way." %}{% if form.method %} {% translate "At Cash purchase, a part with a price is saved as paid." %}{% endif %}</span>{% else %}{% translate "Inform the office after adding." %}{% endif %}</p>
       </form>
     {% else %}
       <p class="add-card__note"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg><span>{% translate "No spare shop is turned on, so there is none to choose." %} {% if perms.suppliers.save_shop %}<a href="{% url 'suppliers:spare_shops' %}">{% translate "Open Spare shops" %}</a>{% else %}{% translate "Ask the office to add one." %}{% endif %}</span></p>

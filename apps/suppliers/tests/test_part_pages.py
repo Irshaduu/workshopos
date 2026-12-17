@@ -207,7 +207,7 @@ def test_shop_17_the_list_has_a_button_to_parts_in_hand(client, office):
 # The purchase history.
 
 
-def test_shop_46_the_history_shows_each_part_with_its_price_each_and_its_amount(client, office):
+def test_shop_46_the_history_shows_each_part_with_its_price_and_its_amount(client, office):
     shop = a_shop(office)
     priced = a_part(
         shop, "1450", name="Spark plugs", quantity=4, ordered_for="Audi A4", ordered_on=ago(1)
@@ -673,6 +673,37 @@ def test_shop_29_only_the_price_has_a_rupee_sign_whatever_page_is_behind_the_car
         assert '<div class="pay__money"><input type="text" name="shop_price"' in card
     shops_page = content(client.get(page_of(part.shop)))
     assert "pay__money" not in part_of(shops_page, 'id="edit-shop"', "</dialog>")
+
+
+def test_shop_22_the_price_says_per_unit_and_with_gst_wherever_it_is_typed(client, office):
+    """His word (2026-12-18): typed without its GST, what is to pay is less than the shop says. The
+    line is told with its box to a person who cannot see it, on the part's card and on Add a part,
+    whose row has no room for it."""
+    card = client.get(card_address("change_part", a_part(a_shop(office))), headers=FROM_HTMX).text
+    add = part_of(content(client.get(add_address())), '<details class="add-card"', "</details>")
+
+    for html, box, line in (
+        (card, "part-shop_price", "With GST, as you pay it."),
+        (add, "add-shop_price", "Type the shop price with GST, as you pay it."),
+    ):
+        label = part_of(html, f'<label class="field__label" for="{box}">', "</label>")
+        assert re.sub(r"<[^>]+>", "", label).split() == ["Shop", "price", "per", "unit"]
+        assert html.count(f'id="{box}_helptext"') == 1
+        assert f'id="{box}_helptext">{line}<' in html
+        assert f'aria-describedby="{box}_helptext"' in tag(
+            html, '<input type="text" name="shop_price"'
+        )
+        # It is the only price on the card, so nothing else says it.
+        assert html.count("per unit</span>") == 1
+
+
+def test_shop_22_a_refused_price_names_its_box_by_its_short_name(client, office):
+    sent = typed(a_shop(office), shop_price="2,950")
+
+    html = content(client.post(add_address(), sent))
+
+    words = part_of(html, 'id="add-shop_price_error">', "</p>")
+    assert words.endswith("Shop price: Type the amount in numbers, like 2950.50, with no commas.")
 
 
 def test_change_7_a_part_not_priced_yet_is_asked_no_reason(client, office):

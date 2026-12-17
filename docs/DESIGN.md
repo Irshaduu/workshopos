@@ -40,6 +40,11 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   The bill page's three dots are the same menu. A row that asks
   first is a link to a page that sends its card open, so it works with no
   script too.
+- The price or the cost of one says "per unit" after its name, small and grey, inside the
+  same label, heading or tile (`templates/components/per_unit.html`): the eye reads Shop
+  price, and a screen reader says all of it. A money box says it by itself when its field
+  has `is_per_unit` (`apps/core/money.py`). The unit's own name, like litre, stands beside
+  the quantity, never beside the price.
 - A button's words never break over two lines. Where a row is too tight, the button goes
   to the next row, as an owner's Settle bill does on a phone. One that is longer than the
   narrowest phone is wide gets smaller words there, as a figure does.

@@ -17,7 +17,7 @@ nothing until it is turned on (SHOP-12, SHOP-14).
           <th scope="col">{% translate "Part" %}</th>
           <th class="parts-table__num" scope="col">{% translate "Qty" %}</th>
           {% if sees_money %}
-            <th class="parts-table__num" scope="col">{% translate "Price each" %}</th>
+            <th class="parts-table__num" scope="col">{% translate "Price" %} {% include "components/per_unit.html" %}</th>
             <th class="parts-table__num" scope="col">{% translate "Amount" %}</th>
           {% endif %}
           <th scope="col">{% translate "Ordered" %}</th>

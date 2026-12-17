@@ -116,12 +116,12 @@ def test_shop_24_30_and_38_a_price_is_changed_from_its_pencil_and_the_page_comes
     expect(card).to_be_visible()
     assert card.evaluate("dialog => dialog.matches(':modal')")
     assert page.url == opened_at
-    expect(card.get_by_label("Shop price each")).to_be_focused()
+    expect(card.get_by_label("Shop price per unit")).to_be_focused()
     expect(card.get_by_text("2 x 4,200 = ₹ 8,400")).to_be_visible()
     expect(why).to_be_hidden()
 
     # The server works the sum out as it is typed, and the new amount asks why.
-    card.get_by_label("Shop price each").fill("4700")
+    card.get_by_label("Shop price per unit").fill("4700")
     expect(card.get_by_text("2 x 4,700 = ₹ 9,400")).to_be_visible()
     expect(why).to_be_visible()
     # Now at its tallest, and on a phone too it ends inside the screen, so its last button is whole.
@@ -150,7 +150,7 @@ def test_shop_31_and_37_a_part_is_added_then_deleted_on_parts_in_hand(
     page.get_by_label("Shop", exact=True).select_option(label="Kochi Spares")
     page.get_by_label("Part", exact=True).fill("Oil filter")
     page.get_by_label("Quantity").fill("4")
-    page.get_by_label("Shop price each").fill("3400")
+    page.get_by_label("Shop price per unit").fill("3400")
     expect(page.get_by_text("4 x 3,400 = ₹ 13,600")).to_be_visible()
     page.get_by_role("button", name="Save").click()
     expect(page.get_by_text("Oil filter added to Kochi Spares.")).to_be_visible()
@@ -243,7 +243,7 @@ def test_shop_68_and_69_cash_purchase_is_one_tap_and_a_part_there_is_paid_as_it_
     page.locator(".empty").get_by_role("link", name="Parts in hand").click()
     page.get_by_text("Add a part").click()
     shop = page.get_by_label("Shop", exact=True)
-    price = page.get_by_label("Shop price each")
+    price = page.get_by_label("Shop price per unit")
     paid_by = page.get_by_label("Paid by")
 
     # Paid by shows only for a part that is paid as it is saved.
@@ -276,7 +276,7 @@ def test_shop_69_and_71_a_part_floor_added_there_is_paid_when_its_first_price_is
     page.get_by_label("Change Wiper relay").click()
     expect(card).to_be_visible()
     expect(card.get_by_label("Paid by")).to_be_hidden()
-    card.get_by_label("Shop price each").fill("240")
+    card.get_by_label("Shop price per unit").fill("240")
     expect(card.get_by_label("Paid by")).to_be_visible()
     expect(card.get_by_text("Saved as paid on the day it was ordered.")).to_be_visible()
     card.get_by_role("button", name="Save").click()

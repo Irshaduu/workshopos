@@ -1,11 +1,11 @@
 {% comment %}
 One box of a form, the same on every page that builds its form from Django's fields: its label, the
 box with its hidden opening value when it keeps one (ADR-0030), its error, then its hint. Django
-names the error and the hint for a screen reader, by these ids. A money box gets its rupee sign,
-which its own field asks for (apps/core/money.py).
+names the error and the hint for a screen reader, by these ids. A money box gets its rupee sign, and
+the price of one its words "per unit", which its own field asks for (apps/core/money.py).
 {% endcomment %}
 <div class="field">
-  <label class="field__label" for="{{ field.auto_id }}">{{ field.label }}</label>
+  <label class="field__label" for="{{ field.auto_id }}">{{ field.label }}{% if field.field.is_per_unit %} {% include "components/per_unit.html" %}{% endif %}</label>
   {% if field.field.is_money %}<div class="pay__money">{{ field }}</div>{% else %}{{ field }}{% endif %}
   {% if field.errors %}<p class="field__error" id="{{ field.auto_id }}_error">{{ field.errors.0 }}</p>{% endif %}
   {% if field.help_text %}<p class="field__hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}

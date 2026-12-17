@@ -198,6 +198,17 @@
     font-weight: var(--weight-medium);
   }
 
+  /* "per unit" after a price's name (components/per_unit.html): small and quiet, in a label, a
+     table's heading or a tile, so the eye reads the name first. */
+  .per-unit {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
   .field__input {
     width: 100%;
     min-height: var(--tap-min);
