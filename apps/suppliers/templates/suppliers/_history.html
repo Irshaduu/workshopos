@@ -9,10 +9,10 @@ view. The pencil beside a price opens the part's card (SHOP-38): a link to its o
 htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
 {% endcomment %}
 {% with asked=history.asked may_change=perms.suppliers.save_shop_price %}
-<section class="parts-box" aria-labelledby="history-title">
-  <div class="parts-box__head">
-    <h2 class="parts-box__title" id="history-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Purchase history" %} <span class="title-count title-count--card num">{{ history.count }}</span></h2>
-    <div class="parts-box__tools">
+<section class="panel" aria-labelledby="history-title">
+  <div class="panel__head">
+    <h2 class="panel__title" id="history-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Purchase history" %} <span class="title-count title-count--card num">{{ history.count }}</span></h2>
+    <div class="panel__tools">
       {% if not shop.is_cash_purchase %}{% include "suppliers/_statement_button.html" with small=True %}{% endif %}
       <nav class="view-switch" aria-label="{% translate 'See the parts by' %}">
         <a class="view-switch__link" href="{{ page_address }}{{ asked.ordered_query }}"{% if not asked.by_received %} aria-current="true"{% endif %}>{% translate "Ordered" %}</a>
@@ -21,7 +21,7 @@ htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
     </div>
   </div>
   {% if history.count %}
-    <div class="parts-box__scroll" hx-target:inherited="#asked-card" hx-swap:inherited="innerHTML" hx-indicator:inherited="#card-progress" hx-sync:inherited="#asked-card:replace">
+    <div class="panel__scroll" hx-target:inherited="#asked-card" hx-swap:inherited="innerHTML" hx-indicator:inherited="#card-progress" hx-sync:inherited="#asked-card:replace">
       <table class="parts-table">
         <thead>
           <tr>
@@ -59,19 +59,9 @@ htmx asks for alone. A turned-off shop has no pencil (SHOP-12).
         {% endfor %}
       </table>
     </div>
-    {% if history.pages > 1 %}
-      <nav class="list-pages parts-box__pages" aria-label="{% translate 'Pages' %}">
-        {% if history.has_previous %}
-          <a class="btn list-pages__prev" href="{{ page_address }}{{ asked.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
-        {% endif %}
-        <span class="list-pages__where">{% blocktranslate with page=asked.page pages=history.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
-        {% if history.has_next %}
-          <a class="btn list-pages__next" href="{{ page_address }}{{ asked.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
-        {% endif %}
-      </nav>
-    {% endif %}
+    {% include "components/list_pages.html" with listing=history address=page_address inside=True %}
   {% else %}
-    <p class="parts-box__none">{% if asked.by_received %}{% blocktranslate with period=asked.chosen.in_a_sentence %}No parts received {{ period }}.{% endblocktranslate %}{% else %}{% blocktranslate with period=asked.chosen.in_a_sentence %}No parts ordered {{ period }}.{% endblocktranslate %}{% endif %} <a href="{{ page_address }}{{ asked.all_time_query }}">{% translate "Show all time" %}</a></p>
+    <p class="panel__none">{% if asked.by_received %}{% blocktranslate with period=asked.chosen.in_a_sentence %}No parts received {{ period }}.{% endblocktranslate %}{% else %}{% blocktranslate with period=asked.chosen.in_a_sentence %}No parts ordered {{ period }}.{% endblocktranslate %}{% endif %} <a href="{{ page_address }}{{ asked.all_time_query }}">{% translate "Show all time" %}</a></p>
   {% endif %}
 </section>
 {% endwith %}

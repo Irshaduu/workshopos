@@ -86,17 +86,8 @@ line's words, which htmx puts into the line already on the page, so a screen rea
         {% for card in listing.cards %}<li>{% include "jobs/_completed_card.html" %}</li>{% endfor %}
       </ul>
     </div>
-    {% if listing.pages > 1 %}
-      <nav class="list-pages" aria-label="{% translate 'Pages' %}">
-        {% if listing.previous_query is not None %}
-          <a class="btn list-pages__prev" href="{% url 'jobs:completed_list' %}{{ listing.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
-        {% endif %}
-        <span class="list-pages__where">{% blocktranslate with page=listing.page pages=listing.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
-        {% if listing.next_query is not None %}
-          <a class="btn list-pages__next" href="{% url 'jobs:completed_list' %}{{ listing.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
-        {% endif %}
-      </nav>
-    {% endif %}
+    {% url 'jobs:completed_list' as list_address %}
+    {% include "components/list_pages.html" with address=list_address %}
   {% else %}
     <div class="empty">
       <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>

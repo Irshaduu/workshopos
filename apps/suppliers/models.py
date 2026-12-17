@@ -1,8 +1,6 @@
 """The shops the workshop buys from, each part bought from them, and what is paid to them
 (docs/rules/shops.md, ADR-0044)."""
 
-from decimal import Decimal
-
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
@@ -11,11 +9,17 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower, Round
 from django.template.defaultfilters import floatformat
 from django.utils import timezone
-from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.models import LABEL_MAX_LENGTH, ChangedRecord
 from apps.core.money import BIGGEST_AMOUNT, DECIMAL_PLACES, MoneyField, PaymentMethod, rounded
+from apps.core.quantity import (
+    QUANTITY_ABOVE_ZERO,
+    QUANTITY_DIGITS,
+    QUANTITY_PLACES,
+    SMALLEST_QUANTITY,
+    quantity_words,
+)
 from apps.core.text import kept_as_typed
 from apps.workshops.constraints import SameBranch, SameWorkshop
 from apps.workshops.models import BranchModel, WorkshopModel
@@ -109,10 +113,6 @@ class Shop(WorkshopModel):
 
 PART_NAME_MAX_LENGTH = 100
 ORDERED_FOR_MAX_LENGTH = 255
-#: A quantity holds up to 999999.99, v1's most, so 6.5 litres can be typed (SHOP-21).
-QUANTITY_DIGITS = 8
-QUANTITY_PLACES = 2
-SMALLEST_QUANTITY = Decimal("0.01")
 #: The boxes of a part, in their order on its card. Its shop is never one of them (SHOP-29).
 PART_BOXES = ("name", "ordered_for", "quantity", "shop_price", "ordered_on", "received_on")
 #: Those that are money: together they make its amount (SHOP-23, SHOP-82).
@@ -121,7 +121,6 @@ MONEY_BOXES = ("quantity", "shop_price")
 PAID_BY = "method"
 
 TYPE_THE_PART = _("Type the part.")
-QUANTITY_ABOVE_ZERO = _("Type a quantity above zero.")
 TYPE_THE_ORDERED_DAY = _("Type the day it was ordered.")
 DAY_IN_THE_FUTURE = _("This day is in the future. Check the year.")
 RECEIVED_TOO_EARLY = _("Received is before Ordered. Fix one of the two days.")
@@ -286,12 +285,6 @@ class ShopPart(BranchModel):
     def shown_quantity(self):
         """Its quantity as people write it: 4 or 6.5, never 4.00 or 6.50."""
         return quantity_words(self.quantity)
-
-
-def quantity_words(quantity):
-    """A quantity as people write it, with no empty decimals: 4, 6.5, and 1,000 as every number
-    is grouped (docs/DESIGN.md)."""
-    return number_format(quantity.normalize(), force_grouping=True)
 
 
 # ---------------------------------------------------------------------------------------

@@ -31,7 +31,13 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.accounts.decorators import page
 from apps.audit.selectors import figures_after, figures_before, kept_delete
 from apps.audit.services import PastTheWindow
-from apps.core.forms import PeriodForm, old_form_change_words, old_form_words
+from apps.core.forms import (
+    PeriodForm,
+    old_form_change_words,
+    old_form_words,
+    point_at_the_problem,
+    refuse,
+)
 from apps.core.htmx import asks_for_a_part, whole_page_to
 from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, page_number
@@ -428,8 +434,8 @@ def pay_shop(request, key, new_key):
         except KeyUsed:
             return _pay_key_used(request, found, asked)
         except ValidationError as refused:
-            form.refuse(refused)
-    form.point_at_the_problem()
+            refuse(form, refused)
+    point_at_the_problem(form)
     return _shop_page(request, found, pay=PayRow(form, new_key))
 
 
@@ -595,10 +601,10 @@ def add_part(request, key):
                 ),
             )
         except ValidationError as refused:
-            form.refuse(refused)
+            refuse(form, refused)
         else:
             return _part_added(request, part)
-    form.point_at_the_problem()
+    point_at_the_problem(form)
     return _hand_page(request, key, form, add_open=True)
 
 
@@ -816,11 +822,11 @@ def change_part(request, key, change_key):
             card = _change_card(changed.part, fresh, uuid.uuid7(), behind, changed_first=True)
             return _card(request, card)
         except ValidationError as refused:
-            form.refuse(refused)
+            refuse(form, refused)
         else:
             _part_updated(request, saved, change_key)
             return redirect(_row_address(request, behind, saved))
-    form.point_at_the_problem()
+    point_at_the_problem(form)
     return _card(request, _change_card(part, form, change_key, behind))
 
 

@@ -161,14 +161,14 @@ def test_board_5_the_head_has_the_search_and_new_and_no_count(client, office):
 
     html = client.get(HOME).text
 
-    head = html[html.index('class="board-head"') : html.index("board-chips")]
+    head = html[html.index('class="board-head"') : html.index('class="chips"')]
     assert SEARCH_FORM in head
     assert 'placeholder="Search plate or car"' in search_box(head)
     assert 'aria-label="Search the board"' in search_box(head)
     assert f'class="btn board-new" href="{NEW}"' in head
     assert "In workshop" not in html
     # The count is on the All chip.
-    assert '>All <span class="board-chip__n num">2</span>' in html
+    assert '>All <span class="chips__count num">2</span>' in html
 
 
 def test_board_7_an_empty_board_says_so_with_the_next_step_and_has_no_chips(client, office):
@@ -176,7 +176,7 @@ def test_board_7_an_empty_board_says_so_with_the_next_step_and_has_no_chips(clie
 
     assert "No cars in the workshop" in html
     assert f'class="btn btn--primary" href="{NEW}"' in html
-    assert "board-chips" not in html
+    assert 'class="chips"' not in html
     # Nor a search, as there is no chip row (BOARD-31).
     assert 'role="search"' not in html
 

@@ -10,10 +10,10 @@ paper holds shows what to do in its place (SHOP-88).
 {% block title %}{% blocktranslate with name=shop.shown_name %}Statement of {{ name }}{% endblocktranslate %}{% endblock %}
 
 {% block page_css %}
-  <link rel="stylesheet" href="{% static 'suppliers/shops.css' %}">
+  <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
   <link rel="stylesheet" href="{% static 'css/paper.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/statement.css' %}">
-  {% comment %}Last, so a print of the page hides the row shops.css lays out.{% endcomment %}
+  {% comment %}Last, so a print of the page hides the row page-parts.css lays out.{% endcomment %}
   <link rel="stylesheet" href="{% static 'css/paper-page.css' %}">
 {% endblock %}
 {% block page_js %}

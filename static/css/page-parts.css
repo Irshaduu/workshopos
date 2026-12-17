@@ -1,0 +1,379 @@
+/*
+ * What the pages of the shops and of the stock share: a page's head, the row over it, the top block
+ * with its tiles, what is turned off, the panel, and the rows of a card. In a file of its own,
+ * because the lightest pages, like a new job card's, need none of it (tests/e2e/test_speed.py).
+ * Needs tokens.css and components.css first.
+ */
+
+@layer components {
+  /* A page's head, v1's: its title and its line, and at the right its count or the way on. */
+  .page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .page-head__text {
+    min-width: 0;
+  }
+
+  /* A list's title with its sign in dark gold. */
+  .list-title--sign > .icon {
+    flex: none;
+    color: var(--color-primary-text);
+  }
+
+  .page-head__line {
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .page-head > .btn,
+  .page-head > .title-count {
+    flex: none;
+  }
+
+  /* A button keeps its icon on a narrow phone and drops its word; its label still says it. */
+  @media (max-width: 479px) {
+    .page-head__word {
+      display: none;
+    }
+  }
+
+  /* v1's back control, and on one row with it the period filter when a page has one (SHOP-45). The
+     period stays at the right, on a row of its own too, so its list never leaves the screen. */
+  .page-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .page-top .back {
+    margin-bottom: 0;
+  }
+
+  .page-top .period {
+    margin-left: auto;
+  }
+
+  /* The top block, v1's header, as a white card: what the page is about, then its figures (SHOP-15,
+     SHOP-44, STOCK-13). */
+  .top-block {
+    container-type: inline-size;
+    margin-bottom: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* An open menu sits above the cards after the block. */
+  .top-block:has(.card-menu[open]) {
+    position: relative;
+    z-index: 3;
+  }
+
+  /* What the page is about, over a thin line; then its figures, as the calendar's month over its
+     days. */
+  .top-block__head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  /* Two tiles a row on a phone, all on one row where there is room, each as wide as the others. A
+     tile is never narrower than its figure, so one too long to stand beside another, like a
+     crore with its paise, takes a row of its own, and no figure ever runs past its tile. */
+  .tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-4);
+  }
+
+  .tiles > .tile {
+    flex: 1 1 calc(50% - var(--space-2));
+    min-width: min-content;
+  }
+
+  @container (min-width: 600px) {
+    .tiles > .tile {
+      flex-basis: 0;
+    }
+  }
+
+  /* A list's: how many it has and its three dots, then their figures together. With room, all on
+     one row, the figures at the right, as on each card under it. */
+  .top-block--list .top-block__head {
+    align-items: center;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .top-block--list .tiles {
+    padding-top: var(--space-3);
+  }
+
+  @container (min-width: 600px) {
+    .top-block--list > .top-block__row {
+      display: flex;
+      align-items: center;
+    }
+
+    .top-block--list .top-block__head {
+      display: contents;
+    }
+
+    .top-block--list .top-block__count {
+      padding-left: var(--space-4);
+    }
+
+    .top-block--list .tiles {
+      flex-wrap: nowrap;
+      padding: var(--space-3);
+    }
+
+    .top-block--list .tiles > .tile {
+      flex: none;
+      min-width: var(--pay-method-width);
+    }
+
+    .top-block--list .card-menu {
+      order: 1;
+      margin: 0 var(--space-2) 0 0;
+    }
+  }
+
+  .top-block__count {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--weight-bold);
+  }
+
+  .top-block__count > .icon {
+    color: var(--color-primary-text);
+  }
+
+  /* The sign before a name, on a flat tile of soft gold. */
+  .sign-tile {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--disc-size-sm);
+    height: var(--disc-size-sm);
+    border-radius: var(--radius-lg);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-text);
+    font-size: var(--text-lg);
+  }
+
+  .top-block__who {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .top-block__name {
+    overflow-wrap: anywhere;
+    font-size: var(--text-xl);
+  }
+
+  .top-block__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  /* On a narrow phone the name takes the line, and its buttons go under it at the right, as v1's
+     did (SHOP-44). */
+  @container (max-width: 479px) {
+    .top-block__head {
+      flex-wrap: wrap;
+    }
+
+    .top-block__who {
+      flex-basis: 60%;
+    }
+
+    .top-block__actions {
+      margin-left: auto;
+    }
+  }
+
+  /* A line under the name, like what Cash purchase is for, or a product's category. It may hold what a
+     person typed, so one long word breaks and never pushes the page sideways. */
+  .top-block__line {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  /* What is turned off, last on its list, closed under its count (SHOP-13, STOCK-5). */
+  .turned-off {
+    margin-top: var(--space-6);
+  }
+
+  .turned-off__word {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: max-content;
+    max-width: 100%;
+    min-height: var(--tap-min);
+    margin-bottom: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .turned-off__word::-webkit-details-marker {
+    display: none;
+  }
+
+  .turned-off[open] .turned-off__chevron {
+    rotate: 180deg;
+  }
+
+  /* Panel: a white card that holds a table or a list of rows under its head, like a shop's
+     purchase history or a product's stock history. */
+  .panel {
+    margin-bottom: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .panel__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--text-lg);
+  }
+
+  .panel__title > .icon {
+    flex: none;
+    color: var(--color-primary-text);
+  }
+
+  /* Its own buttons, like the purchase history's Statement and its switch, on one row while they
+     fit. */
+  .panel__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .panel__none {
+    padding: var(--space-6) var(--space-4);
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .panel__none a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-min);
+    font-weight: var(--weight-semibold);
+  }
+
+  .panel__pages {
+    margin-top: 0;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* A wide table scrolls inside its own box, never the page (docs/DESIGN.md, Reflow). The box is
+     placed, so a word for a screen reader in a far column stays inside it. */
+  .panel__scroll {
+    position: relative;
+    overflow-x: auto;
+    border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+    scrollbar-width: thin;
+  }
+
+  /* A box with its unit at its end, like 12 litres (STOCK-4). */
+  .unit-box {
+    position: relative;
+  }
+
+  .unit-box .field__input {
+    padding-right: var(--unit-room);
+  }
+
+  .unit-box__unit {
+    position: absolute;
+    inset: 0 var(--space-3) 0 auto;
+    display: flex;
+    align-items: center;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    pointer-events: none;
+  }
+
+  /* Words on a card that are only to read, and two boxes side by side. */
+  .form-fixed {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .form-fixed strong {
+    color: var(--color-text);
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-3);
+  }
+
+  /* A box, like a browser's own date box, is never wider than its half of the card. */
+  .form-row .field {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .form-row .field__input {
+    min-width: 0;
+  }
+
+  /* What a card works out while its boxes are typed, like 4 x 3,400 = 13,600 (SHOP-24), on a flat
+     sand tile. Nothing to say, and it takes no room. */
+  .sum-line {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-neutral-soft);
+    font-weight: var(--weight-semibold);
+    overflow-wrap: anywhere;
+  }
+
+  .sum-line:empty {
+    display: none;
+  }
+}

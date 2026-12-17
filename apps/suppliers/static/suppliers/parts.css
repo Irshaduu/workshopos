@@ -1,56 +1,18 @@
-/* Shop parts (docs/rules/shops.md), as the Spare shops lab chose them: a table of parts in a white
-   card, on a shop's page and on Parts in hand; Add a part; and a part's two cards. v1's layout
-   (ADR-0045). Every size is a token. */
+/* Shop parts (docs/rules/shops.md), as the Spare shops lab chose them: a table of parts in a panel
+   (page-parts.css), on a shop's page and on Parts in hand; Add a part; and a part's two cards. v1's
+   layout (ADR-0045). Every size is a token. */
 
 @layer page {
-  /* ---------- A card that holds a table of parts: the purchase history, and each shop in hand
-     ---------- */
-  .parts-box {
-    margin-bottom: var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-card);
-  }
-
-  .parts-box__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .parts-box__title,
-  .parts-box__shop {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .parts-box__title {
-    font-size: var(--text-lg);
-  }
-
-  .parts-box__shop {
+  /* ---------- Each shop in hand, a panel (page-parts.css) with the shop's name ---------- */
+  .hand-shop {
     font-family: var(--font-sans);
     font-size: var(--text-base);
     font-weight: var(--weight-bold);
   }
 
-  .parts-box__title > .icon,
-  .parts-box__shop > .icon {
-    flex: none;
-    color: var(--color-primary-text);
-  }
-
   /* The shop's name opens its page (SHOP-35). It is as tall as a finger needs, inside the head's
      own room. */
-  .parts-box__shop a {
+  .hand-shop a {
     display: inline-flex;
     align-items: center;
     min-height: var(--tap-min);
@@ -60,43 +22,16 @@
   }
 
   @media (hover: hover) {
-    .parts-box__shop a:hover {
+    .hand-shop a:hover {
       text-decoration: underline;
     }
   }
 
-  .parts-box__marks {
+  .hand-marks {
     display: flex;
     flex: none;
     align-items: center;
     gap: var(--space-2);
-  }
-
-  /* The purchase history's Statement and its switch, on one row while they fit. */
-  .parts-box__tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .parts-box__none {
-    padding: var(--space-6) var(--space-4);
-    color: var(--color-text-muted);
-    text-align: center;
-  }
-
-  .parts-box__none a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-min);
-    font-weight: var(--weight-semibold);
-  }
-
-  .parts-box__pages {
-    margin-top: 0;
-    padding: var(--space-3) var(--space-4);
-    border-top: 1px solid var(--color-border);
   }
 
   /* v1's switch on the purchase history (SHOP-28): a flat sand tile, and the view chosen as the
@@ -134,15 +69,6 @@
   }
 
   /* ---------- The table ---------- */
-  /* It scrolls inside its own box, never the page (docs/DESIGN.md, Reflow). The box is placed, so a
-     word for a screen reader in a far column stays inside it. */
-  .parts-box__scroll {
-    position: relative;
-    overflow-x: auto;
-    border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
-    scrollbar-width: thin;
-  }
-
   .parts-table {
     width: 100%;
     border-collapse: collapse;
@@ -456,20 +382,6 @@
     min-height: var(--tap-min);
   }
 
-  /* The sum while it is typed, 4 x 3,400 = 13,600 (SHOP-24), on a flat sand tile. Nothing to say,
-     and it takes no room. */
-  .sum-line {
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--color-neutral-soft);
-    font-weight: var(--weight-semibold);
-    overflow-wrap: anywhere;
-  }
-
-  .sum-line:empty {
-    display: none;
-  }
-
   .add-card__sum {
     width: max-content;
     max-width: 100%;
@@ -477,37 +389,10 @@
   }
 
   /* ---------- A part's cards over the page ---------- */
-  .form-fixed {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    overflow-wrap: anywhere;
-  }
-
-  .form-fixed strong {
-    color: var(--color-text);
-  }
-
-  .form-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: var(--space-3);
-  }
-
   /* Its days stand side by side while each shows whole, and one under the other on a narrow phone,
      where a half cuts the year. One alone takes the row. */
   .form-row--days {
     grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
-  }
-
-  /* A browser's date box is never wider than its half of the card. */
-  .form-row .field {
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-
-  .form-row .field__input {
-    min-width: 0;
   }
 
   /* Delete, after a thin line, as the card menu's red row. */

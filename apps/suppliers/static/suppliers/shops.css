@@ -1,153 +1,9 @@
-/* The Spare shops list, a shop's page and Parts in hand (docs/rules/shops.md), as the Spare shops
-   lab chose them: v1's layout (ADR-0045) in flat warm tints on white cards. Here: each page's head,
-   the top block and the shops' cards. A table of parts and a part's cards: parts.css. Every size is
-   a token. */
+/* The Spare shops list and a shop's page (docs/rules/shops.md), as the Spare shops lab chose them:
+   v1's layout (ADR-0045) in flat warm tints on white cards. Here: the shops' cards, and what says
+   how a shop stands. Each page's head and the top block: page-parts.css. A table of parts and a
+   part's cards: parts.css. Every size is a token. */
 
 @layer page {
-  /* ---------- A page's head, v1's: its title and its line, and at the right its count or the way
-     on ---------- */
-  .page-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-bottom: var(--space-4);
-  }
-
-  .page-head__text {
-    min-width: 0;
-  }
-
-  /* The title (components.css), with its sign in dark gold. */
-  .shops-title > .icon {
-    flex: none;
-    color: var(--color-primary-text);
-  }
-
-  .page-head__line {
-    margin-top: var(--space-1);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .page-head > .btn,
-  .page-head > .title-count {
-    flex: none;
-  }
-
-  /* A button keeps its icon on a narrow phone and drops its word; its label still says it. */
-  @media (max-width: 479px) {
-    .page-head__word {
-      display: none;
-    }
-  }
-
-  /* v1's back control and its period filter share one row (SHOP-45). The period stays at the
-     right, on a row of its own too, so its list never leaves the screen. */
-  .page-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-4);
-  }
-
-  .page-top .back {
-    margin-bottom: 0;
-  }
-
-  .page-top .period {
-    margin-left: auto;
-  }
-
-  /* ---------- The top block: v1's header, as a white card (SHOP-15, SHOP-44) ---------- */
-  .top-block {
-    container-type: inline-size;
-    margin-bottom: var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-card);
-  }
-
-  /* An open menu sits above the cards after the block. */
-  .top-block:has(.card-menu[open]) {
-    position: relative;
-    z-index: 3;
-  }
-
-  /* Who the shop is, over a thin line; then its figures, as the calendar's month over its days. */
-  .top-block__head {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-4);
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  /* Two tiles a row on a phone, all on one row where there is room, each as wide as the others. A
-     tile is never narrower than its figure, so one too long to stand beside another, like a
-     crore with its paise, takes a row of its own, and no figure ever runs past its tile. */
-  .tiles {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding: var(--space-4);
-  }
-
-  .tiles > .tile {
-    flex: 1 1 calc(50% - var(--space-2));
-    min-width: min-content;
-  }
-
-  @container (min-width: 600px) {
-    .tiles > .tile {
-      flex-basis: 0;
-    }
-  }
-
-  /* The list's: how many shops and its three dots, then the money of all of them. With room, all on
-     one row, the money at the right, as on each shop's card under it. */
-  .top-block--list .top-block__head {
-    align-items: center;
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-
-  .top-block--list .tiles {
-    padding-top: var(--space-3);
-  }
-
-  @container (min-width: 600px) {
-    .top-block--list > .top-block__row {
-      display: flex;
-      align-items: center;
-    }
-
-    .top-block--list .top-block__head {
-      display: contents;
-    }
-
-    .top-block--list .top-block__count {
-      padding-left: var(--space-4);
-    }
-
-    .top-block--list .tiles {
-      flex-wrap: nowrap;
-      padding: var(--space-3);
-    }
-
-    .top-block--list .tiles > .tile {
-      flex: none;
-      min-width: var(--pay-method-width);
-    }
-
-    .top-block--list .card-menu {
-      order: 1;
-      margin: 0 var(--space-2) 0 0;
-    }
-  }
-
   .nothing-to-pay {
     display: inline-flex;
     align-items: center;
@@ -163,64 +19,6 @@
   .not-priced {
     color: var(--color-text-muted);
     font-weight: var(--weight-semibold);
-  }
-
-  .top-block__count {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    gap: var(--space-2);
-    font-weight: var(--weight-bold);
-  }
-
-  .top-block__count > .icon {
-    color: var(--color-primary-text);
-  }
-
-  /* The sign before a shop's name, on a flat tile of soft gold. */
-  .sign-tile {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: var(--disc-size-sm);
-    height: var(--disc-size-sm);
-    border-radius: var(--radius-lg);
-    background: var(--color-primary-soft);
-    color: var(--color-primary-text);
-    font-size: var(--text-lg);
-  }
-
-  .top-block__who {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .top-block__name {
-    overflow-wrap: anywhere;
-    font-size: var(--text-xl);
-  }
-
-  .top-block__actions {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  /* On a narrow phone the name takes the line, and its buttons go under it at the right, as v1's
-     did (SHOP-44). */
-  @container (max-width: 479px) {
-    .top-block__head {
-      flex-wrap: wrap;
-    }
-
-    .top-block__who {
-      flex-basis: 60%;
-    }
-
-    .top-block__actions {
-      margin-left: auto;
-    }
   }
 
   /* ---------- A shop's phone and address: on one line while they fit ---------- */
@@ -311,9 +109,8 @@
     color: var(--color-text-muted);
   }
 
-  /* What Cash purchase is for, on its card and under its name (SHOP-67). */
-  .shop-card__help,
-  .top-block__line {
+  /* What Cash purchase is for, on its card (SHOP-67). */
+  .shop-card__help {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
@@ -420,41 +217,5 @@
 
   .shops-word > .icon {
     color: var(--color-primary-text);
-  }
-
-  /* ---------- The turned-off shops: last, closed under their count (SHOP-13) ---------- */
-  .shops-off {
-    margin-top: var(--space-6);
-  }
-
-  .shops-off__word {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    width: max-content;
-    max-width: 100%;
-    min-height: var(--tap-min);
-    margin-bottom: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-bold);
-    list-style: none;
-    cursor: pointer;
-  }
-
-  .shops-off__word::-webkit-details-marker {
-    display: none;
-  }
-
-  .shops-off[open] .shops-off__chevron {
-    rotate: 180deg;
-  }
-
-  /* ---------- New shop, Edit shop and Not turned off, with no script ---------- */
-  /* Sent open by its address, the card sits at the top of the page instead of over it, as a
-     list's question does. */
-  .shop-form-card:not(:modal) {
-    position: static;
-    margin: 0 auto var(--space-4);
   }
 }

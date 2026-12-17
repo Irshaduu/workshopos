@@ -15,7 +15,7 @@ from apps.billing.services import CANCEL_NEEDS_A_REASON
 from apps.core.forms import opened_with
 from apps.core.money import MoneyFormField, PaymentMethod
 from apps.core.text import tidy_name, tidy_spaces
-from apps.jobs.forms import ListSearchForm
+from apps.jobs.forms import CarSearchForm
 from apps.workshops.logo import logo_from_file
 from apps.workshops.models import (
     CONTACT_NAME_MAX_LENGTH,
@@ -154,7 +154,7 @@ class CancelBillForm(forms.Form):
 CHOOSE_AGAIN = _("The page came back without your new logo. Choose it again.")
 
 
-class PaidBillsSearchForm(ListSearchForm):
+class PaidBillsSearchForm(CarSearchForm):
     """Paid bills' search (PAID-9), which finds as the person types, inside the period chosen
     (PERIOD-15): its ask carries its form's hidden period keys, as Enter does with no script."""
 

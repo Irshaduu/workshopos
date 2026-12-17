@@ -310,9 +310,9 @@ def test_shop_46_the_history_has_45_parts_to_a_page_each_page_numbered_from_1(
 
     assert (first_page.count, first_page.pages, first_page.asked.page) == (46, 2, 1)
     assert [row.number for day in first_page.days for row in day.rows] == list(range(1, 46))
-    assert (first_page.has_previous, first_page.has_next) == (False, True)
+    assert (first_page.previous_query, first_page.next_query) == (None, "?page=2")
     assert [row.number for day in second.days for row in day.rows] == [1]
-    assert (second.has_previous, second.has_next) == (True, False)
+    assert (second.previous_query, second.next_query) == ("", None)
 
 
 def test_shop_46_a_page_past_the_end_shows_the_last_and_keeps_its_own_number(

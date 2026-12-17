@@ -192,6 +192,13 @@
     --part-for-width: 10rem;
     --part-quantity-width: 5.25rem;
     --part-day-width: 10rem;
+    /* The room a unit takes at the end of a box, like litres (STOCK-4). */
+    --unit-room: 3.75rem;
+    /* The Stock list: the column of a row's figures, where its fill stops; the box of a count in
+       its place; and the day's column of a product's history. */
+    --stock-figures-width: 8.75rem;
+    --stock-box-width: 8.5rem;
+    --stock-day-width: 7.5rem;
     /* The sign-in page (v1): its column, and its tall boxes and button,
        52 pixels, well past the 44 minimum */
     --signin-max-width: 26.25rem;
@@ -230,13 +237,14 @@
     --vin-bar-width: 7px;
     --vin-bar-height: 4px;
     --vin-part-gap: 5px;
-    /* The live board: the search's widest, the soft fade at an edge of the chips, a count's
+    /* The soft fade at an edge of a row of chips that hides some */
+    --chips-fade: 3rem;
+    /* The live board: the search's widest, a count's
        pill, a card's padding, the dot of the car's colour and the gap between the plate's line
        and why the car waits, the concerns ring and its figure, a row's words and its status
        mark with its tick, and the small state dots with their soft ring. The Completed list's
        cards share the search, the pill, the padding and the dot. */
     --board-search-max-width: 30rem;
-    --board-chips-fade: 3rem;
     --board-pill-min-width: 1.5rem;
     --board-pill-pad: 0.375rem;
     --board-card-pad: 1.125rem;

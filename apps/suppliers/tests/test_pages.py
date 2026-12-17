@@ -100,7 +100,7 @@ def test_shop_13_the_turned_off_shops_come_last_closed_under_their_count(client,
 
     # They are not in the count, and their own count is on the closed part's line.
     assert "1 shop</p>" in html
-    closed = part(html, '<details class="shops-off">', "</details>")
+    closed = part(html, '<details class="turned-off">', "</details>")
     assert html.index("Euro Spares</a>") < html.index(closed)
     assert 'Turned-off shops <span class="title-count num">2</span>' in closed
     assert closed.index("City Electricals</a>") < closed.index("Old Highway</a>")

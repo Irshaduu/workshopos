@@ -1,10 +1,40 @@
-"""A list's pages: the name a page takes in a list's address, and the one way a list reads it. A
-tool with no business rule, so lists on every floor use it."""
+"""A list's address: the names its page and its search take there, the one way a list reads its
+page, and the chips that filter it. Tools with no business rule, so lists on every floor use them.
+"""
+
+from dataclasses import dataclass
+from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
 
-#: The name a list's page takes in its address, the same on every list.
+#: The names a list's page and its search take in its address, the same on every list.
 PAGE = "page"
+SEARCH = "search"
+
+
+def list_query(search="", page=1, **keys):
+    """A list's address keeps its search and its page, and its other keys, like a chip, when it has
+    them (COMPLETED-25, FOLLOW-11); nothing for its first page with no search."""
+    asked = {name: value for name, value in keys.items() if value}
+    if search:
+        asked[SEARCH] = search
+    if page > 1:
+        asked[PAGE] = page
+    return f"?{urlencode(asked)}" if asked else ""
+
+
+@dataclass(frozen=True)
+class Chip:
+    """One chip of a row that filters a list (templates/components/chips.html): its key, "" for All,
+    its word, how many it shows, its address's keys, whether it is the one lit, and whether it asks
+    for a decision, the one kind of chip with a colour, like the cars nobody holds (BOARD-16)."""
+
+    key: str
+    name: str
+    count: int
+    query: str = ""
+    lit: bool = False
+    alert: bool = False
 
 
 def page_number(asked):

@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.forms import ListSearchForm
 from apps.core.money import MoneyFormField
 from apps.core.text import tidy_name, tidy_spaces
 from apps.jobs.models import HOLD_NOTE_MAX_LENGTH, MILEAGE_MAX, ConcernStatus, HoldReason
@@ -398,7 +399,7 @@ class HoldForm(forms.Form):
         return cleaned
 
 
-#: The longest search the board's box takes: a car's whole name and its plate, with a space
+#: The longest search a list of cars takes: a car's whole name and its plate, with a space
 #: between each, is never longer (BOARD-31).
 SEARCH_MAX_LENGTH = (
     CarBrand._meta.get_field("name").max_length
@@ -408,56 +409,14 @@ SEARCH_MAX_LENGTH = (
 )
 
 
-def searches_as_it_is_typed(page, part, progress):
-    """What makes a list's search box ask the server as the person types (docs/DESIGN.md,
-    ADR-0016): 300 ms after the last key, and only when the text changed; a newer ask stops an
-    older one; the answer goes in place of the list under its head (`part`), with its loading
-    bar (`progress`) while it comes. Enter still sends the box's form, which loads the page."""
-    return {
-        "hx-get": reverse(page),
-        "hx-trigger": "input changed delay:300ms",
-        "hx-target": f"#{part}",
-        "hx-swap": "innerHTML",
-        "hx-sync": "this:replace",
-        "hx-indicator": f"#{progress}",
-    }
+class CarSearchForm(ListSearchForm):
+    """The search of a list of cars: the board, the Completed list, the Follow-up list and Paid
+    bills."""
+
+    longest = SEARCH_MAX_LENGTH
 
 
-class ListSearchForm(forms.Form):
-    """A list's search, read from the page's address and never saved. Its box is the shared
-    list search, which has no visible label: its icon and hint say what it is, and a screen
-    reader hears its name (docs/DESIGN.md, Accessibility). It finds as the person types. Each
-    list names its page, the part of it the answer replaces, its loading bar, and the box's
-    hint and name."""
-
-    page = part = progress = ""
-    box_hint = box_name = ""
-
-    search = forms.CharField(
-        required=False,
-        max_length=SEARCH_MAX_LENGTH,
-        widget=forms.SearchInput(
-            attrs={
-                "class": "search__input",
-                "autocomplete": "off",
-                "spellcheck": "false",
-                "enterkeyhint": "search",
-            }
-        ),
-    )
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["search"].widget.attrs.update(
-            {
-                "placeholder": self.box_hint,
-                "aria-label": self.box_name,
-                **searches_as_it_is_typed(self.page, self.part, self.progress),
-            }
-        )
-
-
-class BoardSearchForm(ListSearchForm):
+class BoardSearchForm(CarSearchForm):
     """The board's search (BOARD-31), which finds as the person types (BOARD-32)."""
 
     page, part, progress = "jobs:live_board", "board-body", "board-progress"
@@ -465,7 +424,7 @@ class BoardSearchForm(ListSearchForm):
     box_name = _("Search the board")
 
 
-class CompletedSearchForm(ListSearchForm):
+class CompletedSearchForm(CarSearchForm):
     """The Completed list's search (COMPLETED-24), which finds as the person types
     (COMPLETED-25)."""
 
@@ -474,7 +433,7 @@ class CompletedSearchForm(ListSearchForm):
     box_name = _("Search the completed cars")
 
 
-class FollowUpSearchForm(ListSearchForm):
+class FollowUpSearchForm(CarSearchForm):
     """The Follow-up list's search (FOLLOW-11), which finds as the person types, by the
     customer's number too."""
 
