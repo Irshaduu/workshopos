@@ -134,11 +134,11 @@ Base       accounts           sign-in, roles, devices
 
 **In active development.** Working today, end to end: sign-in with codes instead of
 passwords, roles, the staff list, the live board, the job card with known plates,
-settling and cancelling a bill, its PDF on the workshop's own letterhead, and the
+settling and cancelling a bill, its PDF on the workshop's own letterhead, the
 spare parts shops, with each part bought, what is paid and a statement for a
-cross-check. Next comes the rest of the daily work, like stock, parts on the job
-card and the cashbook; then the first workshop goes live on it. The
-[plan](docs/PLAN.md) shows every step.
+cross-check, and the stock on the shelf, with low stock and counts. Next comes the
+rest of the daily work, like buying stock, parts on the job card and the cashbook;
+then the first workshop goes live on it. The [plan](docs/PLAN.md) shows every step.
 
 ## Run it locally
 

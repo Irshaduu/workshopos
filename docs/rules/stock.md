@@ -36,34 +36,37 @@ Built with the products. The selling price on a product's card comes with the co
   card's part held 100.*
 - **STOCK-2** The category is the word the customer's bill prints, like Engine oil, never the brand
   (PRINT-23). It is chosen or typed on the product's card, and it has no page: a category with no
-  product shows nowhere. Change a category, in the Stock list's three dots, gives one a new name for
-  every product in it, and its own name in other capitals is just saved. A name that is there
-  already asks first: "Engine oil is already there. Move 3 products to it?" The move is refused,
-  naming the products, when both categories hold a product of one name (STOCK-3). *v1, changed: v1
-  had a page of categories, with add, edit and delete, and refused every name that was there.*
+  product shows nowhere, and takes the spelling typed when it is used again. Change a category, in
+  the Stock list's three dots, gives one a new name for every product in it, and its own name in
+  other capitals is just saved. A name that is there already asks first: "Engine oil is already
+  there. Move 3 products to it?" The move is refused, naming the products, when both categories hold
+  a product of one name (STOCK-3). *v1, changed: v1 had a page of categories, with add, edit and
+  delete, and refused every name that was there.*
 - **STOCK-3** Two products of one category never share a name, whatever the capitals or the way a
   device stores its letters. A turned-off product's name counts too, and PostgreSQL holds it. A name
   that is there in another category asks first, because one product typed twice splits its number
-  and its cost: "Bosch is already there, in Wiper blade. Is it the same product?" *v1: its Add
-  product looked in every category and offered the one it found. v1, changed: v1's database rule
-  looked at exact capitals.*
+  and its cost: "Bosch is already there, in Wiper blade. Is it the same product?" The answer is about
+  the product the question named, so a name changed after it asks again. *v1: its Add product looked
+  in every category and offered the one it found. v1, changed: v1's database rule looked at exact
+  capitals.*
 - **STOCK-4** The units are piece, litre, kilogram and metre, and every quantity on a screen stands
   with its unit. A can or a bottle is a piece, or its litres are typed: 2 cans of 5 litres is 10. A
   quantity follows SHOP-21, and a piece is a whole number. The unit is fixed once the product has
   moved, because its old numbers would change their meaning. The customer's bill prints the quantity
   as a plain number. *New: in v1 nobody could tell whether 5 was cans or litres.*
-- **STOCK-5** A product no longer kept is turned off, never deleted, and only when its number is 0.
-  The refusal says why: "3 litres are still on the shelf", or, below zero, that a purchase is not
-  typed or a count is wrong. Turn on brings it back. A turned-off product stands last in the Stock
-  list, closed under Turned-off products with their count, as the shops do (SHOP-13). It is in no
-  chip, no count, no new purchase and no job card's search, and its page still opens. The amounts of
+- **STOCK-5** A product no longer kept is turned off, never deleted, and only when its number is 0 in
+  every branch. The refusal says why: "On the shelf there are still 3 litres", or the branch that has
+  them, or, below zero, that a bill is not typed yet or a count is wrong. Turn on brings it back. A
+  turned-off product stands last in the Stock list, closed under Turned-off products with their
+  count, as the shops do (SHOP-13), for the roles that can turn it on. It is in no chip, no count, no
+  new purchase and no job card's search, and its page still opens. The amounts of
   an old purchase that holds it can still be changed; a change of its quantity, and a bill of it
   typed late, ask to turn it on first. *v1, changed: v1 turned a product off at each shop, showed it
   everywhere all the same, and deleted one with no history. v1's guard looked at any number but 0
   too.*
 - **STOCK-6** New product is in the Stock list's three dots, and on a purchase when the name typed
-  there is not found. It is saved once, however many times it is sent. *v1, changed: v1 made a
-  product only from a shop's page.*
+  there is not found. It is saved once, however many times it is sent, and the list comes back at its
+  row, lit. *v1, changed: v1 made a product only from a shop's page.*
 - **STOCK-54** Edit product, from the three dots on its page, changes its category, its name, how
   many are usually kept and its selling price, and its unit until it has moved. Only the boxes a
   person changed are saved (ADR-0030). A new name shows on the old purchases too, because they hold
@@ -82,19 +85,25 @@ Built with the products.
   what to do, the bill first: "More was used than was typed in. Is a bill not typed yet? Get it and
   type it. If no bill is missing, count it. Do not order by this number." At 0 the product's page
   says None left and asks the same question, because a full shelf whose bill is not typed yet reads
-  0. *v1: `NegativeStockTests`, and its "stock discrepancy", which is a hard word.*
+  0. Floor types neither a bill nor a count, so there it says to tell the office. *v1:
+  `NegativeStockTests`, and its "stock discrepancy", which is a hard word.*
 - **STOCK-46** A movement keeps two moments: when it happened, which is its place in the order, and
   when it was typed. Goods come first in their Came on day, before that day's uses and counts,
   unless STOCK-11's answer puts them right after a count. A use happened when its line was added to
   the job card, and keeps that moment when its quantity or its product is put right later. A count
-  happened when it was typed. Uses or counts of one moment go by when they were typed, and goods of
-  one moment join as one (STOCK-39). The number (STOCK-7) and the cost (STOCK-38) read this one
-  order. *v1: goods before uses on one day. v1, changed: v1 dated a use by the day the car came in,
-  so oil that came on the 10th could not price a car of the 5th that used it on the 12th.*
+  happened when it was typed. A use and a count each take a moment after all that moved the product
+  before them, whatever the clock says, so two counts never share one, and a count holds all before
+  it. Of one moment goods come first, then what was used, then a count, and goods of one moment join
+  as one (STOCK-39). The number (STOCK-7) and the cost (STOCK-38) read this one order. *v1: goods
+  before uses on one day. v1, changed: v1 dated a use by the day the car came in, so oil that came on
+  the 10th could not price a car of the 5th that used it on the 12th.*
 - **STOCK-13** A product's page has its figures on top, with how many are on the shelf the biggest,
   then its stock history: all that moved it, the newest first, 45 to a page. Each row has its day,
   Came in, Used or Counted, by how many, and the number after it, so a wrong number can be
-  explained, and a day it went below zero is seen. A row that came in names its shop and opens the
+  explained, and a day it went below zero is seen. A count's row has its reason, who counted, and how
+  it differs from the rows before it as they are now: a bill typed since, for a day before the count,
+  may have filled the gap. Count history keeps what the system said at the time (STOCK-56). A row
+  that came in names its shop and opens the
   purchase, and a row that was used names its car and opens the job card, for the roles that may see
   them. *v1, changed: a product had no page, and v1's Stock History showed only what was used, this
   week or last week.*
@@ -110,9 +119,11 @@ cost.
   boxes filled are saved. Before anything is saved, one look shows what will change: each product
   whose count differs, with how many more or fewer, and its value for a role that sees prices. For a
   product with more than the system says, it says first to type the purchase that may be missing,
-  because a count would hide it. A count that differs needs a reason, one for all of them. *New.
-  Saving a difference in place of the number ended wrong in 8,040 of 20,000 made-up months with late
-  bills.*
+  because a count would hide it. A count that differs needs a reason, one for all of them. On the
+  card of one product the look is a line under its box as the number is typed, and why is asked only
+  once it differs. Count stock has the list's own pages, and each is counted and saved by itself.
+  *New. Saving a difference in place of the number ended wrong in 8,040 of 20,000 made-up months with
+  late bills.*
 - **STOCK-58** A count is never a button on a page. On both pages it is a row of the three dots,
   after a thin line and in amber, the colour of a row to take care with, like Turn off. Count
   stock's page, and the card that counts one product, open with a warning before anyone types: "A
@@ -128,8 +139,10 @@ cost.
 - **STOCK-11** When goods came on the very day their product was counted, and are typed after the
   count, the purchase asks once: did they come before or after it? *New.*
 - **STOCK-12** A count is of now, and is never dated back. It keeps the number counted, what the
-  system said, the reason, who and when. When a product's number moved while the page was open, only
-  that product comes back, with its new number, to be counted again. *New.*
+  system said, the reason, who and when. It is saved whole or not at all, and once, however many
+  times it is sent. When a product's number moved while the page was open, nothing is saved yet: that
+  product's box comes back empty beside its new number, to be counted again, and every other box as
+  it was typed. *New.*
 - **STOCK-56** The page Count history, from the Stock list's three dots, lists every count that
   differed, the newest first, 45 to a page: the product, what was counted and what the system said,
   the difference with its value, the reason, who and when. So the owners see what went missing,
@@ -159,7 +172,8 @@ Built with the products. The chip Price rose comes with the selling price.
   line before the figures. Low, None left, Below zero and Price rose are words on it, never only a
   colour. Its chips are All, Low stock, Below zero when there is one, and Price rose for a role that
   sees prices. Its search looks in the whole list for a product's name or its category, as the
-  person types, and shows only what matches. 100 products to a page. A tap opens the product's page.
+  person types, and shows only what has every typed word, with All lit and the chips still counting
+  every product. 100 products to a page. A tap opens the product's page.
   Its three dots hold New product, Change a category, Turned-off products and Count history, then
   Count stock (STOCK-58). *v1: `inventory_list.html`, its order, its fill and its search. v1,
   changed: v1's search, while typing, saw only the page that was open, and Enter brought whole
@@ -273,9 +287,10 @@ Built with the purchases.
   goods went back to the shop after that day, count it again." *New.*
 - **STOCK-29** A purchase is saved once, however many times it is sent, and two people at one
   purchase never undo each other (SHOP-33, SHOP-82). *New.*
-- **STOCK-55** On New purchase and on a count, Enter goes to the next box and never saves, and
-  leaving the page with something typed asks first. *v1: its Opening Stock did both. Its New Bill
-  did neither.*
+- **STOCK-55** On New purchase and on Count stock, Enter goes to the next box and never saves, and
+  leaving the page with something typed asks first. The card that counts one product has one box, so
+  there Enter sends it, and a count that differs still asks why (STOCK-9). *v1: its Opening Stock did
+  both. Its New Bill did neither.*
 
 ## A purchase that may be here already
 

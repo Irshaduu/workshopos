@@ -20,8 +20,10 @@ counts in nothing, and its job card is settled again with a new one; every repor
 sales register (ADR-0043). The spare shops are built, on one set of shop records for every kind
 of shop (ADR-0044): each part bought from them, Parts in hand, what is to pay, the payments and
 discounts, Cash purchase, for a part paid on the spot at any shop, and a shop's statement, one
-plain PDF for a cross-check. Stock shops come next, on the same records. The read-only Job card
-view comes after go-live, with Car profiles, and the Live report with Overview.
+plain PDF for a cross-check. The stock has begun (ADR-0046): the products on the shelf, how many
+there are, Low stock, and the count, with every count that differed. The stock shops and their
+purchases come next, on the same shop records. The read-only Job card view comes after go-live,
+with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -228,8 +230,12 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built: the statement, for a period of a shop: what was to pay before it, each
     part, payment and discount with what is to pay after it, and what is to pay
     at its end, as one PDF that holds only the two names
-- [ ] Stock shops, the stock and its cost, on the same shop records (ADR-0046,
+- [~] Stock shops, the stock and its cost, on the same shop records (ADR-0046,
       `docs/rules/stock.md`), in four pull requests
+  - built: the stock: the products, by category, with how many of each are on
+    the shelf, worked out from its stock movements; Low stock; a page for each
+    product with all that moved it; and the count, of one product or of many,
+    with Count history
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received
