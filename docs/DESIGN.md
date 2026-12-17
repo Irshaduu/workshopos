@@ -308,7 +308,7 @@ The target is WCAG 2.2, level AA.
   lines, no figure past its tile's edge, no id used twice, and no sand off a
   white card.
   From 1,232 pixels a mouse gets the sidebar, so the page beside it is measured
-  where it is narrowest.
+  where it is narrowest. The menu is opened once for each role, at 320 and 375.
 - Checked by hand: every lab page and every new screen at those widths,
   with the keyboard, and what shows only after a tap, like a card over the
   page, or in a state the test does not make, like Office's line past the edit

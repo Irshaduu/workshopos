@@ -1,21 +1,54 @@
-"""The sidebar in a real browser (docs/rules/roles.md, ROLE-39 to ROLE-42): which of the
-sidebar and the bar shows on which device, Sounds and Sign out under its head, and its rows'
-own scroll. What it holds, and its one lit row, are tested without a browser
-(apps/accounts/tests/test_menu.py, tests/test_frame.py).
+"""The sidebar and the menu's rows in a real browser (docs/rules/roles.md, ROLE-39 to
+ROLE-43): which of the sidebar and the bar shows on which device, Sounds and Sign out under
+its head, its rows' own scroll, and how a row looks in each. What they hold, and the one lit
+row, are tested without a browser (apps/accounts/tests/test_menu.py, tests/test_frame.py).
 
 Each test makes its own context, as a mouse or a finger, in both engines.
 """
 
+import io
+
 from django.urls import reverse
+from PIL import Image
 from playwright.sync_api import expect
 
-MOUSE = {"is_mobile": False, "has_touch": False}
-#: The floor tablet held sideways: as wide as a laptop, with a finger.
-FLOOR_TABLET = {"viewport": {"width": 1280, "height": 800}, "is_mobile": True, "has_touch": True}
+#: What each row looks like: its height, its icon's width with the tile, the tile, and what ends
+#: the row. A tile is named by its token, so a changed colour changes no test.
+LOOKS = """rows => {
+  const probe = document.body.appendChild(document.createElement("i"));
+  const colour = (token) => {
+    probe.style.backgroundColor = `var(${token})`;
+    return getComputedStyle(probe).backgroundColor;
+  };
+  const tiles = {
+    [colour("--color-neutral-soft")]: "sand",
+    [colour("--color-surface")]: "white",
+  };
+  probe.remove();
+  return rows.map((row) => {
+    const icon = row.querySelector(".icon");
+    const end = getComputedStyle(row, "::after");
+    return {
+      word: row.textContent.trim(),
+      tall: row.getBoundingClientRect().height,
+      icon: icon.getBoundingClientRect().width,
+      tile: tiles[getComputedStyle(icon).backgroundColor] ?? "none",
+      end: end.content === "none" ? "none" : end.transform === "none" ? "dot" : "arrow",
+    };
+  });
+}"""
 
 
 def a_mouse(width, height):
-    return {**MOUSE, "viewport": {"width": width, "height": height}}
+    return {"viewport": {"width": width, "height": height}, "is_mobile": False, "has_touch": False}
+
+
+def a_finger(width, height):
+    return {"viewport": {"width": width, "height": height}, "is_mobile": True, "has_touch": True}
+
+
+#: The floor tablet held sideways: as wide as a laptop, with a finger.
+FLOOR_TABLET = a_finger(1280, 800)
 
 
 def a_page(browser, browser_context_args, sign_in, login, device, address):
@@ -25,6 +58,14 @@ def a_page(browser, browser_context_args, sign_in, login, device, address):
     page = context.new_page()
     page.goto(address)
     return context, page
+
+
+def the_menu(page):
+    """The menu, opened, and no longer sliding in."""
+    page.get_by_role("button", name="Manage").click()
+    menu = page.locator("#app-menu")
+    menu.evaluate("menu => Promise.all(menu.getAnimations().map((each) => each.finished))")
+    return menu
 
 
 def test_role_40_a_mouse_gets_the_sidebar_from_1232_pixels_and_a_finger_never(
@@ -122,5 +163,88 @@ def test_role_42_a_page_low_in_the_list_opens_with_its_row_in_view(
         # Only the rows moved, and the page did not.
         assert rows.evaluate("rows => rows.scrollTop") > 0
         assert page.evaluate("window.scrollY") == 0
+    finally:
+        context.close()
+
+
+def test_role_43_a_row_is_a_button_in_the_menu_and_plain_in_the_sidebar(
+    browser, browser_context_args, sign_in, owner
+):
+    staff_list = reverse("staff:list")
+
+    context, page = a_page(
+        browser, browser_context_args, sign_in, owner, a_finger(375, 667), staff_list
+    )
+    try:
+        rows = the_menu(page).locator(".menu-link").evaluate_all(LOOKS)
+        assert {(row["tall"], row["icon"]) for row in rows} == {(56, 38)}
+        # The page open now has the gold dot in the arrow's place, and a white tile on its gold.
+        ends = {row["word"]: (row["end"], row["tile"]) for row in rows}
+        assert ends.pop("Staff list") == ("dot", "white")
+        assert set(ends.values()) == {("arrow", "sand")}
+    finally:
+        context.close()
+
+    context, page = a_page(
+        browser, browser_context_args, sign_in, owner, a_mouse(1280, 720), staff_list
+    )
+    try:
+        rows = page.locator(".sidebar .menu-link").evaluate_all(LOOKS)
+        assert {(row["tall"], row["icon"], row["tile"]) for row in rows} == {(44, 20, "none")}
+        ends = {row["word"]: row["end"] for row in rows}
+        assert ends.pop("Staff list") == "dot"
+        assert set(ends.values()) == {"none"}
+    finally:
+        context.close()
+
+
+def test_role_43_a_row_of_the_menu_answers_a_finger_at_once(
+    browser, browser_context_args, sign_in, owner
+):
+    board = reverse("jobs:live_board")
+    context, page = a_page(browser, browser_context_args, sign_in, owner, a_finger(375, 667), board)
+    try:
+        row = the_menu(page).get_by_role("link", name="Follow-up")
+        colour = "row => getComputedStyle(row).backgroundColor"
+        resting, box = row.evaluate(colour), row.bounding_box()
+
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        assert row.evaluate(colour) != resting
+
+        # Let go beside the row, so no page opens.
+        page.mouse.move(box["x"] + box["width"] / 2, 2)
+        page.mouse.up()
+    finally:
+        context.close()
+
+
+def test_role_43_rows_that_do_not_fit_scroll_under_the_head_with_a_shade(
+    browser, browser_context_args, sign_in, owner
+):
+    board = reverse("jobs:live_board")
+    # A short phone, so the owner's last rows start out of sight.
+    context, page = a_page(browser, browser_context_args, sign_in, owner, a_finger(375, 480), board)
+    try:
+        menu = the_menu(page)
+        head, rows = menu.locator(".menu__head"), menu.locator(".menu__body")
+        seen, place = rows.bounding_box(), head.bounding_box()
+
+        def is_shaded(y):
+            """Whether the list's edge is darker than its white, between a row's words and its
+            arrow."""
+            clip = {"x": seen["x"] + seen["width"] * 0.78, "y": y, "width": 1, "height": 1}
+            return (
+                min(Image.open(io.BytesIO(page.screenshot(clip=clip))).getpixel((0, 0))[:3]) < 245
+            )
+
+        top, end = seen["y"] + 1, seen["y"] + seen["height"] - 2
+        assert (is_shaded(top), is_shaded(end)) == (False, True)
+
+        rows.evaluate("rows => { rows.scrollTop = rows.scrollHeight }")
+        assert (is_shaded(top), is_shaded(end)) == (True, False)
+        last = rows.locator(".menu-link").last.bounding_box()
+        assert last["y"] + last["height"] <= seen["y"] + seen["height"]
+        assert head.bounding_box() == place
     finally:
         context.close()
