@@ -1,0 +1,15 @@
+{% load i18n static %}
+{% comment %}
+Why a product is not turned off, in place of turning it off (STOCK-5): from the menu's row, and from the
+server when it refused. Another branch's shelf keeps it turned on too, so each is named by its place.
+{% endcomment %}
+<dialog class="confirm confirm--warning page-card" id="not-turned-off" aria-labelledby="not-turned-off-title"{% if turn_off_asked %} open{% endif %}>
+  <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg></div>
+  <h2 class="confirm__title" id="not-turned-off-title">{% translate "Not turned off" %}</h2>
+  <p class="confirm__text">
+    {% if shelf.is_below_zero %}{% translate "Its number is below zero, so a bill is not typed yet or a count is wrong. Put it right first, then turn it off." %}
+    {% elif shelf.number %}{% blocktranslate with shown=shelf.shown_with_unit %}On the shelf there are still {{ shown }}. Use them up or count 0, then turn it off.{% endblocktranslate %}
+    {% else %}{% for there in still_there %}{% blocktranslate with branch=there.branch shown=there.shelf.shown_with_unit %}In {{ branch }} there are still {{ shown }}.{% endblocktranslate %} {% endfor %}{% translate "It is turned off for every branch together, so each must have none." %}{% endif %}
+  </p>
+  <div class="confirm__actions"><a class="btn btn--primary" href="{% url 'inventory:product' product.pk %}" data-dialog-close>{% translate "OK" %}</a></div>
+</dialog>

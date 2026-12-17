@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}
+What to do about a product below zero (STOCK-8): the bill first, and a count only when none is missing,
+because a count would hide it. Floor types neither.
+{% endcomment %}{% translate "More was used than was typed in." %} {% if perms.inventory.count_stock %}{% translate "Is a bill not typed yet? Get it and type it. If no bill is missing, count it. Do not order by this number." %}{% else %}{% translate "Tell the office." %}{% endif %}

@@ -1,0 +1,103 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+A product's page (docs/rules/stock.md, STOCK-13), as the Stock lab chose it. v1 had none, so it starts
+from a shop's page, its block of figures on top, and from v1's Stock History. How many are on the shelf is
+the biggest figure; under it, what a number at zero or below it may mean (STOCK-8); then all that moved
+the product (inventory/_history.html). Its three dots hold Edit product, then after a thin line Count and
+Turn off, in amber (STOCK-58), or Turn on: each only for a role that may (STOCK-34). A turned-off product
+says so at the top, and nothing on it changes (STOCK-5). It shows no price yet, and to Floor never.
+Each card over the page is sent open when its address asked for it or its save was refused, so it works
+with no script; static/js/dialog.js opens it again over the page.
+{% endcomment %}
+{% block title %}{{ product.name }}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
+  <link rel="stylesheet" href="{% static 'inventory/stock.css' %}">
+{% endblock %}
+{% block page_js %}
+  {% if count %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
+  <script src="{% static 'js/card-menu.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+{% if edit %}
+  {% include "inventory/_product_card.html" with card=edit id="edit-product" open=edit_open %}
+  {% if shelf.number or still_there %}{% include "inventory/_not_turned_off.html" %}{% endif %}
+{% endif %}
+{% if count %}{% include "inventory/_count_card.html" with card=count open=count_open %}{% endif %}
+<div class="page-top"><a class="back" href="{% url 'inventory:stock_list' %}">{% translate "Stock" %}</a></div>
+
+{% if not product.is_active %}
+  <div class="notice notice--warning">
+    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>
+    <p class="notice__text">{% translate "Turned off. Turn it on first, to change it or count it." %}</p>
+  </div>
+{% endif %}
+{% if perms.inventory.save_product %}
+  {% comment %}The last row of the product's menu sends this form. Two addresses, never one switch.{% endcomment %}
+  <form id="product-turn" action="{% if product.is_active %}{% url 'inventory:turn_off_product' product.pk %}{% else %}{% url 'inventory:turn_on_product' product.pk %}{% endif %}" method="post">{% csrf_token %}</form>
+{% endif %}
+
+<section class="top-block" aria-labelledby="product-name">
+  <div class="top-block__head">
+    <span class="sign-tile"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#boxes"></use></svg></span>
+    <div class="top-block__who">
+      <h1 class="top-block__name" id="product-name">{{ product.name }}</h1>
+      <p class="top-block__line">{% blocktranslate with category=product.category usually=product.shown_usually %}{{ category }}, usually {{ usually }}{% endblocktranslate %}</p>
+    </div>
+    {% if count or perms.inventory.save_product %}
+      <div class="top-block__actions">
+        <details class="card-menu">
+          <summary aria-label="{% blocktranslate with name=product.name %}More for {{ name }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
+          <div class="card-menu__list">
+            {% if edit %}
+              <a class="card-menu__item" href="{% url 'inventory:edit_product' product.pk %}" data-dialog-open="edit-product"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Edit product" %}</a>
+              <hr class="card-menu__line">
+            {% endif %}
+            {% if count %}
+              <a class="card-menu__item card-menu__warn" href="{% url 'inventory:count_product' product.pk count.key %}" data-dialog-open="count-product"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clipboard-list"></use></svg>{% translate "Count" %}</a>
+            {% endif %}
+            {% if edit %}
+              {% if shelf.number %}
+                <a class="card-menu__item card-menu__warn" href="{% url 'inventory:turn_off_product' product.pk %}" data-dialog-open="not-turned-off"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turn off" %}</a>
+              {% else %}
+                <button class="card-menu__item card-menu__warn" type="submit" form="product-turn"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turn off" %}</button>
+              {% endif %}
+            {% elif not product.is_active %}
+              <button class="card-menu__item card-menu__go" type="submit" form="product-turn"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power"></use></svg>{% translate "Turn on" %}</button>
+            {% endif %}
+          </div>
+        </details>
+      </div>
+    {% endif %}
+  </div>
+  <dl class="tiles">
+    {% comment %}A turned-off product is never low: nobody buys it any more.{% endcomment %}
+    <div class="tile tile--main{% if product.is_active %}{% if shelf.is_none_left %} tile--none{% elif shelf.is_low or shelf.is_below_zero %} tile--low{% endif %}{% endif %}"><dt>{% translate "On the shelf" %}</dt><dd class="num">{{ shelf.shown }}<span class="tile__under">{{ shelf.unit_word }}{% if shelf.is_below_zero %}, {% translate "below zero" %}{% elif shelf.is_low and not shelf.is_none_left %}, {% translate "low" %}{% endif %}</span></dd></div>
+  </dl>
+</section>
+
+{% if shelf.is_below_zero %}
+  <div class="notice notice--warning">
+    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg>
+    <p class="notice__text">{% include "inventory/_below_zero.html" %}</p>
+  </div>
+{% elif shelf.is_none_left and product.is_active %}
+  <div class="notice">
+    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>
+    <p class="notice__text">{% translate "None left." %} {% if perms.inventory.count_stock %}{% translate "Is a bill not typed yet? Get it and type it." %}{% else %}{% translate "If some are there, tell the office." %}{% endif %}</p>
+  </div>
+{% endif %}
+
+{% if history.count %}
+  {% include "inventory/_history.html" %}
+{% else %}
+  <div class="empty">
+    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw-clock"></use></svg>
+    <p class="empty__title">{% translate "Nothing has moved yet" %}</p>
+    <p class="empty__text">{% translate "What comes in, what is used and each count will show here." %}</p>
+  </div>
+{% endif %}
+{% endblock %}

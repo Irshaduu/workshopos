@@ -1,0 +1,47 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+Count history (docs/rules/stock.md, STOCK-56): every count that was not what the system said, the newest
+first, so the owners see what went missing. Only to look. Each row opens its product. Never called Counts:
+beside Count stock, the two would read as one thing.
+{% endcomment %}
+{% block title %}{% translate "Count history" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
+  <link rel="stylesheet" href="{% static 'inventory/stock.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="page-top"><a class="back" href="{% url 'inventory:stock_list' %}">{% translate "Stock" %}</a></div>
+<div class="page-head">
+  <div class="page-head__text">
+    <h1 class="list-title list-title--sign"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw-clock"></use></svg>{% translate "Count history" %}</h1>
+    <p class="page-head__line">{% translate "Each count that was not what the system said, the newest first." %}</p>
+  </div>
+  {% if history.count %}<span class="title-count num">{% blocktranslate count counts=history.count %}{{ counts }} count{% plural %}{{ counts }} counts{% endblocktranslate %}</span>{% endif %}
+</div>
+{% if history.rows %}
+  <section class="panel" aria-label="{% translate 'Counts that differed' %}">
+    <ol class="moves">
+      {% for row in history.rows %}
+        {% with movement=row.movement product=row.product %}
+          <li class="move">
+            <span class="move__day">{{ movement.happened_at|date }}</span>
+            <a class="move__what" href="{% url 'inventory:product' product.pk %}">{{ product.name }}</a>
+            <span class="move__under">{% blocktranslate with counted=row.shown_counted said=row.shown_said %}{{ counted }} counted, the system said {{ said }}.{% endblocktranslate %} {{ movement.shown_reason }} {{ movement.typed_by.shown_name }}</span>
+            <span class="move__change num">{{ row.shown_change }}</span>
+          </li>
+        {% endwith %}
+      {% endfor %}
+    </ol>
+    {% include "components/list_pages.html" with listing=history address=page_address inside=True %}
+  </section>
+{% else %}
+  <div class="empty">
+    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>
+    <p class="empty__title">{% translate "No count has differed" %}</p>
+    <p class="empty__text">{% translate "A count that is not what the system said shows here, with its reason." %}</p>
+  </div>
+{% endif %}
+{% endblock %}

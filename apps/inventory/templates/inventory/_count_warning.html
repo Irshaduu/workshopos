@@ -1,0 +1,9 @@
+{% load i18n static %}
+{% comment %}
+What a count is, before anyone types (STOCK-58): the first thing on Count stock and on the card that
+counts one product (`one`), in a warning's amber, for a person who does not know the system yet.
+{% endcomment %}
+<div class="notice notice--warning count-warning">
+  <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg>
+  <p class="notice__text"><strong>{% translate "A count changes the numbers." %}</strong> {% translate "Is a purchase or a part not typed yet? Type that first. Do not count to put a number right while a bill is missing." %} {% if one %}{% translate "Then type how many you really counted." %}{% else %}{% translate "Then type only what you really counted on the shelf." %}{% endif %} {% translate "The owners see every difference." %}</p>
+</div>

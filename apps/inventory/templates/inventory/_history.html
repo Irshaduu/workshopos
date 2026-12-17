@@ -1,0 +1,22 @@
+{% load i18n static %}
+{% comment %}
+All that moved a product, the newest first, 45 to a page (STOCK-13): its day, what happened, by how many,
+and the number after it. A count says how it differs from the movements before it, as they are now.
+{% endcomment %}
+<section class="panel" aria-labelledby="history-title">
+  <div class="panel__head"><h2 class="panel__title" id="history-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw-clock"></use></svg>{% translate "Stock history" %} <span class="title-count title-count--card num">{{ history.count }}</span></h2></div>
+  <ol class="moves">
+    {% for row in history.rows %}
+      {% with movement=row.movement %}
+        <li class="move">
+          <span class="move__day">{{ movement.happened_at|date }}</span>
+          <span class="move__what">{% if row.is_count %}{% blocktranslate with shown=row.shown_counted %}Counted {{ shown }}{% endblocktranslate %}{% else %}{{ movement.get_kind_display }}{% endif %}</span>
+          {% if row.is_count %}<span class="move__under">{% if row.difference %}{% blocktranslate with difference=row.difference %}{{ difference }} than the system said.{% endblocktranslate %}{% else %}{% translate "As the system said." %}{% endif %}{% if movement.reason %} {{ movement.shown_reason }}{% endif %} {{ movement.typed_by.shown_name }}</span>{% endif %}
+          <span class="move__change num">{{ row.shown_change }}</span>
+          <span class="move__after num">{% blocktranslate with number=row.shown_after %}then {{ number }}{% endblocktranslate %}</span>
+        </li>
+      {% endwith %}
+    {% endfor %}
+  </ol>
+  {% include "components/list_pages.html" with listing=history address=page_address inside=True %}
+</section>

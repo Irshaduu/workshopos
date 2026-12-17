@@ -1,0 +1,27 @@
+{% load i18n static %}
+{% comment %}
+Change a category (STOCK-2): which one, and its new name, for every product in it. A name that is there
+already asks before the products move to it.
+{% endcomment %}
+{% with form=card.form %}
+<dialog class="form-dialog page-card" id="change-category" aria-labelledby="change-category-title"{% if open %} open{% endif %}>
+  <div class="form-dialog__head">
+    <h2 class="form-dialog__title" id="change-category-title">{% translate "Change a category" %}</h2>
+    <a class="form-dialog__close" href="{% url 'inventory:stock_list' %}" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+  </div>
+  <form class="form-dialog__form" action="{% url 'inventory:change_category' %}" method="post">
+    {% csrf_token %}
+    {% for field in form %}{% include "components/field.html" %}{% endfor %}
+    {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
+    {% if card.into %}
+      <div class="notice notice--warning" role="alert">
+        <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg>
+        <p class="notice__text">{% blocktranslate count products=card.moving with name=card.into %}{{ name }} is already there. Move {{ products }} product to it?{% plural %}{{ name }} is already there. Move {{ products }} products to it?{% endblocktranslate %}</p>
+      </div>
+      <button class="btn btn--primary" type="submit" name="into" value="{{ card.into.pk }}">{% translate "Yes, move them" %}</button>
+    {% else %}
+      <button class="btn btn--primary" type="submit">{% translate "Save" %}</button>
+    {% endif %}
+  </form>
+</dialog>
+{% endwith %}

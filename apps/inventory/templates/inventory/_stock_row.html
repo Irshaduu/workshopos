@@ -1,0 +1,18 @@
+{% load i18n static %}
+{% comment %}
+One product on the Stock list (STOCK-53): v1's row, its fill from the left by how full the shelf is, its
+name, and its number over how many are usually kept. Low, None left and Below zero are words, never only
+a colour. In a list of one kind (`flat`) its category stands under its name. A tap anywhere opens its
+page. The fill is an SVG's own attribute, so the strict CSP holds.
+{% endcomment %}
+{% with product=row.product %}
+<li class="stock-row{% if row.is_below_zero %} stock-row--below{% elif row.is_none_left %} stock-row--none{% elif row.is_low %} stock-row--low{% endif %}" id="product-{{ product.pk }}">
+  <svg class="stock-row__fill" aria-hidden="true" viewBox="0 0 100 1" preserveAspectRatio="none"><rect width="{{ row.fill }}" height="1"></rect></svg>
+  <div class="stock-row__who">
+    <a class="stock-row__name{% if flat %} stock-row__name--over{% endif %}" href="{% url 'inventory:product' product.pk %}">{{ product.name }}</a>
+    {% if flat %}<span class="stock-row__under">{{ product.category }}</span>{% endif %}
+    {% if row.is_below_zero %}<span class="badge badge--warning badge--icon"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg>{% translate "Below zero" %}</span>{% elif row.is_none_left %}<span class="badge badge--danger">{% translate "None left" %}</span>{% elif row.is_low %}<span class="badge badge--warning">{% translate "Low" %}</span>{% endif %}
+  </div>
+  <div class="stock-row__many"><span class="stock-row__number num">{{ row.shown }}</span><span class="stock-row__usually">{% blocktranslate with usually=product.shown_usually %}usually {{ usually }}{% endblocktranslate %}</span></div>
+</li>
+{% endwith %}
