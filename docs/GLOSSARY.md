@@ -185,20 +185,20 @@ the code (models, functions, files, URLs) and in the docs.
 | Bill number and Bill date, of a purchase | `Purchase.bill_number`, `Purchase.bill_date` | invoice number | What the shop's own bill prints at its top. Both may stay empty. The workshop's own bill has its own Bill number. Not built yet |
 | Total on the bill | | grand total | The box that checks a purchase's lines against the shop's bill. Always typed. Not built yet |
 | Tax or charge | `tax_or_charge` | | What a shop adds at the bottom of its bill, like a tax or a parcel. It is owed, and each line's cost takes its share. Not built yet |
-| Stock | `stock_list`, the page `stock/` | inventory, on screen | What the workshop keeps on its shelf, and the page that lists it, the Stock list. Not built yet |
-| Product | `Product` | item | A thing the workshop keeps on its shelf, with its category, its name, its unit and how many are usually kept. A part bought for one car is a shop part. Not built yet |
-| Category | `Category` | group, type | The word the customer's bill prints for a product, like Engine oil, never its brand. Not built yet |
-| Unit | `Unit` | measure, UOM | What one of a product is: a piece, a litre, a kilogram or a metre. It stands beside every quantity. Not built yet |
-| Usually kept | `usually_kept` | average stock, minimum stock, reorder level | How many of a product the workshop keeps when its shelf is full. Low stock is measured from it. Not built yet |
-| On the shelf | `on_the_shelf()` | current stock, balance, stock in hand | How many of a product there are: its last count, then what came in and less what was used after it. Worked out when it is read, never stored. Not built yet |
-| Stock movement | `StockMovement` | move, which is a job card's; entry, transaction | One thing that changed a product's number, with its quantity, when it happened and when it was typed. Not built yet |
-| Stock history | `stock_history_of()` | ledger, log | All that moved one product, on its page, the newest first: each stock movement with the number after it. v1 gave this name to a page of what was used, which takes another name with Parts on the job card. Not built yet |
-| Came in, Used, Counted | `MovementKind` | received, issued, drawn, adjusted | The three kinds of stock movement: goods from a purchase, a part on a job card, and a count. Not built yet |
-| Count | `count_stock()`, the page `stock/count/` | stocktake, stock adjustment, physical stock | Typing how many of a product are really there, never a plus or a minus. Not built yet |
-| Count history | `count_history`, the page `stock/count-history/` | Counts, adjustments | The list of every count that differed from what the system said, with its reason. Not built yet |
-| Low stock | `is_low` | reorder list, shortage | A product with a quarter or less left of what is usually kept; one counted in pieces at its last one too. Not built yet |
-| None left | | out of stock, nil | A product whose number is 0. Not built yet |
-| Below zero | | stock discrepancy, negative stock | A product of which more was used than was typed in: a purchase is missing, or a count is wrong. Never in Low stock, because ordering is not its answer. Not built yet |
+| Stock | `stock_list`, the page `stock/` | inventory, on screen | What the workshop keeps on its shelf, and the page that lists it, the Stock list. |
+| Product | `Product` | item | A thing the workshop keeps on its shelf, with its category, its name, its unit and how many are usually kept. A part bought for one car is a shop part. |
+| Category | `Category` | group, type | The word the customer's bill prints for a product, like Engine oil, never its brand. |
+| Unit | `Unit` | measure, UOM | What one of a product is: a piece, a litre, a kilogram or a metre. It stands beside every quantity. |
+| Usually kept | `usually_kept` | average stock, minimum stock, reorder level | How many of a product the workshop keeps when its shelf is full. Low stock is measured from it. |
+| On the shelf | `on_the_shelf()` | current stock, balance, stock in hand | How many of a product there are: its last count, then what came in and less what was used after it. Worked out when it is read, never stored. |
+| Stock movement | `StockMovement` | move, which is a job card's; entry, transaction | One thing that changed a product's number, with its quantity, when it happened and when it was typed. |
+| Stock history | `stock_history_of()` | ledger, log | All that moved one product, on its page, the newest first: each stock movement with the number after it. v1 gave this name to a page of what was used, which takes another name with Parts on the job card. |
+| Came in, Used, Counted | `MovementKind` | received, issued, drawn, adjusted | The three kinds of stock movement: goods from a purchase, a part on a job card, and a count. Only a count is typed so far; the others come with purchases and with Parts on the job card |
+| Count | `count_stock()`, the page `stock/count/` | stocktake, stock adjustment, physical stock | Typing how many of a product are really there, never a plus or a minus. |
+| Count history | `count_history`, the page `stock/count-history/` | Counts, adjustments | The list of every count that differed from what the system said, with its reason. |
+| Low stock | `is_low` | reorder list, shortage | A product with a quarter or less left of what is usually kept; one counted in pieces at its last one too. |
+| None left | `is_none_left` | out of stock, nil | A product whose number is 0. |
+| Below zero | `is_below_zero` | stock discrepancy, negative stock | A product of which more was used than was typed in: a purchase is missing, or a count is wrong. Never in Low stock, because ordering is not its answer. |
 | Price per unit | | rate, price each | What one of a product cost on one purchase: its line's amount over its quantity. Not built yet |
 | Cost per unit | `cost_per_unit()` | average cost, cost price | What one of a product costs the workshop now, the average of what was really paid. For a product that was only counted it is Not known, never 0. Not built yet |
 | Selling price per unit | `selling_price` | MRP, sale price; customer price, which is one job card's | What a customer usually pays for one of a product, typed on its card. Not built yet |

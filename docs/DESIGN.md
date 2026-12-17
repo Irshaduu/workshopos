@@ -25,11 +25,14 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   `templates/components/pdf_buttons.html` and `pdf_rows.html`). Its PDF's template extends
   `templates/paper.html`, and `apps/core/pdf.py` makes it.
 - Components: `static/css/components.css`: card (with a status edge),
-  button, field, status badge, chip, plate, back control, payment row with its
+  button, field, status badge, a row of chips, plate, back control, payment row with its
   day, confirmation card, form card, list search, card menu, period filter, a figure's
   tile, a list's car card, a title's count and a list's pages, words for a screen
-  reader only, info button, and the screen states below. Each holds what v1's held,
-  in our look (ADR-0036). A card over the page opens and closes with
+  reader only, info button, and the screen states below. What only the shops' and the
+  stock's pages share is in `static/css/page-parts.css`, so no other page loads it: a
+  page's head, the top block of a page about one thing and the panels under it, what is
+  turned off at the end of its list, and a box with its unit at its end. Each holds
+  what v1's held, in our look (ADR-0036). A card over the page opens and closes with
   `static/js/dialog.js`.
 - A card menu, a car's actions behind its three dots on the live board, the
   Completed list and the job card's head, is a `<details>`, so it works with no
@@ -58,8 +61,17 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   older one. A status line tells a screen reader how many were found. An
   answer that fails changes nothing: the next key tries again. Enter loads the
   list's page, and with no script it is the only way. Every list's box is
-  `ListSearchForm` (`apps/jobs/forms.py`), which names its page and the part
+  `ListSearchForm` (`apps/core/forms.py`), which names its page and the part
   its answer replaces.
+- A row of chips filters a list by one thing, like the live board's mechanics
+  and the Stock list's Low stock: links, each with how many it shows, exactly
+  one lit, on one line that scrolls sideways (`templates/components/chips.html`,
+  `static/js/chips.js`). The list gives each as a `Chip` (`apps/core/pages.py`).
+- A long list's Previous and Next are the same on every list
+  (`templates/components/list_pages.html`).
+- A card or a page that comes back refused gives the keyboard to its first wrong
+  box, which brings it into view (`point_at_the_problem()`,
+  `apps/core/forms.py`).
 - A list that filters by date has the period filter (`docs/rules/period.md`,
   `templates/components/period.html`): a `<details>`, as the card menu is, so it
   works with no script. Its button stands beside the list search, as tall and
