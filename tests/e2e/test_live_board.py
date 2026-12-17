@@ -130,7 +130,7 @@ def a_board(browser, browser_context_args, sign_in, login, **device):
 
 
 CHIPS = """() => {
-  const row = document.querySelector('.board-chips');
+  const row = document.querySelector('.chips');
   const top = (chip) => Math.round(chip.getBoundingClientRect().top);
   const tops = new Set([...row.children].map(top));
   return { lines: tops.size, hidden: row.scrollWidth - row.clientWidth };
@@ -152,7 +152,7 @@ def test_board_18_with_a_mouse_the_chips_stay_on_one_line_and_the_wheel_moves_th
         context, page = a_board(browser, browser_context_args, sign_in, owner, **MOUSE, **viewport)
         try:
             # One line, with chips hidden past the right edge, and a fade there.
-            row = page.locator(".board-chips")
+            row = page.locator(".chips")
             chips = page.evaluate(CHIPS)
             assert chips["lines"] == 1, width
             assert chips["hidden"] > 0, width
@@ -175,8 +175,8 @@ def test_board_18_with_a_mouse_the_chips_stay_on_one_line_and_the_wheel_moves_th
 
 
 LIT_CHIP_IN_VIEW = """() => {
-  const row = document.querySelector('.board-chips').getBoundingClientRect();
-  const lit = document.querySelector('.board-chips [aria-current="true"]').getBoundingClientRect();
+  const row = document.querySelector('.chips').getBoundingClientRect();
+  const lit = document.querySelector('.chips [aria-current="true"]').getBoundingClientRect();
   return lit.left >= row.left - 1 && lit.right <= row.right + 1;
 }"""
 
@@ -197,7 +197,7 @@ def test_board_18_with_a_finger_the_chips_stay_on_one_line_that_scrolls_sideways
         chips = page.evaluate(CHIPS)
         assert chips["lines"] == 1
         assert chips["hidden"] > 0
-        row = page.locator(".board-chips")
+        row = page.locator(".chips")
         expect(row).to_have_attribute("data-more", "end")
 
         # The last chip, lit, is scrolled into view, and the fade moves to the start.
@@ -286,8 +286,8 @@ def test_board_32_the_search_finds_as_it_is_typed_with_no_page_load(
         expect(box).to_be_focused()
         expect(box).to_have_value("xc90")
         assert cards.evaluate("card => card.style.getPropertyValue('--paint')") == "#336699"
-        expect(page.locator('.board-chips [aria-current="true"]')).to_have_text(re.compile("^All"))
-        row = page.locator(".board-chips")
+        expect(page.locator('.chips [aria-current="true"]')).to_have_text(re.compile("^All"))
+        row = page.locator(".chips")
         expect(row).to_have_attribute("data-more", "end")
         edges = row.bounding_box()
         page.mouse.move(edges["x"] + edges["width"] / 2, edges["y"] + edges["height"] / 2)

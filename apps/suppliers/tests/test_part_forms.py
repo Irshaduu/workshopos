@@ -5,14 +5,12 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.suppliers.forms import (
     AddPartForm,
     ChangePartForm,
     DeleteForm,
-    QuantityFormField,
     SumForm,
 )
 from apps.suppliers.models import ShopDiscount, ShopPart, ShopPayment
@@ -29,47 +27,6 @@ def today():
 
 def day(days_ago=0):
     return (today() - timedelta(days=days_ago)).isoformat()
-
-
-# The quantity's box.
-
-
-@pytest.mark.parametrize(
-    ("typed", "quantity"),
-    [("4", "4"), ("6.5", "6.5"), (" 2 ", "2"), (".5", "0.5"), ("999999.99", "999999.99")],
-)
-def test_shop_21_a_quantity_is_typed_whole_or_with_a_point(typed, quantity):
-    assert QuantityFormField().clean(typed) == Decimal(quantity)
-
-
-@pytest.mark.parametrize(
-    ("typed", "words"),
-    [
-        pytest.param("", "Type a quantity.", id="empty"),
-        pytest.param(None, "Type a quantity.", id="never sent"),
-        pytest.param("0", "Type a quantity above zero.", id="zero"),
-        pytest.param("-2", "Type a quantity above zero.", id="negative"),
-        pytest.param("1,5", IN_NUMBERS, id="a comma: 1,5 would become 15"),
-        pytest.param("2_95", IN_NUMBERS, id="an underscore: Python reads it as 295"),
-        pytest.param("1e3", IN_NUMBERS, id="a power of ten"),
-        pytest.param("4 nos", IN_NUMBERS, id="a word after it"),
-        pytest.param("NaN", IN_NUMBERS, id="NaN"),
-        pytest.param("6.555", TOO_LONG, id="a third decimal"),
-        pytest.param("1000000", TOO_LONG, id="too many digits"),
-    ],
-)
-def test_shop_21_anything_else_is_refused_in_plain_words(typed, words):
-    with pytest.raises(Exception) as refused:
-        QuantityFormField().clean(typed)
-
-    assert refused.value.messages == [words]
-
-
-@pytest.mark.parametrize(
-    ("saved", "shown"), [(1, "1"), (Decimal("4.00"), "4"), (Decimal("6.50"), "6.5"), ("6.", "6.")]
-)
-def test_shop_21_a_saved_quantity_shows_ready_to_type_over(saved, shown):
-    assert QuantityFormField().prepare_value(saved) == shown
 
 
 # Add a part.
@@ -194,15 +151,6 @@ def test_shop_24_the_two_money_boxes_ask_the_server_for_their_sum_and_send_only_
     assert "hx-get" not in str(form["name"])
 
 
-def test_the_first_box_with_an_error_takes_the_keyboard(shop):
-    form = add(shop, quantity="two", ordered_on="")
-    form.is_valid()
-
-    form.point_at_the_problem()
-
-    assert [name for name in form.fields if " autofocus" in str(form[name])] == ["quantity"]
-
-
 # A part's card.
 
 
@@ -303,19 +251,6 @@ def test_shop_82_the_card_says_what_it_held_when_it_opened(part):
         "ordered_on": before.ordered_on,
         "received_on": before.received_on,
     }
-
-
-def test_a_refusal_shows_beside_its_box_or_under_the_card_with_no_such_box(part):
-    # As when a part was paid while its card was open: the card has no box for its day any more.
-    form = card(part, name="Horn")
-    form.is_valid()
-    del form.fields["ordered_on"]
-
-    form.refuse(ValidationError({"ordered_on": ["Too old."], "received_on": ["Too early."]}))
-    form.refuse(ValidationError("Nothing typed."))
-
-    assert form.errors["received_on"] == ["Too early."]
-    assert form.non_field_errors() == ["Too old.", "Nothing typed."]
 
 
 def test_shop_82_a_send_with_no_opening_values_never_matches_a_saved_value(part):

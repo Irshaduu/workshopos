@@ -23,7 +23,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.pages import PAGE, one_page
+from apps.core.pages import SEARCH, Chip, list_query, one_page
 from apps.jobs.models import (
     Concern,
     ConcernStatus,
@@ -48,9 +48,6 @@ DRAWER_ROWS = 25
 #: this word (BOARD-16).
 CHIP = "mechanic"
 NO_MECHANIC = "none"
-#: The board's address names its search so (BOARD-31), and so do the Completed list's
-#: (COMPLETED-25) and the Follow-up list's (FOLLOW-11).
-SEARCH = "search"
 #: The Completed list's cards to a page (COMPLETED-22).
 COMPLETED_PAGE_SIZE = 45
 #: The Follow-up list's cars to a page (FOLLOW-9).
@@ -100,26 +97,6 @@ def board_query(chip="", search=""):
     if search:
         return f"?{urlencode({SEARCH: search})}"
     return f"?{urlencode({CHIP: chip})}" if chip else ""
-
-
-@dataclass(frozen=True)
-class Chip:
-    """One chip of the board's row (BOARD-16): its key, "" for All, its word, its count of
-    cars, and whether it is the one lit."""
-
-    key: str
-    name: str
-    count: int
-    lit: bool = False
-
-    @property
-    def no_mechanic(self):
-        return self.key == NO_MECHANIC
-
-    @property
-    def query(self):
-        """A chip's address never keeps the search: a chip ends it (BOARD-31)."""
-        return board_query(self.key)
 
 
 @dataclass(frozen=True)
@@ -237,10 +214,12 @@ def _chips(cars):
         _chip_key(car.card): car.card.lead_mechanic.name for car in cars if car.card.lead_mechanic
     }
     mechanics = sorted(names, key=lambda key: (names[key].casefold(), key))
+    # A chip's address never keeps the search: a chip ends it (BOARD-31).
     chips = [Chip("", _("All"), len(cars))]
-    chips += [Chip(key, names[key], counts[key]) for key in mechanics]
+    chips += [Chip(key, names[key], counts[key], board_query(key)) for key in mechanics]
     if counts[NO_MECHANIC]:
-        chips.append(Chip(NO_MECHANIC, _("No mechanic"), counts[NO_MECHANIC]))
+        query = board_query(NO_MECHANIC)
+        chips.append(Chip(NO_MECHANIC, _("No mechanic"), counts[NO_MECHANIC], query, alert=True))
     return chips
 
 
@@ -281,17 +260,6 @@ def live_board_for(workshop, branch, chip="", search=""):
         workable=[car for car in shown if car.card.can_be_worked_on],
         on_hold=[car for car in shown if car.card.is_on_hold],
     )
-
-
-def list_query(search="", page=1):
-    """A list's address keeps its search and its page (COMPLETED-25, FOLLOW-11); nothing for its
-    first page with no search."""
-    asked = {}
-    if search:
-        asked[SEARCH] = search
-    if page > 1:
-        asked[PAGE] = page
-    return f"?{urlencode(asked)}" if asked else ""
 
 
 @dataclass(frozen=True)

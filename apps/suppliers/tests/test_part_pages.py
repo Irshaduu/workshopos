@@ -380,7 +380,7 @@ def test_shop_14_a_turned_off_shops_parts_still_show_marked_and_change_nothing(c
     shop = a_shop(office, is_active=False)
     a_part(shop, None, name="Horn")
 
-    card = part_of(content(client.get(HAND)), '<section class="parts-box"', "</section>")
+    card = part_of(content(client.get(HAND)), '<section class="panel"', "</section>")
 
     assert '<span class="badge">Turned off</span>' in card
     assert "Horn" in card

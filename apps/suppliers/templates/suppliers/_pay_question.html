@@ -7,7 +7,7 @@ own, never what was typed behind it since, and the advance it spoke of.
 {% endcomment %}
 {% with typed=pay.typed check=pay.check %}
 {% with amount=typed.amount|floatformat:"-2g" discount=typed.discount|floatformat:"-2g" advance=check.advance|floatformat:"-2g" %}
-<dialog class="confirm {% if check.advance %}confirm--warning{% else %}confirm--success{% endif %} shop-form-card" id="pay-question" aria-labelledby="pay-question-title" open>
+<dialog class="confirm {% if check.advance %}confirm--warning{% else %}confirm--success{% endif %} page-card" id="pay-question" aria-labelledby="pay-question-title" open>
   <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg></div>
   <h2 class="confirm__title" id="pay-question-title">{% if typed.amount %}{% blocktranslate with shop=shop.shown_name %}Pay &#8377; {{ amount }} to {{ shop }}?{% endblocktranslate %}{% else %}{% blocktranslate with shop=shop.shown_name %}Save a discount of &#8377; {{ discount }} from {{ shop }}?{% endblocktranslate %}{% endif %}</h2>
   <div class="confirm__lines">

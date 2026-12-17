@@ -516,12 +516,16 @@ class History:
     days: list
 
     @property
-    def has_previous(self):
-        return self.asked.page > 1
+    def page(self):
+        return self.asked.page
 
     @property
-    def has_next(self):
-        return self.asked.page < self.pages
+    def previous_query(self):
+        return self.asked.previous_query if self.page > 1 else None
+
+    @property
+    def next_query(self):
+        return self.asked.next_query if self.page < self.pages else None
 
 
 def _history_parts(workshop, branch, shop, asked):

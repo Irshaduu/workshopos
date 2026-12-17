@@ -1,15 +1,15 @@
-// Tests for apps/jobs/static/jobs/live-board.js, with Node's own test runner (ADR-0020):
+// Tests for static/js/chips.js, with Node's own test runner (ADR-0020):
 //
 //     node --test "tests/js/*.test.js"
 //
 // They test where the chip row scrolls to show the lit chip, where the mouse wheel moves it,
-// and which edge hides chips (BOARD-18). Put On Hold: Other's card, and the wheel on the real
-// row, are tested in a browser (tests/e2e/test_live_board.py).
+// and which edge hides chips (BOARD-18). The wheel on a real row is tested in a browser
+// (tests/e2e/test_live_board.py).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hiddenEdges, scrollToShow, wheelScroll } from "../../apps/jobs/static/jobs/live-board.js";
+import { hiddenEdges, scrollToShow, wheelScroll } from "../../static/js/chips.js";
 
 // A row 300 pixels wide, and a chip 80 pixels wide.
 const ROW = 300;

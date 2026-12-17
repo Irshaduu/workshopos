@@ -20,6 +20,7 @@ head with the words of the status line, and puts them in place; the head stays.
   {% if board.in_workshop %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
   <script src="{% static 'js/paint.js' %}" type="module"></script>
   <script src="{% static 'js/card-menu.js' %}" type="module"></script>
+  {% if board.chips %}<script src="{% static 'js/chips.js' %}" type="module"></script>{% endif %}
   <script src="{% static 'jobs/live-board.js' %}" type="module"></script>
 {% endblock %}
 
@@ -75,11 +76,9 @@ line's words, which htmx puts into the line already on the page, so a screen rea
 
   <div id="board-body">{% partialdef board_body inline %}
   {% if board.chips %}
-    <nav class="board-chips" aria-label="{% translate 'Filter by mechanic' %}">
-      {% for chip in board.chips %}
-        <a class="board-chip{% if chip.no_mechanic %} board-chip--alert{% endif %}" href="{% url 'jobs:live_board' %}{{ chip.query }}"{% if chip.lit %} aria-current="true"{% endif %}>{{ chip.name }} <span class="board-chip__n num">{{ chip.count }}</span></a>
-      {% endfor %}
-    </nav>
+    {% url 'jobs:live_board' as board_address %}
+    {% translate 'Filter by mechanic' as chips_label %}
+    {% include "components/chips.html" with chips=board.chips address=board_address label=chips_label %}
   {% endif %}
 
   {% if board.nothing_found %}

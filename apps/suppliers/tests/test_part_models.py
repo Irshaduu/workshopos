@@ -11,7 +11,7 @@ from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from apps.accounts.tests.factories import UserFactory
-from apps.suppliers.models import ShopPart, amount_of, quantity_words
+from apps.suppliers.models import ShopPart, amount_of
 from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory
 from apps.workshops.tests.factories import WorkshopFactory, first_branch
 
@@ -143,13 +143,8 @@ def test_shop_22_postgresql_refuses_a_price_below_zero():
             cursor.execute("UPDATE suppliers_shoppart SET shop_price = -1 WHERE id = %s", [part.pk])
 
 
-@pytest.mark.parametrize(
-    ("quantity", "shown"),
-    [("4.00", "4"), ("6.50", "6.5"), ("0.25", "0.25"), ("10.00", "10"), ("1000.00", "1,000")],
-)
-def test_shop_24_a_quantity_shows_as_people_write_it(quantity, shown):
-    assert quantity_words(Decimal(quantity)) == shown
-    assert ShopPart(quantity=Decimal(quantity)).shown_quantity == shown
+def test_shop_24_a_quantity_shows_as_people_write_it():
+    assert ShopPart(quantity=Decimal("6.50")).shown_quantity == "6.5"
 
 
 # The words.

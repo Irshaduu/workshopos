@@ -12,6 +12,7 @@ the bin only to one that types a shop price: Floor's page has none of them, not 
 {% block title %}{% translate "Parts in hand" %}{% endblock %}
 
 {% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/shops.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/parts.css' %}">
 {% endblock %}
@@ -28,7 +29,7 @@ the bin only to one that types a shop price: Floor's page has none of them, not 
 {% if perms.suppliers.save_shop_price %}{% include "suppliers/_asked_card.html" %}{% endif %}
 <div class="page-head">
   <div class="page-head__text">
-    <h1 class="list-title shops-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#package"></use></svg>{% translate "Parts in hand" %}</h1>
+    <h1 class="list-title list-title--sign"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#package"></use></svg>{% translate "Parts in hand" %}</h1>
     <p class="page-head__line">{% translate "Parts bought from a shop, not on a car yet." %}{% if perms.suppliers.see_shops and in_hand.count %} {% blocktranslate with total=in_hand.total|floatformat:"-2g" %}Total &#8377; {{ total }}{% endblocktranslate %}{% if in_hand.not_priced %}, <span class="not-priced">{% blocktranslate count parts=in_hand.not_priced %}{{ parts }} not priced{% plural %}{{ parts }} not priced{% endblocktranslate %}</span>{% endif %}.{% endif %}</p>
   </div>
   {% if in_hand.count %}<span class="title-count num">{% blocktranslate count parts=in_hand.count %}{{ parts }} part{% plural %}{{ parts }} parts{% endblocktranslate %}</span>{% endif %}

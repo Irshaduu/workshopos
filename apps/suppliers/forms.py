@@ -5,19 +5,16 @@ A part's form holds only what its role may change: Floor's has no price box at a
 ROLE-13).
 """
 
-from decimal import Decimal
-
 from django import forms
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.selectors import earliest_money_date
-from apps.core.forms import opened_with
-from apps.core.money import MoneyFormField, PaymentMethod, check_typed
-from apps.core.text import kept_as_typed
+from apps.core.forms import WordsField, opened_with, text_box
+from apps.core.money import MoneyFormField, PaymentMethod
+from apps.core.quantity import QuantityFormField, quantity_words
 from apps.suppliers.models import (
     ADDRESS_MAX_LENGTH,
     MONEY_BOXES,
@@ -28,10 +25,6 @@ from apps.suppliers.models import (
     PART_BOXES,
     PART_NAME_MAX_LENGTH,
     PHONE_MAX_LENGTH,
-    QUANTITY_ABOVE_ZERO,
-    QUANTITY_DIGITS,
-    QUANTITY_PLACES,
-    SMALLEST_QUANTITY,
     TYPE_A_NAME,
     TYPE_THE_ORDERED_DAY,
     TYPE_THE_PART,
@@ -39,23 +32,9 @@ from apps.suppliers.models import (
     amount_of,
     amount_problem,
     days_problems,
-    quantity_words,
 )
 from apps.suppliers.selectors import has_cash_purchase, shops_to_choose
 from apps.suppliers.services import WHY_DELETED, TypedPay
-
-
-class WordsField(forms.CharField):
-    """A box for words, read as they are kept: the capitals as typed, the spaces tidied (SHOP-4).
-    Its opening value is read the same way, so a box changed only by its spaces is no change."""
-
-    def to_python(self, value):
-        return kept_as_typed(super().to_python(value))
-
-
-def text_box(**attrs):
-    """A box in a shop's card, with no suggestions from the browser."""
-    return forms.TextInput(attrs={"class": "field__input", "autocomplete": "off", **attrs})
 
 
 class ShopForm(forms.Form):
@@ -110,38 +89,6 @@ class ShopForm(forms.Form):
 
 #: The longest reason a kept change holds (CHANGE-5).
 REASON_MAX_LENGTH = 255
-QUANTITY_TOO_LONG = _("A quantity has at most 6 digits before the point and 2 after.")
-
-
-class QuantityFormField(forms.DecimalField):
-    """The box for a quantity (SHOP-21): a text box with a number keypad, read as strictly as a
-    money box, so a comma is refused and never guessed (ADR-0029)."""
-
-    widget = forms.TextInput(attrs={"inputmode": "decimal"})
-    default_error_messages = {
-        "required": _("Type a quantity."),
-        "invalid": _("Type the quantity in numbers, like 4 or 6.5."),
-        "max_digits": QUANTITY_TOO_LONG,
-        "max_whole_digits": QUANTITY_TOO_LONG,
-        "max_decimal_places": QUANTITY_TOO_LONG,
-    }
-
-    def __init__(self, **kwargs):
-        super().__init__(max_digits=QUANTITY_DIGITS, decimal_places=QUANTITY_PLACES, **kwargs)
-        self.validators.append(MinValueValidator(SMALLEST_QUANTITY, QUANTITY_ABOVE_ZERO))
-
-    def to_python(self, value):
-        if isinstance(value, str) and (typed := value.strip()):
-            check_typed(typed, self)
-            value = typed
-        return super().to_python(value)
-
-    def prepare_value(self, value):
-        """A saved quantity ready to type over: 4.00 shows as 4, and 6.50 as 6.5. What a person
-        typed stays as it was."""
-        if not isinstance(value, Decimal | int):
-            return value
-        return f"{Decimal(value).normalize():f}"
 
 
 def day_box():
@@ -181,30 +128,7 @@ class PaidByField(forms.ChoiceField):
         return super().clean(value) or PaymentMethod.CASH.value
 
 
-class RowForm(forms.Form):
-    """Boxes in one row that scrolls sideways on a phone, in the order they are filled (SHOP-37,
-    SHOP-50), so a refused box may be out of view."""
-
-    def refuse(self, refusal):
-        """Shows why a service refused, beside the box it is about, or under the row when this form
-        has no such box, as one its role may not change."""
-        if not hasattr(refusal, "error_dict"):
-            self.add_error(None, refusal)
-            return
-        for box, reasons in refusal.error_dict.items():
-            self.add_error(box if box in self.fields else None, reasons)
-
-    def point_at_the_problem(self):
-        """The first box with an error takes the keyboard when a refused form comes back, which
-        brings it into view."""
-        for field in self.fields.values():
-            field.widget.attrs.pop("autofocus", None)
-        first = next((name for name in self.fields if name in self.errors), None)
-        if first is not None:
-            self.fields[first].widget.attrs["autofocus"] = True
-
-
-class PartForm(RowForm):
+class PartForm(forms.Form):
     """The boxes of a shop part, in the order they are filled (SHOP-20, SHOP-37). The two boxes
     that are money ask the server for their sum while someone types (SHOP-24)."""
 
@@ -490,7 +414,7 @@ class SumForm(forms.Form):
 # ---------------------------------------------------------------------------------------
 
 
-class PayForm(RowForm):
+class PayForm(forms.Form):
     """Record a payment (SHOP-50, SHOP-56): one row, in the order it is filled. Its day opens on
     today, and offers the days this person may date money, though only the server decides
     (CHANGE-13 to CHANGE-16). The rules that need what is to pay are the service's (check_pay)."""

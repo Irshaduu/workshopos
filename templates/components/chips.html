@@ -1,0 +1,11 @@
+{% comment %}
+A row of chips that filters a list, the same on the live board and the Stock list: each a link with how
+many it shows, and exactly one lit (BOARD-16 to BOARD-18, STOCK-53). It stays on one line, and the page
+loads static/js/chips.js for the mouse's wheel and the fade. The page gives `chips`, each a Chip
+(apps/core/pages.py), the list's own `address`, and the row's `label` for a screen reader.
+{% endcomment %}
+<nav class="chips" aria-label="{{ label }}">
+  {% for chip in chips %}
+    <a class="chips__one{% if chip.alert %} chips__one--alert{% endif %}" href="{{ address }}{{ chip.query }}"{% if chip.lit %} aria-current="true"{% endif %}>{{ chip.name }} <span class="chips__count num">{{ chip.count }}</span></a>
+  {% endfor %}
+</nav>

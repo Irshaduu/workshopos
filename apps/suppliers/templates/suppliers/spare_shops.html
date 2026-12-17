@@ -14,6 +14,7 @@ page. The row Turned-off shops leads into the closed part, which a browser then 
 {% block title %}{% translate "Spare shops" %}{% endblock %}
 
 {% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/shops.css' %}">
 {% endblock %}
 {% block page_js %}
@@ -23,7 +24,7 @@ page. The row Turned-off shops leads into the closed part, which a browser then 
 {% block content %}
 {% with shops=listed.turned_on turned_off=listed.turned_off %}
 {% if perms.suppliers.save_shop %}
-  <dialog class="form-dialog shop-form-card" id="new-shop" aria-labelledby="new-shop-title"{% if card_open %} open{% endif %}>
+  <dialog class="form-dialog page-card" id="new-shop" aria-labelledby="new-shop-title"{% if card_open %} open{% endif %}>
     <div class="form-dialog__head">
       <h2 class="form-dialog__title" id="new-shop-title">{% translate "New shop" %}</h2>
       <a class="form-dialog__close" href="{% url 'suppliers:spare_shops' %}" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
@@ -38,7 +39,7 @@ page. The row Turned-off shops leads into the closed part, which a browser then 
 
 <div class="page-head">
   <div class="page-head__text">
-    <h1 class="list-title shops-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#cog"></use></svg>{% translate "Spare shops" %}</h1>
+    <h1 class="list-title list-title--sign"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#cog"></use></svg>{% translate "Spare shops" %}</h1>
     <p class="page-head__line">{% translate "What each shop was paid, and what is still to pay." %}</p>
   </div>
   {% if perms.suppliers.see_parts_in_hand %}
@@ -119,8 +120,8 @@ page. The row Turned-off shops leads into the closed part, which a browser then 
 {% endif %}
 
 {% if turned_off %}
-  <details class="shops-off">
-    <summary class="shops-off__word"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turned-off shops" %} <span class="title-count num">{{ turned_off|length }}</span><svg class="icon shops-off__chevron" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg></summary>
+  <details class="turned-off">
+    <summary class="turned-off__word"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turned-off shops" %} <span class="title-count num">{{ turned_off|length }}</span><svg class="icon turned-off__chevron" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg></summary>
     <div class="shop-cards">
       <ul class="shop-cards__grid" id="turned-off-shops">
         {% for row in turned_off %}<li>{% include "suppliers/_shop_card.html" %}</li>{% endfor %}

@@ -1,0 +1,18 @@
+{% load i18n static %}
+{% comment %}
+A list's pages, the same on every list: Previous at the left, where you are in the middle, Next at the
+right, and nothing for a list of one page. The page gives its `listing`, which knows its page, its pages
+and the two addresses beside it (previous_query, next_query), and the list's own `address`; `inside` is
+for a list that stands in a panel.
+{% endcomment %}
+{% if listing.pages > 1 %}
+  <nav class="list-pages{% if inside %} panel__pages{% endif %}" aria-label="{% translate 'Pages' %}">
+    {% if listing.previous_query is not None %}
+      <a class="btn list-pages__prev" href="{{ address }}{{ listing.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
+    {% endif %}
+    <span class="list-pages__where">{% blocktranslate with page=listing.page pages=listing.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
+    {% if listing.next_query is not None %}
+      <a class="btn list-pages__next" href="{{ address }}{{ listing.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
+    {% endif %}
+  </nav>
+{% endif %}

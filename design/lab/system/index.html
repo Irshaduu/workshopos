@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="../../../static/css/tokens.css">
   <link rel="stylesheet" href="../../../static/css/base.css">
   <link rel="stylesheet" href="../../../static/css/components.css">
+  <link rel="stylesheet" href="../../../static/css/page-parts.css">
   <link rel="stylesheet" href="lab.css">
 </head>
 <body>
@@ -126,6 +127,10 @@
         <p class="field__hint" id="f-unit-price-hint">With GST, as you pay it.</p>
       </div>
       <div class="field">
+        <label class="field__label" for="f-unit">Usually kept</label>
+        <div class="unit-box"><input class="field__input num" id="f-unit" inputmode="decimal" value="20"><span class="unit-box__unit" aria-hidden="true">litres</span></div>
+      </div>
+      <div class="field">
         <label class="field__label" for="f-empty">Customer name</label>
         <input class="field__input" id="f-empty" placeholder="Type a name">
       </div>
@@ -161,15 +166,18 @@
 
   <section class="lab-section" aria-labelledby="h-chips">
     <h2 id="h-chips">Chips</h2>
-    <div class="card">
-      <p class="lab-label">Filter by mechanic</p>
-      <div class="chip-group">
-        <button class="chip" type="button" aria-pressed="true">All</button>
-        <button class="chip" type="button" aria-pressed="false">Mechanic 1</button>
-        <button class="chip" type="button" aria-pressed="false">Mechanic 2</button>
-        <button class="chip" type="button" aria-pressed="false">Mechanic 3</button>
-      </div>
-    </div>
+    <p class="lab-intro">A row of links that filters a list, like the live board's mechanics and the Stock list's: each with how many it shows, and exactly one lit (templates/components/chips.html). It stays on one line and scrolls sideways, with a soft fade at an edge that hides chips. Only a chip that asks for a decision has a colour.</p>
+    <nav class="chips" aria-label="Show">
+      <a class="chips__one" href="#h-chips" aria-current="true">All <span class="chips__count num">17</span></a>
+      <a class="chips__one" href="#h-chips">Low stock <span class="chips__count num">5</span></a>
+      <a class="chips__one" href="#h-chips">Below zero <span class="chips__count num">1</span></a>
+      <a class="chips__one chips__one--alert" href="#h-chips">Unassigned <span class="chips__count num">2</span></a>
+    </nav>
+    <p class="lab-intro">Lit, the one with a colour keeps its red.</p>
+    <nav class="chips" aria-label="Show">
+      <a class="chips__one" href="#h-chips">All <span class="chips__count num">17</span></a>
+      <a class="chips__one chips__one--alert" href="#h-chips" aria-current="true">Unassigned <span class="chips__count num">2</span></a>
+    </nav>
   </section>
 
   <section class="lab-section" aria-labelledby="h-plate">
@@ -216,6 +224,31 @@
         <div class="tile tile--small"><dt>Purchased</dt><dd class="num">&#8377; 37,175.50</dd></div>
         <div class="tile tile--small"><dt>Items</dt><dd class="num">9</dd></div>
       </dl>
+    </div>
+  </section>
+
+  <section class="lab-section" aria-labelledby="h-block">
+    <h2 id="h-block">Top block and panel</h2>
+    <p class="lab-intro">The head of a page about one thing, like a shop or a product: what it is, then its figures on tiles. Under it, a panel holds a table or a list of rows under its own head.</p>
+    <div class="lab-stack">
+      <section class="top-block" aria-labelledby="block-name">
+        <div class="top-block__head">
+          <span class="sign-tile"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#boxes"></use></svg></span>
+          <div class="top-block__who">
+            <h3 class="top-block__name" id="block-name">5W-30 Castrol Edge</h3>
+            <p class="top-block__line">Engine oil, usually 60 litres</p>
+          </div>
+          <div class="top-block__actions"><button class="btn" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#pencil"></use></svg>Edit</button></div>
+        </div>
+        <dl class="tiles">
+          <div class="tile tile--main"><dt>On the shelf</dt><dd class="num">47<span class="tile__under">litres</span></dd></div>
+          <div class="tile"><dt>Cost</dt><dd class="num">&#8377; 571.13</dd></div>
+        </dl>
+      </section>
+      <section class="panel" aria-labelledby="panel-title">
+        <div class="panel__head"><h3 class="panel__title" id="panel-title"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#rotate-ccw-clock"></use></svg>Stock history <span class="title-count title-count--card num">0</span></h3></div>
+        <p class="panel__none">Nothing has moved yet.</p>
+      </section>
     </div>
   </section>
 

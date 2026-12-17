@@ -1,14 +1,56 @@
 """Checks what was typed, for tools many apps share (docs/ARCHITECTURE.md).
 
-PeriodForm reads a list's period from its page's address (docs/rules/period.md), old_form_words()
-says what an old form did not save, and opened_with() reads what a box held when its page opened.
+PeriodForm reads a list's period from its page's address (docs/rules/period.md), and
+ListSearchForm its search. WordsField is a box for words, read as they are kept. old_form_words()
+says what an old form did not save, opened_with() reads what a box held when its page opened,
+refuse() shows why a service refused, beside the box it is about, and point_at_the_problem() gives
+the first wrong box the keyboard.
 """
 
 from django import forms
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core.pages import SEARCH
 from apps.core.periods import ADDRESS_DATE, FROM, PERIOD, TO, Period, chosen_period
+from apps.core.text import kept_as_typed
+
+
+class WordsField(forms.CharField):
+    """A box for words, read as they are kept: the capitals as typed, the spaces tidied (SHOP-4,
+    STOCK-1). Its opening value is read the same way, so a box changed only by its spaces is no
+    change."""
+
+    def to_python(self, value):
+        return kept_as_typed(super().to_python(value))
+
+
+def text_box(**attrs):
+    """A box in a card over the page, with no suggestions from the browser."""
+    return forms.TextInput(attrs={"class": "field__input", "autocomplete": "off", **attrs})
+
+
+def refuse(form, refusal):
+    """Shows why a service refused, beside the box it is about, or for the whole form when it has no
+    such box, as one its role may not change."""
+    if not hasattr(refusal, "error_dict"):
+        form.add_error(None, refusal)
+        return
+    for box, reasons in refusal.error_dict.items():
+        form.add_error(box if box in form.fields else None, reasons)
+
+
+def point_at_the_problem(form):
+    """The first box with an error takes the keyboard when a refused form comes back, which brings
+    it into view: in a row that scrolls sideways, or in a long card, it may be out of it. With none,
+    the box that had the keyboard keeps it."""
+    first = next((name for name in form.fields if name in form.errors), None)
+    if first is None:
+        return
+    for field in form.fields.values():
+        field.widget.attrs.pop("autofocus", None)
+    form.fields[first].widget.attrs["autofocus"] = True
 
 
 def old_form_words(saved, typed):
@@ -34,6 +76,51 @@ def opened_with(form, box):
     reads it."""
     hidden = form.fields[box].hidden_widget()
     return hidden.value_from_datadict(form.data, form.files, form.add_initial_prefix(box))
+
+
+def searches_as_it_is_typed(page, part, progress):
+    """What makes a list's search box ask the server as the person types (docs/DESIGN.md,
+    ADR-0016): 300 ms after the last key, and only when the text changed; a newer ask stops an
+    older one; the answer goes in place of the list under its head (`part`), with its loading
+    bar (`progress`) while it comes. Enter still sends the box's form, which loads the page."""
+    return {
+        "hx-get": reverse(page),
+        "hx-trigger": "input changed delay:300ms",
+        "hx-target": f"#{part}",
+        "hx-swap": "innerHTML",
+        "hx-sync": "this:replace",
+        "hx-indicator": f"#{progress}",
+    }
+
+
+class ListSearchForm(forms.Form):
+    """A list's search, read from the page's address and never saved. Its box is the shared
+    list search, which has no visible label: its icon and hint say what it is, and a screen
+    reader hears its name (docs/DESIGN.md, Accessibility). It finds as the person types. Each
+    list names its page, the part of it the answer replaces, its loading bar, the box's hint and
+    name, and how long the longest thing it finds is, the most its box takes."""
+
+    page = part = progress = ""
+    box_hint = box_name = ""
+    longest = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields[SEARCH] = forms.CharField(
+            required=False,
+            max_length=self.longest,
+            widget=forms.SearchInput(
+                attrs={
+                    "class": "search__input",
+                    "autocomplete": "off",
+                    "spellcheck": "false",
+                    "enterkeyhint": "search",
+                    "placeholder": self.box_hint,
+                    "aria-label": self.box_name,
+                    **searches_as_it_is_typed(self.page, self.part, self.progress),
+                }
+            ),
+        )
 
 
 class PeriodForm(forms.Form):

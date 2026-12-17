@@ -16,11 +16,11 @@ from django.utils.translation import gettext_lazy
 from apps.audit.selectors import figures_after, money_change_refusal
 from apps.billing.models import Bill, BillingSettings, Payment
 from apps.core.money import PaymentMethod
-from apps.core.pages import PAGE, one_page
+from apps.core.pages import PAGE, SEARCH, one_page
 from apps.core.periods import PERIOD, Period, chosen_period
 from apps.core.text import named_file, tidy_spaces
 from apps.jobs.models import JobLine
-from apps.jobs.selectors import SEARCH, bill_total
+from apps.jobs.selectors import bill_total
 from apps.vehicles.models import tidy_plate
 from apps.workshops.selectors import letterhead_at
 

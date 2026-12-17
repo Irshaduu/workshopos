@@ -90,17 +90,8 @@ words, and the period's rows, which htmx puts into the line and the menu already
         {% for row in listing.rows %}<li>{% include "billing/_paid_card.html" %}</li>{% endfor %}
       </ul>
     </div>
-    {% if listing.pages > 1 %}
-      <nav class="list-pages" aria-label="{% translate 'Pages' %}">
-        {% if listing.previous_query is not None %}
-          <a class="btn list-pages__prev" href="{% url 'billing:paid_bills' %}{{ listing.previous_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-left"></use></svg>{% translate "Previous" %}</a>
-        {% endif %}
-        <span class="list-pages__where">{% blocktranslate with page=listing.page pages=listing.pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
-        {% if listing.next_query is not None %}
-          <a class="btn list-pages__next" href="{% url 'billing:paid_bills' %}{{ listing.next_query }}">{% translate "Next" %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
-        {% endif %}
-      </nav>
-    {% endif %}
+    {% url 'billing:paid_bills' as list_address %}
+    {% include "components/list_pages.html" with address=list_address %}
   {% else %}
     <div class="empty">
       <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>

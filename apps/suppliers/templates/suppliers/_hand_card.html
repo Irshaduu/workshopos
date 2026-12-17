@@ -5,12 +5,12 @@ off when it is, and its count; then its table. A turned-off shop's parts still s
 nothing until it is turned on (SHOP-12, SHOP-14).
 {% endcomment %}
 {% with sees_money=perms.suppliers.see_shops may_change=perms.suppliers.save_shop_price %}
-<section class="parts-box" aria-labelledby="in-hand-{{ shop.pk }}">
-  <div class="parts-box__head">
-    <h2 class="parts-box__shop" id="in-hand-{{ shop.pk }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% if shop.is_cash_purchase %}hand-coins{% else %}store{% endif %}"></use></svg>{% if sees_money %}<a href="{% url 'suppliers:shop' shop.pk %}">{{ shop.shown_name }}</a>{% else %}{{ shop.shown_name }}{% endif %}</h2>
-    <span class="parts-box__marks">{% if not shop.is_active %}<span class="badge">{% translate "Turned off" %}</span>{% endif %}<span class="title-count title-count--card num">{% blocktranslate count parts=rows|length %}{{ parts }} part{% plural %}{{ parts }} parts{% endblocktranslate %}</span></span>
+<section class="panel" aria-labelledby="in-hand-{{ shop.pk }}">
+  <div class="panel__head">
+    <h2 class="panel__title hand-shop" id="in-hand-{{ shop.pk }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% if shop.is_cash_purchase %}hand-coins{% else %}store{% endif %}"></use></svg>{% if sees_money %}<a href="{% url 'suppliers:shop' shop.pk %}">{{ shop.shown_name }}</a>{% else %}{{ shop.shown_name }}{% endif %}</h2>
+    <span class="hand-marks">{% if not shop.is_active %}<span class="badge">{% translate "Turned off" %}</span>{% endif %}<span class="title-count title-count--card num">{% blocktranslate count parts=rows|length %}{{ parts }} part{% plural %}{{ parts }} parts{% endblocktranslate %}</span></span>
   </div>
-  <div class="parts-box__scroll">
+  <div class="panel__scroll">
     <table class="parts-table parts-table--hand">
       <thead>
         <tr>
