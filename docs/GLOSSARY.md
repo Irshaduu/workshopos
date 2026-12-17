@@ -22,7 +22,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Module | `Module`, `modules.py` | feature | One part of the system, as listed in `docs/MODULES.md`, like Sign-in or Job card |
 | Page mark | `@page` | | The line above a page's view that names its module and the permission it needs |
 | Tab bar | `tab_bar` | nav bar, top bar | The row of tabs on every page of the app: at the top on a tablet and a laptop, at the bottom on a phone. On a laptop with a mouse, the sidebar takes its place |
-| Tab | `tab` | pill | One place on the tab bar, like New or Inventory |
+| Tab | `tab` | pill | One place on the tab bar, like New or Stock |
 | Role menu | `RoleMenu` | | One role's tabs and menu sections, written once in `apps/accounts/menu.py` |
 | Menu | `menu` | drawer, for the menu | The list of every other page, opened from the tab bar's Manage (Office, Owners) or Menu (Floor), and always open in the sidebar |
 | Sidebar | `sidebar` | side menu, side nav | On a laptop with a mouse, the tab bar and the menu as one column at the left of every page of the app |
@@ -155,6 +155,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Spare shop | a `Shop` on the Spare shops list | | A shop the workshop buys parts from for its cars |
 | Spare shops | `spare_shops`, the page `spare-shops/` | | The list of the workshop's spare shops, with what is to pay to all of them, for Office and owners |
 | Stock shop | a `Shop` on the Stock shops list | Supplies shop, supplier shop | A shop the workshop buys stock from, for the shelf. Not built yet |
+| Stock shops | `stock_shops`, the page `stock-shops/` | Supplies Shops | The list of the workshop's stock shops, the twin of Spare shops, for Office and owners. Not built yet |
 | Shop part | `ShopPart` | spare item, purchase line | One part really ordered or bought from a shop, with its quantity and its shop price each. It is owed from the day it is ordered, priced or not, and stays one record until it is on a car (ADR-0044) |
 | Parts in hand | `parts_in_hand`, the page `parts-in-hand/` | Unassigned spares, unassigned, loose parts | The shop parts on no car: bought ahead, or ordered for a car, and put on its job card later. One may still be On the way |
 | Shop price | `shop_price` | cost, rate, unit price | What a shop asks for one of a part. Its box is called Shop price each. Empty is Not priced, and 0 is a free part |
@@ -177,7 +178,32 @@ the code (models, functions, files, URLs) and in the docs.
 | Statement | `Statement`, `statement_of()`, the page `statement/` of a shop | Purchase Report, ledger print | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF. It goes to the shop, so it never shows a plate or a customer |
 | Cash purchase | `Shop.is_cash_purchase`, `add_cash_purchase()` | cash shop, petty purchase | The ready-made shop for parts paid on the spot at any shop. A part saved there with a price is paid when it is saved, and its payment follows it, so nothing is ever to pay there. It stands on the Spare shops list under Paid on the spot |
 | Paid by | `PaidByField`, the payment's `method` | mode | How a part at Cash purchase is paid, on Add a part and on its card: in cash unless another method is chosen |
-| Product | `Product` | item | Something the workshop keeps in stock |
+| Purchase | `Purchase` | restock bill, stock entry, supplier bill; delivery, which is a car going back | The goods that came from a stock shop on one day, with their lines. It is typed when they come, with the shop's bill or before it. Not built yet |
+| Purchase line | `PurchaseLine` | bill item | One product of a purchase, with its quantity and its amount. Not built yet |
+| New purchase | `new_purchase` | New Stock Entry, New Bill | The page where a purchase is typed, from its shop's page. Not built yet |
+| Came on | `came_on` | bill date, delivery date | The day a purchase's goods came: its place among the stock movements, and its day in the money. Not built yet |
+| Bill number and Bill date, of a purchase | `Purchase.bill_number`, `Purchase.bill_date` | invoice number | What the shop's own bill prints at its top. Both may stay empty. The workshop's own bill has its own Bill number. Not built yet |
+| Total on the bill | | grand total | The box that checks a purchase's lines against the shop's bill. Not built yet |
+| Tax or charge | `tax_or_charge` | | What a shop adds at the bottom of its bill, like a tax or a parcel. It is owed, and each line's cost takes its share. Not built yet |
+| Stock | `stock_list`, the page `stock/` | inventory, on screen | What the workshop keeps on its shelf, and the page that lists it, the Stock list. Not built yet |
+| Product | `Product` | item | A thing the workshop keeps on its shelf, with its category, its name, its unit and how many are usually kept. A part bought for one car is a shop part. Not built yet |
+| Category | `Category` | group, type | The word the customer's bill prints for a product, like Engine oil, never its brand. Not built yet |
+| Unit | `Unit` | measure, UOM | What one of a product is: a piece, a litre, a kilogram or a metre. It stands beside every quantity. Not built yet |
+| Usually kept | `usually_kept` | average stock, minimum stock, reorder level | How many of a product the workshop keeps when its shelf is full. Low stock is measured from it. Not built yet |
+| On the shelf | `on_the_shelf()` | current stock, balance, stock in hand | How many of a product there are: its last count, then what came in and less what was used after it. Worked out when it is read, never stored. Not built yet |
+| Stock movement | `StockMovement` | move, which is a job card's; entry, transaction | One thing that changed a product's number, with its quantity, when it happened and when it was typed. Not built yet |
+| Stock history | `stock_history_of()` | ledger, log | All that moved one product, on its page, the newest first: each stock movement with the number after it. v1 gave this name to a page of what was used, which takes another name with Parts on the job card. Not built yet |
+| Came in, Used, Counted | `MovementKind` | received, issued, drawn, adjusted | The three kinds of stock movement: goods from a purchase, a part on a job card, and a count. Not built yet |
+| Count | `count_stock()`, the page `stock/count/` | stocktake, stock adjustment, physical stock | Typing how many of a product are really there, never a plus or a minus. Not built yet |
+| Counts | `counts`, the page `stock/counts/` | | The list of every count that differed from what the system said, with its reason. Not built yet |
+| Low stock | `is_low` | reorder list, shortage | A product with a quarter or less left of what is usually kept; one counted in pieces at its last one too. Not built yet |
+| None left | | out of stock, nil | A product whose number is 0. Not built yet |
+| Below zero | | stock discrepancy, negative stock | A product of which more was used than was typed in: a purchase is missing, or a count is wrong. Never in Low stock, because ordering is not its answer. Not built yet |
+| Price per unit | | rate, price each | What one of a product cost on one purchase: its line's amount over its quantity. Not built yet |
+| Cost per unit | `cost_per_unit()` | average cost, cost price | What one of a product costs the workshop now, the average of what was really paid. While nothing is priced it is Not known, never 0. Not built yet |
+| Selling price per unit | `selling_price` | MRP, sale price; customer price, which is one job card's | What a customer usually pays for one of a product, typed on its card. Not built yet |
+| Profit per unit, Markup | | margin | What is left on each one: the selling price less the cost per unit, in rupees, and as a percent of the cost. Only shown, never typed. Not built yet |
+| Price rose | `price_rose` | | The mark of a product whose last two purchases cost more than before, while its selling price stayed. Not built yet |
 | Fits | `Product.fits` | compatibility, fitment | The chassis codes a product fits, like B9 or F30 F31, in one box. Empty means any car. Not built yet |
 | Money column | `MoneyField` | | A database column for an amount of rupees and paise. All have one size, and each says whether zero is allowed |
 | Money box | `MoneyFormField` | | The box a person types an amount into |

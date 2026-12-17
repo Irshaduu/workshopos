@@ -1,0 +1,427 @@
+# Rules: stock
+
+The rules of Stock shops and of the stock itself (`docs/MODULES.md`): the products the workshop
+keeps on its shelf, how many there are, counting them, what is bought from a stock shop, and what a
+product costs. Taken from v1 and checked in v1's code (`models.py`, `signals.py`, `costing.py`,
+`views.py` and `views_suppliers.py` of `inventory/`, with their templates and their tests). A stock
+shop itself, its payments, its discounts and its statement follow the shops' own rules
+(`docs/rules/shops.md`), because every kind of shop has one set of records (ADR-0044). Why a
+purchase and the shelf are kept apart, and how the cost is worked out: ADR-0046. Words:
+`docs/GLOSSARY.md`. The code: `apps/inventory/` for the shelf, `apps/suppliers/` for the shops.
+
+- Each rule has an ID. A test names the ID of the rule it protects.
+- An ID never changes. A new rule takes the next free number. The rules stand here by subject, so
+  their numbers do not run in order.
+- Each rule says where it comes from: **v1** (kept as it was), **v1, changed** (and what changed),
+  or **new** (v2 only).
+- The step is built in four pull requests: the products, with the count and Low stock; the stock
+  shops and their purchases; the paid marks and the statement; and the cost, with the selling price.
+  Cash purchase comes last, after every other go-live module. Each section says which builds it.
+
+One question says where a thing is typed: **what is it for?** For the shelf, Stock shops. For one
+car, Spare shops. For the workshop itself, like gloves, tea and the current bill, the Cashbook.
+
+## Products
+
+Built with the products. The selling price on a product's card comes with the cost.
+
+- **STOCK-1** A product is a thing the workshop keeps on its shelf: its category, its name, its
+  unit, and how many are usually kept. Each one is needed, and the unit starts at piece. A category
+  and a name have up to 100 characters, tidied as a shop's name is (SHOP-4). Usually kept is above
+  zero, because Low stock is measured from it, and PostgreSQL holds it. A product belongs to the
+  workshop and is shared by its branches; what moved it belongs to a branch. *v1: `Item`, with its
+  Average Stock above 0. v1, changed: the unit is new, and v1's name held 200 characters while a job
+  card's part held 100.*
+- **STOCK-2** The category is the word the customer's bill prints, like Engine oil, never the brand
+  (PRINT-23). It is chosen or typed on the product's card, and it has no page: a category with no
+  product shows nowhere. Change a category, in the Stock list's three dots, gives one a new name for
+  every product in it, and its own name in other capitals is just saved. A name that is there
+  already asks first: "Engine oil is already there. Move 3 products to it?" The move is refused,
+  naming the products, when both categories hold a product of one name (STOCK-3). *v1, changed: v1
+  had a page of categories, with add, edit and delete, and refused every name that was there.*
+- **STOCK-3** Two products of one category never share a name, whatever the capitals or the way a
+  device stores its letters. A turned-off product's name counts too, and PostgreSQL holds it. A name
+  that is there in another category asks first, because one product typed twice splits its number
+  and its cost: "Bosch is already there, in Wiper blade. Is it the same product?" *v1: its Add
+  product looked in every category and offered the one it found. v1, changed: v1's database rule
+  looked at exact capitals.*
+- **STOCK-4** The units are piece, litre, kilogram and metre, and every quantity on a screen stands
+  with its unit. A can or a bottle is a piece, or its litres are typed: 2 cans of 5 litres is 10. A
+  quantity follows SHOP-21, and a piece is a whole number. The unit is fixed once the product has
+  moved, because its old numbers would change their meaning. The customer's bill prints the quantity
+  as a plain number. *New: in v1 nobody could tell whether 5 was cans or litres.*
+- **STOCK-5** A product no longer kept is turned off, never deleted, and only when its number is 0.
+  The refusal says why: "3 litres are still on the shelf", or, below zero, that a purchase is not
+  typed or a count is wrong. Turn on brings it back. A turned-off product stands last in the Stock
+  list, closed under Turned-off products with their count, as the shops do (SHOP-13). It is in no
+  chip, no count, no new purchase and no job card's search, and its page still opens. The amounts of
+  an old purchase that holds it can still be typed, so a late bill is never stuck; a change of its
+  quantity asks to turn it on first. *v1, changed: v1 turned a product off at each shop, showed it
+  everywhere all the same, and deleted one with no history. v1's guard looked at any number but 0
+  too.*
+- **STOCK-6** New product is in the Stock list's three dots, and on a purchase when the name typed
+  there is not found. It is saved once, however many times it is sent. *v1, changed: v1 made a
+  product only from a shop's page.*
+- **STOCK-54** Edit product, from the three dots on its page, changes its category, its name, how
+  many are usually kept and its selling price, and its unit until it has moved. Only the boxes a
+  person changed are saved (ADR-0030). A new name shows on the old purchases too, because they hold
+  the same product. A settled bill keeps its own copy of what it printed (SETTLE-34). *v1:
+  `edit_catalog_item`. v1, changed: v1 could never change a product's category.*
+
+## How many are on the shelf
+
+Built with the products.
+
+- **STOCK-7** A product's number is worked out from its stock movements each time it is read: its
+  last count, then what came in and less what was used after it. It is never stored and never typed
+  over. *v1, changed: v1 stored it and moved it through signals.*
+- **STOCK-8** The number may go below zero, because a part a mechanic has taken is a fact. The
+  product then shows as Below zero, apart from Low stock, with what to do: "More was used than was
+  typed in. Type the purchase that is missing, or count it. Do not order by this number." *v1:
+  `NegativeStockTests`, and its "stock discrepancy", which is a hard word.*
+- **STOCK-46** A movement keeps two moments: when it happened, which is its place in the order, and
+  when it was typed. Goods come first in their Came on day, before that day's uses and counts,
+  unless STOCK-11's answer puts them right after a count. A use happened when its line was added to
+  the job card, and keeps that moment when its quantity or its product is put right later. A count
+  happened when it was typed. Uses or counts of one moment go by when they were typed, and goods of
+  one moment join as one (STOCK-39). The number (STOCK-7) and the cost (STOCK-38) read this one
+  order. *v1: goods before uses on one day. v1, changed: v1 dated a use by the day the car came in,
+  so oil that came on the 10th could not price a car of the 5th that used it on the 12th.*
+- **STOCK-13** A product's page has its figures on top, with how many are on the shelf the biggest,
+  then its stock history: all that moved it, the newest first, 45 to a page. Each row has its day,
+  Came in, Used or Counted, by how many, and the number after it, so a wrong number can be
+  explained, and a day it went below zero is seen. A row that came in names its shop and opens the
+  purchase, and a row that was used names its car and opens the job card, for the roles that may see
+  them. *v1, changed: a product had no page, and v1's Stock History showed only what was used, this
+  week or last week.*
+
+## Counting
+
+Built with the products. The question of STOCK-11 and STOCK-47 come with purchases, and a count's
+value with the cost.
+
+- **STOCK-9** Count: Office or an owner types how many are really there, never a plus or a minus. It
+  is for one product, from its page, or for many at once, from Count stock on the Stock list: the
+  same list, with a box where each number stands and what the system says under the name. Only the
+  boxes filled are saved. Before anything is saved, one look shows what will change: each product
+  whose count differs, with how many more or fewer, and its value for a role that sees prices. A
+  count that differs needs a reason, one for all of them. *New. Saving a difference in place of the
+  number ended wrong in 8,040 of 20,000 made-up months with late bills.*
+- **STOCK-58** A count is never a button on a page. On both pages it is a row of the three dots,
+  after a thin line and in amber, the colour of a row to take care with, like Turn off. Count
+  stock's page, and the card that counts one product, open with a warning before anyone types: "A
+  count changes the numbers. Is a purchase or a part not typed yet? Type that first. Then type only
+  what you really counted on the shelf. The owners see every difference." *New (his idea,
+  2026-12-17): a new person who finds a wrong number would otherwise count it, where the missing
+  purchase is the answer. Red stays for a row that ends or cancels something.*
+- **STOCK-10** A count holds. Goods that came before it are already in it, so a purchase typed later
+  for an earlier day never moves the number. *New: 2 litres are there, 10 come on the 12th, 12 are
+  counted on the 15th, and the bill for the 10 is typed on the 16th. Adding them would say 22.*
+- **STOCK-11** When goods came on the very day their product was counted, and are typed after the
+  count, the purchase asks once: did they come before or after it? *New.*
+- **STOCK-12** A count is of now, and is never dated back. It keeps the number counted, what the
+  system said, the reason, who and when. When a product's number moved while the page was open, only
+  that product comes back, with its new number, to be counted again. *New.*
+- **STOCK-56** The page Counts, from the Stock list's three dots, lists every count that differed,
+  the newest first, 45 to a page: the product, what was counted and what the system said, the
+  difference with its value, the reason, who and when. So the owners see what went missing, until
+  the bell tells them. *New: nothing marks what the workshop used itself, so a count is the only
+  place it shows, like 5 cans of brake cleaner nobody put on a job card.*
+
+## Low stock
+
+Built with the products.
+
+- **STOCK-14** A product is low at a quarter or less of what is usually kept. One counted in pieces
+  is low at its last one too, when more than one is usually kept. So of 4 filters it warns at 1, and
+  a product of which 1 is kept warns at 0. Low stock is a chip of the Stock list, with its count. It
+  lists the low products with the emptiest first, each with how many are left and how many are
+  usually kept, which says how many to buy, and None left at 0. A product below zero is never in it
+  (STOCK-8). *v1, changed: v1 warned below a quarter, so of 2, 3 or 4 it warned only at 0; and its
+  Low Stock was a page of its own, reached from a menu.*
+
+## The Stock list
+
+Built with the products. The chip Price rose comes with the selling price.
+
+- **STOCK-53** The Stock list, for every role, shows the products by category, then by name, one
+  card for each category, two columns of them on a laptop. Each product has its number, its unit and
+  how many are usually kept, and its row is filled from the left by how full the shelf is, up to one
+  line before the figures. Low, None left, Below zero and Price rose are words on it, never only a
+  colour. Its chips are All, Low stock, Below zero when there is one, and Price rose for a role that
+  sees prices. Its search looks in the whole list for a product's name or its category, as the
+  person types, and shows only what matches. 100 products to a page. A tap opens the product's page.
+  Its three dots hold New product, Change a category, Counts and Turned-off products, then Count
+  stock (STOCK-58). *v1: `inventory_list.html`, its order, its fill and its search. v1, changed:
+  v1's search, while typing, saw only the page that was open, and Enter brought whole categories;
+  low was told by a colour alone; and the number stood in a box that looked as if it could be typed
+  into.*
+
+## The stock shops, and a shop's page
+
+Built with the purchases, its paid marks after them.
+
+- **STOCK-15** The Stock shops list is the Spare shops list's twin (SHOP-4 to SHOP-17), with its own
+  total. Each card counts the shop's products in place of its items, and its purchases not priced
+  yet. A button at its head leads to the Stock list. *v1: `shop_list.html`.*
+- **STOCK-16** When a shop of the same name is on the Spare shops list, each of the two shops' pages
+  says so in one line, only to read: "Also in Spare shops: 5,000 to pay. Together 7,000." Nothing is
+  joined, because the two accounts add up to the shop's own book whichever one a payment goes to
+  (SHOP-2). *New.*
+- **STOCK-17** A stock shop's page is a spare shop's page (SHOP-44 to SHOP-48). Its figures are
+  Products, the different products ever bought there, Total purchased, Total paid and To pay. Under
+  Record a payment stands its purchase history: the purchases of the period by the day they came,
+  the newest first, 45 to a page, with New purchase at its head. Each is one row that opens. Closed,
+  it shows its day, the number on its bill, how many products, its total and its paid mark
+  (SHOP-63). Open, it shows its lines, each with its quantity, its price per unit and its amount,
+  the tax or charge, who typed it, and Change. A purchase with no amount at all reads Not priced,
+  and stands open with Type its bill, because it waits for work; one with some lines not priced
+  shows its mark for what is priced, and how many are not. *v1: its Restock Bills panel, one row
+  each, the lines one tap below. v1, changed: v1 hid the bills behind a button and showed the shop's
+  catalogue on the page.*
+- **STOCK-18** The products a shop sells fill themselves from its purchases, so nobody keeps a list.
+  Which shops sell a product shows in the product's own rows (STOCK-13). *v1, changed: a hand-made
+  catalogue for each shop, with add, turn off, turn on and remove.*
+
+## A purchase
+
+Built with the purchases.
+
+- **STOCK-19** A purchase is the goods that came from a stock shop on one day: its shop, the day
+  they came, the number and the date on the shop's bill when they are typed, and its lines, each a
+  product, a quantity and an amount. *v1: `SupplierRestockBill`.*
+- **STOCK-20** The goods may be typed before their bill comes. A line with no amount is Not priced:
+  its goods are on the shelf, and it adds nothing to what is to pay. 0 typed is free goods. So the
+  number on the shelf is right on the day the goods come. *v1, changed: v1 asked for the price with
+  the quantity, and in its own test 40 litres came, 30 were used, and it showed -30 until the bill
+  was typed.*
+- **STOCK-21** New purchase first shows this shop's purchases still not priced, each with Type its
+  bill, and asks: "Has the bill of these goods come? Type it here, not as a new purchase." So the
+  same goods are not typed when they come and again with their bill. *New.*
+- **STOCK-22** New purchase is one page. It lists the products bought from this shop in the last 12
+  months, the most bought first and at most 100, each with an empty quantity and an empty amount. A
+  row with no quantity is not saved. Any other product is found by its name or its category, and
+  gets a row. One product may stand on two rows, as when a bill lists one oil in two can sizes. With
+  no quantity typed nothing is saved, and the page says so. On a phone a product takes one line
+  until its quantity is typed, and then its amount shows under it, so a long list stays short. *v1,
+  changed: v1 ticked the products on one page and typed them on the next, and saved an empty bill.*
+- **STOCK-23** The amount is the line's, as the bill prints it, never the price of one. Beside it
+  the page shows the price per unit it makes, and the one on the last bill that had this product, so
+  a rate typed as an amount is seen. Both are the bill's own, before any tax at its bottom, because
+  they are compared with the paper. The price per unit turns amber under half, or over double, the
+  last one. It is a mark, never a question, so a true offer is saved as it is. The server works them
+  out, because a script never works out money (ADR-0016). *v1: its price for one, beside the line's.
+  The last price and the mark are new: 11,800 typed as 1,180 harms the cost more than an offer
+  does.*
+- **STOCK-24** Total on the bill, one box under the lines, may stay empty. While a line has no
+  amount, a total typed there asks for that amount and nothing else. When it is not the lines' sum,
+  the page says by how much and asks why:
+  - more: a tax or a charge added at the bottom (with the share of the lines it is, like 18%), or
+    parts for a car on the same bill, which are typed in Spare shops;
+  - less: a discount, saved as the shop's discount (SHOP-58), or goods given back, put right on the
+    purchase they came with (STOCK-48), with nothing saved here;
+  - or a line typed wrong, and the page stays open.
+
+  A bill with a discount and a tax together gives one difference, the two added up, which is right
+  for what is owed. *New. v1 had no place for a tax at the bottom.*
+- **STOCK-25** A tax or a charge at the bottom is kept as its own figure, and it is owed. Each
+  line's cost takes its share of it by its amount, rounded half up to the paisa; the paise left over
+  go to the largest line, and a free line takes none. A line not priced yet takes its share when it
+  is priced. It is refused while no line has an amount above zero. *New. With GST, a registered
+  workshop claims the tax back, so it leaves the cost then.*
+- **STOCK-49** A difference under one rupee between Total on the bill and the lines is the bill's
+  round-off, and asks nothing. It is kept as its own small figure, never as the shop's discount, so
+  what is owed is the shop's own total, to the paisa. *New. It waits for the real bills: it is built
+  only if their totals are rounded.*
+- **STOCK-26** Two small boxes hold the bill's number and its date, as it prints them. Both may stay
+  empty, because each shop's bill is different. *New (his idea, 2026-12-15): they keep a bill from
+  being typed twice (STOCK-36), they stand on the statement, and GST will need them.*
+- **STOCK-27** Came on is the day the goods came: today at first, any day back, never in the future.
+  On a new purchase it follows the bill's date when that is typed, and can be changed. It is not a
+  money day, because no cash moves (SHOP-27). A change of it that crosses a count shows what the
+  shelf will then say, before it is saved. *v1: any day back. v1, changed: a new bill always took
+  today, and the real day was typed only by opening Edit.*
+- **STOCK-28** A purchase is changed on the same kind of page. A change of an amount, a quantity,
+  the tax or charge, or the day it came asks why, once, and is kept in the change history with every
+  figure before and after; typing a first amount is no change (CHANGE-7). A delete asks why, says
+  what will then be to pay and what the shelf will then say, and is kept whole (SHOP-31). Whoever
+  may change a purchase may do it at any time, because it is checked against the shop's paper days
+  later (CHANGE-19). The change history names it by its shop, its bill's number or its day, and its
+  total. Its shop never changes: it is deleted and typed again (SHOP-29). Goods given back to the
+  shop are put right here too. *v1: a changed total or day was kept, and the owners told. v1,
+  changed: the reason, and a changed quantity, are new, and v1 let Office change a bill only within
+  24 hours of typing it.*
+- **STOCK-57** On a change, a line is taken off by emptying its quantity, and another product gets a
+  new row, so a wrong product is put right with the two. The last line is never taken off: the
+  purchase is deleted instead. *v1: 0 took a line off. v1, changed: v1 could leave a bill with no
+  line, and an unreadable number took a line off in silence.*
+- **STOCK-48** A purchase changed or deleted after its product was counted moves no number, because
+  the count holds (STOCK-10). That is right for a quantity typed wrong, and wrong for goods that
+  went back to the shop after the count. So the change and the delete say it for each such product:
+  "Engine oil 5W-30 was counted on 15 Dec, after these goods came, so the shelf still says 10. If
+  goods went back to the shop after that day, count it again." *New.*
+- **STOCK-29** A purchase is saved once, however many times it is sent, and two people at one
+  purchase never undo each other (SHOP-33, SHOP-82). *New.*
+- **STOCK-55** On New purchase and on a count, Enter goes to the next box and never saves, and
+  leaving the page with something typed asks first. *v1: its Opening Stock did both. Its New Bill
+  did neither.*
+
+## A purchase that may be here already
+
+Built with the purchases.
+
+- **STOCK-36** A purchase that may be here already asks before it is saved, and shows the older one
+  in the same card, with its day, who typed it and when, and its lines. Two answers: it is the same,
+  do not save; it is another bill, save. It asks when, at the same shop:
+  - the bill's number is the same, in one financial year (one bill may cover two drop-offs, so it
+    asks and never refuses);
+  - or the total is the same, within 60 days, and the paper does not show another bill. Another
+    date, typed on both, keeps it quiet. Another number does too, unless the date is the same: then
+    one number may be a slip, like 4521 and 4512;
+  - or an older one has the same products and quantities and is not priced yet. Then it asks whether
+    this is its bill, and yes puts these amounts there, in place of a second purchase.
+
+  *New (his idea, 2026-12-15). A shop that brings the same refill each week is the trap: with a
+  number or a date typed, it never asks (tried on made-up shops; the real number is watched in the
+  staging trial).*
+- **STOCK-47** A count that found more than was typed is an open question, because goods may be on
+  the shelf with no purchase typed, and its row in the product's history says so. A new purchase
+  asks when one of its products was counted in the 60 days before its Came on, and that count found
+  at least as many more as this purchase brings: "On 15 Dec, 12 Engine oil 5W-30 were counted, 10
+  more than typed. Were these goods on the shelf then?" Yes puts Came on at that count's day, before
+  the count, unless an earlier day is typed. *New. A shop may date its bill days after the goods,
+  and a count in between then counts them twice: 3,996 of 20,000 made-up products ended wrong
+  without this question, and none with it.*
+- **STOCK-37** A save never asks twice in a row. All that needs an answer (STOCK-11, STOCK-24,
+  STOCK-36, STOCK-47) is on one card, and a usual purchase is saved with no question at all. *New.*
+
+## Cash purchase
+
+Built last, after every other go-live module, because its design is looked at again first (the
+developer's word, 2026-12-17). Go-live needs it: oil bought in a hurry is daily work. Until it is
+built, the Stock shops list does not show it.
+
+- **STOCK-30** Stock paid on the spot at any shop, like oil when the regular shop comes tomorrow, is
+  typed at the stock shops' own Cash purchase. It works as the spare shops' one (SHOP-66 to SHOP-71,
+  SHOP-87): each workshop has one on each list, and a purchase with amounts there is paid as it is
+  saved. Its payment is the purchase's whole total and follows it, and Came on is a money day there
+  (SHOP-70). It saves no discount, because nobody gives an account there one: each amount is typed
+  as it was paid. *New.*
+
+## The statement
+
+Built with the paid marks.
+
+- **STOCK-31** A stock shop's statement is the spare shops' one (SHOP-72 to SHOP-75, SHOP-80,
+  SHOP-83 to SHOP-88). Each purchase is one block that never breaks over two pages, unless it is
+  longer than a page: its day, its bill's number and date in the place of the day a part was
+  received, its products with their quantity, unit and amount, the tax or charge, and its total in
+  Purchased, or Not priced. A purchase counts as its lines in the statement's limit. It names no car
+  at all. Never on it, besides SHOP-80's list: what a product is sold for, what is left on it, how
+  many are on the shelf, or a count. *New: v1 had no statement for these shops.*
+
+## What a product costs
+
+Built with the cost.
+
+- **STOCK-32** A product's cost per unit is the average of what was really paid for it, worked out
+  again from its movements in their order, so a bill typed late prices the stock used before it.
+  *v1: `costing.py`.*
+- **STOCK-38** One function works it out. It walks the product's movements from the first, in the
+  order they happened (STOCK-46), and keeps two things as it goes: how many are on the shelf, and
+  what one costs. It is worked out each time it is read, at full precision, and rounded half up to
+  the paisa only where a figure is shown or added up. The same movements always give the same
+  answer, whatever order they were typed in. *v1: a full replay by date. v1, changed: v1 rounded the
+  cost of one before it multiplied, and half to even.*
+- **STOCK-39** Goods that come in with a price join what is there: what is there at its cost per
+  unit, plus what the goods cost, over the new number. So 2 litres at 1,000 and 10 for 12,000 make
+  12 at 1,166.67. The priced goods of one day join as one, so two purchases of one day give one
+  answer. When the shelf was empty or below zero, the goods take their own price, because every one
+  now there came with them. When what is there has no known cost, all of it takes this first price.
+  *v1: `new_average_cost`. v1, changed: two purchases of one day had no fixed order, which changed
+  the cost below zero.*
+- **STOCK-40** A use costs what one cost at its own moment, times its quantity. A use never changes
+  the cost per unit. *v1.*
+- **STOCK-41** Goods not priced yet count on the shelf and leave the cost per unit as it was. Until
+  their amount is typed, the product says "1 purchase not priced", and a figure worked out from its
+  cost may still move. When the amount is typed, every use since those goods came is costed again,
+  by the same walk. *v1, changed: in v1 the goods were not in the system until the bill.*
+- **STOCK-42** Not known is never 0. A product with no priced purchase has no cost, and a use from
+  it has none; the reports count such uses apart, so the missing price is found and typed. A use
+  with nothing priced before it stays so, and a use whose only priced purchase is deleted is not
+  known again. 0 is a real cost: free goods. *v1: `UnknownCostIsNotZeroTests`. v1, changed: v1 kept
+  "not known" as 0 on the product, so it could not tell free goods from it, and a used part kept the
+  cost of a deleted bill.*
+- **STOCK-43** A count never changes the cost per unit. What it found less than the movements said
+  is a loss, at the cost per unit of that moment; what it found more is a question (STOCK-47),
+  valued the same way meanwhile. Opening stock, the first count of all, carries a cost per unit of
+  its own, which an owner can put right until the go-live lock (Go-live tools). *New. What the
+  workshop used itself shows as a loss at the next count.*
+- **STOCK-44** What goods cost is their line's amount plus its share of the bill's tax or charge
+  (STOCK-25), and of its round-off (STOCK-49). `suppliers` works it out and hands it to the stock
+  movement, in the same save. *New.*
+- **STOCK-33** A shop's discount never changes a cost, and a cost that moves changes only the
+  profit, never a customer's bill (SETTLE-34). *v1. For the accountant, with SHOP-59: AS 2 takes a
+  discount printed on the bill itself off the cost, where ours counts it as income on its day. Over
+  time the profit is the same; the month differs.*
+- **STOCK-45** Nothing worked out is stored: not the number, not the cost per unit, not a use's
+  cost, not the shelf's value. A late amount, a line put right, a new day and a delete need no code
+  of their own, because the next read walks the movements as they are. *v1, changed: v1 stored the
+  number, the average and each use's cost, and its stored cost could be old after a job card's
+  change. Measured on 2026-12-17: at 250 movements a month for 5 years, one product's walk took
+  under 1 ms, and the whole list's numbers 11 to 16 ms.*
+
+## The selling price
+
+Built with the cost.
+
+- **STOCK-50** A product has a selling price per unit: what a customer usually pays for one, often
+  the MRP. Office and owners type it on the product's card. It may stay empty, for a thing that is
+  never sold or has no usual price. The product keeps who typed it last, and when. There is no
+  markup box. *v1, changed: v1 had a markup, a percent on the cost, 40 at first, and the job card
+  worked a price out from it. Most products sell at MRP, where a markup does not fit, and a typed
+  price stands when the cost is not known and never falls with a lucky offer.*
+- **STOCK-51** The product's page shows a role that sees prices the selling price, the cost per
+  unit, and what is left on each one, in rupees first and then as a percent of the cost: selling
+  price 1,500, cost 1,000, profit 500, 50%. They are only shown, and nothing reads the percent. With
+  no cost known, or no selling price, the page shows what there is. *v1: the markup badge, "markup,
+  never margin". v1, changed: shown, never typed, and the rupees are new.*
+- **STOCK-52** Price rose marks a product whose last two priced purchases, both after its selling
+  price was typed, cost more per unit than the last purchase before it, by more than 2%. It compares
+  what the goods really cost, with their share of a tax or charge (STOCK-44), so a bill whose lines
+  hold the tax and one that adds it at the bottom are read the same way. The mark says the figures:
+  "The last 2 purchases cost 1,200 per unit. It was 1,000 when the selling price 1,500 was typed."
+  Saving the selling price again, changed or the same, takes the mark away. One dearer purchase
+  marks nothing, like oil bought in a hurry, and a cheaper one never does. *New (his idea,
+  2026-12-17): a price worked out from the cost followed a rise by itself, and a typed one does
+  not.*
+
+## Who may do what
+
+Built with each page.
+
+- **STOCK-34** Every role sees the Stock list, Low stock and a product's page. Floor sees no price
+  anywhere, no shop's name and no value (ROLE-16, ROLE-18). Office and owners add and change a
+  product, count, and type a purchase. A product's cost per unit, a movement's cost, a count's value
+  and the selling price are prices, each with a permission of the stock side. *v1:
+  `InventoryRBACTests`.*
+- **STOCK-35** A purchase's quantities are the stock side's, and its amounts the shop side's, each
+  with its own permission (SHOP-76). So with What Office sees, Office can type what came and an
+  owner the amounts later, and a Parts Manager is one more list of permissions. *New.*
+
+## Left out for now
+
+- A job card taking stock, and so what each car and each mechanic used, the customer price filled
+  from the selling price, and Product fits: with Parts on the job card. Until then stock only comes
+  in and is counted.
+- Opening stock and each shop's opening balance: with Go-live tools. A purchase dated before the
+  go-live day is refused then, because its goods are in the opening count and its debt in the
+  opening balance.
+- A record of its own for goods given back, with its day, its quantity and its money: after go-live,
+  with GST, because the tax needs it too. Until then STOCK-28 and STOCK-48.
+- The owners' alert for a count that differs and for a changed purchase: with the bell (Phase 6).
+- How much of a product each shop sold, in quantity and rupees, as v1's card showed: later, if
+  asked.
+- A helper for packs, like 2 x 5 litres; joining two products typed under two names; a list to order
+  from a shop; bar codes; use-by dates; stock moved between two places: later, if asked.
+- Selling stock with no car: any money from a customer is a bill on a job card.

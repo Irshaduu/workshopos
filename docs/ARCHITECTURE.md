@@ -58,10 +58,10 @@ workshopos/
 | `audit` | change history: deleted, edited, back-dated |
 | `notifications` | the bell, push alerts, email |
 | `photos` | photos of cars and parts: a real link to the job card or the part, and a database check that exactly one is set (v1's shape) |
-| `inventory` | products, categories, stock, costing, opening stock |
+| `inventory` | products and their categories, how many are on the shelf, counts, the cost per unit and the selling price (ADR-0046), opening stock |
 | `vehicles` | customers, vehicles, brands and models, vehicle profile |
 | `staff` | the staff list, salary, advances |
-| `suppliers` | the shops, spare shops and stock shops, as one set of records (ADR-0044): shop parts and Parts in hand, payments, discounts, Cash purchase, statements, opening balances |
+| `suppliers` | the shops, spare shops and stock shops, as one set of records (ADR-0044): shop parts and Parts in hand, purchases of stock (ADR-0046), payments, discounts, Cash purchase, statements, opening balances |
 | `jobs` | job cards, concerns, jobs with their Done tick (ADR-0042), parts used, warranty, estimates, known plate, No charge, follow-up |
 | `billing` | invoices, settling and cancelling (ADR-0043), pay later, GST, old bills, printed documents, and the Workshop profile's page (ADR-0040) |
 | `finance` | cashbook, owner withdrawals |
@@ -248,6 +248,10 @@ How each workshop's data stays its own: ADR-0023.
   cancelled, through `not_cancelled()`; a query that reads cancelled bills too says why on
   the line above (`# with cancelled: ...`), and `tests/test_queries.py` reads every query.
   A cancelled bill keeps its number, so a branch's numbers have no gaps.
+- **Stock** (ADR-0046): the shelf changes only through `inventory`'s services, each
+  change one stock movement: Came in, Used or Counted. A purchase's line, and later a
+  job card's shelf part, point down to theirs. How many are there and what one costs are
+  worked out from the movements each time they are read, never stored.
 - **Notifications:** services call `notifications`; views never do. Built
   with the first alert.
 - **History:** record when things happen. Status changes that matter store
@@ -326,11 +330,10 @@ How each workshop's data stays its own: ADR-0023.
 6. AI provider and model for the assistant (ADR-0008).
 7. Fleet accounts and the job card: no longer open, because Fleet accounts is
    not rebuilt (Left behind, above).
-8. **Stock costing and purchases.** v1 works out the average cost by
-   replaying the restock bill rows, but purchases live in `suppliers`, above
-   `inventory`. Proposal: the `suppliers` service tells `inventory` how much
-   came in at what cost, and costing replays only `inventory`'s own rows.
-   Decided in the stock section.
+8. Stock costing and purchases: decided in ADR-0046 (a purchase's line in
+   `suppliers` points down to its stock movement in `inventory`, which keeps
+   what the goods cost; the cost is walked from the movements, and nothing
+   worked out is stored).
 9. **Old data from other workshops.** Each workshop's old system has its
    own format. Proposal: one standard import format, with a small reader per
    source (Excel, Tally, another system, the first workshop's PDF bills);

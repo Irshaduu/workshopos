@@ -30,7 +30,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 | Dark mode | A dark look for use at night, chosen per person; only if the client asks | `core` | After |
 | **Workshop and branches** (new in v2) | The business and its locations (ADR-0006) | `workshops` | Go-live |
 | **Workshop profile** (new in v2) | An owner's page of what each branch prints about itself, its letterhead: the logo, the address, phone and email, and the contact the bill's foot names, used by every printed document. Each save is kept, so a settled bill prints the letterhead it was settled with. The logo is kept in the database. The GSTIN comes with GST invoicing | `workshops`, `billing` | Go-live |
-| **Workshop settings** (new in v2) | Discount limit, edit window, back-date limit, markup, each beside the rule that uses it (ADR-0024). A settings screen only if the owners want one | each app | Go-live |
+| **Workshop settings** (new in v2) | Discount limit, edit window and back-date limit, and a markup if a shop part's price is still suggested, each beside the rule that uses it (ADR-0024). A settings screen only if the owners want one | each app | Go-live |
 | **Workshop status** (new in v2) | Active or suspended. A suspended workshop's pages are blocked, except signing out | `workshops` | Go-live |
 | **Create a workshop** (new in v2) | One service creates a workshop, its first branch and its owner | `accounts` | Go-live |
 | **Platform accounts** (new in v2) | The company's own staff, kept apart from workshop members (ADR-0007) | `accounts` | Go-live |
@@ -46,7 +46,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 | Job amounts | An amount on each done job (ADR-0042), typed by Office and owners, never on Floor's page. The labour charge is worked out from them and never typed beside them, so the two cannot disagree. A job may be 0 when another job's amount covers it, typed on purpose: an empty amount stops a settle (SETTLE-55). Floor cannot remove a job that has an amount. Extra work, like seized bolts cut and removed, is its own job with its own amount, so the usual job keeps its usual price and the bill shows why. The bill prints only the labour charge; a workshop setting also prints each job's amount, on bills settled after it is switched on. It replaces the one typed labour charge (JOB-31), so it needs an ADR first | `jobs`, `billing` | Go-live |
 | Known plate | A known or old plate fills the car's brand, model, chassis code, VIN and colour, and offers the last customer; a save asks before it uses one car's record for another; an open job card moves to the right car | `jobs` | Go-live |
 | Suggestions as you type | Car, part, concern and job names, so a job is written in the same words each time; the chassis codes already saved on cars of the same model | `jobs` | Go-live |
-| Suggested price and markup | Customer price suggested from cost, with a markup badge | `jobs` | Go-live |
+| Suggested price and markup | A shelf part's customer price is filled from the product's selling price (STOCK-50), and the markup is only shown. Whether a shop part's price is still suggested from its shop price, as in v1, is decided with Parts on the job card, because most parts sell at MRP | `jobs` | Go-live |
 | **Suggested job amounts** (new in v2) | An empty amount box shows, in grey, what the same job came to on the last settled bill of a car of the same model, with its date; a model with no such bill shows nothing. One button, Fill suggested amounts, fills every empty box that has one, and the person checks them by eye and saves. Never filled by itself. A bargain goes into the discount at settle, never into a job's amount, so the last amount stays the usual one | `jobs` | After |
 | **Done by** (new in v2) | Each done job keeps the mechanic who did most of it. It fills itself with the lead mechanic when the job is ticked done (ADR-0042), and is changed only when another mechanic did most of the job: a mechanic who only helped, and every helper, is not recorded. A job done before it came shows no name. The car stays under its lead mechanic on the live board and the Live report | `jobs` | After (client confirms) |
 | Parts transport | Courier and parcel costs, counted in profit, never owed to the shop. Kept on the shop part, because it travels with the part | `suppliers`, `jobs` | Go-live |
@@ -89,13 +89,15 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 
 | Module | What it does | App | When |
 |---|---|---|---|
-| Stock shop ledgers | Bills, payments and balance; the oldest bill paid first; the same shop records and money rules as spare shops (ADR-0044) | `suppliers` | Go-live |
-| Shop catalogue | What each shop sells, and which shops sell a product | `suppliers` | Go-live |
-| Restock bills | A supplier's bill puts the stock on the shelf, priced as billed | `suppliers` | Go-live |
-| Stock list and low stock | Products, categories, low stock, stock history, use by mechanic | `inventory` | Go-live |
-| Stock movement | Stock moves as job cards use parts and bills come in, through explicit service calls | `inventory` | Go-live |
-| Stock costing | Each part costed at what was really paid, bill by bill | `inventory` | Go-live |
-| **Product fits** (new in v2) | One more box on Add product: Fits, the chassis codes a product fits, like B9 or F30 F31. Empty means any car, as for oils and fluids. On a job card, the product search shows the car's own parts first: those used on this car before, those for its chassis code, and those for any car. Parts for other cars wait under one line and never mix in, so a wrong Fits never loses a part. Every typed word counts, in any order. The bill still names the category | `inventory`, `suppliers`, `jobs` | Go-live |
+| Stock shop ledgers | Each stock shop's purchases, payments and what is to pay, the oldest purchase paid first, with the same shop records, money rules and plain statement as a spare shop (ADR-0044). A Cash purchase of their own, for stock paid on the spot, is built last | `suppliers` | Go-live |
+| Shop catalogue | What each shop sells, filled by its own purchases, so nobody keeps a list by hand; which shops sell a product shows on the product's page | `suppliers` | Go-live |
+| Purchases of stock | v1's restock bills. Goods from a stock shop go on the shelf the day they come, with their bill or before it: each product's quantity, and its amount then or later. A bill that may be typed already asks before it is saved (`docs/rules/stock.md`) | `suppliers` | Go-live |
+| Stock list and low stock | The products on the shelf by category, how many there are and how many are usually kept; Low stock, at a quarter or less; and a page for each product with all that moved it. Use by car and by mechanic comes with Parts on the job card | `inventory` | Go-live |
+| **Count** (new in v2) | Office or an owner types how many are really there, for one product or many at once, with a reason when it differs. Each count is kept, and the owners see every difference | `inventory` | Go-live |
+| Stock movement | Stock moves only by a purchase, a count and a job card's part, through explicit service calls, and how many there are is worked out from those movements, never stored (ADR-0046) | `inventory` | Go-live |
+| Stock costing | What one of a product costs: the average of what was really paid, walked again from its movements each time, so a bill typed late prices the stock used before it. A cost not known is never shown as 0 | `inventory` | Go-live |
+| **Selling price** (new in v2) | What a customer usually pays for one of a product, often the MRP, typed on the product in place of v1's markup box. The product's page shows what is left on each one, and marks a product whose shop price rose while its selling price stayed | `inventory` | Go-live |
+| **Product fits** (new in v2) | One more box on a product's card: Fits, the chassis codes a product fits, like B9 or F30 F31. Empty means any car, as for oils and fluids. On a job card, the product search shows the car's own parts first: those used on this car before, those for its chassis code, and those for any car. Parts for other cars wait under one line and never mix in, so a wrong Fits never loses a part. Every typed word counts, in any order. The bill still names the category | `inventory`, `suppliers`, `jobs` | Go-live |
 
 ## Go-live tools
 
@@ -164,7 +166,7 @@ is logged, with a limit per question and a monthly limit per workshop.
 |---|---|---|---|
 | Owner and office assistant | Answers questions about the workshop's own data; sees only what the role allows | `assistant` | After |
 | Customer assistant | On the customer history page: explains one car's service status and offers a booking or a call | `assistant` | After |
-| Bill from a photo | A photo of a supplier's bill fills a draft restock bill; Office checks it and saves | `assistant` | After |
+| Bill from a photo | A photo of a shop's bill fills a new purchase; Office checks it and saves | `assistant` | After |
 | Daily summary | A short daily message for the owners: cars waiting for parts, cash, big discounts | `assistant` | After |
 | Voice input | Speak a concern in Malayalam; it fills the line on the job card | `assistant` | After |
 | Copy car details for AI | A car's brand, model, chassis code, kilometres, concerns, work done and parts, as text to paste into a person's own AI app, so it costs no AI fee. A fixed list of fields, never name, phone, plate, VIN, price or typed notes; a box shows the text before Copy. Legal advice confirms it is not personal data | `jobs` | After (client confirms) |
