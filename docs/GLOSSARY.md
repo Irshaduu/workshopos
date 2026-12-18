@@ -208,7 +208,6 @@ the code (models, functions, files, URLs) and in the docs.
 | Selling price per unit | `selling_price` | MRP, sale price; customer price, which is one job card's | What a customer usually pays for one of a product, typed on its card. Not built yet |
 | Profit per unit, Markup | | margin | What is left on each one: the selling price less the cost per unit, in rupees, and as a percent of the cost. Only shown, never typed. Not built yet |
 | Price rose | `price_rose` | | The mark of a product whose last two purchases cost more than before, while its selling price stayed. Not built yet |
-| Fits | `Product.fits` | compatibility, fitment | The chassis codes a product fits, like B9 or F30 F31, in one box. Empty means any car. Not built yet |
 | Money column | `MoneyField` | | A database column for an amount of rupees and paise. All have one size, and each says whether zero is allowed |
 | Money box | `MoneyFormField` | | The box a person types an amount into |
 | Money that moved | `MoneyField()` | | An amount that really changed hands, like a payment. Always above zero |

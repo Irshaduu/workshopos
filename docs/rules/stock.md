@@ -472,8 +472,8 @@ Built with each page.
 ## Left out for now
 
 - A job card taking stock, and so what each car and each mechanic used, the customer price filled
-  from the selling price, and Product fits: with Parts on the job card. Until then stock only comes
-  in and is counted.
+  from the selling price, and the product search that puts what was used on such a car first: with
+  Parts on the job card. Until then stock only comes in and is counted.
 - Opening stock and each shop's opening balance: with Go-live tools. A purchase dated before the
   go-live day is refused then, because its goods are in the opening count and its debt in the
   opening balance.
