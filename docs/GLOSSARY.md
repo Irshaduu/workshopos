@@ -183,8 +183,12 @@ the code (models, functions, files, URLs) and in the docs.
 | New purchase | `new_purchase` | New Stock Entry, New Bill | The page where a purchase is typed, from its shop's page. Not built yet |
 | Came on | `came_on` | bill date, delivery date | The day a purchase's goods came: its place among the stock movements, and its day in the money. Not built yet |
 | Bill number and Bill date, of a purchase | `Purchase.bill_number`, `Purchase.bill_date` | invoice number | What the shop's own bill prints at its top. Both may stay empty. The workshop's own bill has its own Bill number. Not built yet |
-| Total on the bill | | grand total | The box that checks a purchase's lines against the shop's bill. Always typed. Not built yet |
-| Tax or charge | `tax_or_charge` | | What a shop adds at the bottom of its bill, like a tax or a parcel. It is owed, and each line's cost takes its share. Not built yet |
+| Total on the bill | `Purchase.total` | grand total | The last figure of a shop's own bill, without an old balance. Always typed: it is what is owed for the purchase, and it checks the lines. Not built yet |
+| GST on the bill | `Purchase.gst` | tax, CGST, SGST, IGST | The GST a shop's bill adds under its products, as one figure. The page reads it from the total by itself. It is owed, and each line's cost takes its share. Not built yet |
+| Other charge | `Purchase.other_charge` | freight, parcel | What else a shop adds at the bottom of its bill, like transport. It is owed, and each line's cost takes its share. Not built yet |
+| Discount, on a shop's bill | `Purchase.discount` | scheme, credit note; Shop discount, which is typed in Record a payment | What a shop's bill takes off at its bottom. It is kept with the purchase, and changes no cost. Not built yet |
+| Round off | `Purchase.round_off` | adjustment | The paise between a bill's total and the figures above it, always under a rupee. Worked out, never stored. Not built yet |
+| To pay before this bill | | old balance, which is the paper's own word | What was to pay to a shop before a new purchase, in one line under its total, to compare with the paper. Not built yet |
 | Stock | `stock_list`, the page `stock/` | inventory, on screen | What the workshop keeps on its shelf, and the page that lists it, the Stock list. |
 | Product | `Product` | item | A thing the workshop keeps on its shelf, with its category, its name, its unit and how many are usually kept. A part bought for one car is a shop part. |
 | Category | `Category` | group, type | The word the customer's bill prints for a product, like Engine oil, never its brand. |

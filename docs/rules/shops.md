@@ -366,8 +366,9 @@ Built with payments.
   payment's; and its note. It lowers what is to pay as a payment does, but moves no cash, and it
   never changes a part's cost. *v1: `SpareShopDiscount`.*
 - **SHOP-59** In the shop's history a discount is a line of its own. The reports count it as income
-  on its day, as v1 did, unless the accountant says otherwise. *v1: "Discounts from shops" on the
-  Profit page. Built with the reports (After).*
+  on its day, as v1 did, unless the accountant says otherwise, and with it the discounts on the stock
+  shops' own bills (STOCK-24). *v1: "Discounts from shops" on the Profit page. Built with the reports
+  (After).*
 
 ## Deleting a payment or a discount
 
