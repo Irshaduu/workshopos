@@ -584,7 +584,7 @@ def test_shop_63_each_part_of_the_history_has_its_paid_mark(client, office, shop
     ShopPartFactory(name="Not priced", shop_price=None, ordered_on=ago(1), **common)
     paid(shop, "21000.50")
 
-    html = content(client.get(page_of(shop)))
+    html = content(client.get(page_of(shop) + "?period=all_time"))
 
     rows = re.findall(r'<tr id="part-.*?</tr>', html, re.DOTALL)
     marks = [words_of(row[row.rindex("<td>") :]) for row in rows]
@@ -599,7 +599,7 @@ def test_shop_64_each_mark_has_its_word_its_sign_and_v1s_colour(client, office, 
     ShopPartFactory(name="New", shop_price=Decimal("500"), ordered_on=ago(0), **common)
     paid(shop, "21000")
 
-    html = content(client.get(page_of(shop)))
+    html = content(client.get(page_of(shop) + "?period=all_time"))
 
     def mark(word):
         """The tone and the sign of the mark that says this."""
@@ -651,7 +651,8 @@ def test_shop_47_it_lists_each_with_its_day_its_note_and_who_typed_it(client, of
     who = office.user.shown_name()
     today, then = date_format(ago(0)), date_format(ago(2))
 
-    card = card_in(client.get(payments_of(shop), headers=FROM_HTMX).text)
+    all_time = payments_of(shop) + "?period=all_time"
+    card = card_in(client.get(all_time, headers=FROM_HTMX).text)
 
     rows = [words_of(row) for row in re.findall(r'<li class="money-row">.*?</li>', card, re.DOTALL)]
     assert rows == [
@@ -659,7 +660,7 @@ def test_shop_47_it_lists_each_with_its_day_its_note_and_who_typed_it(client, of
         f"Rs 150 Discount {today} By {who} Delete",
         f"Rs 15,000 UPI {then} By {who} Delete",
     ]
-    assert "Kochi Spares, This year" in card
+    assert "Kochi Spares, All time" in card
 
 
 def test_shop_47_it_comes_alone_for_htmx_and_with_its_page_with_no_script(client, office, shop):

@@ -288,6 +288,9 @@ reads it first.
 - **`transaction=True` only when a test needs a real commit.** It empties
   every table after each test, so it is slow.
 - **Factories, not hand-made fixtures.**
+- **A test never leans on the day it runs.** Two days ago can be last month, last year or
+  another financial year. A test whose rows are some days old asks for all time or uses fixed
+  dates, and one that settles a bill today asks the bill for its number.
 - **The leak test covers every workshop model by itself**
   (`tests/test_tenancy.py`). Each one needs a factory: `<Model>Factory` in
   its app's `tests/factories.py`.

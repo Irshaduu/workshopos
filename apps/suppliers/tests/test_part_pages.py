@@ -214,7 +214,7 @@ def test_shop_46_the_history_shows_each_part_with_its_price_and_its_amount(clien
     )
     coming = a_part(shop, None, name="Wiper blades", received_on=None)
 
-    html = content(client.get(page_of(shop)))
+    html = content(client.get(page_of(shop) + "?period=all_time"))
 
     assert row_of(html, coming) == ["1", "Wiper blades", "1", "On the way", "Not priced"]
     assert row_of(html, priced) == [
