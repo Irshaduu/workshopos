@@ -7,6 +7,8 @@ refuse() shows why a service refused, beside the box it is about, and point_at_t
 the first wrong box the keyboard.
 """
 
+import uuid
+
 from django import forms
 from django.urls import reverse
 from django.utils import timezone
@@ -51,6 +53,20 @@ def point_at_the_problem(form):
     for field in form.fields.values():
         field.widget.attrs.pop("autofocus", None)
     form.fields[first].widget.attrs["autofocus"] = True
+
+
+#: What a card says whose key was used already, like one brought back by Back, when it opens again
+#: under a new key with what was typed.
+FORM_USED = _("This form was used already, so nothing was saved. Check it, then save it again.")
+
+
+def key_sent(data, name):
+    """The key a question's button sent, so a yes is about what the person saw; None for any other
+    send."""
+    try:
+        return uuid.UUID(data.get(name, ""))
+    except ValueError:
+        return None
 
 
 def old_form_words(saved, typed):

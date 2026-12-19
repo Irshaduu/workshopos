@@ -15,6 +15,8 @@ PERMISSIONS = {
     # Typing how many are really there. A permission of its own, so a workshop may keep it to its
     # owners later (STOCK-9).
     "count_stock": {Role.OWNER, Role.OFFICE},
+    # Typing how many came in: a purchase's quantities, the stock side's part of it (STOCK-35).
+    "save_goods": {Role.OWNER, Role.OFFICE},
     # Every count that differed, with its reason and who counted (STOCK-56).
     "see_count_history": {Role.OWNER, Role.OFFICE},
 }

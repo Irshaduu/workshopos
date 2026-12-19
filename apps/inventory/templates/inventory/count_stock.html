@@ -5,7 +5,8 @@ Count stock (docs/rules/stock.md, STOCK-9 to STOCK-12, STOCK-55, STOCK-58), as t
 Stock list with a box where each number stands, under the warning. Only the boxes filled are saved. A send
 is first answered with one look at what will change (inventory/_count_look.html), over the page. Three
 things are v1's Opening Stock's: Enter goes to the next box, leaving with something typed asks first
-(inventory/count.js), and a round button that shows once something is typed, because the list is long.
+(static/js/box-list.js), and a round button that shows once something is typed, because the list is long
+(inventory/count.js).
 {% endcomment %}
 {% block title %}{% translate "Count stock" %}{% endblock %}
 
@@ -14,6 +15,7 @@ things are v1's Opening Stock's: Enter goes to the next box, leaving with someth
   <link rel="stylesheet" href="{% static 'inventory/stock.css' %}">
 {% endblock %}
 {% block page_js %}
+  <script src="{% static 'js/box-list.js' %}" type="module"></script>
   <script src="{% static 'inventory/count.js' %}" type="module"></script>
 {% endblock %}
 
@@ -27,7 +29,7 @@ things are v1's Opening Stock's: Enter goes to the next box, leaving with someth
 {% if shelves %}
   {% include "inventory/_count_warning.html" %}
   {% for problem in form.non_field_errors %}<p class="field__error count-problem" role="alert">{{ problem }}</p>{% endfor %}
-  <form id="count-form" action="{{ count_address }}" method="post">
+  <form id="count-form" action="{{ count_address }}" method="post" data-box-list{% if form.is_bound %} data-unsaved{% endif %}>
     {% csrf_token %}
     <div class="shelves"><div class="shelves__columns">
       {% for shelf in shelves %}
@@ -47,7 +49,7 @@ things are v1's Opening Stock's: Enter goes to the next box, leaving with someth
         </section>
       {% endfor %}
     </div></div>
-    <button class="btn btn--primary round-save" type="submit">{% translate "See what changes" %}<span class="round-save__count num" data-typed hidden></span></button>
+    <button class="btn btn--primary round-save" type="submit" data-after-boxes>{% translate "See what changes" %}<span class="round-save__count num" data-typed hidden></span></button>
   </form>
   {% include "components/list_pages.html" with listing=to_count address=count_address %}
 {% else %}

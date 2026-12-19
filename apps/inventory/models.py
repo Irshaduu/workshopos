@@ -258,6 +258,10 @@ class StockMovement(BranchModel):
         constraints = [
             *BranchModel.Meta.constraints,
             SameWorkshop("product", name="inventory_stockmovement_product_same_workshop"),
+            # For a purchase's line, whose branch is its movement's (SameBranch).
+            models.UniqueConstraint(
+                fields=["branch", "id"], name="inventory_stockmovement_branch_id"
+            ),
             models.CheckConstraint(
                 condition=Q(kind__in=MovementKind.values),
                 name="inventory_stockmovement_kind_known",

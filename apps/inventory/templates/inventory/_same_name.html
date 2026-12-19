@@ -1,0 +1,6 @@
+{% load i18n static %}
+{% comment %}What a card says when another category has a product of the typed name (STOCK-3).{% endcomment %}
+<div class="notice notice--warning" role="alert">
+  <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg>
+  <p class="notice__text">{% blocktranslate with name=same_name.name category=same_name.category %}{{ name }} is already there, in {{ category }}. Is it the same product?{% endblocktranslate %}{% if not same_name.is_active %} {% translate "It is turned off." %}{% endif %}</p>
+</div>

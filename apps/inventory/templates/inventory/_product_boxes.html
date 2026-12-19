@@ -1,0 +1,17 @@
+{% load i18n %}
+{% comment %}
+A product's boxes (STOCK-1), the same on every card that adds or changes one: the Stock list's, a product's
+page's, and a purchase's. Once the product has moved its unit is only a word (STOCK-4).
+{% endcomment %}
+{% include "components/field.html" with field=form.category %}
+<datalist id="product-categories">{% for category in categories %}<option value="{{ category.name }}"></option>{% endfor %}</datalist>
+{% include "components/field.html" with field=form.name %}
+<div class="form-row">
+  {% if form.unit %}
+    {% include "components/field.html" with field=form.unit %}
+  {% else %}
+    <div class="field"><span class="field__label">{% translate "Unit" %}</span><p class="fixed-unit">{{ product.get_unit_display }}</p></div>
+  {% endif %}
+  {% include "components/field.html" with field=form.usually_kept %}
+</div>
+{% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}

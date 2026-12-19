@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.forms import ListSearchForm, WordsField, text_box
 from apps.core.quantity import QuantityFormField
+from apps.core.text import kept_as_typed
 from apps.inventory.models import (
     NAME_MAX_LENGTH,
     NUMBER_DIGITS,
@@ -104,6 +105,16 @@ class ProductForm(forms.Form):
         if kept is not None and (problem := unit_problem(self.unit_now, kept)):
             self.add_error("usually_kept", problem)
         return cleaned
+
+    def holds(self, product):
+        """Whether these boxes say just what this product has, so a send under its key is a double
+        tap (STOCK-6). A box nobody can read says nothing it has."""
+        self.is_valid()
+        typed = self.cleaned_data
+        category = kept_as_typed(typed.get("category", "")).lower()
+        return category == product.category.name.lower() and all(
+            typed.get(box) == getattr(product, box) for box in ("name", "unit", "usually_kept")
+        )
 
     def changes(self):
         """The boxes this person changed since the card opened, as they are kept (STOCK-54)."""
