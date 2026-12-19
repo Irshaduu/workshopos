@@ -22,9 +22,10 @@ of shop (ADR-0044): each part bought from them, Parts in hand, what is to pay, t
 discounts, Cash purchase, for a part paid on the spot at any shop, and a shop's statement, one
 plain PDF for a cross-check. The stock has its products, with how many there are, Low stock and
 the count (ADR-0046), and the stock shops, on the same shop records: a purchase is typed from the
-shop's bill, and puts its goods on the shelf and its total in what is to pay. Their paid marks and
-their statement come next, then the cost. The read-only Job card view comes after go-live, with
-Car profiles, and the Live report with Overview.
+shop's bill, and puts its goods on the shelf and its total in what is to pay. Each purchase has its
+paid mark, and a stock shop has the same plain statement. The cost comes next, with the selling
+price. The read-only Job card view comes after go-live, with Car profiles, and the Live report with
+Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -242,6 +243,9 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     the shop's bill, with the GST read from its total, one card for all there
     is to ask, its change and its delete; and on a product's page the shop its
     goods came from
+  - built: the paid mark of each purchase; one line on the pages of a shop that
+    is on both lists, with the two accounts together; and a stock shop's
+    statement, each purchase with its goods as its bill has them
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received
@@ -273,7 +277,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       because sessions and the installed app belong to it (ADR-0027)
 - [ ] Staging (fake data) and production
 - [ ] Load test on staging with fake workshops, with a long statement's PDF in
-      it (SHOP-88); the worker count and the server size come from it
+      it, a stock shop's, the heavier one (SHOP-88, STOCK-31); the worker count
+      and the server size come from it
 - [ ] `config/settings/production.py`: hosts and security settings from the
       environment (`wsgi.py` and `asgi.py` already point to it); errors
       written to the console, database connections kept open, and a
