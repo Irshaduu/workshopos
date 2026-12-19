@@ -54,12 +54,25 @@
     white-space: nowrap;
   }
 
-  .purchase__what {
+  /* On a phone, what it was and its paid mark share the second line while both fit; a long one, like
+     Part paid with what is left, takes a line of its own at the right. */
+  .purchase__under {
+    display: flex;
+    flex-wrap: wrap;
     grid-row: 2;
     grid-column: 1 / 3;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .purchase__what {
     overflow-wrap: anywhere;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .purchase__mark {
+    margin-left: auto;
   }
 
   .purchase__chevron {
@@ -74,21 +87,35 @@
 
   @container (min-width: 640px) {
     .purchase__row {
-      grid-template-columns: var(--stock-day-width) minmax(0, 1fr) auto var(--icon-size);
+      grid-template-columns:
+        var(--stock-day-width) minmax(0, 1fr) auto minmax(var(--goods-amount-width), auto)
+        var(--icon-size);
+    }
+
+    .purchase__under {
+      display: contents;
+    }
+
+    .purchase__what,
+    .purchase__mark {
+      grid-row: 1;
     }
 
     .purchase__what {
-      grid-row: 1;
       grid-column: 2;
     }
 
-    .purchase__total {
+    .purchase__mark {
       grid-column: 3;
+    }
+
+    .purchase__total {
+      grid-column: 4;
     }
 
     .purchase__chevron {
       grid-row: 1;
-      grid-column: 4;
+      grid-column: 5;
     }
   }
 

@@ -64,6 +64,10 @@ OLDEST_FIRST = ("ordered_on", "typed_at", "pk")
 #: Parts, the newest ordered first, and of one day the newest typed: the same order turned round,
 #: so the paid marks read in order down the page (SHOP-35, SHOP-46).
 NEWEST_FIRST = tuple(f"-{column}" for column in OLDEST_FIRST)
+#: The same two orders for the purchases of a stock shop, by the day their goods came (STOCK-17).
+#: The newest one is also the shop's last bill (STOCK-59).
+PURCHASES_OLDEST_FIRST = ("came_on", "typed_at", "pk")
+PURCHASES_NEWEST_FIRST = tuple(f"-{column}" for column in PURCHASES_OLDEST_FIRST)
 #: The payments and discounts to a page of their card, v1's own (SHOP-47).
 PAYMENTS_PAGE_SIZE = 15
 #: The most lines of one statement, about 40 pages (SHOP-88). Its PDF is laid out in memory, about
@@ -220,7 +224,8 @@ class ShopMoney:
 
     @property
     def covered(self):
-        """What the payments and the discounts cover together, the oldest parts first (SHOP-63)."""
+        """What the payments and the discounts cover together, the oldest part or purchase first
+        (SHOP-63, STOCK-62)."""
         return self.paid + self.discount
 
     @property
@@ -422,12 +427,13 @@ def shops_for(workshop, branch, kind):
 
 
 # ---------------------------------------------------------------------------------------
-# The paid marks (SHOP-63 to SHOP-65)
+# The paid marks (SHOP-63 to SHOP-65, STOCK-62)
 # ---------------------------------------------------------------------------------------
 
 
 class PaidMark(models.TextChoices):
-    """How far the payments reach a part (SHOP-63). Worked out when a page is read, never saved."""
+    """How far the payments reach a part, or a purchase of stock (SHOP-63, STOCK-62). Worked out
+    when a page is read, never saved."""
 
     PAID = "paid", _("Paid")
     PART_PAID = "part_paid", _("Part paid")
@@ -436,42 +442,56 @@ class PaidMark(models.TextChoices):
     FREE = "free", _("Free")
 
 
+#: What a shop of each kind brings, and the order the payments cover it in. The services never save
+#: a part at a stock shop, nor a purchase at a spare shop (SHOP-2).
+BOUGHT_AT = {
+    ShopKind.SPARE: (ShopPart, OLDEST_FIRST),
+    ShopKind.STOCK: (Purchase, PURCHASES_OLDEST_FIRST),
+}
+
+
 @dataclass(frozen=True)
 class Reach:
-    """How far a shop's payments and discounts reach down its parts, the oldest first (SHOP-63):
-    the first part they do not cover whole, by its place in OLDEST_FIRST, and what of it is left to
-    pay. A shop whose every part is covered has none: `stops_at` is None (SHOP-65)."""
+    """How far a shop's payments and discounts reach down what was bought there, the oldest first
+    (SHOP-63): the first part, or purchase of stock, that they do not cover whole, by its place in
+    that order, and what of it is left to pay. A shop where all is covered has none: `stops_at` is
+    None (SHOP-65)."""
 
     stops_at: tuple | None = None
     left: Decimal = ZERO
 
-    def mark_of(self, part):
-        """A part's mark, with what is left of one paid in part, or None. At most one part of a shop
-        is paid in part, because the payments finish one before they go on to the next."""
-        if not part.is_priced:
+    def mark_of(self, bought):
+        """The mark of a part or of a purchase, with what is left of one paid in part, or None. At
+        most one of a shop is paid in part, because the payments finish one before they go on to the
+        next. A purchase is never Not priced: it is typed with its total (STOCK-20)."""
+        if isinstance(bought, ShopPart) and not bought.is_priced:
             return PaidMark.NOT_PRICED, None
-        if not part.amount:
+        _figure, amount = _counted(bought)
+        if not amount:
             return PaidMark.FREE, None
-        place = (part.ordered_on, part.typed_at, part.pk)
+        place = (bought.day, bought.typed_at, bought.pk)
         if self.stops_at is None or place < self.stops_at:
             return PaidMark.PAID, None
-        if place == self.stops_at and self.left < part.amount:
+        if place == self.stops_at and self.left < amount:
             return PaidMark.PART_PAID, self.left
         return PaidMark.NOT_PAID, None
 
 
 def reach_of(workshop, branch, shop, covered):
-    """How far `covered`, the shop's payments and discounts together, reaches down its parts
-    (SHOP-63). PostgreSQL adds the parts up, the oldest first, and answers with the first one whose
-    running total is above what is covered: one query and one row, however many parts."""
+    """How far `covered`, the shop's payments and discounts together, reaches down its parts, or a
+    stock shop's purchases (SHOP-63, STOCK-62). PostgreSQL adds them up, the oldest first, and
+    answers with the first one whose running total is above what is covered: one query and one row,
+    however many."""
+    model, oldest_first = BOUGHT_AT[shop.kind]
+    _figure, column = COUNTED_IN[model]
     first = (
-        ShopPart.objects.for_workshop(workshop)
+        model.objects.for_workshop(workshop)
         .for_branch(branch)
         .filter(shop=shop)
-        .annotate(up_to=Window(Sum("amount"), order_by=OLDEST_FIRST))
+        .annotate(up_to=Window(Sum(column), order_by=oldest_first))
         .filter(up_to__gt=covered)
-        .order_by(*OLDEST_FIRST)
-        .values_list(*OLDEST_FIRST, "up_to")
+        .order_by(*oldest_first)
+        .values_list(*oldest_first, "up_to")
         .first()
     )
     if first is None:
@@ -659,10 +679,6 @@ USUAL_PRODUCTS_DAYS = 365
 USUAL_PRODUCTS_MOST = 100
 #: How many products the search for another one shows (STOCK-22).
 FOUND_MOST = 8
-#: The order purchases are read in: by the day the goods came, then by when they were typed
-#: (STOCK-17). Turned round, the newest first, the first is the shop's last bill (STOCK-59).
-PURCHASES_OLDEST_FIRST = ("came_on", "typed_at", "pk")
-PURCHASES_NEWEST_FIRST = tuple(f"-{column}" for column in PURCHASES_OLDEST_FIRST)
 
 
 def products_bought(workshop, branch, **only):
@@ -687,11 +703,14 @@ def lines_of(workshop, branch, *purchases):
 
 @dataclass(frozen=True)
 class PurchaseRow:
-    """One purchase on its shop's page, with its lines (STOCK-17), and the key its Change opens
-    under, so a change sent twice is kept once (STOCK-29)."""
+    """One purchase on its shop's page, with its lines (STOCK-17), its paid mark, with what is left
+    of one paid in part (STOCK-62), and the key its Change opens under, so a change sent twice is
+    kept once (STOCK-29)."""
 
     purchase: Purchase
     lines: list
+    mark: str = ""
+    left: Decimal | None = None
     change_key: uuid.UUID = field(default_factory=uuid.uuid7)
 
     @property
@@ -720,19 +739,24 @@ def _purchases_asked(workshop, branch, shop, chosen):
     return purchases.order_by(*PURCHASES_NEWEST_FIRST)
 
 
-def purchases_of(workshop, branch, shop, asked):
+def purchases_of(workshop, branch, shop, asked, covered):
     """A stock shop's purchase history: the purchases of the period, the newest first, 45 to a page,
-    each with its lines (STOCK-17). Three queries, however many purchases."""
+    each with its lines (STOCK-17), and its paid mark from what is `covered` over all time
+    (STOCK-62). Four queries, however many purchases."""
     purchases = _purchases_asked(workshop, branch, shop, asked.chosen).select_related("typed_by")
     page = one_page(purchases, asked.page, HISTORY_PAGE_SIZE)
     lines = defaultdict(list)
     for line in lines_of(workshop, branch, *page.object_list):
         lines[line.purchase_id].append(line)
+    reach = reach_of(workshop, branch, shop, covered)
     return PurchaseHistory(
         asked=replace(asked, page=page.number),
         count=page.paginator.count,
         pages=page.paginator.num_pages,
-        rows=[PurchaseRow(purchase, lines[purchase.pk]) for purchase in page.object_list],
+        rows=[
+            PurchaseRow(purchase, lines[purchase.pk], *reach.mark_of(purchase))
+            for purchase in page.object_list
+        ],
     )
 
 

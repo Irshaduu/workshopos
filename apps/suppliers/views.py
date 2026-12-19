@@ -377,7 +377,7 @@ def _shop_page(
     asked = history_asked(request, shop)
     money = money_of(request.workshop, request.branch, shop)
     if shop.kind == ShopKind.STOCK:
-        history = purchases_of(request.workshop, request.branch, shop, asked)
+        history = purchases_of(request.workshop, request.branch, shop, asked, money.covered)
         products = products_bought(request.workshop, request.branch, purchase__shop=shop)
     else:
         history = history_of(request.workshop, request.branch, shop, asked, money.covered)

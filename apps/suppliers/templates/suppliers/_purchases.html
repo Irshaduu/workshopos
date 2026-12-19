@@ -2,9 +2,9 @@
 {% comment %}
 A stock shop's purchase history (STOCK-17), v1's Restock Bills on the page itself: the purchases of the
 period by the day they came, the newest first, 45 to a page. Closed, a row says its day, its bill's number,
-how many products and its total. Open, it shows its lines, what the bill has under them, who typed it, and
-Change. The goods' block has the purchase's own address, so the browser opens the row when the page comes
-back to it.
+how many products, its paid mark (STOCK-62) and its total. Open, it shows its lines, what the bill has
+under them, who typed it, and Change. The goods' block has the purchase's own address, so the browser
+opens the row when the page comes back to it.
 {% endcomment %}
 {% with asked=history.asked may_change=perms.suppliers.save_purchase %}
 <section class="panel" aria-labelledby="history-title">
@@ -19,7 +19,10 @@ back to it.
           <li><details class="purchase">
             <summary class="purchase__row">
               <span class="purchase__when">{{ purchase.came_on }}</span>
-              <span class="purchase__what">{% if purchase.bill_number %}{% blocktranslate with number=purchase.bill_number %}Bill {{ number }}{% endblocktranslate %}, {% endif %}{% blocktranslate count count=row.products %}{{ count }} product{% plural %}{{ count }} products{% endblocktranslate %}</span>
+              <span class="purchase__under">
+                <span class="purchase__what">{% if purchase.bill_number %}{% blocktranslate with number=purchase.bill_number %}Bill {{ number }}{% endblocktranslate %}, {% endif %}{% blocktranslate count count=row.products %}{{ count }} product{% plural %}{{ count }} products{% endblocktranslate %}</span>
+                <span class="purchase__mark">{% include "suppliers/_paid_mark.html" %}</span>
+              </span>
               <span class="purchase__total num">&#8377; {{ purchase.total|floatformat:"-2g" }}</span>
               <svg class="icon purchase__chevron" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg>
             </summary>

@@ -1,7 +1,8 @@
 """What the pages of a stock shop read (apps/suppliers/selectors.py, docs/rules/stock.md): the
-products New purchase starts from with their last prices, the purchase history, and what a page
-remembers of a purchase it opened."""
+products New purchase starts from with their last prices, the purchase history with its paid marks,
+and what a page remembers of a purchase it opened."""
 
+import random
 from datetime import timedelta
 from decimal import Decimal
 
@@ -20,6 +21,7 @@ from apps.suppliers.selectors import (
     SHOP_PERIODS,
     HistoryAsk,
     LinePrice,
+    PaidMark,
     asked_with_purchase,
     last_prices,
     money_of,
@@ -30,7 +32,13 @@ from apps.suppliers.selectors import (
     purchases_of,
     usual_products,
 )
-from apps.suppliers.tests.factories import PurchaseFactory, PurchaseLineFactory, ShopFactory
+from apps.suppliers.tests.factories import (
+    PurchaseFactory,
+    PurchaseLineFactory,
+    ShopDiscountFactory,
+    ShopFactory,
+    ShopPaymentFactory,
+)
 from apps.suppliers.tests.purchases import (
     a_bill,
     a_line,
@@ -84,6 +92,13 @@ def products(workshop):
 def bought(member, shop, *products, days=1, amount="1000", quantity="1"):
     lines = [a_line(product, quantity, amount) for product in products]
     return save(member, shop, a_bill(*lines, came_on=ago(days)))
+
+
+def history_of(shop, asked=ALL_TIME):
+    """A shop's purchase history, as its page reads it."""
+    branch = branch_of(shop.workshop)
+    covered = money_of(shop.workshop, branch, shop).covered
+    return purchases_of(shop.workshop, branch, shop, asked, covered)
 
 
 # What New purchase lists by itself (STOCK-22).
@@ -218,27 +233,23 @@ def test_stock_60_what_was_to_pay_at_the_end_of_a_day_has_that_day_in_it(
     assert money_up_to(workshop, branch, shop, ago(0)) == money_of(workshop, branch, shop)
 
 
-def test_stock_17_the_history_is_by_the_day_the_goods_came_the_newest_first(
-    member, workshop, branch, shop, products
-):
+def test_stock_17_the_history_is_by_the_day_the_goods_came_the_newest_first(member, shop, products):
     late = bought(member, shop, products[0], days=2)
     early = bought(member, shop, products[1], products[0], days=9)
     same_day = bought(member, shop, products[2], days=2, amount="7")
 
-    history = purchases_of(workshop, branch, shop, ALL_TIME)
+    history = history_of(shop)
 
     assert [row.purchase for row in history.rows] == [same_day, late, early]
     assert (history.count, history.rows[2].products) == (3, 2)
     assert [line.product for line in history.rows[2].lines] == [products[1], products[0]]
 
 
-def test_shop_45_the_history_holds_only_the_purchases_of_its_period(
-    member, workshop, branch, shop, products
-):
+def test_shop_45_the_history_holds_only_the_purchases_of_its_period(member, shop, products):
     inside = bought(member, shop, products[0], days=1)
     bought(member, shop, products[0], days=800)
 
-    history = purchases_of(workshop, branch, shop, asked_for(Period.CUSTOM, ago(5), ago(0)))
+    history = history_of(shop, asked_for(Period.CUSTOM, ago(5), ago(0)))
 
     assert [row.purchase for row in history.rows] == [inside]
 
@@ -251,7 +262,127 @@ def test_stock_17_a_page_comes_back_to_the_page_of_the_history_that_holds_the_pu
 
     assert asked_with_purchase(workshop, branch, shop, ALL_TIME, older).page == 2
     assert asked_with_purchase(workshop, branch, shop, ALL_TIME, newer[0]).page == 1
-    assert len(purchases_of(workshop, branch, shop, ALL_TIME).rows) == HISTORY_PAGE_SIZE
+    assert len(history_of(shop).rows) == HISTORY_PAGE_SIZE
+
+
+# The paid marks of its purchases (STOCK-62, SHOP-63 to SHOP-65).
+
+
+def a_total(shop, total, days=0, **values):
+    """A purchase of this total, whose goods came so many days ago."""
+    values |= {"total": D(total), "gst": D("0"), "came_on": ago(days)}
+    return PurchaseFactory(workshop=shop.workshop, shop=shop, **values)
+
+
+def paid(shop, amount, **values):
+    return ShopPaymentFactory(workshop=shop.workshop, shop=shop, amount=D(amount), **values)
+
+
+def marks(shop, asked=ALL_TIME):
+    """Each purchase's mark as its page reads it, the newest first: its total, its mark, and what is
+    left of one paid in part."""
+    return [(row.purchase.total, row.mark, row.left) for row in history_of(shop, asked).rows]
+
+
+def test_shop_63_payments_and_discounts_cover_the_oldest_purchases_first(shop):
+    a_total(shop, "0", days=20)
+    a_total(shop, "61832", days=15)
+    a_total(shop, "26196", days=9)
+    a_total(shop, "8000", days=4)
+    a_total(shop, "34008", days=1)
+    paid(shop, "62000")
+    ShopDiscountFactory(workshop=shop.workshop, shop=shop, amount=D("332"))
+
+    assert marks(shop) == [
+        (D("34008"), PaidMark.NOT_PAID, None),
+        (D("8000"), PaidMark.NOT_PAID, None),
+        # 62,332 covers the 61,832, and 500 of this one.
+        (D("26196"), PaidMark.PART_PAID, D("25696")),
+        (D("61832"), PaidMark.PAID, None),
+        # A bill of free goods alone is owed nothing, whatever is paid.
+        (D("0"), PaidMark.FREE, None),
+    ]
+
+
+def test_stock_62_a_bill_typed_late_is_covered_by_the_day_its_goods_came(shop):
+    now = timezone.now()
+    a_total(shop, "700", days=2, typed_at=now - timedelta(days=2))
+    # Typed today, for goods that came before the other's.
+    a_total(shop, "900", days=6, typed_at=now)
+    paid(shop, "900")
+
+    assert marks(shop) == [
+        (D("700"), PaidMark.NOT_PAID, None),
+        (D("900"), PaidMark.PAID, None),
+    ]
+
+
+def test_shop_63_of_one_day_the_purchase_typed_first_is_covered_first(shop):
+    now = timezone.now()
+    a_total(shop, "200", typed_at=now)
+    a_total(shop, "100", typed_at=now - timedelta(minutes=5))
+    paid(shop, "150")
+
+    assert marks(shop) == [
+        (D("200"), PaidMark.PART_PAID, D("150")),
+        (D("100"), PaidMark.PAID, None),
+    ]
+
+
+def test_stock_62_a_mark_reads_what_is_owed_never_what_the_bill_says(shop):
+    """Its paper says 14,160, with 2,360 of parts for a car, which are owed in Spare shops."""
+    a_total(shop, "11800", bill_total=D("14160"))
+    paid(shop, "11800")
+
+    assert marks(shop) == [(D("11800"), PaidMark.PAID, None)]
+
+
+def test_shop_65_an_advance_leaves_every_purchase_paid(shop):
+    a_total(shop, "100", days=2)
+    paid(shop, "5000")
+    a_total(shop, "300")
+
+    assert [mark for _total, mark, _left in marks(shop)] == ["paid", "paid"]
+
+
+def test_shop_45_the_marks_of_a_period_still_count_all_that_came_before_it(shop):
+    a_total(shop, "1000", days=30)
+    a_total(shop, "400", days=1)
+    paid(shop, "1100")
+
+    week = asked_for(Period.CUSTOM, ago(5), ago(0))
+
+    assert marks(shop, week) == [(D("400"), PaidMark.PART_PAID, D("300"))]
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_shop_63_the_marks_agree_with_a_plain_sum_down_the_purchases(workshop, shop, seed):
+    chance = random.Random(seed)  # noqa: S311 (a test's made-up rows, not a secret)
+    for where in (shop, ShopFactory(workshop=workshop, stock=True)):
+        for _ in range(chance.randint(4, 12)):
+            total = chance.choice(["0", "0.05", "899.99", "11800", "26196.50"])
+            a_total(where, total, days=chance.randint(0, 4))
+        for _ in range(chance.randint(0, 5)):
+            paid(where, chance.choice(["0.01", "5000", "11800", "30000.75"]))
+    # Another branch's are its own.
+    a_total(shop, "7000", days=30, branch=BranchFactory(workshop=workshop))
+
+    left_to_give = money_of(workshop, branch_of(workshop), shop).covered
+    expected = []
+    for row in reversed(history_of(shop).rows):
+        total = row.purchase.total
+        given = min(total, left_to_give)
+        left_to_give -= given
+        if not total:
+            expected.append((total, "free", None))
+        elif given == total:
+            expected.append((total, "paid", None))
+        elif given:
+            expected.append((total, "part_paid", total - given))
+        else:
+            expected.append((total, "not_paid", None))
+
+    assert marks(shop) == expected[::-1]
 
 
 # The shop on a product's page (STOCK-13, STOCK-34).
