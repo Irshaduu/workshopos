@@ -1,6 +1,9 @@
 """Money after it was recorded (docs/rules/change-history.md): each workshop's own limits on
 it (ADR-0024), and the change history, which keeps every change to it for good (ADR-0032)."""
 
+import uuid
+from dataclasses import dataclass
+
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -83,11 +86,25 @@ class ChangedRecord(models.TextChoices):
     SHOP_PART = "shop_part", _("Shop part")
     SHOP_PAYMENT = "shop_payment", _("Shop payment")
     SHOP_DISCOUNT = "shop_discount", _("Shop discount")
+    PURCHASE = "purchase", _("Purchase")
 
 
-#: The kinds of figure a change keeps: an amount, or a day (CHANGE-4).
+#: The kinds of figure a change keeps: an amount, a day, or how many of a thing (CHANGE-4).
 MONEY = "money"
 DATE = "date"
+QUANTITY = "quantity"
+
+
+@dataclass(frozen=True)
+class RowFigure:
+    """A figure of one row of a record, like how many of a product a purchase brought (STOCK-28):
+    its name, its kind, and the row in words, frozen as the record's own label is (CHANGE-2). It has
+    the row's key too, because two rows may have the same words."""
+
+    name: str
+    kind: str
+    of: str
+    row: uuid.UUID
 
 
 class ChangeQuerySet(BranchQuerySet):
@@ -121,8 +138,8 @@ class Change(BranchModel):
     #: The record in words, as it was when the change was kept, like "INV-26-27-0045,
     #: KL07AB1234" (CHANGE-2).
     label = models.CharField(_("record"), max_length=LABEL_MAX_LENGTH)
-    #: Each figure that moved: its name, its kind (money or date), and its value before and
-    #: after, as saved (CHANGE-4).
+    #: Each figure that moved: its name, its kind (money, date or quantity), and its value before
+    #: and after, as saved. One of a row also says which row, in words and by its key (CHANGE-4).
     figures = models.JSONField(_("figures"), encoder=DjangoJSONEncoder)
     #: The record itself was deleted, so each figure has nothing after it (CHANGE-8). Its default
     #: in the database lets older code still keep a change, as during a deploy.
