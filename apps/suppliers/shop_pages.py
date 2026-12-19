@@ -37,7 +37,8 @@ BACK = "back"
 @dataclass(frozen=True)
 class ShopPages:
     """The pages of one kind of shop, by their names in urls.py: the two lists share their templates
-    and what each page does, and every link stays on its own list (SHOP-2, STOCK-15)."""
+    and what each page does, and every link stays on its own list (SHOP-2, STOCK-15), but the one to
+    the same shop's other account (STOCK-16)."""
 
     shops: str
     new: str

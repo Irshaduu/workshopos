@@ -39,6 +39,37 @@
     overflow-wrap: anywhere;
   }
 
+  /* ---------- The same shop on the other list (STOCK-16) ---------- */
+  /* One quiet line under the figures of the top block (page-parts.css), only to read. A tap opens that
+     account. */
+  .top-block__also {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--tap-min);
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--color-border);
+    border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    text-decoration: none;
+  }
+
+  .top-block__also .num {
+    white-space: nowrap;
+  }
+
+  .top-block__also .icon {
+    flex: none;
+  }
+
+  @media (hover: hover) {
+    .top-block__also:hover {
+      background: var(--color-wash-faint);
+    }
+  }
+
   /* ---------- The shops, each a card (SHOP-15) ---------- */
   .shop-cards {
     container-type: inline-size;

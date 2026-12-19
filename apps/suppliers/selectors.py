@@ -244,6 +244,19 @@ class ShopMoney:
         """What was paid beyond what was bought, never with a minus (SHOP-41)."""
         return max(-self.balance, ZERO)
 
+    def __add__(self, other):
+        """The figures of a shop's two accounts together (STOCK-16)."""
+        days = [day for day in (self.last_bought, other.last_bought) if day is not None]
+        return ShopMoney(
+            items=self.items + other.items,
+            purchases=self.purchases + other.purchases,
+            purchased=self.purchased + other.purchased,
+            not_priced=self.not_priced + other.not_priced,
+            last_bought=max(days, default=None),
+            paid=self.paid + other.paid,
+            discount=self.discount + other.discount,
+        )
+
 
 def _rows_of(workshop, branch, **only):
     """The rows a shop's balance is worked out from, in this branch: the parts, the purchases of
@@ -356,6 +369,52 @@ def to_pay_everywhere(workshop, shop):
     discounts = ShopDiscount.objects.for_workshop(workshop).filter(shop=shop)
     by_branch = _money_by("branch", parts, purchases, payments, discounts)
     return sum((money.to_pay for money in by_branch.values()), ZERO)
+
+
+#: The list beside each one: a shop that sells both has an account on each (SHOP-2).
+OTHER_LIST = {ShopKind.SPARE: ShopKind.STOCK, ShopKind.STOCK: ShopKind.SPARE}
+
+
+@dataclass(frozen=True)
+class OtherAccount:
+    """The account of a shop of the same name on the other list, only to read (STOCK-16): the shop
+    there, its figures, and the figures of the two together. Nothing is joined: the two add up to
+    the shop's own book whichever one a payment goes to (SHOP-2)."""
+
+    shop: Shop
+    money: ShopMoney
+    together: ShopMoney
+
+    @property
+    def adds_up(self):
+        """Whether the two together say more than one of them does. With nothing to pay and no
+        advance at one, they come to the other's own figure."""
+        return self.money.balance not in (ZERO, self.together.balance)
+
+
+def on_the_other_list(workshop, shop):
+    """The shop of the same name on the other list, turned on or off (STOCK-16); None when there is
+    none. Capitals never matter, as each list compares its own names (SHOP-5). Cash purchase is no
+    shop, so it has none, and no shop has its name (SHOP-66, SHOP-67)."""
+    if shop.is_cash_purchase:
+        return None
+    return (
+        Shop.objects.for_workshop(workshop)
+        .filter(kind=OTHER_LIST[shop.kind])
+        .alias(small_letters=Lower("name"))
+        .filter(small_letters=Lower(Value(shop.name)))
+        .first()
+    )
+
+
+def other_account_of(workshop, branch, shop, money):
+    """The same shop's account on the other list, beside its own figures `money` (STOCK-16); None
+    when it has only this one."""
+    there = on_the_other_list(workshop, shop)
+    if there is None:
+        return None
+    its_own = money_of(workshop, branch, there)
+    return OtherAccount(there, its_own, money + its_own)
 
 
 @dataclass(frozen=True)

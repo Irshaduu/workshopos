@@ -74,6 +74,7 @@ from apps.suppliers.selectors import (
     lines_of,
     money_of,
     money_without,
+    other_account_of,
     paid_on_the_spot,
     parts_in_hand_for,
     payments_count,
@@ -389,10 +390,14 @@ def _shop_page(
     elif pay is None:
         pay = PayRow(_pay_form(request), uuid.uuid7())
     pages = SHOP_PAGES[shop.kind]
+    other = other_account_of(request.workshop, request.branch, shop, money)
     context = {
         "shop": shop,
         "pages": pages,
         "money": money,
+        # The same shop's account on the other list, with that list's pages (STOCK-16).
+        "other": other,
+        "other_pages": SHOP_PAGES[other.shop.kind] if other is not None else None,
         # Edit shop, Turn off and Turn on: for a shop that a person added (SHOP-67).
         "may_change": request.user.has_perm("suppliers.save_shop") and not shop.is_cash_purchase,
         "pay": pay,

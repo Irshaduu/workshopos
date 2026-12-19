@@ -1,0 +1,10 @@
+{% load i18n static %}
+{% comment %}
+The same shop's account on the other list, in one line under its figures, only to read (STOCK-16): what is
+to pay there, with any part there that has no price yet, because it is owed too; and the two together when
+both have something. A tap opens that account. Together takes the word of the first figure, so it is said
+again only when it is another one.
+{% endcomment %}
+{% with there=other.money both=other.together %}
+<a class="top-block__also" href="{% url other_pages.shop other.shop.pk %}"><span>{% if shop.kind == "stock" %}{% translate "Also in Spare shops:" %}{% else %}{% translate "Also in Stock shops:" %}{% endif %} {% include "suppliers/_account_says.html" with money=there %}{% if there.not_priced %} {% blocktranslate count parts=there.not_priced %}{{ parts }} part not priced.{% plural %}{{ parts }} parts not priced.{% endblocktranslate %}{% endif %}{% if other.adds_up %} {% if there.to_pay and both.to_pay %}{% blocktranslate with amount=both.to_pay|floatformat:"-2g" %}Together <span class="num">&#8377; {{ amount }}</span>.{% endblocktranslate %}{% elif there.advance and both.advance %}{% blocktranslate with amount=both.advance|floatformat:"-2g" %}Together <span class="num">&#8377; {{ amount }}</span>.{% endblocktranslate %}{% else %}{% translate "Together:" %} {% include "suppliers/_account_says.html" with money=both %}{% endif %}{% endif %}</span><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-right"></use></svg></a>
+{% endwith %}
