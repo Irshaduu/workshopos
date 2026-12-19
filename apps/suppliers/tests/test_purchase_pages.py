@@ -415,12 +415,12 @@ def test_stock_37_what_a_closed_card_still_holds_answers_nothing(office, shop, o
 def test_stock_36_one_bill_is_never_saved_twice_unless_it_is_said_to_be_another(
     office, member, shop, oil, grease
 ):
-    older = save(member, shop, a_bill(a_line(oil, "10", "10000"), came_on=ago(3), number="4521"))
+    older = save(member, shop, a_bill(a_line(oil, "10", "10000"), number="4521"))
     page, _sent = typed(office, shop, (grease, "2", "10000"), total="10000", bill_number="4521")
 
     card = words_of(question_in(content(page)))
     assert "This bill may be here already" in card
-    assert f"{date_format(ago(3))}, bill 4521 , Rs 10,000" in card
+    assert f"{date_format(ago(0))}, bill 4521 , Rs 10,000" in card
     assert "5W-30 Castrol Edge 10 litres" in card
     assert f"Typed by {member.user.shown_name()}," in card
 

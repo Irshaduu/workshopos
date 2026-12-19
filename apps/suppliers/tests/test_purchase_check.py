@@ -167,13 +167,15 @@ def test_stock_36_the_same_total_asks_within_60_days_either_way(shop, oil, days,
 
 
 def test_stock_36_of_several_the_same_number_comes_first_then_the_newest(shop, oil):
-    older(shop, came_on=ago(9))
-    newest = older(shop, came_on=ago(2))
-    bill = a_bill(a_line(oil), total="11800")
+    # Days of one financial year, because the numbers start again each April.
+    today = date(2026, 12, 19)
+    older(shop, came_on=date(2026, 12, 10))
+    newest = older(shop, came_on=date(2026, 12, 17))
+    bill = a_bill(a_line(oil), total="11800", came_on=today)
     assert twin(shop, bill).purchase == newest
 
-    numbered = older(shop, total="700", number="4521", came_on=ago(30))
-    bill = a_bill(a_line(oil), total="11800", number="4521")
+    numbered = older(shop, total="700", number="4521", came_on=date(2026, 11, 19))
+    bill = a_bill(a_line(oil), total="11800", number="4521", came_on=today)
     assert twin(shop, bill).purchase == numbered
 
 
@@ -188,7 +190,7 @@ def test_stock_36_only_this_shops_purchases_in_this_branch_are_looked_at(shop, o
 
 
 def test_stock_36_two_answers_and_never_three(shop, oil):
-    older(shop, total="11800", number="4521")
+    older(shop, total="11800", number="4521", came_on=ago(0))
 
     same = twin(shop, a_bill(a_line(oil), total="11800", number="4521"))
     changed = twin(shop, a_bill(a_line(oil), total="12980", number="4521"))
@@ -438,7 +440,7 @@ def test_stock_28_a_reading_by_the_page_itself_may_be_opened_too(member, shop, o
 def test_stock_36_a_change_asks_only_when_it_brings_in_a_number_a_date_or_a_total(
     member, shop, oil
 ):
-    older(shop, total="500", number="4521", came_on=ago(9))
+    older(shop, total="500", number="4521", came_on=ago(0))
     purchase = save(member, shop, a_bill(a_line(oil)))
     (line,) = saved_lines(purchase)
 
@@ -690,7 +692,7 @@ def test_stock_36_a_change_asks_about_a_number_only_when_it_is_new(member, shop,
     """Two bills that share one number, as two bill books do. The shop puts the total of one right,
     and nothing about the other is asked again: its answer would send a person to delete it."""
     save(member, shop, a_bill(a_line(oil), total="11800", number="45"))
-    paper = a_bill(a_line(oil, "1", "900"), number="45", came_on=ago(1))
+    paper = a_bill(a_line(oil, "1", "900"), number="45")
     purchase = save_answered(member, shop, paper, twin=IsTwin.OTHER)
 
     assert check_change(purchase, total=D("950")).questions.twin is None

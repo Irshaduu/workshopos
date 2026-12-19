@@ -270,10 +270,10 @@ def test_print_7_8_10_26_a_preview_and_a_settled_bill_leave_by_the_same_ways(cli
     client.force_login(office.by)
     preview = office.card(number="JC-0027")
     settled = office.card(number="JC-0028")
-    office.settle(settled)
+    bill = office.settle(settled)
     settled.refresh_from_db()
 
-    for card, number in ((preview, "JC-0027"), (settled, "INV-26-27-0001")):
+    for card, number in ((preview, "JC-0027"), (settled, bill.number)):
         html = client.get(reverse("billing:bill", kwargs={"key": card.pk})).text
         menu = menu_of(html)
         outside = html.replace(menu, "")

@@ -529,7 +529,7 @@ def test_stock_17_a_purchase_is_one_row_that_opens_on_its_goods(office, member, 
         why="charge",
     )
 
-    history = history_in(office.get(page_of(shop)))
+    history = history_in(office.get(f"{page_of(shop)}?period=all_time"))
 
     said = words_of(history)
     assert f"{date_format(ago(3))} Bill 4521, 2 products Rs 13,230.40" in said
@@ -620,7 +620,8 @@ def test_shop_12_a_turned_off_shop_offers_no_purchase_and_no_change(office, shop
 def test_stock_17_a_save_comes_back_to_the_page_of_the_history_that_holds_it(
     office, member, shop, oil
 ):
-    older = save(member, shop, a_bill(a_line(oil), came_on=ago(2)))
+    # The first one typed of a day stands last.
+    older = save(member, shop, a_bill(a_line(oil)))
     PurchaseFactory.create_batch(HISTORY_PAGE_SIZE, workshop=member.workshop, shop=shop)
 
     answer = retyped(office, older, bill_number="77")
@@ -789,7 +790,7 @@ def test_stock_36_a_change_that_finds_the_older_print_says_the_bill_is_here_twic
     """The new print was saved as a purchase of its own, with no number. Its number, typed on it
     later, finds the older print, and one of the two has to go."""
     older = save(member, shop, a_bill(a_line(oil), total="11800", number="4521"))
-    paper = a_bill(a_line(oil), total="12980", came_on=ago(1))
+    paper = a_bill(a_line(oil), total="12980")
     newer = save_answered(member, shop, paper, gst=D("1800"), why="charge")
     page = retyped(office, newer, bill_number="4521")
     card = words_of(question_in(content(page)))
