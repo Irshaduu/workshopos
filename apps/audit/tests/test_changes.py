@@ -12,8 +12,8 @@ from django.db import IntegrityError, models, transaction
 from django.http import Http404
 
 from apps.accounts.tests.factories import MembershipFactory
-from apps.audit.models import Change, ChangedRecord
-from apps.audit.selectors import figures_after, kept_delete
+from apps.audit.models import MONEY, QUANTITY, Change, ChangedRecord, RowFigure
+from apps.audit.selectors import figures_after, figures_before, kept_delete
 from apps.audit.services import keep_change
 from apps.audit.tests.factories import ChangeFactory
 from apps.workshops.models import Branch
@@ -92,6 +92,35 @@ def test_change_4_a_figure_that_goes_is_kept_with_nothing_after(member):
         "before": "40000.00",
         "after": None,
     }
+
+
+def test_change_4_a_figure_of_one_row_says_which_row_in_words_and_by_its_key(member):
+    """A purchase's lines (STOCK-28): how many of a product and its amount. Two lines of one product
+    have the same words, so the row's key keeps them apart."""
+    cans, bottles = uuid.uuid7(), uuid.uuid7()
+    words = "5W-30 Castrol Edge, litres"
+    many = {row: RowFigure("quantity", QUANTITY, of=words, row=row) for row in (cans, bottles)}
+    amount = RowFigure("amount", MONEY, of=words, row=cans)
+    before = {many[cans]: Decimal("20"), amount: Decimal("12400.00"), many[bottles]: Decimal("1")}
+    after = {many[cans]: Decimal("8.5"), amount: Decimal("12400.00"), many[bottles]: None}
+
+    change = keep(member, after, before=before, what=ChangedRecord.PURCHASE)
+
+    change.refresh_from_db()
+    assert change.figures == [
+        {
+            "figure": "quantity",
+            "of": words,
+            "row": str(row),
+            "kind": "quantity",
+            "before": was,
+            "after": now,
+        }
+        for row, was, now in ((cans, "20.00", "8.50"), (bottles, "1.00", None))
+    ]
+    # Read back as they were given.
+    assert figures_before(change) == {many[cans]: 20, many[bottles]: 1}
+    assert figures_after(change) == {many[cans]: Decimal("8.5"), many[bottles]: None}
 
 
 @pytest.mark.parametrize(
@@ -238,7 +267,13 @@ def test_change_6_the_change_history_is_never_in_the_admin():
 
 def test_change_8_a_change_is_about_one_kind_of_money_record():
     # Each later money record adds its own kind with its module.
-    assert ChangedRecord.values == ["bill", "shop_part", "shop_payment", "shop_discount"]
+    assert ChangedRecord.values == [
+        "bill",
+        "shop_part",
+        "shop_payment",
+        "shop_discount",
+        "purchase",
+    ]
     with pytest.raises(IntegrityError), transaction.atomic():
         ChangeFactory(what="cashbook")
 

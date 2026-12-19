@@ -1,6 +1,7 @@
 """Reads for audit: what a person may do with a money date, and with money already recorded
 (docs/rules/change-history.md)."""
 
+import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -9,7 +10,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from apps.audit.models import DATE, MONEY, AuditSettings, Change
+from apps.audit.models import DATE, MONEY, QUANTITY, AuditSettings, Change, RowFigure
 from apps.core.days import wrong_day
 
 
@@ -93,9 +94,9 @@ def kept_change(workshop, branch, key):
 
 
 def figures_after(change):
-    """What each figure of a kept change became, by its name, as it was saved: an amount, a day, or
-    None for no figure (CHANGE-4). A send under a used key is compared with it, because the record
-    itself may have been changed again since."""
+    """What each figure of a kept change became, by its name, as it was saved: an amount, a day, a
+    quantity, or None for no figure (CHANGE-4). A send under a used key is compared with it, because
+    the record itself may have been changed again since."""
     return _figures(change, "after")
 
 
@@ -105,11 +106,20 @@ def figures_before(change):
 
 
 def _figures(change, side):
-    read = {MONEY: Decimal, DATE: date.fromisoformat}
+    read = {MONEY: Decimal, DATE: date.fromisoformat, QUANTITY: Decimal}
     return {
-        figure["figure"]: None if figure[side] is None else read[figure["kind"]](figure[side])
+        _name_of(figure): None if figure[side] is None else read[figure["kind"]](figure[side])
         for figure in change.figures
     }
+
+
+def _name_of(figure):
+    """A kept figure's name as keep_change() got it: a word, or a RowFigure for one of a row."""
+    if "row" not in figure:
+        return figure["figure"]
+    return RowFigure(
+        figure["figure"], figure["kind"], of=figure["of"], row=uuid.UUID(figure["row"])
+    )
 
 
 def kept_delete(workshop, branch, what, record_key):

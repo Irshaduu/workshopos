@@ -27,13 +27,17 @@ keep that for every money record, in one place.
   `EditLog`, "a history that forgets on a timer is a loophole with a waiting period".*
 - **CHANGE-2** A change names its record in words, frozen when it is kept, like
   "INV-26-27-0045, KL07AB1234", or "Kochi Spares, Cash 22,000, Weekly collection" for a
-  payment to a shop, which has no number. It keeps the record's key, with no link to it, so
-  the change outlives the record. *v1: "NO FOREIGN KEY to the edited row, deliberately".*
+  payment to a shop, which has no number. One to a stock shop says Stock shop after the
+  name, because a shop that is on both lists has two accounts (SHOP-2). It keeps the
+  record's key, with no link to it, so the change outlives the record. *v1: "NO FOREIGN KEY
+  to the edited row, deliberately".*
 - **CHANGE-3** A change is kept in the same transaction as what it changed, so a save that
   fails keeps nothing, and nothing changes without its change kept. *v1: `EditLog.record`.*
 - **CHANGE-4** Only the figures that moved are kept, each as it was saved: an amount with
-  its paise, a date as a date. A save that moves nothing keeps nothing. *v1:
-  `EditLog.change`, "Stored RAW".*
+  its paise, a date as a date, and a quantity as a number, with its unit in words. A figure
+  of one line of a record, like how many of a product a purchase brought, names that line,
+  frozen as the record's own name is (CHANGE-2). A save that moves nothing keeps nothing.
+  *v1: `EditLog.change`, "Stored RAW".*
 - **CHANGE-5** Every change says why, in a box that must be filled, up to 255 characters.
   *New: v1 kept no reason for an edit.*
 - **CHANGE-6** A change is never changed or removed by anyone, in the app or in the Django
@@ -43,7 +47,8 @@ keep that for every money record, in one place.
 - **CHANGE-8** The first changes kept are those of a settled bill (SETTLE-41). Each later
   money record, like the cashbook or a payment to a shop, adds its own with its module. A
   deleted record is kept the same way, marked as a delete, with each of its figures and nothing
-  after: first a shop part (SHOP-31), then a payment to a shop and a shop's discount (SHOP-62).
+  after: first a shop part (SHOP-31), then a payment to a shop and a shop's discount (SHOP-62),
+  then a purchase of stock, with each line's quantity and amount (STOCK-28).
   A cancelled bill is not deleted: it keeps its cancel on itself, and the page reads it from
   there (SETTLE-64).
   *v1: `EditLog` and `DeletionLog`, here in one table.*
@@ -71,7 +76,8 @@ keep that for every money record, in one place.
   keeps the window too (STOCK-30). *New (his yes, 2026-12-15): parts are priced, and
   checked against the shop's paper, days later. v1 changed a part with no window, and kept
   no trail of a changed price; it held a bill for stock to Office's 24 hours. Built with
-  shop parts, and for purchases with Stock shops.*
+  shop parts, and for purchases with Stock shops; one paid on the spot comes with their own
+  Cash purchase.*
 
 ## Money dates and the back-date limit
 
@@ -79,7 +85,7 @@ keep that for every money record, in one place.
 - **CHANGE-14** A money date in the future is refused, never moved to today, because it is
   a mistyped year far more often than a plan. So is one before the year 2000, for everyone: a
   paper prints 18/12/26, and a date box takes that year as 0026. Every day a person types is
-  held the same way, a car's and a part's too. *v1: `is_future`. The year is new.*
+  held the same way, a car's, a part's and a purchase's. *v1: `is_future`. The year is new.*
 - **CHANGE-15** Office may date money up to 3 days back: on the 22nd, the 19th at the
   earliest. An older date is refused, naming the earliest day and saying to ask an owner.
   The date box shows that earliest day, but only the server decides. *v1: `money_dates`,

@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.http import Http404
 
-from apps.audit.models import DATE, MONEY, Change
+from apps.audit.models import DATE, MONEY, Change, RowFigure
 from apps.core.money import ONE_PAISA
 from apps.core.text import tidy_spaces
 
@@ -28,10 +28,10 @@ def keep_change(workshop, branch, by, *, key, what, record_key, label, before, a
     it, marked as a delete (CHANGE-8).
 
     `key` is the change's own key, made when its box opened, like every new record's
-    (CONTRIBUTING.md), so a caller asks kept_change() first and a double tap keeps one
-    change. `before` and `after` hold each figure by its name, in the order to show them:
-    an amount as a Decimal, a day as a date, or None for no figure, like a method with no
-    payment.
+    (CONTRIBUTING.md), so a caller asks kept_change() first and a double tap keeps one change.
+    `before` and `after` hold each figure by its name, in the order to show them: an amount as a
+    Decimal, a day as a date, or None for no figure, like a method with no payment. A figure of one
+    row of the record, like a purchase's line, has a RowFigure for its name.
     """
     if not transaction.get_connection().in_atomic_block:
         raise RuntimeError("A change is kept in the transaction of what it changed (CHANGE-3).")
@@ -77,12 +77,16 @@ def _figure(name, before, after):
     kinds = {_kind_of(value) for value in (before, after) if value is not None}
     if len(kinds) != 1:
         raise TypeError(f"{name} was {before!r} and is {after!r}: one kind on both sides.")
-    return {
-        "figure": name,
-        "kind": kinds.pop(),
-        "before": _as_saved(before),
-        "after": _as_saved(after),
-    }
+    sides = {"before": _as_saved(before), "after": _as_saved(after)}
+    if isinstance(name, RowFigure):
+        return {
+            "figure": name.name,
+            "of": name.of,
+            "row": str(name.row),
+            "kind": name.kind,
+            **sides,
+        }
+    return {"figure": name, "kind": kinds.pop(), **sides}
 
 
 def _kind_of(value):
@@ -90,11 +94,12 @@ def _kind_of(value):
         return MONEY
     if isinstance(value, datetime.date) and not isinstance(value, datetime.datetime):
         return DATE
-    raise TypeError(f"A change keeps amounts and days, not {value!r}.")
+    raise TypeError(f"A change keeps amounts, days and quantities, not {value!r}.")
 
 
 def _as_saved(value):
-    """An amount with its paise, like 40000.00, and a day as 2026-11-18; None as none."""
+    """An amount with its paise, like 40000.00, a quantity with its two decimals, and a day as
+    2026-11-18; None as none."""
     if value is None:
         return None
     if isinstance(value, Decimal):
