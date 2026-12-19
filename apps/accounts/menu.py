@@ -79,10 +79,16 @@ OFFICE_SECTIONS = (
             ),
         ),
     ),
-    # Its last row, Stock shops, comes with its page (ROLE-32).
     Section(
         _("Stock and shops"),
-        groups=((Link("suppliers:spare_shops", _("Spare shops"), "cog"), PARTS_IN_HAND, STOCK),),
+        groups=(
+            (
+                Link("suppliers:spare_shops", _("Spare shops"), "cog"),
+                PARTS_IN_HAND,
+                STOCK,
+                Link("suppliers:stock_shops", _("Stock shops"), "truck"),
+            ),
+        ),
     ),
     # v1's Records section; its other rows come with their pages (ROLE-32). No count on the
     # Follow-up row, because a count would ask the database on every page (FOLLOW-12).

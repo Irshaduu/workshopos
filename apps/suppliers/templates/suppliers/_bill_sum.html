@@ -1,0 +1,1 @@
+{% load i18n %}{% if reading.count %}<span>{% blocktranslate count count=reading.count %}{{ count }} line{% plural %}{{ count }} lines{% endblocktranslate %}</span> <strong class="num">&#8377; {{ reading.lines|floatformat:"-2g" }}</strong>{% else %}<span>{% translate "No product typed yet" %}</span>{% endif %}

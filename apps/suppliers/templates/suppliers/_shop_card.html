@@ -1,18 +1,18 @@
 {% load i18n %}
 {% comment %}
-One shop on the Spare shops list (SHOP-15): its name, then its phone and address, or Turned off, or
+One shop on its list (SHOP-15, STOCK-15): its name, then its phone and address, or Turned off, or
 what Cash purchase is for (SHOP-67), with To pay, Advance or Nothing to pay in a box at the right, and
-under them its three small figures. A tap anywhere on it opens its page (SHOP-17).
+under them its three small figures: a stock shop counts its products in place of items. A tap anywhere on it opens its page (SHOP-17).
 {% endcomment %}
 {% with shop=row.shop money=row.money %}
 <article class="shop-card{% if not shop.is_active %} shop-card--off{% endif %}">
   <div class="shop-card__head">
     <div class="shop-card__who">
-      <h2 class="shop-card__name"><a href="{% url 'suppliers:shop' shop.pk %}">{{ shop.shown_name }}</a></h2>
+      <h2 class="shop-card__name"><a href="{% url pages.shop shop.pk %}">{{ shop.shown_name }}</a></h2>
       {% if shop.is_cash_purchase %}<p class="shop-card__help">{% include "suppliers/_cash_purchase_help.html" %}</p>{% elif shop.is_active %}{% include "suppliers/_shop_lines.html" %}{% else %}<span class="badge">{% translate "Turned off" %}</span>{% endif %}
       {% if money.not_priced %}
         <p class="not-priced">{% blocktranslate count parts=money.not_priced %}{{ parts }} part not priced{% plural %}{{ parts }} parts not priced{% endblocktranslate %}</p>
-      {% elif not money.items %}
+      {% elif not money.has_bought %}
         <p class="shop-card__none">{% translate "Nothing bought yet" %}</p>
       {% endif %}
     </div>
@@ -27,7 +27,7 @@ under them its three small figures. A tap anywhere on it opens its page (SHOP-17
   <dl class="shop-card__figures">
     <div class="tile tile--small"><dt>{% translate "Purchased" %}</dt><dd class="num">&#8377; {{ money.purchased|floatformat:"-2g" }}</dd></div>
     <div class="tile tile--small"><dt>{% translate "Paid" %}</dt><dd class="num{% if money.paid %} paid-figure{% endif %}">&#8377; {{ money.paid|floatformat:"-2g" }}{% if money.discount %}<span class="tile__under">{% blocktranslate with discount=money.discount|floatformat:"-2g" %}+ {{ discount }} discount{% endblocktranslate %}</span>{% endif %}</dd></div>
-    <div class="tile tile--small"><dt>{% translate "Items" %}</dt><dd class="num">{{ money.items|floatformat:"0g" }}</dd></div>
+    {% if shop.kind == "stock" %}<div class="tile tile--small"><dt>{% translate "Products" %}</dt><dd class="num">{{ row.products|floatformat:"0g" }}</dd></div>{% else %}<div class="tile tile--small"><dt>{% translate "Items" %}</dt><dd class="num">{{ money.items|floatformat:"0g" }}</dd></div>{% endif %}
   </dl>
 </article>
 {% endwith %}

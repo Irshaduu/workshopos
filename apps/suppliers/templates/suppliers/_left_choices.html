@@ -1,0 +1,8 @@
+{% load i18n %}
+{% comment %}
+Why the bill says more or less (STOCK-24). The amount of an answer is said, never typed: it is all that is
+left, so what is owed is right whatever the answer.
+{% endcomment %}
+{% for choice in left.choices %}{% with amount=left.amount|floatformat:"-2g" %}
+  <label class="choice"><input type="radio" name="why" value="{{ choice.value }}"{% if answers.why == choice.value %} checked{% endif %}><span>{{ choice.label }}<small>{% if choice.value == "charge" %}{% blocktranslate %}Kept with this purchase: {{ amount }}.{% endblocktranslate %}{% elif choice.value == "discount" %}{% blocktranslate %}Kept with this purchase: {{ amount }}. Not for goods given back.{% endblocktranslate %}{% elif choice.value == "car" %}{% blocktranslate %}Type them in Spare shops: {{ amount }}.{% endblocktranslate %}{% elif choice.value == "back" %}{% blocktranslate %}Put them right on the purchase they came with: {{ amount }}.{% endblocktranslate %}{% else %}{% translate "Go back and check. Nothing is saved." %}{% endif %}</small></span></label>
+{% endwith %}{% endfor %}

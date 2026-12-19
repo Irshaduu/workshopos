@@ -199,6 +199,11 @@
     --stock-figures-width: 8.75rem;
     --stock-box-width: 8.5rem;
     --stock-day-width: 7.5rem;
+    /* A purchase of stock: how narrow a box of its bill's top gets before it takes its own line, and
+       the columns of a line's quantity with its price, and of its amount. */
+    --bill-box-width: 9.25rem;
+    --goods-many-width: 16rem;
+    --goods-amount-width: 7rem;
     /* The sign-in page (v1): its column, and its tall boxes and button,
        52 pixels, well past the 44 minimum */
     --signin-max-width: 26.25rem;

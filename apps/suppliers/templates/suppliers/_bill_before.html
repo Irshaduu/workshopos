@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}
+What was to pay to this shop at the end of the day the goods came, before this bill (STOCK-60), to compare
+with the old balance many shops print. It reads as a shop's balance does everywhere (SHOP-41).
+{% endcomment %}{% if before is not None %}<span>{% if before.to_pay %}{% blocktranslate with to_pay=before.to_pay|floatformat:"-2g" %}To pay before this bill: {{ to_pay }}.{% endblocktranslate %}{% elif before.advance %}{% blocktranslate with advance=before.advance|floatformat:"-2g" %}Advance before this bill: {{ advance }}.{% endblocktranslate %}{% else %}{% translate "Nothing to pay before this bill." %}{% endif %}</span>{% endif %}

@@ -1,6 +1,6 @@
-// The cards that come only when they are asked for, over a shop's page or Parts in hand: a part's
-// change, a delete, and a shop's payments (docs/rules/shops.md, SHOP-24, SHOP-30, SHOP-38,
-// SHOP-47). It only shows: the server makes the card, works out the sum of a part's quantity and
+// The cards that come only when they are asked for, over a shop's page, Parts in hand or a
+// purchase's page: a part's change, a delete, a shop's payments, and a new product
+// (docs/rules/shops.md, SHOP-24, SHOP-30, SHOP-38, SHOP-47, docs/rules/stock.md, STOCK-22). It only shows: the server makes the card, works out the sum of a part's quantity and
 // its price, and decides whether a change needs its reason. With no script, a pencil, a bin or the
 // Payments button is a link to the card's own address, which sends the page with the card open.
 
@@ -48,7 +48,8 @@ if (typeof document !== "undefined") {
   holder.addEventListener("htmx:after:settle", (event) => {
     if (event.target === holder) {
       startCard(holder);
-      holder.querySelector("dialog").showModal();
+      // None, when the answer was a product's new row and the card is done (STOCK-22).
+      holder.querySelector("dialog")?.showModal();
     }
   });
 

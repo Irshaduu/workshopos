@@ -1,0 +1,60 @@
+{% load i18n static %}
+{% comment %}
+All that a save of a purchase has to ask or to say, on one card (STOCK-37), inside the page's own form, so
+its answers go with everything that was typed: whether the bill is here already (STOCK-36), whether the
+goods came before or after a count of that day (STOCK-11), why the bill says more or less than its lines
+(STOCK-24), and which counts hold (STOCK-27, STOCK-48). An answer that saves nothing needs no other. The
+question of a saved purchase opened again asks why it changes here too (STOCK-28). The card says what it
+asked, so an answer never counts for a question nobody saw. Its button alone answers: closed, the page
+behind asks again.
+{% endcomment %}
+<dialog class="form-dialog form-dialog--wide page-card" id="ask" aria-labelledby="ask-title" open>
+  <div class="form-dialog__head">
+    <h2 class="form-dialog__title" id="ask-title">{% translate "Before it is saved" %}</h2>
+    <button class="form-dialog__close" type="button" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></button>
+  </div>
+  <div class="form-dialog__form">
+    <span id="ask-token"><input type="hidden" name="asked" value="{{ questions.token }}"></span>
+    {% if answers.reopened %}<input type="hidden" name="still_reopened" value="1">{% endif %}
+    {% if unanswered %}<p class="field__error" role="alert">{% translate "Nothing is saved yet. Answer each question here." %}</p>{% endif %}
+    {% with twin=questions.twin %}{% if twin %}
+      <fieldset class="ask">
+        <legend class="ask__title">{% translate "This bill may be here already" %}</legend>
+        <div class="ask__older">
+          <p><strong>{{ twin.purchase.came_on }}{% if twin.purchase.bill_number %}, {% blocktranslate with number=twin.purchase.bill_number %}bill {{ number }}{% endblocktranslate %}{% endif %}</strong>, <span class="num">&#8377; {{ twin.purchase.bill_total|floatformat:"-2g" }}</span></p>
+          <p>{% for line in twin.lines %}{{ line.product.name }} {{ line.shown_quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+          <p>{% blocktranslate with who=twin.purchase.typed_by.shown_name when=twin.purchase.typed_at %}Typed by {{ who }}, {{ when }}{% endblocktranslate %}</p>
+        </div>
+        {% for choice in twin.choices %}<label class="choice"><input type="radio" name="twin" value="{{ choice.value }}"{% if answers.twin == choice.value %} checked{% endif %}><span>{{ choice.label }}{% if choice.value == "changed" %}<small>{% if purchase %}{% translate "Nothing is saved here. The bill is here twice then, so delete one of the two." %}{% else %}{% translate "Nothing is saved here. That one opens, to be changed." %}{% endif %}</small>{% endif %}</span></label>{% endfor %}
+      </fieldset>
+    {% endif %}{% endwith %}
+    {% if questions.counted_then %}
+      <fieldset class="ask">
+        <legend class="ask__title">{% with first=questions.counted_then.0 %}{% if questions.counted_then|length == 1 %}{% blocktranslate with name=first.product.name day=first.counted_at|date time=first.counted_at|time %}{{ name }} was counted that day, {{ day }}, at {{ time }}. Did these goods come before the count or after it?{% endblocktranslate %}{% elif questions.count_times|length == 1 %}{% blocktranslate with day=first.counted_at|date time=first.counted_at|time %}These were counted that day, {{ day }}, at {{ time }}. Did the goods come before the count or after it?{% endblocktranslate %}{% else %}{% blocktranslate with day=first.counted_at|date %}These were counted that day, {{ day }}, at different times. When did the goods come?{% endblocktranslate %}{% endif %}{% endwith %}</legend>
+        {% if questions.count_times|length > 1 %}
+          <div class="ask__older">{% for one in questions.counted_then %}<p>{{ one.product.name }}, <span class="num">{{ one.counted_at|time }}</span></p>{% endfor %}</div>
+        {% elif questions.counted_then|length > 1 %}
+          <p class="ask__older">{% for one in questions.counted_then %}{{ one.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+        {% endif %}
+        {% for choice in questions.came_choices %}<label class="choice"><input type="radio" name="came" value="{{ choice.value }}"{% if answers.came == choice.value %} checked{% endif %}><span>{{ choice.label }}<small>{{ choice.then }}</small></span></label>{% endfor %}
+      </fieldset>
+    {% endif %}
+    {% with left=questions.left %}{% if left %}
+      <fieldset class="ask">
+        <legend class="ask__title" id="left-words">{% include "suppliers/_left_words.html" %}</legend>
+        <div class="field ask__gst">
+          <label class="field__label" for="{{ form.gst.auto_id }}">{{ form.gst.label }}</label>
+          <div class="pay__money" hx-post="{{ opened.left_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">{{ form.gst }}</div>
+          {% if form.gst.errors %}<p class="field__error" id="{{ form.gst.auto_id }}_error">{{ form.gst.errors.0 }}</p>{% endif %}
+          <p class="field__hint" id="{{ form.gst.auto_id }}_helptext">{% blocktranslate with usual=left.usual|floatformat:"-2g" %}18% of them is {{ usual }}.{% endblocktranslate %} {{ form.gst.help_text }}</p>
+        </div>
+        <div class="ask__choices" id="left-choices">{% include "suppliers/_left_choices.html" %}</div>
+      </fieldset>
+    {% endif %}{% endwith %}
+    {% for one in questions.held %}
+      <div class="notice notice--warning"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg><p class="notice__text">{% include "suppliers/_held_by_count.html" %}</p></div>
+    {% endfor %}
+    {% if why_on_card %}{% include "components/field.html" with field=form.card_reason %}{% endif %}
+    <button class="btn btn--primary" type="submit" name="answered" value="1" data-after-boxes>{% if purchase %}{% translate "Save" %}{% else %}{% translate "Save purchase" %}{% endif %}</button>
+  </div>
+</dialog>

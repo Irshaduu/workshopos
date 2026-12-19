@@ -1,0 +1,5 @@
+{% load i18n static %}{% comment %}
+The price per unit a row makes, beside the last bill's (STOCK-23). One far from it stands in amber with a
+sign, because a rate may have been typed as the line's amount: a mark, never a question. An amount of 0 is
+free goods, in a word.
+{% endcomment %}{% if price.price %}<span class="num{% if price.is_far %} line__far{% endif %}">{% if price.is_far %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg><span class="sr-only">{% translate "Far from the last price:" %} </span>{% endif %}{{ price.price|floatformat:"-2g" }}</span><span class="line__per-word"> {% translate "per unit" %}</span>{% elif price.price is not None %}<span>{% translate "Free" %}</span>{% endif %}{% if price.last is not None %}{% if price.price is not None %}, {% endif %}<span class="num">{% blocktranslate with last=price.last|floatformat:"-2g" %}last {{ last }}{% endblocktranslate %}</span>{% endif %}

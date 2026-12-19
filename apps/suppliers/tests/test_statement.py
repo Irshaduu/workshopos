@@ -15,13 +15,13 @@ from django.utils import timezone
 from apps.core.periods import Period, chosen_period
 from apps.core.text import FILE_NAME_LENGTH
 from apps.suppliers import selectors
-from apps.suppliers.models import ShopDiscount, ShopPart, ShopPayment
+from apps.suppliers.models import ShopDiscount, ShopKind, ShopPart, ShopPayment
 from apps.suppliers.selectors import (
     SHOP_FIRST_PERIOD,
     SHOP_PERIODS,
     ShopMoney,
     money_of,
-    spare_shops_for,
+    shops_for,
     statement_file_name,
     statement_of,
 )
@@ -304,7 +304,7 @@ def test_shop_42_its_last_line_is_the_figure_of_the_shops_page_and_of_the_list(
     a_mix_of(shop, seed)
 
     page = money_of(workshop, branch, shop)
-    listed = spare_shops_for(workshop, branch).turned_on[0].money
+    listed = shops_for(workshop, branch, ShopKind.SPARE).turned_on[0].money
 
     # Every figure, not only what is to pay, whatever the period's first day.
     for chosen in (asked(Period.ALL_TIME), asked(Period.THIS_YEAR), between(ago(9), ago(0))):
@@ -383,10 +383,13 @@ def test_shop_88_a_long_period_is_never_read_whole(shop, monkeypatch):
     with CaptureQueriesContext(connection) as queries:
         assert statement(shop) is None
 
-    assert all("LIMIT 4" in query["sql"] for query in queries.captured_queries[-3:])
+    # One for each kind of record: the parts, the purchases, the payments and the discounts.
+    read = [query["sql"] for query in queries.captured_queries[-4:]]
+    assert "suppliers_shoppart" in read[0]
+    assert all("LIMIT 4" in sql for sql in read)
 
 
-@pytest.mark.parametrize(("period", "made"), [(Period.THIS_MONTH, 6), (Period.ALL_TIME, 3)])
+@pytest.mark.parametrize(("period", "made"), [(Period.THIS_MONTH, 8), (Period.ALL_TIME, 4)])
 def test_shop_72_a_longer_statement_makes_no_more_queries(workshop, branch, shop, period, made):
     for count in (1, 9):
         for _ in range(count):

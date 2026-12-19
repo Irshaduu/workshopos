@@ -22,15 +22,15 @@ from apps.audit.services import PastTheWindow
 from apps.core.money import PaymentMethod
 from apps.core.periods import Period, chosen_period
 from apps.core.tests.postgresql import refused_by_postgresql, wait_for_a_lock
-from apps.suppliers.models import Shop, ShopPart, ShopPayment
+from apps.suppliers.models import Shop, ShopKind, ShopPart, ShopPayment
 from apps.suppliers.selectors import (
     SHOP_FIRST_PERIOD,
     SHOP_PERIODS,
     HistoryAsk,
     history_of,
     money_of,
+    shops_for,
     shops_to_choose,
-    spare_shops_for,
 )
 from apps.suppliers.services import (
     PartChanged,
@@ -58,7 +58,7 @@ from apps.workshops.tests.factories import BranchFactory, WorkshopFactory
 
 #: What a shop typed with Cash purchase's name is refused with.
 NOT_THIS_NAME = (
-    "Cash purchase is the ready-made shop at the end of the list, for parts paid on the spot. "
+    "Cash purchase is the name of a ready-made shop, for what is paid on the spot. "
     "Give this shop another name."
 )
 
@@ -208,7 +208,7 @@ def test_shop_67_no_typed_shop_takes_its_name(office, name, made_already):
     typed = ShopFactory(workshop=office.workshop, name="Kochi Spares")
 
     for save in (
-        lambda: add_shop(office.workshop, uuid.uuid7(), name=name),
+        lambda: add_shop(office.workshop, uuid.uuid7(), kind=ShopKind.SPARE, name=name),
         lambda: change_shop(office.workshop, typed.pk, changes={"name": name}),
     ):
         with pytest.raises(ValidationError) as refused:
@@ -786,12 +786,12 @@ def test_shop_69_another_payments_key_is_never_taken_for_the_parts_own(office, c
 def test_shop_17_it_stands_alone_on_the_list_in_no_count_and_no_figure(office):
     workshop, branch = office.workshop, here(office)
     shop = ShopFactory(workshop=workshop, name="Kochi Spares")
-    assert spare_shops_for(workshop, branch).cash_purchase is None
+    assert shops_for(workshop, branch, ShopKind.SPARE).cash_purchase is None
 
     cash = add_cash_purchase(workshop)
     ShopPartFactory(workshop=workshop, shop=shop, shop_price=Decimal("1000"))
     added(office, cash, "20")
-    listed = spare_shops_for(workshop, branch)
+    listed = shops_for(workshop, branch, ShopKind.SPARE)
 
     assert [row.shop for row in listed.turned_on] == [shop]
     assert listed.turned_off == []

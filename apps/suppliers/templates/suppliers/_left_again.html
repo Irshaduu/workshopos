@@ -1,0 +1,10 @@
+{% comment %}
+The question about the total again, once its GST is typed (STOCK-24): how much is left now, the answers that
+fit, and what the card then says, so its answer counts. Never the box a person is typing in, nor the rest of
+the card: what changed there meanwhile is asked when it is sent (STOCK-37).
+{% endcomment %}
+{% with left=questions.left %}
+<span id="ask-token" hx-swap-oob="innerHTML"><input type="hidden" name="asked" value="{{ token }}"></span>
+<div id="left-words" hx-swap-oob="innerHTML">{% include "suppliers/_left_words.html" %}</div>
+<div id="left-choices" hx-swap-oob="innerHTML">{% include "suppliers/_left_choices.html" %}</div>
+{% endwith %}

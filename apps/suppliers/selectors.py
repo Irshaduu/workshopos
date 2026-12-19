@@ -6,6 +6,7 @@ off all ask it (SHOP-42).
 """
 
 import datetime
+import hashlib
 import itertools
 import uuid
 from collections import defaultdict
@@ -18,16 +19,34 @@ from django.db.models import Count, F, Max, Q, Sum, Value, Window
 from django.db.models.functions import Lower
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.audit.models import Change
+from apps.audit.models import MONEY, QUANTITY, Change, RowFigure
 from apps.audit.selectors import kept_change, kept_delete, limits, money_change_refusal
 from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Chosen, Period
 from apps.core.text import named_file
-from apps.suppliers.models import PAID_BY, Shop, ShopDiscount, ShopPart, ShopPayment
+from apps.inventory.models import Product
+from apps.inventory.selectors import (
+    Placed,
+    ShelfThen,
+    Source,
+    shelves_then,
+)
+from apps.suppliers.models import (
+    PAID_BY,
+    Purchase,
+    PurchaseLine,
+    Shop,
+    ShopDiscount,
+    ShopKind,
+    ShopPart,
+    ShopPayment,
+)
+from apps.suppliers.purchase_money import is_far_from, price_per_unit
 
 ZERO = Decimal("0")
 
@@ -68,8 +87,8 @@ class SeenBy(models.TextChoices):
 
 def shop_of(workshop, key, **only):
     """The shop with this key, turned on or off. Any other record answers "not found"
-    (SHOP-3, SHOP-12). Edit shop and Turn off ask for one that is not Cash purchase
-    (SHOP-67)."""
+    (SHOP-3, SHOP-12). A page asks for a shop of its own list's kind (SHOP-2), and Edit shop and
+    Turn off for one that is not Cash purchase (SHOP-67)."""
     return get_object_or_404(Shop.objects.for_workshop(workshop).filter(**only), pk=key)
 
 
@@ -80,20 +99,21 @@ def saved_shop(workshop, key):
 
 
 def shops_to_choose(workshop):
-    """The shops a part may be bought from: those turned on, by name (SHOP-14), and Cash purchase
-    last, because it is for a part from none of them (SHOP-66)."""
-    turned_on = Shop.objects.for_workshop(workshop).filter(is_active=True)
+    """The shops a part may be bought from: the spare shops turned on, by name (SHOP-14), and Cash
+    purchase last, because it is for a part from none of them (SHOP-66)."""
+    turned_on = Shop.objects.for_workshop(workshop).filter(kind=ShopKind.SPARE, is_active=True)
     return turned_on.order_by("is_cash_purchase", Lower("name"))
 
 
 def has_cash_purchase(workshop):
-    """Whether the workshop's Cash purchase is made yet (SHOP-68)."""
-    return Shop.objects.for_workshop(workshop).filter(is_cash_purchase=True).exists()
+    """Whether the spare shops' Cash purchase is made yet (SHOP-68)."""
+    spare = Shop.objects.for_workshop(workshop).filter(kind=ShopKind.SPARE)
+    return spare.filter(is_cash_purchase=True).exists()
 
 
 def saved_record(workshop, branch, model, key):
-    """The shop part, the payment or the discount saved under this key, with its shop; None when
-    none is. Another branch's is not found (SHOP-3)."""
+    """The shop part, the purchase, the payment or the discount saved under this key, with its shop;
+    None when none is. Another branch's is not found (SHOP-3)."""
     return (
         model.objects.for_workshop(workshop)
         .for_branch(branch)
@@ -180,17 +200,23 @@ def saved_by_card(workshop, branch, part, change_key):
 @dataclass(frozen=True)
 class ShopMoney:
     """A shop's figures, over all time, because a debt is not a period (SHOP-40, SHOP-44): how
-    many parts were bought from it, their amounts added up, how many are not priced, the day the
-    last one was ordered, what was paid to it, and what it let the workshop off. A shop with no
-    rows yet has them all at nothing."""
+    many parts and how many purchases of stock were bought from it, all their amounts added up, how
+    many parts are not priced, the day the last thing was bought, what was paid to it, and what it
+    let the workshop off. A shop with no rows yet has them all at nothing."""
 
     items: int = 0
+    purchases: int = 0
     purchased: Decimal = ZERO
     not_priced: int = 0
-    last_ordered: datetime.date | None = None
+    last_bought: datetime.date | None = None
     #: Cash only: a discount is never in it (SHOP-55).
     paid: Decimal = ZERO
     discount: Decimal = ZERO
+
+    @property
+    def has_bought(self):
+        """Whether anything was ever bought from the shop, so its page has a history to show."""
+        return self.items + self.purchases > 0
 
     @property
     def covered(self):
@@ -215,27 +241,33 @@ class ShopMoney:
 
 
 def _rows_of(workshop, branch, **only):
-    """The rows a shop's balance is worked out from, in this branch: the parts, the payments and
-    the discounts (SHOP-40)."""
+    """The rows a shop's balance is worked out from, in this branch: the parts, the purchases of
+    stock, the payments and the discounts (SHOP-40). Both kinds of thing bought are read whatever
+    the shop's kind, so no money is ever left out."""
     return (
         ShopPart.objects.for_workshop(workshop).for_branch(branch).filter(**only),
+        Purchase.objects.for_workshop(workshop).for_branch(branch).filter(**only),
         ShopPayment.objects.for_workshop(workshop).for_branch(branch).filter(**only),
         ShopDiscount.objects.for_workshop(workshop).for_branch(branch).filter(**only),
     )
 
 
-def _money_by(group, parts, payments, discounts):
-    """The figures these rows make for each shop, or for each branch, by its key: three queries,
-    however many rows (SHOP-42). A part not priced has no amount, so it adds nothing (SHOP-22)."""
+def _money_by(group, parts, purchases, payments, discounts):
+    """The figures these rows make for each shop, or for each branch, by its key: four queries,
+    however many rows (SHOP-42). A part not priced has no amount, so it adds nothing (SHOP-22), and
+    a purchase of stock adds the total of its bill (STOCK-24)."""
     asked = (
         parts.order_by()
         .values(group)
         .annotate(
             items=Count("pk"),
-            purchased=Sum("amount", default=ZERO),
+            parts_amount=Sum("amount", default=ZERO),
             not_priced=Count("pk", filter=Q(shop_price__isnull=True)),
-            last_ordered=Max("ordered_on"),
+            part_ordered=Max("ordered_on"),
         ),
+        purchases.order_by()
+        .values(group)
+        .annotate(purchases=Count("pk"), goods_amount=Sum("total"), goods_came=Max("came_on")),
         payments.order_by().values(group).annotate(paid=Sum("amount")),
         discounts.order_by().values(group).annotate(discount=Sum("amount")),
     )
@@ -243,7 +275,15 @@ def _money_by(group, parts, payments, discounts):
     for rows in asked:
         for row in rows:
             figures[row.pop(group)].update(row)
-    return {key: ShopMoney(**found) for key, found in figures.items()}
+    return {key: _as_money(**found) for key, found in figures.items()}
+
+
+def _as_money(*, parts_amount=ZERO, goods_amount=ZERO, part_ordered=None, goods_came=None, **found):
+    """One shop's figures, with its parts and its purchases added up together."""
+    days = [day for day in (part_ordered, goods_came) if day is not None]
+    return ShopMoney(
+        purchased=parts_amount + goods_amount, last_bought=max(days, default=None), **found
+    )
 
 
 def money_of(workshop, branch, shop):
@@ -251,29 +291,48 @@ def money_of(workshop, branch, shop):
     return _money_by("shop", *_rows_of(workshop, branch, shop=shop)).get(shop.pk, ShopMoney())
 
 
-#: The figure of a shop that each of its records counts in (SHOP-40).
-COUNTED_IN = {ShopPart: "purchased", ShopPayment: "paid", ShopDiscount: "discount"}
+def money_up_to(workshop, branch, shop, day):
+    """A shop's figures at the end of a day: what New purchase compares with the old balance on the
+    paper, whatever day the goods came (STOCK-60). For today it is the same as money_of(), because
+    nothing has a day in the future."""
+    rows = (_by_day(some, "lte", day) for some in _rows_of(workshop, branch, shop=shop))
+    return _money_by("shop", *rows).get(shop.pk, ShopMoney())
+
+
+#: The figure of a shop that each of its records counts in, and the column that holds it (SHOP-40).
+COUNTED_IN = {
+    ShopPart: ("purchased", "amount"),
+    Purchase: ("purchased", "total"),
+    ShopPayment: ("paid", "amount"),
+    ShopDiscount: ("discount", "amount"),
+}
+
+
+def _counted(record):
+    """Which figure of its shop a record counts in, and how much: nothing for a part not priced."""
+    figure, column = COUNTED_IN[type(record)]
+    return figure, getattr(record, column) or ZERO
 
 
 def money_without(workshop, branch, record):
-    """A shop's figures as they would be without this part, payment or discount, for the question
-    before it is deleted (SHOP-31, SHOP-62)."""
+    """A shop's figures as they would be without this part, purchase, payment or discount, for the
+    question before it is deleted (SHOP-31, SHOP-62, STOCK-28)."""
     money = money_of(workshop, branch, record.shop)
-    figure = COUNTED_IN[type(record)]
-    return replace(money, **{figure: getattr(money, figure) - (record.amount or ZERO)})
+    figure, amount = _counted(record)
+    return replace(money, **{figure: getattr(money, figure) - amount})
 
 
 def money_with(money, record):
     """A shop's figures with one more of its parts, payments or discounts counted in: what
     _money_by() adds up for all of them at once, one record at a time, for the statement's what is
     to pay after each line (SHOP-72). The records come in the order of their days."""
-    figure = COUNTED_IN[type(record)]
-    counted = {figure: getattr(money, figure) + (record.amount or ZERO)}
+    figure, amount = _counted(record)
+    counted = {figure: getattr(money, figure) + amount}
     if isinstance(record, ShopPart):
         counted |= {
             "items": money.items + 1,
             "not_priced": money.not_priced + (not record.is_priced),
-            "last_ordered": record.ordered_on,
+            "last_bought": record.ordered_on,
         }
     return replace(money, **counted)
 
@@ -285,26 +344,31 @@ def to_pay_everywhere(workshop, shop):
     # not for_branch: a shop is shared, so what any branch owes it keeps it turned on.
     parts = ShopPart.objects.for_workshop(workshop).filter(shop=shop)
     # not for_branch: as its parts.
+    purchases = Purchase.objects.for_workshop(workshop).filter(shop=shop)
+    # not for_branch: as its parts.
     payments = ShopPayment.objects.for_workshop(workshop).filter(shop=shop)
     # not for_branch: as its parts.
     discounts = ShopDiscount.objects.for_workshop(workshop).filter(shop=shop)
-    by_branch = _money_by("branch", parts, payments, discounts)
+    by_branch = _money_by("branch", parts, purchases, payments, discounts)
     return sum((money.to_pay for money in by_branch.values()), ZERO)
 
 
 @dataclass(frozen=True)
 class ListedShop:
-    """One shop's card on the Spare shops list, with its figures (SHOP-15)."""
+    """One shop's card on its list, with its figures (SHOP-15), and for a stock shop how many
+    different products were ever bought there (STOCK-15)."""
 
     shop: Shop
     money: ShopMoney
+    products: int = 0
 
 
 @dataclass(frozen=True)
-class SpareShops:
-    """The Spare shops list (SHOP-13 to SHOP-17): the shops turned on, those turned off, and Cash
-    purchase, None while the workshop has none (SHOP-68). It is in no count and no figure of the
-    others: each part there is paid with its price, so nothing is ever to pay (SHOP-71)."""
+class ShopList:
+    """The list of one kind of shop (SHOP-13 to SHOP-17, STOCK-15): the shops turned on, those
+    turned off, and Cash purchase, None while the list has none (SHOP-68). It is in no count and no
+    figure of the others: each part there is paid with its price, so nothing is ever to pay
+    (SHOP-71)."""
 
     turned_on: list
     turned_off: list
@@ -336,20 +400,25 @@ class SpareShops:
         return sum(row.money.advance > 0 for row in self._shops)
 
 
-def spare_shops_for(workshop, branch):
-    """The workshop's spare shops with their figures in this branch. Those turned on come in the
-    order they were last bought from, the newest first, then those with nothing bought yet; of one
-    day, and with nothing bought, by name, whatever the capitals (SHOP-16). Those turned off come
-    by name (SHOP-13), and Cash purchase by itself (SHOP-17). Four queries, however many shops."""
-    money = _money_by("shop", *_rows_of(workshop, branch))
-    by_name = Shop.objects.for_workshop(workshop).order_by(Lower("name"))
-    listed = [ListedShop(shop, money.get(shop.pk, ShopMoney())) for shop in by_name]
+def shops_for(workshop, branch, kind):
+    """The workshop's shops of one kind with their figures in this branch. Those turned on come in
+    the order they were last bought from, the newest first, then those with nothing bought yet; of
+    one day, and with nothing bought, by name, whatever the capitals (SHOP-16). Those turned off
+    come by name (SHOP-13), and Cash purchase by itself (SHOP-17). The same number of queries,
+    however many shops."""
+    money = _money_by("shop", *_rows_of(workshop, branch, shop__kind=kind))
+    products = products_bought(workshop, branch) if kind == ShopKind.STOCK else {}
+    by_name = Shop.objects.for_workshop(workshop).filter(kind=kind).order_by(Lower("name"))
+    listed = [
+        ListedShop(shop, money.get(shop.pk, ShopMoney()), products.get(shop.pk, 0))
+        for shop in by_name
+    ]
     cash_purchase = next((row for row in listed if row.shop.is_cash_purchase), None)
     shops = [row for row in listed if row is not cash_purchase]
     turned_on = [row for row in shops if row.shop.is_active]
     # A stable sort, so shops of one day stay by name.
-    turned_on.sort(key=lambda row: row.money.last_ordered or datetime.date.min, reverse=True)
-    return SpareShops(turned_on, [row for row in shops if not row.shop.is_active], cash_purchase)
+    turned_on.sort(key=lambda row: row.money.last_bought or datetime.date.min, reverse=True)
+    return ShopList(turned_on, [row for row in shops if not row.shop.is_active], cash_purchase)
 
 
 # ---------------------------------------------------------------------------------------
@@ -506,14 +575,13 @@ class HistoryAsk:
 
 
 @dataclass(frozen=True)
-class History:
-    """One page of a shop's purchase history (SHOP-46): what was asked, with the page that really
-    shows, the parts of the period counted, and the page's parts under their days."""
+class HistoryPage:
+    """One page of a shop's purchase history: what was asked, with the page that really shows, and
+    how much the period holds, on how many pages."""
 
     asked: HistoryAsk
     count: int
     pages: int
-    days: list
 
     @property
     def page(self):
@@ -526,6 +594,13 @@ class History:
     @property
     def next_query(self):
         return self.asked.next_query if self.page < self.pages else None
+
+
+@dataclass(frozen=True)
+class History(HistoryPage):
+    """A spare shop's: the page's parts under their days (SHOP-46)."""
+
+    days: list
 
 
 def _history_parts(workshop, branch, shop, asked):
@@ -575,6 +650,255 @@ def history_of(workshop, branch, shop, asked, covered):
 
 
 # ---------------------------------------------------------------------------------------
+# A stock shop's purchases (STOCK-15 to STOCK-18)
+# ---------------------------------------------------------------------------------------
+
+#: The products New purchase lists by itself: those bought from this shop in this many days, and at
+#: most so many (STOCK-22).
+USUAL_PRODUCTS_DAYS = 365
+USUAL_PRODUCTS_MOST = 100
+#: How many products the search for another one shows (STOCK-22).
+FOUND_MOST = 8
+#: The order purchases are read in: by the day the goods came, then by when they were typed
+#: (STOCK-17). Turned round, the newest first, the first is the shop's last bill (STOCK-59).
+PURCHASES_OLDEST_FIRST = ("came_on", "typed_at", "pk")
+PURCHASES_NEWEST_FIRST = tuple(f"-{column}" for column in PURCHASES_OLDEST_FIRST)
+
+
+def products_bought(workshop, branch, **only):
+    """How many different products were ever bought from each stock shop, by the shop's key,
+    whatever is turned off since (STOCK-15, STOCK-17). One query."""
+    lines = PurchaseLine.objects.for_workshop(workshop).for_branch(branch).filter(**only)
+    found = lines.order_by().values_list("purchase__shop")
+    return dict(found.annotate(products=Count("movement__product", distinct=True)))
+
+
+def lines_of(workshop, branch, *purchases):
+    """The lines of these purchases, as they were typed, each with its product and how many came.
+    One query, however many purchases."""
+    return list(
+        PurchaseLine.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(purchase__in=purchases)
+        .select_related("movement__product__category")
+        .order_by("pk")
+    )
+
+
+@dataclass(frozen=True)
+class PurchaseRow:
+    """One purchase on its shop's page, with its lines (STOCK-17), and the key its Change opens
+    under, so a change sent twice is kept once (STOCK-29)."""
+
+    purchase: Purchase
+    lines: list
+    change_key: uuid.UUID = field(default_factory=uuid.uuid7)
+
+    @property
+    def products(self):
+        """How many products it has: one on two lines, as in two can sizes, is one."""
+        return len({line.product.pk for line in self.lines})
+
+    @property
+    def round_off(self):
+        """The paise its bill took off or added, 0 for none (STOCK-49)."""
+        return self.purchase.figures.round_off(sum(line.amount for line in self.lines))
+
+
+@dataclass(frozen=True)
+class PurchaseHistory(HistoryPage):
+    """A stock shop's: the page's purchases, the newest first (STOCK-17)."""
+
+    rows: list
+
+
+def _purchases_asked(workshop, branch, shop, chosen):
+    """A shop's purchases of a period, by the day their goods came, the newest first."""
+    purchases = Purchase.objects.for_workshop(workshop).for_branch(branch).filter(shop=shop)
+    if chosen.first is not None:
+        purchases = purchases.filter(came_on__range=(chosen.first, chosen.last))
+    return purchases.order_by(*PURCHASES_NEWEST_FIRST)
+
+
+def purchases_of(workshop, branch, shop, asked):
+    """A stock shop's purchase history: the purchases of the period, the newest first, 45 to a page,
+    each with its lines (STOCK-17). Three queries, however many purchases."""
+    purchases = _purchases_asked(workshop, branch, shop, asked.chosen).select_related("typed_by")
+    page = one_page(purchases, asked.page, HISTORY_PAGE_SIZE)
+    lines = defaultdict(list)
+    for line in lines_of(workshop, branch, *page.object_list):
+        lines[line.purchase_id].append(line)
+    return PurchaseHistory(
+        asked=replace(asked, page=page.number),
+        count=page.paginator.count,
+        pages=page.paginator.num_pages,
+        rows=[PurchaseRow(purchase, lines[purchase.pk]) for purchase in page.object_list],
+    )
+
+
+def asked_with_purchase(workshop, branch, shop, asked, purchase):
+    """The same history, on the page that holds this purchase now, as asked_with() does for a part.
+    One outside the period is on none of its pages, so the page stays the one that was asked."""
+    purchases = _purchases_asked(workshop, branch, shop, asked.chosen)
+    keys = list(purchases.values_list("pk", flat=True))
+    if purchase.pk not in keys:
+        return asked
+    return replace(asked, page=keys.index(purchase.pk) // HISTORY_PAGE_SIZE + 1)
+
+
+def purchases_behind(workshop, branch, user, keys):
+    """What names the goods that came in on a product's page: their shop, and the purchase they came
+    with, for a person who may see the shops, never Floor (STOCK-13, STOCK-34). Handed to inventory
+    from apps.py (ADR-0046). One query."""
+    if not user.has_perm("suppliers.see_shops"):
+        return {}
+    lines = (
+        PurchaseLine.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(movement__in=keys)
+        .select_related("purchase__shop")
+    )
+    return {
+        line.movement_id: Source(
+            line.purchase.shop.shown_name(),
+            reverse("suppliers:purchase", kwargs={"key": line.purchase_id}),
+        )
+        for line in lines
+    }
+
+
+# ---------------------------------------------------------------------------------------
+# What New purchase starts from (STOCK-22, STOCK-23)
+# ---------------------------------------------------------------------------------------
+
+
+def usual_products(workshop, branch, shop):
+    """The products New purchase lists by itself: those turned on that were bought from this shop in
+    the last 12 months, the most often bought first, then the last bought, then by name, and at most
+    100 (STOCK-22). Two queries."""
+    since = timezone.localdate() - datetime.timedelta(days=USUAL_PRODUCTS_DAYS)
+    times = (
+        PurchaseLine.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(
+            purchase__shop=shop,
+            purchase__came_on__gte=since,
+            movement__product__is_active=True,
+        )
+        .order_by()
+        .values("movement__product")
+        .annotate(times=Count("purchase", distinct=True), last=Max("purchase__came_on"))
+        .order_by("-times", "-last", Lower("movement__product__name"), "movement__product")
+    )
+    keys = [row["movement__product"] for row in times[:USUAL_PRODUCTS_MOST]]
+    return products_by_key(workshop, keys)
+
+
+def products_by_key(workshop, keys):
+    """These products in the order of their keys, each with its category. One that is not this
+    workshop's is left out. One query."""
+    found = Product.objects.for_workshop(workshop).select_related("category").in_bulk(keys)
+    return [found[key] for key in keys if key in found]
+
+
+def last_prices(workshop, branch, products, but=None):
+    """What one of each of these products cost on the last bill that had it, from any shop, by the
+    product's key: the price beside the one a line makes (STOCK-23). Free goods are no price. `but`
+    is the purchase being changed, which is never its own last bill. One query."""
+    lines = (
+        PurchaseLine.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(movement__product__in=products, amount__gt=0)
+        .exclude(purchase=but)
+        .order_by(
+            "movement__product", "-purchase__came_on", "-purchase__typed_at", "-purchase", "-pk"
+        )
+        .distinct("movement__product")
+        .values_list("movement__product", "amount", "movement__quantity")
+    )
+    return {product: price_per_unit(amount, quantity) for product, amount, quantity in lines}
+
+
+@dataclass(frozen=True)
+class LinePrice:
+    """The price per unit a line makes, beside the last one (STOCK-23): None for one that is not
+    there."""
+
+    price: Decimal | None
+    last: Decimal | None
+
+    @property
+    def is_far(self):
+        """Whether it is far from the last price, so it turns amber. Free goods are no slip."""
+        return bool(self.price and self.last) and is_far_from(self.price, self.last)
+
+
+# ---------------------------------------------------------------------------------------
+# A purchase as it is saved, for its change and its delete (STOCK-28, STOCK-29, STOCK-48)
+# ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class HeldByCount:
+    """A product whose count says something about these goods, so the page says it before it is
+    saved: it was counted after they came, so the count holds them and the shelf does not move
+    (STOCK-10, STOCK-27). `may_be_given_back` is for goods that were there already and are now
+    fewer, which may have gone back to the shop after that count (STOCK-48). `leaves_the_count` is
+    for goods that were in it, and that a new day puts after it, so they are added to it."""
+
+    shelf: ShelfThen
+    may_be_given_back: bool = False
+    leaves_the_count: bool = False
+
+
+def shelves_without(workshop, branch, lines):
+    """What the shelf would say of each product of a purchase once it is deleted, for its question
+    (STOCK-28, STOCK-48): the products in the order of its lines, each with whether a count since
+    holds its goods."""
+    gone = [Placed(line.product.pk, line.quantity, line.movement.happened_at) for line in lines]
+    shelves = shelves_then(workshop, branch, gone=gone)
+    held = {goods.product for goods in gone if shelves[goods.product].holds(goods.happened_at)}
+    return [
+        HeldByCount(shelves[key], may_be_given_back=key in held)
+        for key in dict.fromkeys(goods.product for goods in gone)
+    ]
+
+
+def purchase_stamp(purchase, lines):
+    """The money of a saved purchase in a few letters: its day, its figures and each line. A page
+    keeps it as it opens, so a change sent after someone else changed the money is refused whole
+    (STOCK-29, SHOP-82)."""
+    money = [
+        purchase.came_on,
+        purchase.figures,
+        [(line.pk, line.product.pk, line.quantity, line.amount) for line in lines],
+    ]
+    return hashlib.sha256(repr(money).encode()).hexdigest()[:32]
+
+
+def purchase_figures(purchase, figures, rows):
+    """The figures of a purchase as the change history keeps them (STOCK-28, CHANGE-4): its day, its
+    total, the figures under its lines and what of its bill is typed elsewhere, None for one its
+    bill does not have, and each line's quantity and amount. With its total they say what its paper
+    says. `rows` holds each line's key, its product, its quantity and its amount."""
+    kept = {
+        "came_on": purchase.came_on,
+        "total": figures.total,
+        "gst": figures.gst or None,
+        "other_charge": figures.other_charge or None,
+        "discount": figures.discount or None,
+        "car_parts": figures.car_parts or None,
+        "given_back": figures.given_back or None,
+    }
+    for key, product, quantity, amount in rows:
+        # The unit stands with the quantity, because the change outlives the product's card.
+        words = f"{product.name}, {product.units}"
+        kept[RowFigure("quantity", QUANTITY, of=words, row=key)] = quantity
+        kept[RowFigure("amount", MONEY, of=product.name, row=key)] = amount
+    return kept
+
+
+# ---------------------------------------------------------------------------------------
 # A shop's payments and discounts (SHOP-45, SHOP-47, SHOP-54)
 # ---------------------------------------------------------------------------------------
 
@@ -607,11 +931,16 @@ def window_refusal(workshop, branch, user, record, own_limits=None):
     this part, in plain words; None when they may (CHANGE-12).
 
     A payment and a discount keep the edit window, counted from the moment they were typed, never
-    from their day (SHOP-61). A part is a purchase, so it has none (CHANGE-19), but one paid on the
-    spot is money that moved: its payment's window holds for both, and that payment is never deleted
-    alone (SHOP-71). A list reads the workshop's limits once and hands them over as `own_limits`.
+    from their day (SHOP-61). A part is a purchase, so it has none (CHANGE-19), and so is a purchase
+    of stock, which is checked against the shop's paper days later (STOCK-28); but a part paid on
+    the spot is money that moved: its payment's window holds for both, and that payment is never
+    deleted alone (SHOP-71). A list reads the workshop's limits once and hands them over as
+    `own_limits`.
     """
     money, happened = record, TYPED_AGO
+    if isinstance(record, Purchase):
+        # It is checked against the shop's paper days later (STOCK-28).
+        return None
     if isinstance(record, ShopPart):
         money, happened = paid_on_the_spot(workshop, branch, record), PRICE_TYPED_AGO
         if money is None:
@@ -783,7 +1112,7 @@ def statement_of(workshop, branch, shop, chosen, now=None):
     """A shop's statement for the chosen period (SHOP-72); None when the period has more lines than
     one statement holds (SHOP-88). It never has a day in the future: it ends today when the period
     ends later. Of one day, the parts come first, then the payments, then the discounts, each as
-    they were typed (SHOP-83). Six queries, however many lines."""
+    they were typed (SHOP-83). Eight queries, however many lines."""
     now = now or timezone.now()
     today = timezone.localdate(now)
     last = min(chosen.last or today, today)

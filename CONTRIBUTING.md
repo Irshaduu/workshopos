@@ -162,8 +162,10 @@ reads it first.
 - **Every page has one mark, written first above its view:**
   `@page(module, permission)` (`apps/accounts/decorators.py`), with its
   module from the module list and the permission it needs (ADR-0026). A
-  page with no mark is refused to everyone. A public page, and one that
-  works without a workshop, name no permission.
+  page that does the work of two sides, like a purchase, names the second
+  permission too (`also=`), and needs both. A page with no mark is refused to
+  everyone. A public page, and one that works without a workshop, name no
+  permission.
 - **No page checks a role by its name.** Views and forms ask `has_perm`;
   templates ask `perms`. What a role may do lives in its app's
   `permissions.py`, where each permission names its roles one by one, never

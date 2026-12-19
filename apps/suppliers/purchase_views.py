@@ -1,0 +1,726 @@
+"""Pages of a purchase of stock: New purchase, a purchase's change, and what its page asks for as a
+bill is typed (ADR-0005, docs/rules/stock.md, STOCK-19 to STOCK-29). Its delete is with the other
+deletes, in views.py, because its card and its question are theirs.
+
+One page does it all (suppliers/purchase.html). A send that has something to ask comes back with one
+card over it, and everything that was typed (STOCK-37). The page works with no script: then the
+search has a button of its own, and the page comes back whole with what it found.
+"""
+
+import uuid
+from dataclasses import dataclass, replace
+from urllib.parse import urlencode
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.http import Http404, HttpResponse
+from django.shortcuts import redirect, render
+from django.template.defaultfilters import floatformat
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_GET, require_http_methods
+
+from apps.accounts.decorators import page
+from apps.audit.selectors import figures_after, figures_before, kept_change
+from apps.core.forms import FORM_USED, PeriodForm, key_sent, point_at_the_problem, refuse
+from apps.core.htmx import asks_for_a_part
+from apps.core.periods import PERIOD, Period
+from apps.core.text import kept_as_typed
+from apps.inventory.forms import ProductForm
+from apps.inventory.selectors import (
+    categories_with_products,
+    product_of,
+    products_found,
+    saved_product,
+)
+from apps.inventory.services import ProductTurnedOff, SameName, add_product
+from apps.suppliers import services
+from apps.suppliers.forms import CARD_BOXES, GoodsRow, PurchaseForm, row_box, rows_sent
+from apps.suppliers.models import Purchase, Shop, ShopKind
+from apps.suppliers.purchase_check import (
+    NO_ANSWERS,
+    Answers,
+    IsTwin,
+    check_purchase,
+    read_bill,
+    typed_as,
+)
+from apps.suppliers.purchase_money import WhyLeft
+from apps.suppliers.selectors import (
+    FOUND_MOST,
+    SHOP_FIRST_PERIOD,
+    SHOP_PERIODS,
+    HistoryAsk,
+    asked_with_purchase,
+    last_prices,
+    lines_of,
+    money_up_to,
+    products_by_key,
+    purchase_stamp,
+    saved_record,
+    shop_of,
+    usual_products,
+    was_deleted,
+)
+from apps.suppliers.services import MONEY_OF_A_PURCHASE, Asks, PurchaseChanged, ShopTurnedOff
+from apps.suppliers.shop_pages import (
+    BACK,
+    SHOP_PAGES,
+    Behind,
+    behind_of,
+    gone,
+    history_asked,
+    nothing_changed,
+    page_of,
+    product_is_off_words,
+    shop_is_off,
+)
+from apps.workshops.services import KeyUsed
+
+#: What an ask from inside a purchase's page is for, in its address. None of them saves: the figures
+#: as they are typed, the question's as its GST is, the products a search finds, and one more row.
+DO = "do"
+READ, READ_LEFT, FIND, ADD = "read", "left", "find", "add"
+
+
+@page("stock_purchases", "suppliers.save_purchase", also="inventory.save_goods")
+@require_http_methods(["GET", "POST"])
+def new_purchase(request, key, new_key):
+    """Types a purchase from a stock shop's bill, and saves it once (STOCK-19 to STOCK-29). A send
+    is saved with no question when the bill is a usual one; else the page comes back with one card
+    that holds all there is to answer (STOCK-37). Then the shop's page as it was left, at the
+    purchase."""
+    found = shop_of(request.workshop, key, kind=ShopKind.STOCK)
+    opened = PurchasePage(found, history_asked(request, found), new_key)
+    do = request.GET.get(DO)
+    if request.method == "GET" and do in (FIND, ADD) and asks_for_a_part(request):
+        return _row_or_products(request, opened, do)
+    saved = saved_record(request.workshop, request.branch, Purchase, new_key)
+    if saved is not None and saved.shop_id != found.pk:
+        raise Http404
+    if request.method == "GET":
+        if saved is not None:
+            return redirect(_purchase_address(request, saved, opened.asked))
+        if not found.is_active:
+            return shop_is_off(request, found, Behind(found, opened.asked))
+        if was_deleted(request.workshop, request.branch, new_key, Purchase):
+            # Back to a page whose purchase was deleted since: its key is used, so it opens under a
+            # new one, and nothing typed there is lost.
+            opened = replace(opened, key=uuid.uuid7())
+        products = usual_products(request.workshop, request.branch, found)
+        rows = _goods_rows(request, [(uuid.uuid7(), product.pk) for product in products])
+        return _purchase_page(request, opened, PurchaseForm(rows=rows))
+    form = _purchase_form(request, opened)
+    if do is not None:
+        return _as_it_is_typed(request, opened, form, do)
+    used = saved is not None or was_deleted(request.workshop, request.branch, new_key, Purchase)
+    if not used and not found.is_active:
+        return shop_is_off(request, found, Behind(found, opened.asked))
+    if form.is_valid():
+        typed, answers = form.typed(), form.answers()
+        if (answer := _nothing_to_save(request, opened, form, typed, answers)) is not None:
+            return answer
+        try:
+            purchase = services.add_purchase(
+                request.workshop, request.branch, key, new_key, request.user, typed, answers
+            )
+        except Asks as asks:
+            return _purchase_page(
+                request, opened, form, questions=asks.check.questions, answers=answers
+            )
+        except KeyUsed:
+            return _purchase_key_used(request, opened)
+        except ShopTurnedOff as refused:
+            return shop_is_off(request, refused.shop, Behind(refused.shop, opened.asked))
+        except ProductTurnedOff as refused:
+            form.refuse_product(refused.product, product_is_off_words(refused.product))
+        except ValidationError as refused:
+            form.refuse(refused)
+        else:
+            words = {
+                "total": floatformat(purchase.total, "-2g"),
+                "shop": found.name,
+                "day": date_format(purchase.came_on),
+            }
+            said = _("Purchase of %(total)s from %(shop)s saved. The goods came on %(day)s.")
+            figures = purchase.figures
+            after = {"car_parts": figures.car_parts, "given_back": figures.given_back}
+            return _purchase_saved(request, opened, purchase, said % words, {}, after)
+    if used:
+        return _purchase_key_used(request, opened)
+    return _refused(request, opened, form)
+
+
+@page("stock_purchases", "suppliers.save_purchase", also="inventory.save_goods")
+@require_http_methods(["GET", "POST"])
+def change_purchase(request, key, change_key):
+    """Changes a purchase on the same kind of page, never its shop (STOCK-28, STOCK-57). The address
+    holds the change's own key, so a double tap keeps one change (STOCK-29)."""
+    behind = behind_of(request)
+    purchase = saved_record(request.workshop, request.branch, Purchase, key)
+    if purchase is None:
+        return gone(request, Purchase, key, behind)
+    shop = purchase.shop
+    opened = PurchasePage(shop, history_asked(request, shop), change_key, purchase)
+    if not shop.is_active:
+        return shop_is_off(request, shop, Behind(shop, opened.asked))
+    do = request.GET.get(DO)
+    if request.method == "GET" and do in (FIND, ADD) and asks_for_a_part(request):
+        return _row_or_products(request, opened, do)
+    if request.method == "GET":
+        if kept_change(request.workshop, request.branch, change_key) is not None:
+            # Back to a page that was saved: its key is used, so it opens under a new one.
+            opened = replace(opened, key=uuid.uuid7())
+        return _change_page(request, opened)
+    lines = lines_of(request.workshop, request.branch, purchase)
+    form = _purchase_form(request, opened, lines)
+    if do is not None:
+        return _as_it_is_typed(request, opened, form, do, lines)
+    if form.is_valid():
+        typed, answers = form.typed(), form.answers()
+        answer = _nothing_to_save(request, opened, form, typed, answers, lines)
+        if answer is not None:
+            return answer
+        if not form.changed() and not answers.reopened:
+            nothing_changed(request)
+            return redirect(_purchase_address(request, purchase, opened.asked))
+        try:
+            saved = services.change_purchase(
+                request.workshop,
+                request.branch,
+                key,
+                change_key,
+                request.user,
+                typed=typed,
+                changed=form.changed(),
+                opened=request.POST.get("opened", ""),
+                answers=answers,
+                reason=form.why,
+            )
+        except Http404:
+            return gone(request, Purchase, key, Behind(shop, opened.asked))
+        except Asks as asks:
+            questions = asks.check.questions
+            return _purchase_page(
+                request, opened, form, lines=lines, questions=questions, answers=answers
+            )
+        except PurchaseChanged:
+            return _change_page(request, opened, reason=form.why)
+        except ShopTurnedOff as refused:
+            return shop_is_off(request, refused.shop, Behind(shop, opened.asked))
+        except ProductTurnedOff as refused:
+            form.refuse_product(refused.product, product_is_off_words(refused.product))
+        except ValidationError as refused:
+            form.refuse(refused)
+        else:
+            kept = kept_change(request.workshop, request.branch, change_key)
+            if not form.changed() and kept is None:
+                # The question was opened again, and answered as the purchase has it already.
+                nothing_changed(request)
+                return redirect(_purchase_address(request, saved, opened.asked))
+            words = {"total": floatformat(saved.total, "-2g"), "shop": shop.name}
+            said = _("Purchase of %(total)s from %(shop)s updated.") % words
+            # Only what this change moved, and the same for a double tap.
+            moved = (figures_before(kept), figures_after(kept)) if kept is not None else ({}, {})
+            return _purchase_saved(request, opened, saved, said, *moved)
+    return _refused(request, opened, form, lines)
+
+
+@page("stock_shop_ledgers", "suppliers.see_shops")
+@require_GET
+def purchase(request, key):
+    """Opens a purchase, from a product's page: its shop's page, in a period that holds it, at its
+    row (STOCK-13)."""
+    found = saved_record(request.workshop, request.branch, Purchase, key)
+    if found is None:
+        raise Http404
+    asked = _that_shows(history_asked(request, found.shop), found)
+    return redirect(_purchase_address(request, found, asked))
+
+
+def _that_shows(asked, purchase):
+    """The shop's history as it was asked when its period holds this purchase, else for all time, so
+    a page that sends a person to a purchase always shows it (STOCK-13, STOCK-36)."""
+    chosen = asked.chosen
+    holds = chosen.first is None or chosen.first <= purchase.came_on <= chosen.last
+    return asked if holds else _all_time(asked)
+
+
+@page("stock_purchases", "inventory.save_product", also="suppliers.save_purchase")
+@require_http_methods(["GET", "POST"])
+def new_product_of_purchase(request, key, new_key):
+    """Adds a product that the search on a purchase's page did not find, on a card over that page,
+    with the Stock list's own rules, and gives it a row there (STOCK-6, STOCK-22). Nothing typed on
+    the purchase is lost. The card is asked for by the page's script; with none, the Stock list is
+    where a product is added."""
+    shop_of(request.workshop, key, kind=ShopKind.STOCK)
+    if not asks_for_a_part(request):
+        return redirect("inventory:stock_list")
+    saved = saved_product(request.workshop, new_key)
+    if request.method == "GET":
+        form = ProductForm(initial={"name": kept_as_typed(request.GET.get(FIND, ""))})
+        # The same link opened in a tab of its own may have saved its product already.
+        return _product_card(request, key, uuid.uuid7() if saved else new_key, form)
+    # Yes, it is the same product as the one the card named: that one gets the row.
+    if (use := key_sent(request.POST, "use")) is not None:
+        return _row_added(request, product_of(request.workshop, use))
+    form = ProductForm(request.POST)
+    if saved is not None:
+        # First, as on the Stock list: a double tap gets the answer of the first send. Anything else
+        # was not saved, and the card says so, under a new key.
+        if form.holds(saved):
+            return _row_added(request, saved)
+        form.add_error(None, FORM_USED)
+        return _product_card(request, key, uuid.uuid7(), form)
+    same_name = None
+    if form.is_valid():
+        try:
+            product = add_product(
+                request.workshop,
+                new_key,
+                **form.cleaned_data,
+                another=key_sent(request.POST, "another"),
+            )
+        except SameName as asked:
+            same_name = asked.product
+        except ValidationError as refused:
+            refuse(form, refused)
+        else:
+            return _row_added(request, product)
+    point_at_the_problem(form)
+    return _product_card(request, key, new_key, form, same_name)
+
+
+def _product_card(request, shop_key, new_key, form, same_name=None):
+    """New product's card, whose next send saves under `new_key`."""
+    keys = {"key": shop_key, "new_key": new_key}
+    context = {
+        "form": form,
+        "same_name": same_name,
+        "categories": categories_with_products(request.workshop),
+        "card_address": reverse("suppliers:new_product_of_purchase", kwargs=keys),
+    }
+    return render(request, "suppliers/_new_product.html", context)
+
+
+@dataclass(frozen=True)
+class PurchasePage:
+    """Where New purchase's page stands, or a purchase's change: its shop, that shop's page as it
+    was left, the key its send saves under, and the purchase that is changed, if any."""
+
+    shop: Shop
+    asked: HistoryAsk
+    key: uuid.UUID
+    purchase: Purchase | None = None
+
+    def _address(self, **more):
+        """Its own address, with the shop's page as it was left, so every answer comes back to that,
+        also the one that says the purchase is gone (SHOP-38, SHOP-82)."""
+        if self.purchase is None:
+            name, own = "new_purchase", {"key": self.shop.pk, "new_key": self.key}
+        else:
+            name, own = "change_purchase", {"key": self.purchase.pk, "change_key": self.key}
+        behind = {BACK: self.shop.pk} if self.purchase else {}
+        query = urlencode(behind | self.asked.keys | more)
+        address = reverse(f"suppliers:{name}", kwargs=own)
+        return f"{address}?{query}" if query else address
+
+    @property
+    def send_address(self):
+        """Where the page is sent to be saved."""
+        return self._address()
+
+    @property
+    def read_address(self):
+        """Where its script asks for the figures, as they are typed."""
+        return self._address(**{DO: READ})
+
+    @property
+    def left_address(self):
+        """Where its script asks what is left, as the card's GST is typed."""
+        return self._address(**{DO: READ_LEFT})
+
+    @property
+    def find_address(self):
+        """Where a product is looked for, by its script, or with no script with all that is
+        typed."""
+        return self._address(**{DO: FIND})
+
+    @property
+    def add_address(self):
+        """Where a product that was found gets its row, the same two ways."""
+        return self._address(**{DO: ADD})
+
+    @property
+    def back_address(self):
+        return page_of(self.shop) + self.asked.query
+
+    @property
+    def delete_address(self):
+        """The question that deletes the purchase, over its shop's page."""
+        keys = {"key": self.purchase.pk, "change_key": uuid.uuid7()}
+        address = reverse("suppliers:delete_purchase", kwargs=keys)
+        return address + Behind(self.shop, self.asked).card_query
+
+
+def _purchase_form(request, opened, lines=(), data=None):
+    """The form of what a purchase's page sent. The boxes of the card count only when the card
+    itself sent them, or asks about them: closed, it stays in the page and says nothing
+    (STOCK-37)."""
+    data = request.POST if data is None else data
+    return PurchaseForm(
+        data,
+        rows=_goods_rows(request, rows_sent(data), lines, opened.purchase),
+        purchase=opened.purchase,
+        answers_card="answered" in data or request.GET.get(DO) == READ_LEFT,
+    )
+
+
+def _refused(request, opened, form, lines=()):
+    """The page again, with what cannot be saved said beside its box. When those boxes are all on
+    the card, like a GST nobody can read, the card comes back too (STOCK-24, STOCK-28)."""
+    point_at_the_problem(form)
+    questions, answers = None, NO_ANSWERS
+    if form.answers_card and form.errors and not set(form.errors) - set(CARD_BOXES):
+        answers = form.answers()
+        asked = _questions(request, opened, form.typed(), answers, lines)
+        questions = asked if asked.any else None
+    return _purchase_page(request, opened, form, lines=lines, questions=questions, answers=answers)
+
+
+def _questions(request, opened, typed, answers, lines=()):
+    """All that a save of this would have to ask, as it stands now (STOCK-37)."""
+    return check_purchase(
+        request.workshop,
+        request.branch,
+        opened.shop,
+        typed,
+        answers,
+        purchase=opened.purchase,
+        lines=lines,
+    ).questions
+
+
+def _goods_rows(request, pairs, lines=(), purchase=None):
+    """The rows of a purchase's page from their ids and their products' keys (STOCK-22): a saved
+    line's row has that line, and each has the price on the last other bill that had its product."""
+    saved = {line.pk: line for line in lines}
+    keys = [saved[row].product.pk if row in saved else product for row, product in pairs]
+    products = {one.pk: one for one in products_by_key(request.workshop, list(dict.fromkeys(keys)))}
+    last = last_prices(request.workshop, request.branch, products, but=purchase)
+    return [
+        GoodsRow(row, products[key], saved.get(row), last.get(key))
+        for (row, _product), key in zip(pairs, keys, strict=True)
+        if key in products
+    ]
+
+
+def _change_page(request, opened, *, reason=None):
+    """A purchase's change as it opens, on the purchase as it is now. With a `reason`, it opens
+    again because someone else changed the money first, under a new key, with the reason as it was
+    typed (STOCK-29)."""
+    changed_first = reason is not None
+    if changed_first:
+        key = opened.purchase.pk
+        purchase = saved_record(request.workshop, request.branch, Purchase, key)
+        if purchase is None:
+            return gone(request, Purchase, key, Behind(opened.shop, opened.asked))
+        opened = replace(opened, key=uuid.uuid7(), purchase=purchase)
+    lines = lines_of(request.workshop, request.branch, opened.purchase)
+    rows = _goods_rows(
+        request, [(line.pk, line.product.pk) for line in lines], lines, opened.purchase
+    )
+    form = PurchaseForm(rows=rows, purchase=opened.purchase, initial={"reason": reason or ""})
+    return _purchase_page(request, opened, form, lines=lines, changed_first=changed_first)
+
+
+def _purchase_page(
+    request,
+    opened,
+    form,
+    *,
+    lines=(),
+    questions=None,
+    answers=NO_ANSWERS,
+    changed_first=False,
+    search="",
+    products=None,
+):
+    """New purchase's page, or a purchase's change: what the bill prints at its top, the rows, the
+    search for another product, and the foot with the total, as the server works it out; and over it
+    the one card of a save that asks (STOCK-37)."""
+    if questions is not None and questions.left is not None:
+        gst = questions.left.gst
+        form.open_on_card("gst", floatformat(gst, "-2u") if gst else "")
+    if questions is not None and not questions.is_the_rest_of(answers.asked):
+        # It asks about another bill or another count by now, so nothing picked for the one before
+        # stands picked, or a second tap would answer a question nobody read (STOCK-37).
+        answers = replace(answers, twin="", came="")
+    # The question that was opened again is about a saved purchase, so why it changes is asked on
+    # the card itself (STOCK-28).
+    why_on_card = questions is not None and answers.reopened
+    if why_on_card:
+        form.open_on_card("card_reason", form.data.get("reason", ""))
+    context = {
+        "opened": opened,
+        "shop": opened.shop,
+        "stamp": purchase_stamp(opened.purchase, lines) if opened.purchase else "",
+        "form": form,
+        "questions": questions,
+        "answers": answers,
+        # An answer is missing, or it was for a card that says something else by now.
+        "unanswered": "answered" in request.POST and not form.errors,
+        "why_on_card": why_on_card,
+        "changed_first": changed_first,
+        "search": search,
+        "products": products,
+        "new_product_key": uuid.uuid7(),
+        "own_tab": SHOP_PAGES[ShopKind.STOCK].shops,
+        **_as_typed(request, opened, form, lines),
+    }
+    if form.is_bound and opened.purchase is not None and "opened" in request.POST:
+        # What the page opened with, not what is saved now, so a later send still tells the two
+        # apart (STOCK-29).
+        context["stamp"] = request.POST["opened"]
+    return render(request, "suppliers/purchase.html", context)
+
+
+def _as_typed(request, opened, form, lines):
+    """What the page says as it is typed: its rows with their prices, the line under the total, and
+    for a new purchase what was to pay before it (STOCK-23, STOCK-59, STOCK-60)."""
+    purchase = opened.purchase
+    if form.is_bound:
+        form.is_valid()
+        typed, total = form.lines(), form.cleaned_data.get("total")
+        came_on = form.cleaned_data.get("came_on")
+    elif purchase is not None:
+        saved = typed_as(purchase, lines)
+        typed, total, came_on = saved.lines, saved.total, None
+    else:
+        typed, total, came_on = [], None, timezone.localdate()
+    reading = read_bill(
+        request.workshop,
+        request.branch,
+        opened.shop,
+        typed,
+        total,
+        purchase=purchase,
+        saved=lines,
+    )
+    before = None
+    if purchase is None and came_on is not None:
+        before = money_up_to(request.workshop, request.branch, opened.shop, came_on)
+    asks_why = False
+    if purchase is not None and form.is_bound:
+        asks_why = bool(form.changed() & MONEY_OF_A_PURCHASE)
+    return {
+        "purchase": purchase,
+        "goods": form.goods(),
+        "reading": reading,
+        "before": before,
+        "asks_why": asks_why,
+    }
+
+
+def _as_it_is_typed(request, opened, form, do, lines=()):
+    """An ask from inside the page with all that is typed, which saves nothing. The script asks for
+    the figures; with no script the page comes back whole, with what was found or with a row
+    more."""
+    if do == READ and asks_for_a_part(request):
+        context = _as_typed(request, opened, form, lines)
+        return render(request, "suppliers/_purchase_read.html", context)
+    if do == READ_LEFT and asks_for_a_part(request):
+        return _left_again(request, opened, form, lines)
+    if do == ADD and (product := key_sent(request.POST, ADD)) is not None:
+        data = form.data.copy()
+        data[row_box(uuid.uuid7())] = str(product)
+        form = _purchase_form(request, opened, lines, data)
+        return _purchase_page(request, opened, _not_judged_yet(form), lines=lines)
+    search = request.POST.get(FIND, "")
+    found = products_found(request.workshop, search, FOUND_MOST)
+    return _purchase_page(
+        request, opened, _not_judged_yet(form), lines=lines, search=search, products=found
+    )
+
+
+def _not_judged_yet(form):
+    """The same form with nothing said about its boxes: a person who looks for a product is not done
+    typing."""
+    form.is_valid()
+    form.errors.clear()
+    return form
+
+
+def _left_again(request, opened, form, lines):
+    """What the question about the total says once its GST is typed: how much is left now, and the
+    answers that fit (STOCK-24). While a box cannot be read, the card stays as it is."""
+    questions = None
+    if form.is_valid():
+        answers = Answers(
+            gst=form.cleaned_data.get("gst"),
+            why=request.POST.get("why", ""),
+            came=request.POST.get("came", ""),
+            reopened=form.is_reopened,
+        )
+        questions = _questions(request, opened, form.typed(), answers, lines)
+    if questions is None or questions.left is None:
+        return HttpResponse(status=204)
+    context = {
+        "questions": questions,
+        "answers": answers,
+        # The rest of the card is not drawn again, so it is known by what it still says.
+        "token": questions.with_a_new_total(request.POST.get("asked", "")),
+    }
+    return render(request, "suppliers/_left_again.html", context)
+
+
+def _row_or_products(request, opened, do):
+    """What the page's script asks for the search: the products it finds, or a new row for one."""
+    if do == ADD:
+        try:
+            key = uuid.UUID(request.GET.get(ADD, ""))
+        except ValueError:
+            raise Http404 from None
+        return _row_added(request, product_of(request.workshop, key))
+    search = request.GET.get(FIND, "")
+    context = {
+        "opened": opened,
+        "shop": opened.shop,
+        "search": search,
+        "products": products_found(request.workshop, search, FOUND_MOST),
+        "new_product_key": uuid.uuid7(),
+    }
+    return render(request, "suppliers/_products_found.html", context)
+
+
+def _row_added(request, product):
+    """One more row, for the end of the page's rows, with its price on the last bill."""
+    form = PurchaseForm(rows=_goods_rows(request, [(uuid.uuid7(), product.pk)]))
+    return render(request, "suppliers/_row_added.html", {"goods": form.goods()})
+
+
+def _nothing_to_save(request, opened, form, typed, answers, lines=()):
+    """The answer of a card whose words save nothing (STOCK-24, STOCK-36, STOCK-37); None for any
+    other send. One of those needs no other answer. It counts only for the older bill that card
+    showed: when that one changed or went meanwhile, the card asks again, or the page says so when
+    nothing is left to ask, and nothing is saved either way."""
+    if answers.twin in (IsTwin.SAME, IsTwin.CHANGED):
+        questions = _questions(request, opened, typed, answers, lines)
+        if questions.twin is not None and questions.is_the_rest_of(answers.asked):
+            return _here_already(request, opened, questions.twin.purchase, answers)
+        if not questions.any:
+            questions = None
+            messages.info(
+                request,
+                _(
+                    "Nothing was saved. The older bill is not here as it was, so check this one, "
+                    "then save it."
+                ),
+            )
+        return _purchase_page(
+            request, opened, form, lines=lines, questions=questions, answers=answers
+        )
+    if answers.why == WhyLeft.WRONG:
+        messages.info(request, _("Nothing is saved yet. Check each amount and the total."))
+        form.fields["total"].widget.attrs["autofocus"] = True
+        return _purchase_page(request, opened, form, lines=lines)
+    return None
+
+
+def _here_already(request, opened, older, answers):
+    """The older purchase, when this bill is the same one or the shop changed it (STOCK-36)."""
+    words = {"older": older.named(), "total": floatformat(older.bill_total, "-2g")}
+    if opened.purchase is not None:
+        # This one is saved already, so whichever paper is right, the bill is here twice.
+        said = _("Nothing was saved. This bill is here twice, so delete one of the two.")
+    elif answers.twin == IsTwin.CHANGED:
+        said = _(
+            "Nothing was saved here. This is %(older)s as it is saved: change it as the new paper "
+            "says."
+        )
+        messages.info(request, said % words)
+        page = PurchasePage(opened.shop, opened.asked, uuid.uuid7(), older)
+        return redirect(page.send_address)
+    else:
+        said = _("Nothing was saved, because it is here already: %(older)s, %(total)s.")
+    messages.info(request, said % words)
+    return redirect(_purchase_address(request, older, _that_shows(opened.asked, older)))
+
+
+def _purchase_saved(request, opened, purchase, said, before, after):
+    """The shop's page at the saved purchase, with its notice, for the first send and for a double
+    tap alike. What its bill has that is typed somewhere else is said too, from its figures `before`
+    this save and `after` it (STOCK-24)."""
+    messages.success(request, said)
+    for left_to_do in _left_elsewhere(before, after):
+        messages.info(request, left_to_do)
+    return redirect(_purchase_address(request, purchase, opened.asked))
+
+
+def _left_elsewhere(before, after):
+    """What a save leaves to do somewhere else, in words (STOCK-24): the parts for a car to type in
+    Spare shops, or the goods given back to take off their own purchase. A change of one says what
+    it was and what it is, because it may be typed there already."""
+    said = []
+    for figure, first, again in (
+        (
+            "car_parts",
+            _("Now type the parts for a car in Spare shops: %(now)s."),
+            _(
+                "The parts for a car on this bill were %(was)s, and are %(now)s now. Check them in "
+                "Spare shops."
+            ),
+        ),
+        (
+            "given_back",
+            _(
+                "Now change the purchase the goods given back came with: fewer of them, and "
+                "%(now)s less in its total."
+            ),
+            _(
+                "The goods given back on this bill were %(was)s, and are %(now)s now. Check the "
+                "purchase they came with."
+            ),
+        ),
+    ):
+        was, now = before.get(figure) or 0, after.get(figure) or 0
+        words = {"was": floatformat(was, "-2g"), "now": floatformat(now, "-2g")}
+        if was:
+            said.append(again % words)
+        elif now:
+            said.append(first % words)
+    return said
+
+
+def _purchase_key_used(request, opened):
+    """An old page sent again, like one brought back by Back: it saved a purchase already, or that
+    one was deleted since, so nothing more is saved and the page says so (STOCK-29)."""
+    messages.warning(
+        request,
+        _(
+            "Nothing was saved, because this page had already saved a purchase. Look for it here, "
+            "then type this one on New purchase again if it is not there."
+        ),
+    )
+    return redirect(page_of(opened.shop) + _all_time(opened.asked).query)
+
+
+def _all_time(asked):
+    """The same history for all time, on its first page."""
+    return HistoryAsk(_chosen_all_time(), asked.seen_by)
+
+
+def _chosen_all_time():
+    form = PeriodForm(
+        {PERIOD: Period.ALL_TIME.value}, offered=SHOP_PERIODS, first_period=SHOP_FIRST_PERIOD
+    )
+    return form.chosen()
+
+
+def _purchase_address(request, purchase, asked):
+    """Its shop's page at this purchase, open and lit, on the page of the history that holds it
+    (SHOP-38, STOCK-17)."""
+    asked = asked_with_purchase(request.workshop, request.branch, purchase.shop, asked, purchase)
+    return f"{page_of(purchase.shop)}{asked.query}#purchase-{purchase.pk}"

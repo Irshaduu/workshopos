@@ -1,0 +1,23 @@
+{% extends "suppliers/shops.html" %}
+{% load i18n static %}
+{% comment %}
+The Stock shops list: the Spare shops list's twin (STOCK-15, suppliers/shops.html). Its button leads to
+the Stock list. Its own Cash purchase is not built yet, so it shows none (STOCK-30).
+{% endcomment %}
+{% block title %}{% translate "Stock shops" %}{% endblock %}
+{% block sign %}truck{% endblock %}
+{% block count_sign %}truck{% endblock %}
+{% block name %}{% translate "Stock shops" %}{% endblock %}
+{% block help %}{% translate "For things you keep on the shelf, like oil and filters." %}{% endblock %}
+
+{% block way_on %}
+  {% if perms.inventory.see_stock %}
+    <a class="btn" href="{% url 'inventory:stock_list' %}" aria-label="{% translate 'Stock' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#boxes"></use></svg><span class="page-head__word">{% translate "Stock" %}</span></a>
+  {% endif %}
+{% endblock %}
+
+{% block none %}
+    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#truck"></use></svg>
+    <p class="empty__title">{% if turned_off %}{% translate "No stock shop is turned on" %}{% else %}{% translate "No stock shops yet" %}{% endif %}</p>
+    {% if perms.suppliers.save_shop %}<p class="empty__text">{% if turned_off %}{% translate "Turn one on below, or add a new one." %}{% else %}{% translate "Add the first shop you fill your shelf from." %}{% endif %}</p>{% endif %}
+{% endblock %}

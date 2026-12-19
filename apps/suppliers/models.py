@@ -1,5 +1,5 @@
-"""The shops the workshop buys from, each part bought from them, and what is paid to them
-(docs/rules/shops.md, ADR-0044)."""
+"""The shops the workshop buys from, each part bought for a car, each purchase of stock, and what is
+paid to the shops (docs/rules/shops.md, docs/rules/stock.md, ADR-0044, ADR-0046)."""
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -9,6 +9,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower, Round
 from django.template.defaultfilters import floatformat
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.models import LABEL_MAX_LENGTH, ChangedRecord
@@ -22,6 +23,8 @@ from apps.core.quantity import (
     quantity_words,
 )
 from apps.core.text import kept_as_typed
+from apps.inventory.models import StockMovement, with_unit
+from apps.suppliers.purchase_money import ZERO, BillFigures, price_per_unit
 from apps.workshops.constraints import SameBranch, SameWorkshop
 from apps.workshops.models import BranchModel, WorkshopModel
 
@@ -38,21 +41,30 @@ NAME_TAKEN = _(
 #: The name Cash purchase is stored under (SHOP-67). A page shows its word through shown_name().
 CASH_PURCHASE = "Cash purchase"
 NAME_OF_CASH_PURCHASE = _(
-    "Cash purchase is the ready-made shop at the end of the list, for parts paid on the spot. "
-    "Give this shop another name."
+    "Cash purchase is the name of a ready-made shop, for what is paid on the spot. Give this shop "
+    "another name."
 )
+
+
+class ShopKind(models.TextChoices):
+    """What a shop sells to the workshop: parts for one car, or what it keeps on its shelf. It
+    comes from the list the shop is added from, and nobody is asked (SHOP-2)."""
+
+    SPARE = "spare", _("Spare shop")
+    STOCK = "stock", _("Stock shop")
 
 
 class Shop(WorkshopModel):
     """A place the workshop buys from, shared by its branches like a customer (SHOP-1, SHOP-3).
 
-    Every kind of shop has this one record and the same money rules (ADR-0044). Until Stock
-    shops are built, every shop is a spare shop, so there is no column for its kind yet.
+    Every kind of shop has this one record and the same money rules (ADR-0044). Its kind never
+    changes: a shop that sells both is two shops, one on each list, with two accounts (SHOP-2).
 
-    One of a workshop's shops is ready-made: Cash purchase, for parts paid on the spot at any shop
-    (SHOP-66). Nobody types it, changes it or turns it off (SHOP-67).
+    One of a workshop's spare shops is ready-made: Cash purchase, for parts paid on the spot at any
+    shop (SHOP-66). Nobody types it, changes it or turns it off (SHOP-67).
     """
 
+    kind = models.CharField(_("kind"), max_length=10, choices=ShopKind, editable=False)
     name = models.CharField(_("name"), max_length=NAME_MAX_LENGTH)
     phone = models.CharField(_("phone"), max_length=PHONE_MAX_LENGTH, blank=True)
     address = models.CharField(_("address"), max_length=ADDRESS_MAX_LENGTH, blank=True)
@@ -68,8 +80,11 @@ class Shop(WorkshopModel):
         verbose_name_plural = _("shops")
         constraints = [
             *WorkshopModel.Meta.constraints,
-            # Cash purchase is always as it was made, and no other shop has its name. A workshop's
-            # names are each used once, so this holds it to one Cash purchase too (SHOP-66).
+            models.CheckConstraint(
+                condition=Q(kind__in=ShopKind.values), name="suppliers_shop_kind_known"
+            ),
+            # Cash purchase is always as it was made, and no other shop has its name. A name is used
+            # once on each list, so this holds each list to one Cash purchase too (SHOP-66).
             models.CheckConstraint(
                 condition=Q(
                     is_cash_purchase=True, name=CASH_PURCHASE, phone="", address="", is_active=True
@@ -78,10 +93,12 @@ class Shop(WorkshopModel):
                 name="suppliers_shop_cash_purchase_ready_made",
                 violation_error_message=NAME_OF_CASH_PURCHASE,
             ),
-            # A turned-off shop's name counts too: a shop used again is turned on (SHOP-5).
+            # Once on each list, and a turned-off shop's name counts too: a shop used again is
+            # turned on (SHOP-5).
             models.UniqueConstraint(
                 Lower("name"),
                 "workshop",
+                "kind",
                 name="suppliers_shop_name_once",
                 violation_error_message=NAME_TAKEN,
             ),
@@ -144,7 +161,8 @@ def amount_problem(quantity, shop_price):
 
 
 def wrong_days(days):
-    """What is wrong with these typed days, by box, in words (SHOP-26). One may be None."""
+    """What is wrong with these typed days, by box, in words (SHOP-26, STOCK-27). One may be
+    None."""
     problems = {box: wrong_day(day) for box, day in days.items() if day is not None}
     return {box: problem for box, problem in problems.items() if problem}
 
@@ -358,9 +376,12 @@ class ShopMoneyRecord(BranchModel):
     def change_label(self):
         """It in words, as the change history names it (CHANGE-2), like "Kochi Spares, Cash 22,000,
         Weekly collection": it has no number of its own, and its note may be all that says what it
-        was for. A long note is cut to fit, counted as PostgreSQL counts, each sign of a Malayalam
-        letter too."""
-        said = ", ".join(str(part) for part in (self.shop.name, self, self.note) if str(part))
+        was for. One name may stand on both lists (SHOP-2), so a stock shop's says which account it
+        was: "Malabar Lubes, Stock shop, Cash 5,000". A long note is cut to fit, counted as
+        PostgreSQL counts, each sign of a Malayalam letter too."""
+        account = "" if self.shop.kind == ShopKind.SPARE else self.shop.get_kind_display()
+        words = (self.shop.name, account, self, self.note)
+        said = ", ".join(str(part) for part in words if str(part))
         if len(said) <= LABEL_MAX_LENGTH:
             return said
         return f"{said[: LABEL_MAX_LENGTH - 3].rstrip()}..."
@@ -432,3 +453,181 @@ class ShopDiscount(ShopMoneyRecord):
 
     def shown_kind(self):
         return _("Discount")
+
+
+# ---------------------------------------------------------------------------------------
+# A purchase of stock (STOCK-19 to STOCK-29, ADR-0046)
+# ---------------------------------------------------------------------------------------
+
+BILL_NUMBER_MAX_LENGTH = 40
+NOT_NEGATIVE = _("An amount cannot be negative.")
+
+
+class Purchase(BranchModel):
+    """The goods that came from a stock shop on one day, typed from the shop's own bill, with every
+    amount on it (STOCK-19, STOCK-20). Its shop never changes: a purchase typed at the wrong one is
+    deleted and typed again (STOCK-28).
+
+    Its total is what is owed for it. That is its bill's own total, unless the bill has parts for a
+    car on it or takes off goods given back, which are typed elsewhere (STOCK-24), so both are kept:
+    the paper can always be compared, and is known when it is typed again (STOCK-36). The figures
+    between its lines and its total are its GST, its other charge and its discount (BillFigures);
+    the round-off is worked out from them, never stored (STOCK-49).
+    """
+
+    #: The name of its day's column: its day in the money (STOCK-17).
+    DAY = "came_on"
+    #: Its kind in the change history (CHANGE-8).
+    CHANGED_AS = ChangedRecord.PURCHASE
+
+    shop = models.ForeignKey(
+        Shop, on_delete=models.PROTECT, related_name="+", verbose_name=_("shop")
+    )
+    #: The day the goods came, and so their place among the stock movements (STOCK-27).
+    came_on = models.DateField(_("came on"))
+    #: What the shop's bill prints at its top. Both may stay empty (STOCK-26).
+    bill_number = models.CharField(_("bill number"), max_length=BILL_NUMBER_MAX_LENGTH, blank=True)
+    bill_date = models.DateField(_("bill date"), null=True, blank=True)
+    bill_total = MoneyField(_("total on the bill"), allow_zero=True)
+    total = MoneyField(_("total"), allow_zero=True)
+    gst = MoneyField(_("GST"), allow_zero=True, default=ZERO)
+    other_charge = MoneyField(_("other charge"), allow_zero=True, default=ZERO)
+    discount = MoneyField(_("discount"), allow_zero=True, default=ZERO)
+    typed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        editable=False,
+        verbose_name=_("typed by"),
+    )
+    typed_at = models.DateTimeField(_("typed at"), default=timezone.now, editable=False)
+
+    class Meta(BranchModel.Meta):
+        verbose_name = _("purchase")
+        verbose_name_plural = _("purchases")
+        constraints = [
+            *BranchModel.Meta.constraints,
+            SameWorkshop("shop", name="suppliers_purchase_shop_same_workshop"),
+            # For its lines, whose branch is the purchase's (SameBranch).
+            models.UniqueConstraint(fields=["branch", "id"], name="suppliers_purchase_branch_id"),
+            models.CheckConstraint(
+                condition=Q(bill_total__gte=0),
+                name="suppliers_purchase_bill_total_not_negative",
+                violation_error_message=NOT_NEGATIVE,
+            ),
+            models.CheckConstraint(
+                condition=Q(total__gte=0),
+                name="suppliers_purchase_total_not_negative",
+                violation_error_message=NOT_NEGATIVE,
+            ),
+            models.CheckConstraint(
+                condition=Q(gst__gte=0),
+                name="suppliers_purchase_gst_not_negative",
+                violation_error_message=NOT_NEGATIVE,
+            ),
+            models.CheckConstraint(
+                condition=Q(other_charge__gte=0),
+                name="suppliers_purchase_other_charge_not_negative",
+                violation_error_message=NOT_NEGATIVE,
+            ),
+            models.CheckConstraint(
+                condition=Q(discount__gte=0),
+                name="suppliers_purchase_discount_not_negative",
+                violation_error_message=NOT_NEGATIVE,
+            ),
+            # The bill says more than its lines and their GST, or less: never both (STOCK-24).
+            models.CheckConstraint(
+                condition=Q(other_charge=0) | Q(discount=0),
+                name="suppliers_purchase_more_or_less",
+            ),
+            # What is typed elsewhere is all that was left to explain, so nothing else is kept.
+            models.CheckConstraint(
+                condition=Q(total=F("bill_total")) | Q(other_charge=0, discount=0),
+                name="suppliers_purchase_one_reason",
+            ),
+        ]
+
+    def __str__(self):
+        return self.named()
+
+    def named(self):
+        """It in words: its bill's number, or the day its goods came when the bill has none."""
+        if self.bill_number:
+            return _("bill %(number)s") % {"number": self.bill_number}
+        return date_format(self.came_on)
+
+    def clean(self):
+        self.bill_number = kept_as_typed(self.bill_number)
+        if problems := wrong_days({"came_on": self.came_on, "bill_date": self.bill_date}):
+            raise ValidationError(problems)
+
+    def change_label(self):
+        """It in words, as the change history names it (CHANGE-2, STOCK-28): its shop, its bill's
+        number or its day, and its total, like "Malabar Lubes, bill 4521, 29,100"."""
+        return f"{self.shop.name}, {self.named()}, {floatformat(self.total, '-2g')}"
+
+    @property
+    def day(self):
+        """Its day in the money: the day its goods came (STOCK-17)."""
+        return getattr(self, self.DAY)
+
+    @property
+    def figures(self):
+        """What it keeps under its lines."""
+        elsewhere = self.bill_total - self.total
+        return BillFigures(self.total, self.gst, self.other_charge, self.discount, elsewhere)
+
+
+class PurchaseLine(BranchModel):
+    """One line of a purchase: the amount its bill prints for it, 0 for free goods (STOCK-19,
+    STOCK-20). The product and how many came are its stock movement's, one floor lower, so each fact
+    has one home (ADR-0046). One product may have two lines, as a bill lists one oil in two can
+    sizes (STOCK-22)."""
+
+    purchase = models.ForeignKey(
+        Purchase, on_delete=models.PROTECT, related_name="lines", verbose_name=_("purchase")
+    )
+    movement = models.OneToOneField(
+        StockMovement,
+        on_delete=models.PROTECT,
+        related_name="+",
+        verbose_name=_("stock movement"),
+    )
+    amount = MoneyField(_("amount"), allow_zero=True)
+
+    class Meta(BranchModel.Meta):
+        verbose_name = _("purchase line")
+        verbose_name_plural = _("purchase lines")
+        constraints = [
+            *BranchModel.Meta.constraints,
+            SameWorkshop("purchase", name="suppliers_purchaseline_purchase_same_workshop"),
+            SameBranch("purchase", name="suppliers_purchaseline_purchase_same_branch"),
+            SameWorkshop("movement", name="suppliers_purchaseline_movement_same_workshop"),
+            SameBranch("movement", name="suppliers_purchaseline_movement_same_branch"),
+            models.CheckConstraint(
+                condition=Q(amount__gte=0),
+                name="suppliers_purchaseline_amount_not_negative",
+                violation_error_message=NOT_NEGATIVE,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.product.name} {self.shown_quantity}"
+
+    @property
+    def product(self):
+        return self.movement.product
+
+    @property
+    def quantity(self):
+        return self.movement.quantity
+
+    @property
+    def shown_quantity(self):
+        """How many came, with the unit: 20 litres (STOCK-4)."""
+        return with_unit(self.quantity, self.product.unit)
+
+    @property
+    def price_per_unit(self):
+        """What one cost on the bill, before any tax at its bottom (STOCK-23)."""
+        return price_per_unit(self.amount, self.quantity)

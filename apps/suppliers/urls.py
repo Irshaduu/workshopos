@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.suppliers import views
+from apps.suppliers import purchase_views, views
 
 app_name = "suppliers"
 
@@ -16,6 +16,35 @@ urlpatterns = [
     path("spare-shops/<uuid:key>/payments/", views.payments, name="payments"),
     path("spare-shops/<uuid:key>/statement/", views.statement, name="statement"),
     path("spare-shops/<uuid:key>/statement/pdf/", views.statement_pdf, name="statement_pdf"),
+    path("stock-shops/", views.stock_shops, name="stock_shops"),
+    path("stock-shops/new/<uuid:key>/", views.new_stock_shop, name="new_stock_shop"),
+    path("stock-shops/<uuid:key>/", views.stock_shop, name="stock_shop"),
+    path("stock-shops/<uuid:key>/edit/", views.edit_stock_shop, name="edit_stock_shop"),
+    path("stock-shops/<uuid:key>/turn-off/", views.turn_off_stock_shop, name="turn_off_stock_shop"),
+    path("stock-shops/<uuid:key>/turn-on/", views.turn_on_stock_shop, name="turn_on_stock_shop"),
+    path("stock-shops/<uuid:key>/pay/<uuid:new_key>/", views.pay_stock_shop, name="pay_stock_shop"),
+    path("stock-shops/<uuid:key>/payments/", views.stock_shop_payments, name="stock_shop_payments"),
+    path(
+        "stock-shops/<uuid:key>/new-purchase/<uuid:new_key>/",
+        purchase_views.new_purchase,
+        name="new_purchase",
+    ),
+    path(
+        "stock-shops/<uuid:key>/new-product/<uuid:new_key>/",
+        purchase_views.new_product_of_purchase,
+        name="new_product_of_purchase",
+    ),
+    path("purchases/<uuid:key>/", purchase_views.purchase, name="purchase"),
+    path(
+        "purchases/<uuid:key>/change/<uuid:change_key>/",
+        purchase_views.change_purchase,
+        name="change_purchase",
+    ),
+    path(
+        "purchases/<uuid:key>/delete/<uuid:change_key>/",
+        views.delete_purchase,
+        name="delete_purchase",
+    ),
     path("parts-in-hand/", views.parts_in_hand, name="parts_in_hand"),
     path("parts-in-hand/add/<uuid:key>/", views.add_part, name="add_part"),
     # The delete of a payment or a discount, over its shop's page.
@@ -23,6 +52,11 @@ urlpatterns = [
         "shop-payments/<uuid:key>/delete/<uuid:change_key>/",
         views.delete_payment,
         name="delete_payment",
+    ),
+    path(
+        "stock-shop-payments/<uuid:key>/delete/<uuid:change_key>/",
+        views.delete_stock_payment,
+        name="delete_stock_payment",
     ),
     path(
         "shop-discounts/<uuid:key>/delete/<uuid:change_key>/",

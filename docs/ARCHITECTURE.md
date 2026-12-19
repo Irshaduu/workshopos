@@ -140,6 +140,10 @@ jobs/
 | a rule used by many apps (money, dates) | `core` |
 | a test | `<app>/tests/` |
 
+- **A file that grows too long is split by what it is about,** and each part keeps the
+  layer's name at its end or says what it holds: `suppliers` has `purchase_views.py`
+  beside `views.py`, what both share in `shop_pages.py`, and the rules of a purchase that
+  only read in `purchase_check.py` and `purchase_money.py`.
 - **No business logic in signals.** Every change happens through an explicit
   service call.
 - **No CSS or JS inside templates.** It lives in static files, which allows a
@@ -269,7 +273,9 @@ How each workshop's data stays its own: ADR-0023.
 - **Roles** (ADR-0026): fixed in the code. Every page's mark names its
   module and the permission it needs, and one check, `may_open()`
   (`apps/accounts/selectors.py`), reads it for every page; the tab bar, the
-  menu and the sidebar ask the same check. A member's permissions come from
+  menu and the sidebar ask the same check. A page that does the work of two
+  sides of the workshop, like a purchase with its goods and its amounts, names
+  a permission of each, and needs both. A member's permissions come from
   each app's `permissions.py`, through Django's own `has_perm`.
 - **Per-workshop settings** (ADR-0024): each lives beside the rule that
   uses it, in its app's settings model, one row per workshop. No saved row

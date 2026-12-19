@@ -6,9 +6,9 @@ Delete, or in its place why it cannot be deleted now (CHANGE-12), or that it was
 (SHOP-71). 15 to a page, as v1. Each link inside asks for the next card in this one's place. A
 turned-off shop changes nothing, so it offers no Delete (SHOP-12).
 {% endcomment %}
-{% with payments=asked_card.payments behind=asked_card.behind %}
+{% with payments=asked_card.payments behind=asked_card.behind pages=asked_card.pages %}
 {% with shop=behind.shop chosen=payments.chosen %}
-{% url 'suppliers:payments' shop.pk as address %}
+{% url pages.payments shop.pk as address %}
 <dialog class="form-dialog form-dialog--wide" id="asked-dialog" aria-labelledby="asked-dialog-title"{% if asked_card_open %} open{% endif %}>
   <div class="form-dialog__head">
     <h2 class="form-dialog__title" id="asked-dialog-title">{% translate "Payments and discounts" %}</h2>
@@ -26,7 +26,7 @@ turned-off shop changes nothing, so it offers no Delete (SHOP-12).
               {% if row.refusal %}
                 <p class="money-row__refusal">{{ row.refusal }}</p>
               {% else %}
-                {% if record.method %}{% url 'suppliers:delete_payment' record.pk row.delete_key as delete %}{% else %}{% url 'suppliers:delete_discount' record.pk row.delete_key as delete %}{% endif %}
+                {% if record.method %}{% url pages.delete_payment record.pk row.delete_key as delete %}{% else %}{% url 'suppliers:delete_discount' record.pk row.delete_key as delete %}{% endif %}
                 <a class="btn btn--small btn--danger-outline" href="{{ delete }}{{ behind.card_query }}" hx-get="{{ delete }}{{ behind.card_query }}" aria-label="{% blocktranslate with what=record %}Delete {{ what }}{% endblocktranslate %}" data-card-link>{% translate "Delete" %}</a>
               {% endif %}
             {% endif %}

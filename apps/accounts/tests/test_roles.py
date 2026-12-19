@@ -160,8 +160,9 @@ EVERY_ROLE = re.compile(r"\bRole\.(values|choices|names|labels)\b|\(\s*Role\s*\)
 
 
 def pages_code():
-    """Every view, form and template: the code of the pages."""
-    found = [*APPS.glob("*/views.py"), *APPS.glob("*/forms.py")]
+    """Every view, form and template: the code of the pages. An app with many pages has them in more
+    than one file, like purchase_views.py and shop_pages.py."""
+    found = [*APPS.glob("*/*views.py"), *APPS.glob("*/*pages.py"), *APPS.glob("*/forms.py")]
     found += APPS.glob("*/templates/**/*.html")
     found += (Path(settings.BASE_DIR) / "templates").glob("**/*.html")
     return found

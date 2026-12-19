@@ -147,10 +147,10 @@ def yes_of(html):
 
 
 def records(shop):
-    """What is saved for a shop: its payments' and its discounts' amounts."""
+    """What is saved for a shop: its payments' and its discounts' amounts, the last typed last."""
     return (
-        [payment.amount for payment in ShopPayment.objects.filter(shop=shop)],
-        [discount.amount for discount in ShopDiscount.objects.filter(shop=shop)],
+        [one.amount for one in ShopPayment.objects.filter(shop=shop).order_by("typed_at")],
+        [one.amount for one in ShopDiscount.objects.filter(shop=shop).order_by("typed_at")],
     )
 
 
