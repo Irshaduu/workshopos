@@ -69,6 +69,15 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   `static/js/chips.js`). The list gives each as a `Chip` (`apps/core/pages.py`).
 - A long list's Previous and Next are the same on every list
   (`templates/components/list_pages.html`).
+- A long list of boxes typed from a paper or from a shelf, like New purchase and
+  Count stock, has two helps for the hands: Enter goes to the next box and never
+  saves, and leaving with something typed asks first (`static/js/box-list.js`). A
+  form asks for them with `data-box-list`, its button has `data-after-boxes`, and
+  a page that came back with what was typed says so with `data-unsaved`.
+- A save with more than one thing to ask asks them all on one card over the page,
+  never one after another (STOCK-37). The card stands inside the page's own form, so
+  its answers go with everything that was typed, and closing it loses nothing. It
+  knows what it asked, so an answer never counts for a question nobody saw.
 - A card or a page that comes back refused gives the keyboard to its first wrong
   box, which brings it into view (`point_at_the_problem()`,
   `apps/core/forms.py`).
