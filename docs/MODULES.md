@@ -89,7 +89,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 
 | Module | What it does | App | When |
 |---|---|---|---|
-| Stock shop ledgers | Each stock shop's purchases, payments and what is to pay, the oldest purchase paid first, with the same shop records, money rules and plain statement as a spare shop (ADR-0044). A Cash purchase of their own, for stock paid on the spot, is built last | `suppliers` | Go-live |
+| Stock shop ledgers | Each stock shop's purchases, payments and what is to pay, the oldest purchase paid first, with the same shop records, money rules and plain statement as a spare shop (ADR-0044). A shop that is on both lists says so on both its pages, with the two accounts together. A Cash purchase of their own, for stock paid on the spot, is built last | `suppliers` | Go-live |
 | Shop catalogue | What each shop sells, filled by its own purchases, so nobody keeps a list by hand; which shops sell a product shows on the product's page | `suppliers` | Go-live |
 | Purchases of stock | v1's restock bills. A purchase is typed from the shop's bill: each product's quantity and amount, the bill's total, and the day the goods came, so the shelf and what is to pay move together. The page reads the GST from the total by itself, and says what was to pay before the bill, to compare with the old balance on the paper. A bill that may be typed already asks before it is saved (`docs/rules/stock.md`) | `suppliers` | Go-live |
 | Stock list and low stock | The products on the shelf by category, how many there are and how many are usually kept; Low stock, at a quarter or less; and a page for each product with all that moved it. Use by car and by mechanic comes with Parts on the job card | `inventory` | Go-live |

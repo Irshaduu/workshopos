@@ -192,10 +192,17 @@ Built with the purchases. The paid marks, STOCK-16 and the statement come after 
 - **STOCK-15** The Stock shops list is the Spare shops list's twin (SHOP-4 to SHOP-17), with its own
   total. Each card counts the shop's products in place of its items. A button at its head leads to
   the Stock list. *v1: `shop_list.html`.*
-- **STOCK-16** When a shop of the same name is on the Spare shops list, each of the two shops' pages
-  says so in one line, only to read: "Also in Spare shops: 5,000 to pay. Together 7,000." Nothing is
-  joined, because the two accounts add up to the shop's own book whichever one a payment goes to
-  (SHOP-2). *New.*
+- **STOCK-16** When a shop of the same name, whatever the capitals, is on the Spare shops list, each
+  of the two shops' pages says so in one line under its figures, only to read: "Also in Spare shops:
+  5,000 to pay. Together 7,000." A tap opens the other page. An advance there, or nothing to pay,
+  reads as everywhere (SHOP-41), and parts there with no price yet are said too, because they are
+  owed as well (SHOP-18): "2 parts not priced." Together takes an advance at one off what is to pay
+  at the other, and says the word again when it is another one: "Advance 500. Together: 1,500 to
+  pay." With nothing at one of the two it is left out, because it would only say the other's figure
+  again. A turned-off shop is named too, because it may hold an advance (SHOP-10), and Cash purchase
+  never is, because it is no shop. Nothing is joined: the two accounts add up to the shop's own book
+  whichever one a payment goes to (SHOP-2). Only the name ties them, so two shops that merely share
+  one get two names, like Modern Auto Oils (SHOP-7). *New.*
 - **STOCK-17** A stock shop's page is a spare shop's page (SHOP-44 to SHOP-48). Its figures are
   Products, the different products ever bought there, Total purchased, Total paid and To pay. Under
   Record a payment stands its purchase history: the purchases of the period by the day they came,
@@ -537,6 +544,9 @@ Built with each page.
     products was counted in the 60 days before its Came on, and that count found at least as many more
     as the purchase brings. This one comes sooner if the staging trial shows its case, a bill dated
     after a count that had its goods in it. It needs nothing new in the data.
+- What was to pay before a bill, for a shop on both lists: New purchase says it for this account
+  alone (STOCK-60), where the old balance on the paper holds both. Until then the shop's page says the
+  two together (STOCK-16). Later, if such shops turn out to be common.
 - A record of its own for goods given back, with its day, its quantity and its money: after go-live,
   with GST, because the tax needs it too. Until then STOCK-28 and STOCK-48.
 - The owners' alert for a count that differs and for a changed purchase: with the bell (Phase 6).

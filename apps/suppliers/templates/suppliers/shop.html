@@ -6,7 +6,8 @@ beside the back control (SHOP-45); its top block, with its name, phone and addre
 button and its three dots, which hold Edit shop and Turn off, or Turn on (SHOP-48), and under a thin
 line its figures, for all time (SHOP-44); Record a payment (suppliers/_pay.html); then its purchase
 history. A spare shop's page and a stock shop's build on it, and say only what differs: their list, their
-sign, what they count, and what was bought (STOCK-17). A turned-off shop says so at the top, and nothing on it changes
+sign, what they count, and what was bought (STOCK-17). Under the figures stands the same shop's account on
+the other list, when it has one (STOCK-16). A turned-off shop says so at the top, and nothing on it changes
 (SHOP-12). Cash purchase has a line of help in place of a phone and an address, no three dots
 (SHOP-67), and no Record a payment, because each part there is paid with its price (SHOP-71).
 Each card over the page is sent open when its address asked for it or its save was refused (SHOP-8),
@@ -118,6 +119,7 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
     {% endif %}
   </dl>
   {% endwith %}
+  {% if other %}{% include "suppliers/_other_account.html" %}{% endif %}
 </section>
 
 {% if pay %}{% include "suppliers/_pay.html" %}{% endif %}

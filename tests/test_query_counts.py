@@ -37,6 +37,7 @@ from apps.jobs.tests.factories import (
     JobLineFactory,
 )
 from apps.staff.tests.factories import StaffMemberFactory
+from apps.suppliers.models import ShopKind
 from apps.suppliers.purchase_money import usual_gst
 from apps.suppliers.services import add_cash_purchase
 from apps.suppliers.tests.factories import (
@@ -435,10 +436,25 @@ def bought_parts(shop):
     )
 
 
+def on_both_lists(shop):
+    """The same shop with an account on the other list too, and something to pay there: for a stock
+    shop's other account, also a part with no price yet. So its page names that account
+    (STOCK-16)."""
+    if shop.kind == ShopKind.STOCK:
+        bought_parts(ShopFactory(workshop=shop.workshop, name=shop.name))
+    else:
+        there = ShopFactory(workshop=shop.workshop, stock=True, name=shop.name)
+        bought_goods(there, ProductFactory(workshop=shop.workshop))
+    return shop
+
+
 def shop_page_rows(member):
     """A shop's page, with its parts of this year (SHOP-46) and its payments: each row leaves one
-    more part paid, so every paid mark shows, with one part paid in part (SHOP-63)."""
-    shop = ShopFactory(workshop=member.workshop, phone="9000000002", address="MG Road, Kochi")
+    more part paid, so every paid mark shows, with one part paid in part (SHOP-63). The shop has an
+    account on the other list too (STOCK-16)."""
+    shop = on_both_lists(
+        ShopFactory(workshop=member.workshop, phone="9000000002", address="MG Road, Kochi")
+    )
 
     def add_row():
         bought_parts(shop)
@@ -565,8 +581,10 @@ def stock_shops_rows(name, **keys):
 
 
 def stock_shop_page_rows(member):
-    """A stock shop's page, with its purchases of this year and its payments (STOCK-17)."""
-    shop = ShopFactory(workshop=member.workshop, stock=True, phone="9000000002")
+    """A stock shop's page, with its purchases of this year, its payments (STOCK-17), and the line
+    of its other account (STOCK-16). What is paid ends inside a purchase, so one is part paid and
+    the later ones are not paid (SHOP-63)."""
+    shop = on_both_lists(ShopFactory(workshop=member.workshop, stock=True, phone="9000000002"))
 
     def add_row():
         bought_goods(shop, *ProductFactory.create_batch(2, workshop=member.workshop))
