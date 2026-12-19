@@ -10,6 +10,7 @@ import pytest
 from django.http import Http404
 from django.utils import timezone
 
+from apps.accounts.tests.factories import UserFactory
 from apps.inventory.models import MovementKind, Product, StockMovement, Unit
 from apps.inventory.selectors import (
     BELOW_ZERO,
@@ -54,6 +55,12 @@ def workshop(db):
 @pytest.fixture
 def branch(workshop):
     return first_branch(StockMovement(workshop=workshop))
+
+
+@pytest.fixture
+def someone(db):
+    """A person who may see no shop, so no row says where its goods came from (STOCK-34)."""
+    return UserFactory()
 
 
 @pytest.fixture
@@ -451,13 +458,13 @@ def test_a_turned_off_product_is_on_no_page_of_the_list(workshop, a_shelf):
 # A product's stock history.
 
 
-def test_stock_13_each_row_says_by_how_many_and_what_it_left(workshop, branch, oil):
+def test_stock_13_each_row_says_by_how_many_and_what_it_left(workshop, branch, someone, oil):
     came_in(oil, "20", 6)
     used(oil, "26", 5)
     counted(oil, "3", 4, said="-6", reason="A bill was not typed")
     used(oil, "0.5", 3)
 
-    history = stock_history_of(workshop, branch, oil)
+    history = stock_history_of(workshop, branch, someone, oil)
 
     assert [(row.shown_change, row.shown_after, row.difference) for row in history.rows] == [
         ("-0.5", "2.5", ""),
@@ -470,7 +477,7 @@ def test_stock_13_each_row_says_by_how_many_and_what_it_left(workshop, branch, o
     assert history.shelf.number == number_of(branch, oil)
 
 
-def test_stock_13_a_counts_difference_follows_what_is_typed_since(workshop, branch, oil):
+def test_stock_13_a_counts_difference_follows_what_is_typed_since(workshop, branch, someone, oil):
     """10 more were counted than typed. Once their purchase is typed for a day before the count, the
     rows still add up, and the count agrees; Count history keeps what was seen (STOCK-56)."""
     counted(oil, "2", 9)
@@ -478,7 +485,7 @@ def test_stock_13_a_counts_difference_follows_what_is_typed_since(workshop, bran
 
     came_in(oil, "10", 5)
 
-    rows = stock_history_of(workshop, branch, oil).rows
+    rows = stock_history_of(workshop, branch, someone, oil).rows
     assert [(row.shown_change, row.shown_after, row.difference) for row in rows] == [
         ("0", "12", ""),
         ("+10", "12", ""),
@@ -488,12 +495,12 @@ def test_stock_13_a_counts_difference_follows_what_is_typed_since(workshop, bran
 
 
 def test_stock_13_the_history_shows_45_to_a_page_each_with_the_number_it_left(
-    workshop, branch, oil
+    workshop, branch, someone, oil
 ):
     for number in range(HISTORY_PAGE_SIZE + 5):
         used(oil, "1", number + 1)
 
-    first, last = (stock_history_of(workshop, branch, oil, page) for page in (1, 2))
+    first, last = (stock_history_of(workshop, branch, someone, oil, page) for page in (1, 2))
 
     assert (len(first.rows), len(last.rows), first.count) == (45, 5, 50)
     assert (first.rows[0].after, last.rows[-1].after) == (-50, -1)
@@ -501,16 +508,16 @@ def test_stock_13_the_history_shows_45_to_a_page_each_with_the_number_it_left(
     assert (last.next_query, last.previous_query) == (None, "")
 
 
-def test_stock_13_a_product_nothing_moved_has_an_empty_history(workshop, branch, oil):
-    history = stock_history_of(workshop, branch, oil)
+def test_stock_13_a_product_nothing_moved_has_an_empty_history(workshop, branch, someone, oil):
+    history = stock_history_of(workshop, branch, someone, oil)
 
     assert (history.count, history.rows, history.shelf.number) == (0, [], 0)
 
 
-def test_stock_13_another_branchs_movements_are_not_in_it(workshop, branch, oil):
+def test_stock_13_another_branchs_movements_are_not_in_it(workshop, branch, someone, oil):
     came_in(oil, "20", branch=BranchFactory(workshop=workshop))
 
-    assert stock_history_of(workshop, branch, oil).count == 0
+    assert stock_history_of(workshop, branch, someone, oil).count == 0
 
 
 @pytest.mark.parametrize(

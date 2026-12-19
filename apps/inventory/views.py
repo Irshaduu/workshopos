@@ -19,6 +19,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
 from apps.core.forms import (
+    key_sent,
     old_form_change_words,
     old_form_words,
     point_at_the_problem,
@@ -26,7 +27,6 @@ from apps.core.forms import (
 )
 from apps.core.htmx import asks_for_a_part
 from apps.core.pages import PAGE, SEARCH, list_query, page_number
-from apps.core.text import kept_as_typed
 from apps.inventory import services
 from apps.inventory.forms import (
     CategoryForm,
@@ -100,7 +100,10 @@ def new_product(request, key):
     if form.is_valid():
         try:
             product = services.add_product(
-                request.workshop, key, **form.cleaned_data, another=_key_in(request, "another")
+                request.workshop,
+                key,
+                **form.cleaned_data,
+                another=key_sent(request.POST, "another"),
             )
         except SameName as asked:
             card = ProductCard(form, key, same_name=asked.product)
@@ -130,7 +133,7 @@ def change_category(request):
                 request.workshop,
                 typed["category"].pk,
                 name=typed["name"],
-                into=_key_in(request, "into"),
+                into=key_sent(request.POST, "into"),
             )
         except CategoryThere as asked:
             card = CategoryCard(form, into=asked.category, moving=asked.products)
@@ -170,15 +173,6 @@ class CategoryCard:
 
 def _category_form(request, data=None):
     return CategoryForm(data, workshop=request.workshop)
-
-
-def _key_in(request, name):
-    """The key a question's button sent, so a yes is about what the person saw; None for any other
-    send."""
-    try:
-        return uuid.UUID(request.POST.get(name, ""))
-    except ValueError:
-        return None
 
 
 def _listed(request):
@@ -228,18 +222,10 @@ def _repeat(request, saved):
     same answer. Anything else came from an old card, like a page brought back by Back, and was not
     saved, so the notice says so."""
     form = ProductForm(request.POST)
-    form.is_valid()
-    typed = form.cleaned_data
-    name = typed.get("name", "")
-    same = {
-        "category": kept_as_typed(typed.get("category", "")).lower() == saved.category.name.lower(),
-        "name": name == saved.name,
-        "unit": typed.get("unit") == saved.unit,
-        "usually_kept": typed.get("usually_kept") == saved.usually_kept,
-    }
-    if all(same.values()):
+    if form.holds(saved):
         return _added(request, saved)
-    if name and not same["name"]:
+    name = form.cleaned_data.get("name", "")
+    if name and name != saved.name:
         messages.warning(request, old_form_words(saved.name, name))
         return redirect(STOCK_LIST)
     messages.warning(request, old_form_change_words(saved.name))
@@ -278,7 +264,7 @@ def edit_product(request, key):
             return _to(found)
         try:
             changed = services.change_product(
-                request.workshop, key, changes=changes, another=_key_in(request, "another")
+                request.workshop, key, changes=changes, another=key_sent(request.POST, "another")
             )
         except ProductTurnedOff as refused:
             return _turned_off_first(request, refused.product)
@@ -369,7 +355,7 @@ def _product_page(
     """A product's page: its number, what that says, and its history, with the card that is open
     over it, if any: Edit product, why it was not turned off, or Count."""
     history = stock_history_of(
-        request.workshop, request.branch, found, page_number(request.GET.get(PAGE))
+        request.workshop, request.branch, request.user, found, page_number(request.GET.get(PAGE))
     )
     # Nothing of a turned-off product changes until it is turned on (STOCK-5).
     if not found.is_active or not request.user.has_perm("inventory.save_product"):

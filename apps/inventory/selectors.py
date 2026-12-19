@@ -13,9 +13,10 @@ from collections import namedtuple
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from django.db.models import Case, DecimalField, F, OuterRef, Subquery, Sum, Value, When
+from django.db.models import Case, DecimalField, F, Max, OuterRef, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce, Lower
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.pages import Chip, list_query, one_page
@@ -55,6 +56,8 @@ MOVED_BY = Case(
 )
 #: Before every movement there can be: where a product with no count is added up from.
 BEFORE_ALL = datetime.datetime(1, 1, 1, tzinfo=datetime.UTC)
+#: The smallest step of a moment PostgreSQL keeps.
+A_MOMENT = datetime.timedelta(microseconds=1)
 #: Of one moment, goods come first, then what was used, then a count: so a count holds all that
 #: happened up to it (STOCK-46).
 PLACE = {MovementKind.CAME_IN: 0, MovementKind.USED: 1, MovementKind.COUNTED: 2}
@@ -187,6 +190,140 @@ def walk_of(workshop, branch, product):
     """The walk of one product's movements on this branch's shelf, the first first."""
     moves = StockMovement.objects.for_workshop(workshop).for_branch(branch).filter(product=product)
     return walk(Step(*row) for row in moves.values_list("pk", *Step._fields[1:]))
+
+
+# ---------------------------------------------------------------------------------------
+# Goods that come in, and the counts around them (STOCK-10, STOCK-11, STOCK-27, STOCK-46)
+# ---------------------------------------------------------------------------------------
+
+
+def start_of(day):
+    """The first moment of a day, India time. Goods that came on it stand there, before all that was
+    used or counted that day (STOCK-46)."""
+    return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
+
+
+def right_after(moment):
+    """The next moment there is: where goods stand that came after a count of their own day
+    (STOCK-11)."""
+    return moment + A_MOMENT
+
+
+def last_counts_on(workshop, branch, products, day):
+    """When each of these products, named by its key, was last counted on that day, India time. One
+    not counted that day is not in it (STOCK-11)."""
+    counts = (
+        StockMovement.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(
+            product__in=products,
+            kind=MovementKind.COUNTED,
+            happened_at__gte=start_of(day),
+            happened_at__lt=start_of(day + datetime.timedelta(days=1)),
+        )
+    )
+    return dict(counts.order_by().values_list("product").annotate(last=Max("happened_at")))
+
+
+@dataclass(frozen=True)
+class Placed:
+    """Goods of a purchase as they stand on the shelf: how many of a product, named by its key, and
+    from which moment (STOCK-46)."""
+
+    product: uuid.UUID
+    quantity: Decimal
+    happened_at: datetime.datetime
+
+
+@dataclass(frozen=True)
+class ShelfThen:
+    """A product's shelf as a purchase would leave it: what it says now, what it would say then, and
+    when the product was last counted, None when never. A count holds, so goods that stand before it
+    move no number (STOCK-10)."""
+
+    product: Product
+    now: Decimal
+    then: Decimal
+    counted_at: datetime.datetime | None
+
+    def holds(self, happened_at):
+        """Whether the product was counted after this moment, so goods there are in the count."""
+        return self.counted_at is not None and happened_at <= self.counted_at
+
+    @property
+    def counted_on(self):
+        """The day of that count, India time."""
+        return timezone.localdate(self.counted_at)
+
+    @property
+    def shown_then(self):
+        """What the shelf would then say, with the unit, in a sentence: 12 litres."""
+        return with_unit(self.then, self.product.unit)
+
+
+def shelves_then(workshop, branch, *, gone=(), come=()):
+    """What the shelf would say of each product, by its key, once the goods in `gone` are taken away
+    and those in `come` are there (STOCK-27, STOCK-28, STOCK-48). It reads the numbers as
+    on_the_shelf() does, so a page never says two numbers for one product. One query."""
+    keys = {goods.product for goods in (*gone, *come)}
+    found = {}
+    for product in on_the_shelf(workshop, branch).filter(pk__in=keys):
+        shelf = ShelfThen(product, product.on_the_shelf, product.on_the_shelf, product.counted_at)
+        moved = sum(
+            sign * goods.quantity
+            for sign, some in ((-1, gone), (1, come))
+            for goods in some
+            if goods.product == product.pk and not shelf.holds(goods.happened_at)
+        )
+        found[product.pk] = replace(shelf, then=shelf.now + moved)
+    return found
+
+
+def products_found(workshop, search, most):
+    """The products turned on that have every typed word in their name or their category, by
+    category and then by name, as the Stock list's search finds them (STOCK-53), and at most `most`
+    of them: for a page that takes one from a few, like a new purchase (STOCK-22). With nothing
+    typed, none."""
+    words = [word.casefold() for word in kept_as_typed(search).split()]
+    if not words:
+        return []
+    products = _by_name(Product.objects.for_workshop(workshop).filter(is_active=True))
+    return list(itertools.islice((one for one in products if _is_found(one, words)), most))
+
+
+# ---------------------------------------------------------------------------------------
+# Where a movement came from (STOCK-13, ADR-0046)
+# ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Source:
+    """What a stock movement came from, for a product's history: its words, like a shop's name, and
+    the address that opens it, like the purchase (STOCK-13)."""
+
+    words: str
+    address: str
+
+
+#: What names the movements that an app above made. A purchase and a job card are above inventory,
+#: so each such app hands over one function from its AppConfig.ready(), as it does its permissions
+#: (ADR-0026, ADR-0046). It gets the workshop, the branch, the person and the movements' keys, and
+#: answers with the Source of each of its own that this person may see, by the movement's key.
+SOURCES = []
+
+
+def add_source(names):
+    """Adds an app's function to the list."""
+    SOURCES.append(names)
+
+
+def sources_of(workshop, branch, user, keys):
+    """The source of each of these movements that an app names and this person may see. One query
+    for each app, however many movements."""
+    found = {}
+    for names in SOURCES:
+        found |= names(workshop, branch, user, keys)
+    return found
 
 
 # ---------------------------------------------------------------------------------------
@@ -432,6 +569,8 @@ class HistoryRow:
     before: Decimal
     after: Decimal
     unit: str
+    #: What it came from, when this person may see it: a purchase, named by its shop (STOCK-13).
+    source: Source | None = None
 
     @property
     def is_count(self):
@@ -476,10 +615,11 @@ class StockHistory:
         return list_query(page=self.page + 1) if self.page < self.pages else None
 
 
-def stock_history_of(workshop, branch, product, page=1):
+def stock_history_of(workshop, branch, user, product, page=1):
     """All that moved a product on this branch's shelf, the newest first, 45 to a page, each with
-    the number after it (STOCK-13). The whole history is walked, because each number stands on the
-    ones before it. Two queries, however many movements."""
+    the number after it, and what it came from when this person may see it (STOCK-13). The whole
+    history is walked, because each number stands on the ones before it. The same number of queries,
+    however many movements."""
     walked = walk_of(workshop, branch, product)
     number = walked[-1].after if walked else ZERO
     walked.reverse()
@@ -491,11 +631,18 @@ def stock_history_of(workshop, branch, product, page=1):
         .select_related("typed_by")
         .in_bulk(keys)
     )
+    sources = sources_of(workshop, branch, user, keys)
     return StockHistory(
         shelf=OnTheShelf(product, number),
         count=found.paginator.count,
         rows=[
-            HistoryRow(movements[row.step.key], row.before, row.after, product.unit)
+            HistoryRow(
+                movements[row.step.key],
+                row.before,
+                row.after,
+                product.unit,
+                sources.get(row.step.key),
+            )
             # One that someone took away since the walk was read is left out.
             for row in found.object_list
             if row.step.key in movements

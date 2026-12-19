@@ -6,6 +6,9 @@ join, so two people at one product never both decide from one number.
 """
 
 import datetime
+import uuid
+from dataclasses import dataclass
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -30,6 +33,7 @@ from apps.inventory.selectors import (
     category_named,
     has_moved,
     on_the_shelf,
+    right_after,
     same_named,
     still_there,
 )
@@ -38,8 +42,6 @@ from apps.workshops.services import KeyUsed, save_once
 #: The boxes of a product, in their order on its card.
 PRODUCT_BOXES = ("category", "name", "unit", "usually_kept")
 UNIT_FIXED = _("Its unit is fixed now, because its stock has moved.")
-#: The smallest step of a moment PostgreSQL keeps.
-A_MOMENT = datetime.timedelta(microseconds=1)
 
 
 class ProductTurnedOff(Exception):
@@ -273,6 +275,99 @@ def _locked(workshop, key):
     return get_object_or_404(Product.objects.for_workshop(workshop).select_for_update(), pk=key)
 
 
+def lock_products(workshop, keys):
+    """These products by their keys, all locked until the transaction ends, in one order, so two
+    saves of the same products never wait for each other. One that is not this workshop's is not
+    found. A purchase locks them after its shop's row (ADR-0046), before it reads a number or a
+    count."""
+    products = Product.objects.for_workshop(workshop).filter(pk__in=keys).order_by("pk")
+    locked = {product.pk: product for product in products.select_for_update()}
+    if len(locked) != len(set(keys)):
+        raise Http404
+    return locked
+
+
+# ---------------------------------------------------------------------------------------
+# Goods that come in (STOCK-20, STOCK-44, STOCK-46)
+# ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class GoodsIn:
+    """The goods of one line of a purchase, for the shelf: the key their stock movement has, how
+    many of which product, from which moment, and what they cost, with their share of the bill's GST
+    (STOCK-44)."""
+
+    key: uuid.UUID
+    product: uuid.UUID
+    quantity: Decimal
+    happened_at: datetime.datetime
+    cost: Decimal
+
+
+def set_goods(workshop, branch, by, *, products, saved, goods):
+    """Makes just these goods what came in with one purchase, each one stock movement (ADR-0046):
+    new ones are added, those that changed are changed, and those no longer there are taken away.
+
+    The caller runs the transaction, and locked the products first with lock_products(): `products`
+    is its answer, and `saved` the purchase's movements, read after that lock, none for a new one.
+    The shelf of a turned-off product never moves (check_goods_may_move()).
+    """
+    if not transaction.get_connection().in_atomic_block:
+        raise RuntimeError("Goods come in inside the transaction of their purchase (ADR-0046).")
+    check_goods_may_move(products, saved, goods)
+    kept = {movement.pk: movement for movement in saved}
+    asked = {one.key: one for one in goods}
+    new = []
+    for one in goods:
+        movement = kept.get(one.key)
+        if movement is None:
+            movement = StockMovement(
+                id=one.key,
+                workshop=workshop,
+                branch=branch,
+                product=products[one.product],
+                kind=MovementKind.CAME_IN,
+                typed_by=by,
+            )
+            new.append(movement)
+        movement.product = products[one.product]
+        movement.quantity, movement.happened_at = one.quantity, one.happened_at
+        movement.cost = one.cost
+        _check(movement)
+        if one.key in kept:
+            movement.save(update_fields=["quantity", "happened_at", "cost"])
+    StockMovement.objects.for_workshop(workshop).for_branch(branch).bulk_create(new)
+    gone = kept.keys() - asked.keys()
+    StockMovement.objects.for_workshop(workshop).for_branch(branch).filter(pk__in=gone).delete()
+
+
+def check_goods_may_move(products, saved, goods):
+    """Refuses goods that would move the shelf of a turned-off product: new goods of it, another
+    quantity or moment, or goods taken away raise ProductTurnedOff. Only what they cost may change
+    (STOCK-5). Its arguments are set_goods()'s, which asks it too; a purchase asks it first, before
+    any question of its own."""
+    asked = {one.key: one for one in goods}
+    kept = {movement.pk for movement in saved}
+    moved = [
+        movement.product_id
+        for movement in saved
+        if not _is_the_same_place(movement, asked.get(movement.pk))
+    ]
+    for product in moved + [one.product for one in goods if one.key not in kept]:
+        if not products[product].is_active:
+            raise ProductTurnedOff(products[product])
+
+
+def _is_the_same_place(movement, one):
+    """Whether these goods, None when they are taken away, leave the shelf's number as it is: the
+    same quantity at the same moment."""
+    return one is not None and (movement.quantity, movement.happened_at) == (
+        one.quantity,
+        one.happened_at,
+    )
+
+
 # ---------------------------------------------------------------------------------------
 # Counting (STOCK-9 to STOCK-12)
 # ---------------------------------------------------------------------------------------
@@ -292,7 +387,7 @@ def count_stock(workshop, branch, key, by, typed, *, reason=""):
     """
     reason = kept_as_typed(reason)
     with transaction.atomic():
-        products = _locked_together(workshop, [count.product for count in typed])
+        products = lock_products(workshop, [count.product for count in typed])
         saved = list(
             StockMovement.objects.for_workshop(workshop).for_branch(branch).filter(count_key=key)
         )
@@ -342,24 +437,13 @@ def _is_the_same_count(saved, typed, reason):
     )
 
 
-def _locked_together(workshop, keys):
-    """These products by their keys, all locked until the transaction ends, in one order, so two
-    saves of the same products never wait for each other. One that is not this workshop's is not
-    found."""
-    products = Product.objects.for_workshop(workshop).filter(pk__in=keys).order_by("pk")
-    locked = {product.pk: product for product in products.select_for_update()}
-    if len(locked) != len(set(keys)):
-        raise Http404
-    return locked
-
-
 def _after_all(workshop, branch, products):
     """The moment of a count or a use: now, and after all that moved any of these products on this
     shelf, so it never shares a moment with one of them, whatever the clock says (STOCK-46)."""
     moves = StockMovement.objects.for_workshop(workshop).for_branch(branch)
     last = moves.filter(product__in=products).aggregate(last=Max("happened_at"))["last"]
     now = timezone.now()
-    return now if last is None else max(now, last + A_MOMENT)
+    return now if last is None else max(now, right_after(last))
 
 
 def _check(movement):
