@@ -30,7 +30,7 @@ something is to pay.
     {% endfor %}
     {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
   </form>
-  {% comment %}How the paid marks are worked out, where there are any: a stock shop's come with them (STOCK-17).{% endcomment %}
-  {% if shop.kind == "spare" %}<p class="pay__foot"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>{% translate "Payments cover the oldest parts first." %}</p>{% endif %}
+  {% comment %}How the paid marks are worked out (SHOP-64, STOCK-62).{% endcomment %}
+  <p class="pay__foot"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>{% if shop.kind == "stock" %}{% translate "Payments cover the oldest purchases first." %}{% else %}{% translate "Payments cover the oldest parts first." %}{% endif %}</p>
 </section>
 {% endwith %}

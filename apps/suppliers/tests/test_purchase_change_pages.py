@@ -28,8 +28,10 @@ from apps.suppliers.selectors import HISTORY_PAGE_SIZE
 from apps.suppliers.tests.factories import (
     PurchaseFactory,
     PurchaseLineFactory,
+    ShopDiscountFactory,
     ShopFactory,
     ShopPartFactory,
+    ShopPaymentFactory,
 )
 from apps.suppliers.tests.purchases import (
     a_bill,
@@ -532,7 +534,7 @@ def test_stock_17_a_purchase_is_one_row_that_opens_on_its_goods(office, member, 
     history = history_in(office.get(f"{page_of(shop)}?period=all_time"))
 
     said = words_of(history)
-    assert f"{date_format(ago(3))} Bill 4521, 2 products Rs 13,230.40" in said
+    assert f"{date_format(ago(3))} Bill 4521, 2 products Not paid Rs 13,230.40" in said
     assert "5W-30 Castrol Edge 10 litres, 1,000 per unit Rs 10,000" in said
     assert "5W-30 Castrol Edge 1 litre Free" in said
     assert "Mobil XHP 222 3 litres, 333.33 per unit Rs 1,000" in said
@@ -597,14 +599,49 @@ def test_stock_17_its_page_counts_its_products_and_not_its_bills(
     assert "Products 2" in listed
 
 
-def test_stock_17_a_stock_shop_has_no_paid_marks_to_explain_yet(office, member, shop, purchase):
+def test_stock_62_each_kind_of_shop_says_what_its_payments_cover_first(
+    office, member, shop, purchase
+):
     spare = ShopFactory(workshop=member.workshop)
     ShopPartFactory(workshop=member.workshop, shop=spare)
 
-    said = "Payments cover the oldest parts first."
-    assert said not in words_of(content(office.get(page_of(shop))))
-    spare_page = office.get(reverse("suppliers:shop", kwargs={"key": spare.pk}))
-    assert said in words_of(content(spare_page))
+    its_page = words_of(content(office.get(page_of(shop))))
+    spare_page = words_of(content(office.get(reverse("suppliers:shop", kwargs={"key": spare.pk}))))
+
+    assert "Payments cover the oldest purchases first." in its_page
+    assert "Payments cover the oldest parts first." in spare_page
+    assert ("oldest parts" in its_page, "oldest purchases" in spare_page) == (False, False)
+
+
+def test_stock_62_each_purchase_shows_its_paid_mark_on_its_closed_row(office, member, shop):
+    for total, days in (("0", 9), ("61832", 8), ("26196", 5), ("34008", 1)):
+        PurchaseFactory(
+            workshop=member.workshop,
+            shop=shop,
+            total=Decimal(total),
+            gst=Decimal("0"),
+            came_on=ago(days),
+        )
+    ShopPaymentFactory(workshop=member.workshop, shop=shop, amount=Decimal("62000"))
+    ShopDiscountFactory(workshop=member.workshop, shop=shop, amount=Decimal("332"))
+
+    # All time, because early in January some of these days are last year's.
+    page = history_in(office.get(f"{page_of(shop)}?period=all_time"))
+    rows = re.findall(r'<summary class="purchase__row">.*?</summary>', page, flags=re.DOTALL)
+
+    assert [words_of(row).partition(" products ")[2] for row in rows] == [
+        "Not paid Rs 34,008",
+        "Part paid, Rs 25,696 left Rs 26,196",
+        "Paid Rs 61,832",
+        "Free Rs 0",
+    ]
+    # A word with its own sign, never a colour alone (SHOP-64).
+    assert [re.findall(r"#(circle[\w-]*|chart-pie)", row) for row in rows] == [
+        ["circle"],
+        ["chart-pie"],
+        ["circle-check"],
+        [],
+    ]
 
 
 def test_shop_12_a_turned_off_shop_offers_no_purchase_and_no_change(office, shop, purchase):

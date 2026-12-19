@@ -207,6 +207,12 @@ Built with the purchases. The paid marks, STOCK-16 and the statement come after 
   purchase has an address of its own too, which opens its shop's page there, in a period that holds
   it (STOCK-13). *v1: its Restock Bills panel, one row each, the lines one tap below. v1, changed:
   v1 hid the bills behind a button and showed the shop's catalogue on the page.*
+- **STOCK-62** Payments and discounts cover a stock shop's purchases as they cover a spare shop's
+  parts, the oldest first (SHOP-63 to SHOP-65): by the day the goods came, then by when they were
+  typed, so a bill typed late stands in its own place. Each purchase is Paid, Part paid with what is
+  left, or Not paid, by what is owed for it, never by what its paper says (STOCK-24), and Free when
+  its total is 0. The line under Record a payment says so: "Payments cover the oldest purchases
+  first." *v1: the marks of its restock bills, in the same order. New: Free.*
 - **STOCK-18** The products a shop sells fill themselves from its purchases, so nobody keeps a list.
   Which shops sell a product shows in the product's own rows (STOCK-13). *v1, changed: a hand-made
   catalogue for each shop, with add, turn off, turn on and remove.*

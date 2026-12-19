@@ -392,11 +392,12 @@ Built with payments.
 Built with payments.
 
 - **SHOP-63** Payments and discounts together cover the parts oldest first, by ordered day, then by
-  when they were typed. Each priced part shows Paid; Part paid, with what is left; or Not paid. A
-  part not priced shows Not priced, and a free part Free. They are worked out each time the page is
-  read, and nothing is saved. *v1: Fully Covered, Partially and Unpaid, worked out for the page.
-  v1, changed: v1 put parts in hand in the wrong order; Part paid names what is left, where v1
-  named what was covered, because what is left is what the page is for.*
+  when they were typed (a stock shop's purchases: STOCK-62). Each priced part shows Paid; Part paid,
+  with what is left; or Not paid. A part not priced shows Not priced, and a free part Free. They are
+  worked out each time the page is read, and nothing is saved. *v1: Fully Covered, Partially and
+  Unpaid, worked out for the page. v1, changed: v1 put parts in hand in the wrong order; Part paid
+  names what is left, where v1 named what was covered, because what is left is what the page is
+  for.*
 - **SHOP-64** A line under Record a payment says how the marks are worked out: "Payments cover the
   oldest parts first." A mark is a word and a sign, never a colour alone, in v1's colours: Not paid
   red with an empty circle, Part paid amber with a pie, Paid green with a tick, Not priced on sand,
