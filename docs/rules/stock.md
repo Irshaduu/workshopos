@@ -187,7 +187,7 @@ Built with the products. The chip Price rose comes with the selling price.
 
 ## The stock shops, and a shop's page
 
-Built with the purchases. The paid marks, STOCK-16 and the statement come after them.
+Built with the purchases, then the paid marks and STOCK-16 with the statement.
 
 - **STOCK-15** The Stock shops list is the Spare shops list's twin (SHOP-4 to SHOP-17), with its own
   total. Each card counts the shop's products in place of its items. A button at its head leads to
@@ -206,11 +206,11 @@ Built with the purchases. The paid marks, STOCK-16 and the statement come after 
 - **STOCK-17** A stock shop's page is a spare shop's page (SHOP-44 to SHOP-48). Its figures are
   Products, the different products ever bought there, Total purchased, Total paid and To pay. Under
   Record a payment stands its purchase history: the purchases of the period by the day they came,
-  the newest first, 45 to a page, with New purchase at its head. Each is one row that opens. Closed,
-  it shows its day, the number on its bill, how many products, its total and its paid mark
-  (SHOP-63). Open, it shows its lines, each with its quantity, its price per unit and its amount,
-  then what the bill has under them, its GST, its other charge, its discount and its round-off, who
-  typed it, and Change. After a save the page comes back at that purchase, open and lit (SHOP-38). A
+  the newest first, 45 to a page, with Statement and New purchase at its head. Each is one row that
+  opens. Closed, it shows its day, the number on its bill, how many products, its paid mark and its
+  total. Open, it shows its lines, each with its quantity, its price per unit and its amount, then
+  what the bill has under them, its GST, its other charge, its discount and its round-off, who typed
+  it, and Change. After a save the page comes back at that purchase, open and lit (SHOP-38). A
   purchase has an address of its own too, which opens its shop's page there, in a period that holds
   it (STOCK-13). *v1: its Restock Bills panel, one row each, the lines one tap below. v1, changed:
   v1 hid the bills behind a button and showed the shop's catalogue on the page.*
@@ -427,14 +427,30 @@ built, the Stock shops list does not show it.
 
 Built with the paid marks.
 
-- **STOCK-31** A stock shop's statement is the spare shops' one (SHOP-72 to SHOP-75, SHOP-80, SHOP-83
-  to SHOP-88). Each purchase is one block that never breaks over two pages, unless it is longer than
-  a page: its day, its bill's number and date in the place of the day a part was received, its
-  products with their quantity, unit and amount, the GST, the other charge, the discount and the
-  round-off that its bill has, and its total in Purchased. A purchase counts as its lines in the
-  statement's limit. It names no car at all. Never on it, besides SHOP-80's list: what a product is
-  sold for, what is left on it, how many are on the shelf, or a count. *New: v1 had no statement for
-  these shops.*
+- **STOCK-31** A stock shop's statement is the spare shops' one (SHOP-72 to SHOP-75, SHOP-80,
+  SHOP-83 to SHOP-88), with its purchases where that one has parts, and their count in its head.
+  Each purchase stands on the day its goods came: its bill's number and date in the place of the day
+  a part was received, its products with their quantity, unit and amount, or free, the GST on them,
+  the other charge, the discount and the round-off that its bill has, and its total in Purchased, to
+  which they add up. A row never splits over two pages (SHOP-85), so a purchase of more than 10
+  lines goes on in a second row, which may stand on the next page: in one row, a long first one
+  would leave page 1 with the shop's name alone. In the statement's limit a purchase counts as its
+  own lines. When the bill's own total is another one, the paper says so and why, because the shop
+  looks for its bill (STOCK-24): "The bill says 14,160.00: 2,360.00 of it is for car parts, with any
+  GST on them", or that it takes off goods given back. It says only what the bill says, never that
+  the rest is typed already, because nobody here knows that. A bill put right because goods went
+  back later says nothing of it, because its first total is not kept (STOCK-28). The paper names no
+  car at all. Never on it, besides SHOP-80's list: what a product is sold for, what is left on it,
+  how many are on the shelf, or a count. *New: v1 had no statement for these shops. Measured on
+  2026-12-19: the heaviest 1,000 lines, each a purchase of one product with all its figures, took 92
+  pages, 385 MB and 12 seconds.*
+- **STOCK-61** A shop on both lists gets two statements, one for each account (SHOP-2). So each of
+  the two papers says at its foot that the other one is there, once that account has anything bought
+  or paid: "Parts for a car have a statement of their own", or "Goods for stock have a statement of
+  their own". And the two files never share a name: "Malabar Lubes Statement for stock 1-Dec-2026 to
+  15-Dec-2026", and the other for car parts. A shop on one list has the plain paper and the plain
+  name (SHOP-74). *New: without it a shop gets two files of one name with two figures to pay, and
+  the second looks like the first one put right.*
 
 ## What a product costs
 

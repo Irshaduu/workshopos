@@ -122,6 +122,15 @@
     font-weight: var(--weight-bold);
   }
 
+  /* A long purchase goes on in the next row, with no line between the two (STOCK-31). */
+  .statement-table tbody .statement-goes-on td {
+    border-bottom: 0;
+  }
+
+  .statement-table .statement-goes-on + tr td {
+    padding-top: 0;
+  }
+
   /* The small words under another: a part's quantity and price, whose money it is. */
   .statement-under {
     display: block;
@@ -133,6 +142,24 @@
   .statement-table thead .statement-under {
     color: inherit;
     font-size: 8pt;
+  }
+
+  /* The goods of a stock shop's purchase, one under another, each with how many and its amount; then
+     what its bill has under them, in the small words, a little apart (STOCK-31). */
+  .statement-goods,
+  .statement-figure {
+    display: block;
+  }
+
+  .statement-goods + .statement-goods,
+  .statement-goods + .statement-figure,
+  .statement-says {
+    margin-top: 1mm;
+  }
+
+  .statement-figure {
+    color: var(--color-paper-muted);
+    font-size: 9pt;
   }
 
   /* Still open on this line: no price yet, or not received. */

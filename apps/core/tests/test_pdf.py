@@ -1,7 +1,7 @@
 """A printed paper's PDF: what it may read, and what making one leaves behind (apps/core/pdf.py,
 ADR-0039). The papers themselves are tested in their own apps: the bill in
 apps/billing/tests/test_printed_bill.py, a shop's statement in
-apps/suppliers/tests/test_statement_pages.py.
+apps/suppliers/tests/test_statement_pages.py and test_stock_statement.py.
 
 Each PDF here is paper.html with nothing on it, so the tests need no paper of an app above.
 """

@@ -438,8 +438,8 @@ def bought_parts(shop):
 
 def on_both_lists(shop):
     """The same shop with an account on the other list too, and something to pay there: for a stock
-    shop's other account, also a part with no price yet. So its page names that account
-    (STOCK-16)."""
+    shop's other account, also a part with no price yet. So its page names that account, and its
+    paper says that the other one is there (STOCK-16, STOCK-61)."""
     if shop.kind == ShopKind.STOCK:
         bought_parts(ShopFactory(workshop=shop.workshop, name=shop.name))
     else:
@@ -480,10 +480,11 @@ def payments_rows(member):
 def statement_rows(name):
     """A shop's statement of this month, or its PDF: what stood before it, with a part not priced,
     then for each row two parts, a payment and a discount. The payment leaves an advance, so its
-    word under the figure shows too (SHOP-72, SHOP-84)."""
+    word under the figure shows too (SHOP-72, SHOP-84). Its other account has a paper of its own,
+    and this one says so (STOCK-61)."""
 
     def rows(member):
-        shop = ShopFactory(workshop=member.workshop)
+        shop = on_both_lists(ShopFactory(workshop=member.workshop))
         long_ago = timezone.localdate() - timedelta(days=40)
         for price in (Decimal("48475"), None):
             ShopPartFactory(
@@ -591,6 +592,25 @@ def stock_shop_page_rows(member):
         money_moved(shop, "7500000.50")
 
     return reverse("suppliers:stock_shop", kwargs={"key": shop.pk}), add_row
+
+
+def stock_shop_statement_rows(name):
+    """A stock shop's statement of this month, or its PDF (STOCK-31): what stood before it, then for
+    each row a purchase of one row and one that goes on in a second, a payment and a discount."""
+
+    def rows(member):
+        shop = on_both_lists(ShopFactory(workshop=member.workshop, stock=True))
+        long_ago = timezone.localdate() - timedelta(days=40)
+        PurchaseFactory(workshop=member.workshop, shop=shop, came_on=long_ago)
+
+        def add_row():
+            for many in (2, 6):
+                bought_goods(shop, *ProductFactory.create_batch(many, workshop=member.workshop))
+            money_moved(shop, "11248650.55")
+
+        return f"{reverse(name, kwargs={'key': shop.pk})}?period=this_month", add_row
+
+    return rows
 
 
 def stock_shop_payments_rows(member):
@@ -744,6 +764,10 @@ WITH_ROWS = {
     "suppliers:new_stock_shop": stock_shops_rows("suppliers:new_stock_shop", key=uuid.uuid7()),
     "suppliers:stock_shop": stock_shop_page_rows,
     "suppliers:stock_shop_payments": stock_shop_payments_rows,
+    "suppliers:stock_shop_statement": stock_shop_statement_rows("suppliers:stock_shop_statement"),
+    "suppliers:stock_shop_statement_pdf": stock_shop_statement_rows(
+        "suppliers:stock_shop_statement_pdf"
+    ),
     "suppliers:new_purchase": new_purchase_rows,
     "suppliers:change_purchase": saved_purchase_rows("suppliers:change_purchase"),
     "suppliers:delete_purchase": saved_purchase_rows("suppliers:delete_purchase"),

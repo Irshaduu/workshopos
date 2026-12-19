@@ -10,7 +10,7 @@ opens the row when the page comes back to it.
 <section class="panel" aria-labelledby="history-title">
   <div class="panel__head">
     <h2 class="panel__title" id="history-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Purchase history" %} <span class="title-count title-count--card num">{{ history.count }}</span></h2>
-    <div class="panel__tools">{% include "suppliers/_new_purchase_button.html" with small=True %}</div>
+    <div class="panel__tools">{% include "suppliers/_statement_button.html" with small=True %}{% include "suppliers/_new_purchase_button.html" with small=True %}</div>
   </div>
   {% if history.count %}
     <ol class="purchases">

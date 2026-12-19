@@ -389,8 +389,10 @@ def test_shop_88_a_long_period_is_never_read_whole(shop, monkeypatch):
     assert all("LIMIT 4" in sql for sql in read)
 
 
-@pytest.mark.parametrize(("period", "made"), [(Period.THIS_MONTH, 8), (Period.ALL_TIME, 4)])
+@pytest.mark.parametrize(("period", "made"), [(Period.THIS_MONTH, 9), (Period.ALL_TIME, 5)])
 def test_shop_72_a_longer_statement_makes_no_more_queries(workshop, branch, shop, period, made):
+    """Four for what stood before the period, four for its records, and one that looks for the shop
+    on the other list (STOCK-61)."""
     for count in (1, 9):
         for _ in range(count):
             bought(shop, "10")

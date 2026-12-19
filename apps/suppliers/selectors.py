@@ -72,6 +72,7 @@ PURCHASES_NEWEST_FIRST = tuple(f"-{column}" for column in PURCHASES_OLDEST_FIRST
 PAYMENTS_PAGE_SIZE = 15
 #: The most lines of one statement, about 40 pages (SHOP-88). Its PDF is laid out in memory, about
 #: 0.2 MB for each line (measured on 2026-12-17), so one with no limit could stop a small server.
+#: The heaviest line is a stock shop's purchase of one product (STOCK-31).
 STATEMENT_LINES = 1000
 #: What a refusal says first (CHANGE-12): of a payment or a discount (SHOP-61), and of a part paid
 #: on the spot (SHOP-71).
@@ -223,6 +224,12 @@ class ShopMoney:
         return self.items + self.purchases > 0
 
     @property
+    def has_any(self):
+        """Whether anything was ever bought from the shop or paid to it, so it has a period to
+        choose and a statement to make (SHOP-86)."""
+        return self.has_bought or self.covered > 0
+
+    @property
     def covered(self):
         """What the payments and the discounts cover together, the oldest part or purchase first
         (SHOP-63, STOCK-62)."""
@@ -341,17 +348,19 @@ def money_without(workshop, branch, record):
 
 
 def money_with(money, record):
-    """A shop's figures with one more of its parts, payments or discounts counted in: what
-    _money_by() adds up for all of them at once, one record at a time, for the statement's what is
-    to pay after each line (SHOP-72). The records come in the order of their days."""
+    """A shop's figures with one more of its parts, purchases, payments or discounts counted in:
+    what _money_by() adds up for all of them at once, one record at a time, for the statement's what
+    is to pay after each line (SHOP-72). The records come in the order of their days."""
     figure, amount = _counted(record)
     counted = {figure: getattr(money, figure) + amount}
     if isinstance(record, ShopPart):
         counted |= {
             "items": money.items + 1,
             "not_priced": money.not_priced + (not record.is_priced),
-            "last_bought": record.ordered_on,
+            "last_bought": record.day,
         }
+    elif isinstance(record, Purchase):
+        counted |= {"purchases": money.purchases + 1, "last_bought": record.day}
     return replace(money, **counted)
 
 
@@ -751,7 +760,12 @@ def products_bought(workshop, branch, **only):
 def lines_of(workshop, branch, *purchases):
     """The lines of these purchases, as they were typed, each with its product and how many came.
     One query, however many purchases."""
-    return list(
+    return list(_lines_of(workshop, branch, purchases))
+
+
+def _lines_of(workshop, branch, purchases):
+    """The same, still to be asked, so a statement reads no more of them than one holds."""
+    return (
         PurchaseLine.objects.for_workshop(workshop)
         .for_branch(branch)
         .filter(purchase__in=purchases)
@@ -761,16 +775,12 @@ def lines_of(workshop, branch, *purchases):
 
 
 @dataclass(frozen=True)
-class PurchaseRow:
-    """One purchase on its shop's page, with its lines (STOCK-17), its paid mark, with what is left
-    of one paid in part (STOCK-62), and the key its Change opens under, so a change sent twice is
-    kept once (STOCK-29)."""
+class PurchaseGoods:
+    """A purchase with its lines, as its shop's page and a statement show it (STOCK-17,
+    STOCK-31)."""
 
     purchase: Purchase
     lines: list
-    mark: str = ""
-    left: Decimal | None = None
-    change_key: uuid.UUID = field(default_factory=uuid.uuid7)
 
     @property
     def products(self):
@@ -781,6 +791,17 @@ class PurchaseRow:
     def round_off(self):
         """The paise its bill took off or added, 0 for none (STOCK-49)."""
         return self.purchase.figures.round_off(sum(line.amount for line in self.lines))
+
+
+@dataclass(frozen=True)
+class PurchaseRow(PurchaseGoods):
+    """One purchase on its shop's page: also its paid mark, with what is left of one paid in part
+    (STOCK-62), and the key its Change opens under, so a change sent twice is kept once
+    (STOCK-29)."""
+
+    mark: str = ""
+    left: Decimal | None = None
+    change_key: uuid.UUID = field(default_factory=uuid.uuid7)
 
 
 @dataclass(frozen=True)
@@ -804,9 +825,7 @@ def purchases_of(workshop, branch, shop, asked, covered):
     (STOCK-62). Four queries, however many purchases."""
     purchases = _purchases_asked(workshop, branch, shop, asked.chosen).select_related("typed_by")
     page = one_page(purchases, asked.page, HISTORY_PAGE_SIZE)
-    lines = defaultdict(list)
-    for line in lines_of(workshop, branch, *page.object_list):
-        lines[line.purchase_id].append(line)
+    lines = _by_purchase(lines_of(workshop, branch, *page.object_list))
     reach = reach_of(workshop, branch, shop, covered)
     return PurchaseHistory(
         asked=replace(asked, page=page.number),
@@ -817,6 +836,14 @@ def purchases_of(workshop, branch, shop, asked, covered):
             for purchase in page.object_list
         ],
     )
+
+
+def _by_purchase(lines):
+    """These lines under their purchase's key, each purchase's as they were typed."""
+    found = defaultdict(list)
+    for line in lines:
+        found[line.purchase_id].append(line)
+    return found
 
 
 def asked_with_purchase(workshop, branch, shop, asked, purchase):
@@ -1120,17 +1147,23 @@ def payments_of(workshop, branch, user, shop, chosen, page):
 
 
 # ---------------------------------------------------------------------------------------
-# A shop's statement (SHOP-72 to SHOP-75, SHOP-80, SHOP-83 to SHOP-88)
+# A shop's statement (SHOP-72 to SHOP-75, SHOP-80, SHOP-83 to SHOP-88, STOCK-31)
 # ---------------------------------------------------------------------------------------
+
+#: The most goods of a purchase in one row of a statement. A row never splits (SHOP-85), so a longer
+#: purchase goes on in the next row, which may stand on the next page (STOCK-31). In one row, a long
+#: first one would leave page 1 with nothing but the shop's name.
+GOODS_IN_A_ROW = 10
 
 
 @dataclass(frozen=True)
 class StatementLine:
-    """One line of a statement: a part, a payment or a discount, and the shop's figures after it
-    (SHOP-72)."""
+    """One line of a statement: a part, a purchase of stock with its goods, a payment or a discount,
+    and the shop's figures after it (SHOP-72, STOCK-31)."""
 
-    record: ShopPart | ShopPayment | ShopDiscount
+    record: ShopPart | Purchase | ShopPayment | ShopDiscount
     after: ShopMoney
+    goods: PurchaseGoods | None = None
 
     @property
     def is_part(self):
@@ -1140,12 +1173,19 @@ class StatementLine:
     def is_payment(self):
         return isinstance(self.record, ShopPayment)
 
+    @property
+    def goods_by_row(self):
+        """The goods of a purchase, as many to a row as one may hold (STOCK-31)."""
+        return list(itertools.batched(self.goods.lines, GOODS_IN_A_ROW, strict=False))
+
 
 @dataclass(frozen=True)
 class Statement:
     """A shop's statement, worked out when it is read (SHOP-72): its days, with no first one for
-    All time; the shop's figures before them; and a line for each part, payment and discount. The
-    paper reads nothing else of the shop or of the workshop but their names (SHOP-80)."""
+    All time; the shop's figures before them; and a line for each part, or purchase of stock, each
+    payment and each discount. The paper reads nothing else of the shop or of the workshop but their
+    names (SHOP-80), and whether the shop has an account on the other list too, which has a
+    statement of its own (STOCK-61)."""
 
     shop: Shop
     first: datetime.date | None
@@ -1153,6 +1193,12 @@ class Statement:
     before: ShopMoney
     lines: list
     made_at: datetime.datetime
+    is_one_of_two: bool = False
+
+    @property
+    def is_of_stock(self):
+        """Whether it is a stock shop's, which lists purchases where a spare shop's lists parts."""
+        return self.shop.kind == ShopKind.STOCK
 
     @property
     def day_before(self):
@@ -1173,6 +1219,11 @@ class Statement:
         return self.after.items - self.before.items
 
     @property
+    def purchases(self):
+        """How many purchases of stock it lists, for a stock shop's head."""
+        return self.after.purchases - self.before.purchases
+
+    @property
     def purchased(self):
         return self.after.purchased - self.before.purchased
 
@@ -1186,16 +1237,17 @@ class Statement:
 
 
 def _by_day(rows, compare, day):
-    """Of these parts, payments or discounts, those whose day in the money compares so with `day`:
-    "lt", "lte" or "gte"."""
+    """Of these parts, purchases, payments or discounts, those whose day in the money compares so
+    with `day`: "lt", "lte" or "gte"."""
     return rows.filter(**{f"{rows.model.DAY}__{compare}": day})
 
 
 def statement_of(workshop, branch, shop, chosen, now=None):
     """A shop's statement for the chosen period (SHOP-72); None when the period has more lines than
-    one statement holds (SHOP-88). It never has a day in the future: it ends today when the period
-    ends later. Of one day, the parts come first, then the payments, then the discounts, each as
-    they were typed (SHOP-83). Eight queries, however many lines."""
+    one statement holds (SHOP-88), where a purchase of stock counts as its own lines (STOCK-31).
+    It never has a day in the future: it ends today when the period ends later. Of one day, what was
+    bought comes first, then the payments, then the discounts, each as they were typed (SHOP-83).
+    At most 14 queries, however many lines."""
     now = now or timezone.now()
     today = timezone.localdate(now)
     last = min(chosen.last or today, today)
@@ -1213,14 +1265,24 @@ def statement_of(workshop, branch, shop, chosen, now=None):
         records += rows[: STATEMENT_LINES + 1]
     if len(records) > STATEMENT_LINES:
         return None
-    # A stable sort, so the records of one day stay in the order they were read: part, payment,
-    # discount, and each as it was typed.
+    purchases = [record for record in records if isinstance(record, Purchase)]
+    bought = _lines_of(workshop, branch, purchases)[: STATEMENT_LINES + 1]
+    if len(records) - len(purchases) + len(bought) > STATEMENT_LINES:
+        return None
+    goods = _by_purchase(bought)
+    # A stable sort, so the records of one day stay in the order they were read: part, purchase,
+    # payment, discount, and each as it was typed.
     records.sort(key=lambda record: record.day)
     lines, money = [], before
     for record in records:
         money = money_with(money, record)
-        lines.append(StatementLine(record, money))
-    return Statement(shop, first, last, before, lines, made_at=now)
+        its_goods = None
+        if isinstance(record, Purchase):
+            its_goods = PurchaseGoods(record, goods[record.pk])
+        lines.append(StatementLine(record, money, its_goods))
+    there = on_the_other_list(workshop, shop)
+    is_one_of_two = there is not None and money_of(workshop, branch, there).has_any
+    return Statement(shop, first, last, before, lines, made_at=now, is_one_of_two=is_one_of_two)
 
 
 def _file_day(day):
@@ -1231,7 +1293,11 @@ def _file_day(day):
 
 def statement_file_name(statement):
     """The name of the statement's PDF, with no ".pdf": the shop, then the word and the days, which
-    are never cut, like Bosch Car Service Kochi Statement 1-Dec-2026 to 15-Dec-2026 (SHOP-74)."""
+    are never cut, like Bosch Car Service Kochi Statement 1-Dec-2026 to 15-Dec-2026 (SHOP-74). A
+    shop with two accounts gets two papers, so each says which one it is (STOCK-61)."""
+    word = "Statement"
+    if statement.is_one_of_two:
+        word += " for stock" if statement.is_of_stock else " for car parts"
     last = _file_day(statement.last)
     if statement.first is None:
         days = f"up to {last}"
@@ -1239,7 +1305,7 @@ def statement_file_name(statement):
         days = last
     else:
         days = f"{_file_day(statement.first)} to {last}"
-    return named_file([statement.shop.name], f"Statement {days}")
+    return named_file([statement.shop.name], f"{word} {days}")
 
 
 # ---------------------------------------------------------------------------------------

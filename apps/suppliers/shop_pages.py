@@ -49,6 +49,8 @@ class ShopPages:
     pay: str
     payments: str
     delete_payment: str
+    statement: str
+    statement_pdf: str
 
 
 SHOP_PAGES = {
@@ -62,6 +64,8 @@ SHOP_PAGES = {
         pay="suppliers:pay_shop",
         payments="suppliers:payments",
         delete_payment="suppliers:delete_payment",
+        statement="suppliers:statement",
+        statement_pdf="suppliers:statement_pdf",
     ),
     ShopKind.STOCK: ShopPages(
         shops="suppliers:stock_shops",
@@ -73,6 +77,8 @@ SHOP_PAGES = {
         pay="suppliers:pay_stock_shop",
         payments="suppliers:stock_shop_payments",
         delete_payment="suppliers:delete_stock_payment",
+        statement="suppliers:stock_shop_statement",
+        statement_pdf="suppliers:stock_shop_statement_pdf",
     ),
 }
 

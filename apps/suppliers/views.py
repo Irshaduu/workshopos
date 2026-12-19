@@ -605,13 +605,26 @@ def _payments(request, kind, key):
 @page("printed_shop_statement", "suppliers.see_shops")
 @require_GET
 def statement(request, key):
+    """A spare shop's statement (SHOP-72)."""
+    return _statement(request, ShopKind.SPARE, key)
+
+
+@page("printed_shop_statement", "suppliers.see_shops")
+@require_GET
+def stock_shop_statement(request, key):
+    """A stock shop's, which lists its purchases (STOCK-31)."""
+    return _statement(request, ShopKind.STOCK, key)
+
+
+def _statement(request, kind, key):
     """A shop's statement for the period its address asks, as it prints, with its PDF, turned on or
     off (SHOP-72 to SHOP-75, SHOP-86). Its address keeps the shop's page as it was left, so the back
     control goes there. A period too long for one paper says so in its place (SHOP-88). Cash
     purchase has none (SHOP-87)."""
-    found = shop_of(request.workshop, key, kind=ShopKind.SPARE, is_cash_purchase=False)
-    asked = history_asked(request)
-    address = _statement_address("statement", found)
+    found = shop_of(request.workshop, key, kind=kind, is_cash_purchase=False)
+    asked = history_asked(request, found)
+    pages = SHOP_PAGES[kind]
+    address = reverse(pages.statement, kwargs={"key": found.pk})
     made = statement_of(request.workshop, request.branch, found, asked.chosen)
     context = {
         "shop": found,
@@ -622,11 +635,12 @@ def statement(request, key):
         "statement_address": address,
         "period_menu": asked.chosen.menu(address, asked.period_keep),
         "period_keep": asked.period_keep,
-        "own_tab": "suppliers:spare_shops",
+        "own_tab": pages.shops,
     }
     if made is not None:
         # The PDF reads the period alone: the day the history is seen by is not the paper's.
-        context["pdf_address"] = _statement_address("statement_pdf", found) + asked.chosen.query
+        pdf_address = reverse(pages.statement_pdf, kwargs={"key": found.pk})
+        context["pdf_address"] = pdf_address + asked.chosen.query
         context["pdf_name"] = f"{statement_file_name(made)}.pdf"
     return render(request, "suppliers/statement.html", context)
 
@@ -634,19 +648,26 @@ def statement(request, key):
 @page("printed_shop_statement", "suppliers.see_shops")
 @require_GET
 def statement_pdf(request, key):
+    return _statement_pdf(request, ShopKind.SPARE, key)
+
+
+@page("printed_shop_statement", "suppliers.see_shops")
+@require_GET
+def stock_shop_statement_pdf(request, key):
+    return _statement_pdf(request, ShopKind.STOCK, key)
+
+
+def _statement_pdf(request, kind, key):
     """The same statement as one A4 PDF, named after the shop and the days (SHOP-74). A period too
     long for one goes to the statement's page, which says so (SHOP-88)."""
-    found = shop_of(request.workshop, key, kind=ShopKind.SPARE, is_cash_purchase=False)
+    found = shop_of(request.workshop, key, kind=kind, is_cash_purchase=False)
     chosen = history_asked(request).chosen
     made = statement_of(request.workshop, request.branch, found, chosen)
     if made is None:
-        return redirect(_statement_address("statement", found) + chosen.query)
+        address = reverse(SHOP_PAGES[kind].statement, kwargs={"key": found.pk})
+        return redirect(address + chosen.query)
     context = {"statement": made, "file_name": statement_file_name(made)}
     return pdf_answer(request, "suppliers/statement_pdf.html", context)
-
-
-def _statement_address(name, shop):
-    return reverse(f"suppliers:{name}", kwargs={"key": shop.pk})
 
 
 # ---------------------------------------------------------------------------------------
