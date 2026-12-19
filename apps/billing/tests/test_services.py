@@ -12,10 +12,11 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.billing.models import Bill, BillCounter, number_from
-from apps.billing.selectors import bill_sheet, financial_year_of
+from apps.billing.selectors import bill_sheet
 from apps.billing.services import NotOpen, TotalChanged, settle_bill
 from apps.billing.tests.conftest import Place, payments, refused
 from apps.billing.tests.factories import BillCounterFactory
+from apps.core.periods import financial_year_of
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.jobs.models import JobCard, JobCardStatus, JobCardStep, StepKind
 from apps.jobs.services import cancel_job_card

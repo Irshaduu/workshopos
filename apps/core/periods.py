@@ -65,6 +65,18 @@ def _month_end(day):
     return day.replace(day=calendar.monthrange(day.year, day.month)[1])
 
 
+def financial_year_of(day):
+    """The year a financial year starts in, for a day in it: 1 April to 31 March, as Indian
+    tax counts a year (SETTLE-28, SETTLE-30). 31 March 2027 is in 2026's year."""
+    return day.year if day.month >= 4 else day.year - 1
+
+
+def financial_year_days(year):
+    """The first and the last day of the financial year that starts in `year`, so a date
+    box and the server keep one rule (SETTLE-44)."""
+    return datetime.date(year, 4, 1), datetime.date(year + 1, 3, 31)
+
+
 def days_of(period, today, first=None, last=None):
     """A period's first and last day, both counted, from India's today (PERIOD-3); None and None
     for All time (PERIOD-7). A week runs Monday to Sunday (PERIOD-4); a month and a year follow
