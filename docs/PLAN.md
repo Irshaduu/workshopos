@@ -20,10 +20,11 @@ counts in nothing, and its job card is settled again with a new one; every repor
 sales register (ADR-0043). The spare shops are built, on one set of shop records for every kind
 of shop (ADR-0044): each part bought from them, Parts in hand, what is to pay, the payments and
 discounts, Cash purchase, for a part paid on the spot at any shop, and a shop's statement, one
-plain PDF for a cross-check. The stock has begun (ADR-0046): the products on the shelf, how many
-there are, Low stock, and the count, with every count that differed. The stock shops and their
-purchases come next, on the same shop records. The read-only Job card view comes after go-live,
-with Car profiles, and the Live report with Overview.
+plain PDF for a cross-check. The stock has its products, with how many there are, Low stock and
+the count (ADR-0046), and the stock shops, on the same shop records: a purchase is typed from the
+shop's bill, and puts its goods on the shelf and its total in what is to pay. Their paid marks and
+their statement come next, then the cost. The read-only Job card view comes after go-live, with
+Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -236,6 +237,11 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     the shelf, worked out from its stock movements; Low stock; a page for each
     product with all that moved it; and the count, of one product or of many,
     with Count history
+  - built: the stock shops, with their list, their pages and their payments, on
+    the same records as the spare shops; and their purchases, each typed from
+    the shop's bill, with the GST read from its total, one card for all there
+    is to ask, its change and its delete; and on a product's page the shop its
+    goods came from
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received
