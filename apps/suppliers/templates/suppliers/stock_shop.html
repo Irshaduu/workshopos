@@ -3,7 +3,7 @@
 {% comment %}
 A stock shop's page: what it has of its own (STOCK-17, suppliers/shop.html has the rest). It counts the
 different products ever bought there, and its purchase history is the purchases, each one row that opens
-(suppliers/_purchases.html), with New purchase at its head.
+(suppliers/_purchases.html), with Statement and New purchase at its head.
 {% endcomment %}
 {% block bought_css %}<link rel="stylesheet" href="{% static 'suppliers/purchases.css' %}">{% endblock %}
 {% block list_name %}{% translate "Stock shops" %}{% endblock %}
@@ -19,6 +19,8 @@ different products ever bought there, and its purchase history is the purchases,
     <p class="empty__title">{% translate "Nothing bought yet" %}</p>
     <p class="empty__text">{% translate "Each bill you type from this shop will show here, with its goods on the shelf." %}</p>
     {% include "suppliers/_new_purchase_button.html" %}
+    {% comment %}With an advance paid and nothing bought yet, there is something to state (SHOP-86).{% endcomment %}
+    {% if money.covered %}{% include "suppliers/_statement_button.html" %}{% endif %}
   </div>
 {% endif %}
 {% endblock %}

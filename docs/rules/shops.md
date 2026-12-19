@@ -454,7 +454,9 @@ Built with payments.
 
 ## The statement
 
-Built with the statement.
+Built with the statement. A stock shop's follows the same rules, with its purchases where this one
+has parts, and what that changes (STOCK-31). A shop on both lists has one for each account
+(STOCK-61).
 
 - **SHOP-72** A shop's statement is for the period chosen on its page: what was to pay before its
   first day, its parts, payments and discounts in the order of their days, each with what is to
@@ -503,21 +505,21 @@ Built with the statement.
   says so and asks for a shorter one, and makes no PDF; two statements join with no gap (SHOP-73).
   *New: a PDF is laid out in memory, about 0.2 MB for each line, and 2,600 lines took 612 MB
   (measured on 2026-12-17), so one with no limit could stop a small server for everybody. The load
-  test on staging (Phase 7) checks the number.*
+  test on staging (Phase 7) checks the number, with a stock shop's, which is heavier (STOCK-31).*
 - **SHOP-80** The statement leaves the workshop, and a file that is sent can be passed on. Its job
   is a cross-check between two sides who know each other, so it prints only what that needs. Of the
   shop and of the workshop it has only the name: no logo, address, phone, email or person (his
   point, 2026-12-15). The two names stay, because a shop sells to many workshops, and a paper with
   no sender checks nothing. A car on it is only its brand and model, from its job card, like BMW X5.
   Never printed: a plate, a VIN, a chassis code or a colour; a customer's name or phone; a customer
-  price; a job card's or a bill's number; who typed a line; and what a person typed for the workshop
-  itself, which is Ordered for and the note of a payment or a discount, because either can hold a
-  plate, a name or a private word. So a part in hand names no car. A test fills every one of these
-  with a marked value and looks for it on the paper; what a car brings joins it with Parts on the job
-  card, and until then no line names a car. *v1: its statement named a car by its brand and
-  model only, with no test. v1, changed: v1 also printed Ordered for, and when a part was taken off
-  a car, v1 wrote that car's plate into it (`spare_shop_unassign_item`), so those plates did go to
-  the shop; and it printed each payment's note.*
+  price; the number of a job card or of the workshop's own bill; who typed a line; and what a person
+  typed for the workshop itself, which is Ordered for and the note of a payment or a discount,
+  because either can hold a plate, a name or a private word. So a part in hand names no car. A test
+  fills every one of these with a marked value and looks for it on the paper; what a car brings
+  joins it with Parts on the job card, and until then no line names a car. *v1: its statement named
+  a car by its brand and model only, with no test. v1, changed: v1 also printed Ordered for, and
+  when a part was taken off a car, v1 wrote that car's plate into it (`spare_shop_unassign_item`),
+  so those plates did go to the shop; and it printed each payment's note.*
 
 ## Who may do what
 
@@ -543,8 +545,7 @@ Built with the shops, each permission with its page.
 
 - Each shop's opening balance, typed once by an owner and then locked, the oldest debt: with
   Go-live tools.
-- The stock shops' own Cash purchase (STOCK-30), their paid marks and their statement: Stock shops
-  (`docs/rules/stock.md`).
+- The stock shops' own Cash purchase (STOCK-30): Stock shops (`docs/rules/stock.md`).
 - Putting a part in hand on a car and taking it off, a part ordered from the job card, and Parts
   transport: with Parts on the job card.
 - The shop's own bill number on a part: later. The client pays a running balance, not bill by

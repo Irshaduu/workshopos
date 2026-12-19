@@ -1,18 +1,20 @@
 {% load i18n %}
 {% comment %}
-A shop's statement as it prints (SHOP-72, SHOP-80, SHOP-83 to SHOP-85), the plainest paper we make:
-its page shows it, and the server's PDF is made from it (PRINT-2). It only shows what statement_of()
+A shop's statement as it prints (SHOP-72, SHOP-80, SHOP-83 to SHOP-85, STOCK-31), the plainest paper we
+make: its page shows it, and the server's PDF is made from it (PRINT-2). It only shows what statement_of()
 worked out (apps/suppliers/selectors.py). It goes to the shop, and a file that is sent can be passed
 on. So of the shop and of the workshop it prints the name alone, never an address or a phone; and
 never what a person typed for the workshop itself, Ordered for and the note of a payment or a
 discount, nor who typed a line. Each figure has its paise, so a column adds up by eye (docs/DESIGN.md).
+A stock shop's lists its purchases, each with its goods (suppliers/_statement_purchase.html), where a spare
+shop's lists its parts.
 {% endcomment %}
 {% with before=statement.before after=statement.after workshop=request.workshop.name %}
 <article class="sheet" aria-label="{% translate 'The statement as it prints' %}">
   <header class="statement-head">
     <div class="statement-who">
       <p class="statement-shop">{{ statement.shop.name }}</p>
-      <p class="statement-days">{% with first=statement.first|date:"j-M-Y" last=statement.last|date:"j-M-Y" %}{% if not statement.first %}{% blocktranslate %}Up to {{ last }}{% endblocktranslate %}{% elif first == last %}{{ last }}{% else %}{% blocktranslate %}{{ first }} to {{ last }}{% endblocktranslate %}{% endif %}{% endwith %}, {% if statement.parts %}{% blocktranslate count count=statement.parts with shown=statement.parts|floatformat:"0g" %}{{ shown }} part{% plural %}{{ shown }} parts{% endblocktranslate %}{% else %}{% translate "no parts" %}{% endif %}</p>
+      <p class="statement-days">{% with first=statement.first|date:"j-M-Y" last=statement.last|date:"j-M-Y" %}{% if not statement.first %}{% blocktranslate %}Up to {{ last }}{% endblocktranslate %}{% elif first == last %}{{ last }}{% else %}{% blocktranslate %}{{ first }} to {{ last }}{% endblocktranslate %}{% endif %}{% endwith %}, {% if statement.is_of_stock %}{% if statement.purchases %}{% blocktranslate count count=statement.purchases with shown=statement.purchases|floatformat:"0g" %}{{ shown }} purchase{% plural %}{{ shown }} purchases{% endblocktranslate %}{% else %}{% translate "no purchases" %}{% endif %}{% elif statement.parts %}{% blocktranslate count count=statement.parts with shown=statement.parts|floatformat:"0g" %}{{ shown }} part{% plural %}{{ shown }} parts{% endblocktranslate %}{% else %}{% translate "no parts" %}{% endif %}</p>
     </div>
     <p class="statement-word">{% translate "Statement" %}</p>
   </header>
@@ -21,8 +23,8 @@ discount, nor who typed a line. Each figure has its paise, so a column adds up b
     <colgroup><col class="statement-col-day"><col class="statement-col-day"><col><col class="statement-col-money"><col class="statement-col-money"><col class="statement-col-discount"><col class="statement-col-money"></colgroup>
     <thead>
       <tr>
-        <th scope="col">{% translate "DATE" %}<span class="statement-under">{% translate "ordered or paid" %}</span></th>
-        <th scope="col">{% translate "RECEIVED" %}</th>
+        <th scope="col">{% translate "DATE" %}<span class="statement-under">{% if statement.is_of_stock %}{% translate "came or paid" %}{% else %}{% translate "ordered or paid" %}{% endif %}</span></th>
+        <th scope="col">{% if statement.is_of_stock %}{% translate "BILL" %}{% else %}{% translate "RECEIVED" %}{% endif %}</th>
         <th scope="col">{% translate "DETAILS" %}</th>
         <th class="statement-money" scope="col">{% translate "PURCHASED" %}</th>
         <th class="statement-money" scope="col">{% translate "PAID" %}</th>
@@ -43,6 +45,7 @@ discount, nor who typed a line. Each figure has its paise, so a column adds up b
         </tr>
       {% endif %}
       {% for line in statement.lines %}
+        {% if line.goods %}{% include "suppliers/_statement_purchase.html" %}{% else %}
         {% with record=line.record amount=line.record.amount|floatformat:"2g" %}
           <tr>
             <td>{{ record.day|date:"j-M-Y" }}</td>
@@ -62,6 +65,7 @@ discount, nor who typed a line. Each figure has its paise, so a column adds up b
             <td class="statement-money">{% include "suppliers/_statement_balance.html" with money=line.after %}</td>
           </tr>
         {% endwith %}
+        {% endif %}
       {% endfor %}
       <tr class="statement-edge statement-end">
         <td>{{ statement.last|date:"j-M-Y" }}</td>
@@ -75,6 +79,7 @@ discount, nor who typed a line. Each figure has its paise, so a column adds up b
     </tbody>
   </table>
   {% if after.not_priced %}<p class="statement-note">{% translate "A part not priced adds nothing until its price is known." %}</p>{% endif %}
+  {% if statement.is_one_of_two %}<p class="statement-note">{% if statement.is_of_stock %}{% translate "Parts for a car have a statement of their own." %}{% else %}{% translate "Goods for stock have a statement of their own." %}{% endif %}</p>{% endif %}
   <p class="statement-note">{% blocktranslate with day=statement.made_at|date:"j-M-Y" time=statement.made_at|time %}Made by {{ workshop }} on {{ day }} at {{ time }}.{% endblocktranslate %}</p>
 </article>
 {% endwith %}

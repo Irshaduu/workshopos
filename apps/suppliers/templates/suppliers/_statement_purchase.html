@@ -1,0 +1,47 @@
+{% load i18n %}
+{% comment %}
+A purchase on a stock shop's statement (STOCK-31), as its bill has it: its day, its bill's number and date, each
+product with how many and its amount, then the figures under them, and its total, to which they add up. A row
+never splits (SHOP-85), so a long purchase goes on in the next one, which may stand on the next page. When the
+bill's own total is another one, it says so and why, so the shop finds its bill (STOCK-24): only what the bill
+says, never that the rest is typed already, because nobody here knows that. Never a price it is sold for, nor
+what is on the shelf.
+{% endcomment %}
+{% with purchase=line.record figures=line.record.figures %}
+{% for few in line.goods_by_row %}
+  <tr{% if not forloop.last %} class="statement-goes-on"{% endif %}>
+    {% if forloop.first %}
+      <td>{{ purchase.day|date:"j-M-Y" }}</td>
+      <td>{{ purchase.bill_number }}{% if purchase.bill_date %}<span class="statement-under">{{ purchase.bill_date|date:"j-M-Y" }}</span>{% endif %}</td>
+    {% else %}
+      <td></td>
+      <td></td>
+    {% endif %}
+    <td>
+      {% for one in few %}<span class="statement-goods">{{ one.product.name }}<span class="statement-under">{{ one.shown_quantity }}, {% if one.amount %}{{ one.amount|floatformat:"2g" }}{% else %}{% translate "free" %}{% endif %}</span></span>{% endfor %}
+      {% if forloop.last %}
+        {% if purchase.gst %}<span class="statement-figure">{% translate "GST" %} {{ purchase.gst|floatformat:"2g" }}</span>{% endif %}
+        {% if purchase.other_charge %}<span class="statement-figure">{% translate "Other charge" %} {{ purchase.other_charge|floatformat:"2g" }}</span>{% endif %}
+        {% if purchase.discount %}<span class="statement-figure">{% translate "Discount" %} -{{ purchase.discount|floatformat:"2g" }}</span>{% endif %}
+        {% if line.goods.round_off %}<span class="statement-figure">{% translate "Round off" %} {{ line.goods.round_off|floatformat:"2g" }}</span>{% endif %}
+        {% if figures.car_parts %}
+          <span class="statement-figure statement-says">{% blocktranslate with total=figures.bill_total|floatformat:"2g" parts=figures.car_parts|floatformat:"2g" %}The bill says {{ total }}: {{ parts }} of it is for car parts, with any GST on them.{% endblocktranslate %}</span>
+        {% elif figures.given_back %}
+          <span class="statement-figure statement-says">{% blocktranslate with total=figures.bill_total|floatformat:"2g" back=figures.given_back|floatformat:"2g" %}The bill says {{ total }}: it takes off {{ back }} for goods given back, with any GST on them.{% endblocktranslate %}</span>
+        {% endif %}
+      {% endif %}
+    </td>
+    {% if forloop.first %}
+      <td class="statement-money">{{ purchase.total|floatformat:"2g" }}</td>
+      <td></td>
+      <td></td>
+      <td class="statement-money">{% include "suppliers/_statement_balance.html" with money=line.after %}</td>
+    {% else %}
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+    {% endif %}
+  </tr>
+{% endfor %}
+{% endwith %}

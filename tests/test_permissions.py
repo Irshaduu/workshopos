@@ -64,6 +64,7 @@ NOT_A_PAGE = {
     "inventory:count_difference": "the line in a count's card, as its number is typed (STOCK-9)",
     "suppliers:part_sum": "the sum inside a part's card, as it is typed (SHOP-24)",
     "suppliers:statement_pdf": "a shop's statement as its PDF, a file and not a page (SHOP-74)",
+    "suppliers:stock_shop_statement_pdf": "the same for a stock shop's (STOCK-31)",
 }
 
 SIGNED_OUT = "signed out"
@@ -324,6 +325,8 @@ MATRIX = {
     "suppliers:turn_on_stock_shop": OFFICE_AND_OWNERS,
     "suppliers:pay_stock_shop": OFFICE_AND_OWNERS,
     "suppliers:stock_shop_payments": OFFICE_AND_OWNERS,
+    "suppliers:stock_shop_statement": OFFICE_AND_OWNERS,
+    "suppliers:stock_shop_statement_pdf": OFFICE_AND_OWNERS,
     "suppliers:delete_stock_payment": OFFICE_AND_OWNERS,
     # They type a purchase from its bill, and change and delete it (STOCK-34, STOCK-35).
     "suppliers:new_purchase": OFFICE_AND_OWNERS,
@@ -437,6 +440,8 @@ RECORD_PAGES = {
     "suppliers:turn_on_stock_shop": partial(ShopFactory, stock=True, is_active=False),
     "suppliers:pay_stock_shop": partial(ShopFactory, stock=True),
     "suppliers:stock_shop_payments": partial(ShopFactory, stock=True),
+    "suppliers:stock_shop_statement": partial(ShopFactory, stock=True),
+    "suppliers:stock_shop_statement_pdf": partial(ShopFactory, stock=True),
     "suppliers:delete_stock_payment": a_stock_shop_payment,
     # The shop the purchase, or the product's card, is for.
     "suppliers:new_purchase": partial(ShopFactory, stock=True),
@@ -473,6 +478,8 @@ WORKSHOP_WIDE_PAGES = {
     "suppliers:turn_on_stock_shop": A_SHOP_IS_SHARED,
     "suppliers:pay_stock_shop": A_SHOP_IS_SHARED,
     "suppliers:stock_shop_payments": A_SHOP_IS_SHARED,
+    "suppliers:stock_shop_statement": A_SHOP_IS_SHARED,
+    "suppliers:stock_shop_statement_pdf": A_SHOP_IS_SHARED,
     "suppliers:new_purchase": A_SHOP_IS_SHARED,
     "suppliers:new_product_of_purchase": A_SHOP_IS_SHARED,
 }

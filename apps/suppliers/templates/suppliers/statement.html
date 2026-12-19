@@ -54,7 +54,7 @@ paper holds shows what to do in its place (SHOP-88).
   <div class="empty">
     <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>
     <p class="empty__title">{% translate "Too long for one statement" %}</p>
-    <p class="empty__text">{% blocktranslate with most=most_lines|floatformat:"0g" %}One statement holds {{ most }} lines, about 40 pages, and this period has more. Choose a shorter period. Two statements join with no gap: the second starts where the first ends.{% endblocktranslate %}</p>
+    <p class="empty__text">{% if shop.kind == "stock" %}{% blocktranslate with most=most_lines|floatformat:"0g" %}One statement holds {{ most }} lines, and each line of a purchase is one. This period has more. Choose a shorter period. Two statements join with no gap: the second starts where the first ends.{% endblocktranslate %}{% else %}{% blocktranslate with most=most_lines|floatformat:"0g" %}One statement holds {{ most }} lines, about 40 pages, and this period has more. Choose a shorter period. Two statements join with no gap: the second starts where the first ends.{% endblocktranslate %}{% endif %}</p>
   </div>
 {% endif %}
 {% endblock %}

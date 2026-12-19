@@ -37,7 +37,7 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
 <div class="page-top">
   <a class="back" href="{% url pages.shops %}">{% block list_name %}{% endblock %}</a>
   {% comment %}With nothing bought and nothing paid at all there is no period to choose, as on Paid bills (PAID-9).{% endcomment %}
-  {% if money.has_bought or money.covered %}{% include "components/period.html" with chosen=history.asked.chosen menu=period_menu address=page_address keep=period_keep menu_id="history-period-menu" %}{% endif %}
+  {% if money.has_any %}{% include "components/period.html" with chosen=history.asked.chosen menu=period_menu address=page_address keep=period_keep menu_id="history-period-menu" %}{% endif %}
 </div>
 
 {% if pay.check %}{% include "suppliers/_pay_question.html" %}{% endif %}

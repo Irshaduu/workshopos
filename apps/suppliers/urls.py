@@ -25,6 +25,16 @@ urlpatterns = [
     path("stock-shops/<uuid:key>/pay/<uuid:new_key>/", views.pay_stock_shop, name="pay_stock_shop"),
     path("stock-shops/<uuid:key>/payments/", views.stock_shop_payments, name="stock_shop_payments"),
     path(
+        "stock-shops/<uuid:key>/statement/",
+        views.stock_shop_statement,
+        name="stock_shop_statement",
+    ),
+    path(
+        "stock-shops/<uuid:key>/statement/pdf/",
+        views.stock_shop_statement_pdf,
+        name="stock_shop_statement_pdf",
+    ),
+    path(
         "stock-shops/<uuid:key>/new-purchase/<uuid:new_key>/",
         purchase_views.new_purchase,
         name="new_purchase",
