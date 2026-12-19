@@ -51,18 +51,6 @@ BOXES = ("paid_on", *PaymentMethod.values)
 FILE_NAME_FALLBACK = "Bill"
 
 
-def financial_year_of(day):
-    """The year a financial year starts in, for a day in it: 1 April to 31 March, as Indian
-    tax counts a year (SETTLE-28, SETTLE-30). 31 March 2027 is in 2026's year."""
-    return day.year if day.month >= 4 else day.year - 1
-
-
-def financial_year_days(year):
-    """The first and the last day of the financial year that starts in `year`, so the date
-    box and the server keep one rule (SETTLE-44)."""
-    return datetime.date(year, 4, 1), datetime.date(year + 1, 3, 31)
-
-
 def change_refusal(workshop, user, bill):
     """Why this person may no longer change this settled bill, in plain words; None when
     they may. Its edit window counts from the moment it was settled, never its date paid,

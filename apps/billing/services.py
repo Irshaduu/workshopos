@@ -22,7 +22,6 @@ from apps.billing.selectors import (
     bill_figures,
     cancelled_since,
     change_refusal,
-    financial_year_of,
     holds,
     is_kept_as,
     printed_names,
@@ -30,6 +29,7 @@ from apps.billing.selectors import (
     typed_boxes,
 )
 from apps.core.money import PaymentMethod, paise_always
+from apps.core.periods import financial_year_of
 from apps.core.text import tidy_spaces
 from apps.jobs.selectors import bill_total, job_card, nothing_to_settle
 from apps.jobs.services import back_to_completed, end_as_settled, lock_job_card

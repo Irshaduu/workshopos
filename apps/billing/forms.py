@@ -10,10 +10,11 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.audit.selectors import earliest_money_date
 from apps.billing.models import CANCEL_REASON_MAX_LENGTH
-from apps.billing.selectors import BOXES, bill_figures, financial_year_days, financial_year_of
+from apps.billing.selectors import BOXES, bill_figures
 from apps.billing.services import CANCEL_NEEDS_A_REASON
 from apps.core.forms import opened_with
 from apps.core.money import MoneyFormField, PaymentMethod
+from apps.core.periods import financial_year_days, financial_year_of
 from apps.core.text import tidy_name, tidy_spaces
 from apps.jobs.forms import CarSearchForm
 from apps.workshops.logo import logo_from_file
