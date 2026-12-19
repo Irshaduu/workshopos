@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from apps.audit.models import DATE, MONEY, AuditSettings, Change
+from apps.core.days import wrong_day
 
 
 def limits(workshop):
@@ -32,13 +33,13 @@ def money_date_problem(workshop, user, day, today=None):
     """Why this person may not date money on this day, in plain words; None when they may
     (CHANGE-13 to CHANGE-16).
 
-    A day in the future is refused for everyone, never moved to today: it is a mistyped
-    year far more often than a plan. A day further back than the limit is refused to anyone
+    A day in the future, or in a year nobody meant, is refused for everyone, as every typed
+    day is (apps/core/days.py). A day further back than the limit is refused to anyone
     without date_money_any_day, and the refusal names the earliest day and who can do it.
     """
     today = today or timezone.localdate()
-    if day > today:
-        return _("This day is in the future. Check the year.")
+    if problem := wrong_day(day, today):
+        return problem
     if user.has_perm("audit.date_money_any_day"):
         return None
     days, earliest = _back_date(workshop, today)

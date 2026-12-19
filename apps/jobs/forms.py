@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.days import wrong_day
 from apps.core.forms import ListSearchForm
 from apps.core.money import MoneyFormField
 from apps.core.text import tidy_name, tidy_spaces
@@ -228,6 +229,8 @@ class JobCardForm(forms.Form):
         admitted = self.cleaned_data["admitted_date"]
         if admitted > timezone.localdate():
             raise ValidationError(_("A car cannot be admitted on a date in the future."))
+        if problem := wrong_day(admitted):
+            raise ValidationError(problem)
         return admitted
 
     def clean(self):

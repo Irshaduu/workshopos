@@ -354,6 +354,12 @@ def test_job_24_a_day_in_the_future_is_refused_never_moved(place):
     assert form.errors == {"admitted_date": ["A car cannot be admitted on a date in the future."]}
 
 
+def test_job_24_a_year_typed_with_two_digits_is_refused(place):
+    form = checked(place, admitted_date="0026-12-18")
+
+    assert form.errors == {"admitted_date": ["This day is long past. Check the year."]}
+
+
 def test_job_24_the_date_is_required(place):
     assert "admitted_date" in checked(place, admitted_date="").errors
 

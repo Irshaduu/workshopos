@@ -52,7 +52,7 @@ workshopos/
 
 | App | Holds |
 |---|---|
-| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, money with its one rule for rounding and the ways it is paid, a quantity's box and its words, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
+| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, money with its one rule for rounding and the ways it is paid, a quantity's box and its words, a typed day, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
 | `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, each branch's letterhead with its logo (ADR-0040), status, the module list and switches (ADR-0011) |
 | `accounts` | users, memberships, roles, platform staff, login security, devices (each browser's session, ADR-0027) |
 | `audit` | change history: deleted, edited, back-dated |
@@ -216,9 +216,11 @@ How each workshop's data stays its own: ADR-0023.
 - **Dates:** India time, `timezone.localdate()`, never `date.today()`.
   Screens show Indian dates and numbers (26 Oct 2026, 1,50,000.00) from our
   own formats file (`apps/core/formats/en/formats.py`): Django has none for
-  Indian English. Which style goes where: `docs/DESIGN.md`. A money date goes
-  through `money_date_problem()` (`apps/audit/selectors.py`): never in the
-  future, and Office no further back than the workshop's back-date limit.
+  Indian English. Which style goes where: `docs/DESIGN.md`. A day a person types
+  goes through `wrong_day()` (`apps/core/days.py`): never in the future, nor in a
+  year nobody meant, like 0026. A money date goes through `money_date_problem()`
+  (`apps/audit/selectors.py`), which asks the same, and lets Office go no further
+  back than the workshop's back-date limit.
 - **Saving once:** a form that makes a new record takes the record's key from
   its address, and its service saves with `save_once()`
   (`apps/workshops/services.py`), so a double tap or a slow network never

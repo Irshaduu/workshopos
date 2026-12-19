@@ -194,8 +194,11 @@ reads it first.
   its check in `Meta`: `Q(amount__gt=0)` for money that moved, and
   `Q(labour__gte=0)` with `allow_zero=True` for a charge. A test walks every
   column (`tests/test_money.py`).
-- **A money date goes through `money_date_problem()`** (`apps/audit/selectors.py`):
-  never in the future, and Office no further back than the workshop's back-date limit
+- **Every day a person types goes through `wrong_day()`** (`apps/core/days.py`): never in
+  the future, nor before the year 2000, because a date box takes a year typed as 26 as
+  0026.
+- **A money date goes through `money_date_problem()`** (`apps/audit/selectors.py`), which
+  asks that too, and lets Office go no further back than the workshop's back-date limit
   (docs/rules/change-history.md). Its date box shows `earliest_money_date()`, but only
   the server decides.
 - **A change to money after it was recorded asks `money_change_refusal()` first**

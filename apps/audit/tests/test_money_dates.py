@@ -48,6 +48,16 @@ def test_change_14_a_day_in_the_future_is_refused_for_everyone(role):
     assert money_date_problem(member.workshop, member.user, tomorrow, today=TODAY) == FUTURE
 
 
+@pytest.mark.parametrize("role", [Role.OWNER, Role.OFFICE])
+def test_change_14_a_year_typed_with_two_digits_is_refused_for_everyone(role):
+    """Typed 22/11/26, the year 26. An owner may date money any day, and this is none."""
+    member = MembershipFactory(role=role)
+
+    problem = money_date_problem(member.workshop, member.user, date(26, 11, 22), today=TODAY)
+
+    assert problem == "This day is long past. Check the year."
+
+
 def test_change_15_office_may_date_money_three_days_back_and_no_further():
     member = MembershipFactory(role=Role.OFFICE)
 

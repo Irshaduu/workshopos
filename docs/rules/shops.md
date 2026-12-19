@@ -154,9 +154,9 @@ Built with shop parts.
   oversized figure stopped a shop's page from opening.*
 - **SHOP-26** The ordered day is required, and starts at today. The received day may be empty: the
   part is On the way. On Add a part both start at today, as in v1, and Received can be emptied.
-  Neither may be in the future, and Received is never before Ordered; PostgreSQL holds the order of
-  the two. *v1: `_clean_spare_dates`, `blank_is_today`. v1, changed: v1's ordered day could be
-  empty.*
+  Neither may be in the future or before the year 2000 (CHANGE-14), and Received is never before
+  Ordered; PostgreSQL holds the order of the two. *v1: `_clean_spare_dates`, `blank_is_today`. v1,
+  changed: v1's ordered day could be empty.*
 - **SHOP-27** These are not money days: Office may type any day back, as in v1, because a part
   moves no cash. Cash purchase is the one exception (SHOP-70). *v1.*
 - **SHOP-28** A part's day in the money is its ordered day: the balance, the statement and the paid
