@@ -107,11 +107,11 @@ def refused(send):
 
 
 def payments(shop):
-    return list(ShopPayment.objects.filter(shop=shop))
+    return list(ShopPayment.objects.filter(shop=shop).order_by("typed_at"))
 
 
 def discounts(shop):
-    return list(ShopDiscount.objects.filter(shop=shop))
+    return list(ShopDiscount.objects.filter(shop=shop).order_by("typed_at"))
 
 
 # Paying.

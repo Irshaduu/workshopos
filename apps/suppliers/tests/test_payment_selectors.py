@@ -14,7 +14,7 @@ from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.core.pages import one_page
 from apps.core.periods import Period, chosen_period
-from apps.suppliers.models import ShopPart, ShopPayment
+from apps.suppliers.models import ShopKind, ShopPart, ShopPayment
 from apps.suppliers.selectors import (
     PAYMENTS_PAGE_SIZE,
     SHOP_FIRST_PERIOD,
@@ -27,7 +27,7 @@ from apps.suppliers.selectors import (
     payments_of,
     reach_of,
     saved_pay,
-    spare_shops_for,
+    shops_for,
     to_pay_everywhere,
 )
 from apps.suppliers.tests.factories import (
@@ -190,7 +190,7 @@ def test_shop_15_an_advance_at_one_shop_never_lowers_what_the_others_are_owed(wo
         if amount:
             paid(shop, amount)
 
-    listed = spare_shops_for(workshop, branch)
+    listed = shops_for(workshop, branch, ShopKind.SPARE)
 
     assert (listed.to_pay, listed.shops_to_pay) == (30550, 2)
     assert (listed.advance, listed.shops_with_advance) == (3350, 2)
@@ -222,7 +222,9 @@ def test_shop_42_the_list_and_the_page_show_the_plain_sum_of_the_rows(workshop, 
     some_rows(shop, seed)
     some_rows(ShopFactory(workshop=workshop), seed + 100)
 
-    (row,) = [row for row in spare_shops_for(workshop, branch).turned_on if row.shop == shop]
+    (row,) = [
+        row for row in shops_for(workshop, branch, ShopKind.SPARE).turned_on if row.shop == shop
+    ]
 
     money = money_of(workshop, branch, shop)
     assert row.money == money

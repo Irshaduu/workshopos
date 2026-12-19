@@ -1,0 +1,29 @@
+{% extends "suppliers/shop.html" %}
+{% load i18n static %}
+{% comment %}
+A spare shop's page: what it has of its own (suppliers/shop.html has the rest). It counts its parts, as
+Items, and its purchase history is a table of them (suppliers/_history.html). Cash purchase is one too.
+{% endcomment %}
+{% block bought_js %}<script src="{% static 'suppliers/paid-by.js' %}" type="module"></script>{% endblock %}
+{% block list_name %}{% translate "Spare shops" %}{% endblock %}
+{% block sign %}{% if shop.is_cash_purchase %}hand-coins{% else %}cog{% endif %}{% endblock %}
+{% block counted %}<div class="tile"><dt>{% translate "Items" %}</dt><dd class="num">{{ money.items|floatformat:"0g" }}</dd></div>{% endblock %}
+
+{% block bought %}
+{% if money.items %}
+  {% include "suppliers/_history.html" %}
+{% else %}
+  <div class="empty">
+    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#package"></use></svg>
+    <p class="empty__title">{% translate "Nothing bought yet" %}</p>
+    {% if shop.is_active and perms.suppliers.save_part_in_hand %}
+      <p class="empty__text">{% translate "The parts bought from this shop will show here. Add one on Parts in hand." %}</p>
+      <a class="btn" href="{% url 'suppliers:parts_in_hand' %}">{% translate "Parts in hand" %}</a>
+    {% else %}
+      <p class="empty__text">{% translate "The parts bought from this shop will show here." %}</p>
+    {% endif %}
+    {% comment %}With an advance paid and nothing bought yet, there is something to state (SHOP-86). Cash purchase never comes here paid, because a payment there has its part.{% endcomment %}
+    {% if money.covered %}{% include "suppliers/_statement_button.html" %}{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

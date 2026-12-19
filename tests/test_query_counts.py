@@ -37,8 +37,11 @@ from apps.jobs.tests.factories import (
     JobLineFactory,
 )
 from apps.staff.tests.factories import StaffMemberFactory
+from apps.suppliers.purchase_money import usual_gst
 from apps.suppliers.services import add_cash_purchase
 from apps.suppliers.tests.factories import (
+    PurchaseFactory,
+    PurchaseLineFactory,
     ShopDiscountFactory,
     ShopFactory,
     ShopPartFactory,
@@ -108,6 +111,18 @@ NO_ROWS = {
     "suppliers:delete_discount",
     # One sum.
     "suppliers:part_sum",
+    # These four show a stock shop's page, through the same selectors as suppliers:stock_shop, and
+    # the fifth with its card open, as a spare shop's does.
+    "suppliers:edit_stock_shop",
+    "suppliers:turn_off_stock_shop",
+    "suppliers:turn_on_stock_shop",
+    "suppliers:pay_stock_shop",
+    "suppliers:delete_stock_payment",
+    # It answers a GET by going to the purchase, on its shop's page.
+    "suppliers:purchase",
+    # A card for the script of a purchase's page, with the product's boxes alone: any other ask goes
+    # to the Stock list.
+    "suppliers:new_product_of_purchase",
 }
 
 
@@ -497,6 +512,111 @@ def part_card_rows(member):
     return f"{address}?back={shop.pk}", lambda: bought_parts(shop)
 
 
+def bought_goods(shop, *products):
+    """A purchase from a stock shop, with a line for each product and one of it free, as its page
+    shows it: its bill's number and its date, GST and a transport charge under the lines, and a
+    crore with paise, so the accessibility test measures the figures a big workshop has
+    (STOCK-17)."""
+    common = {"workshop": shop.workshop}
+    amount, charge = Decimal("11248650.55"), Decimal("1250.50")
+    lines = amount * len(products)
+    gst = usual_gst(lines)
+    purchase = PurchaseFactory(
+        shop=shop,
+        bill_number="INV/26-27/004521",
+        bill_date=timezone.localdate(),
+        total=(lines + gst + charge).quantize(Decimal("1")),
+        gst=gst,
+        other_charge=charge,
+        **common,
+    )
+    for product in products:
+        for paid in (amount, Decimal("0")):
+            PurchaseLineFactory(
+                purchase=purchase,
+                movement__product=product,
+                movement__quantity=Decimal("1048.5"),
+                amount=paid,
+                **common,
+            )
+    return purchase
+
+
+def stock_shops_rows(name, **keys):
+    """The Stock shops list, with a shop turned on and one turned off for each row, each with all a
+    card shows (STOCK-15): its products, its figures, and money to pay or an advance."""
+
+    def rows(member):
+        def add_row():
+            for is_active in (True, False):
+                shop = ShopFactory(
+                    workshop=member.workshop,
+                    stock=True,
+                    phone="9000000002",
+                    address="MG Road, Kochi",
+                    is_active=is_active,
+                )
+                bought_goods(shop, *ProductFactory.create_batch(2, workshop=member.workshop))
+                money_moved(shop, "1048650.50" if is_active else "32497301.15")
+
+        return reverse(name, kwargs=keys), add_row
+
+    return rows
+
+
+def stock_shop_page_rows(member):
+    """A stock shop's page, with its purchases of this year and its payments (STOCK-17)."""
+    shop = ShopFactory(workshop=member.workshop, stock=True, phone="9000000002")
+
+    def add_row():
+        bought_goods(shop, *ProductFactory.create_batch(2, workshop=member.workshop))
+        money_moved(shop, "7500000.50")
+
+    return reverse("suppliers:stock_shop", kwargs={"key": shop.pk}), add_row
+
+
+def stock_shop_payments_rows(member):
+    """A stock shop's payments and discounts, as a spare shop's (STOCK-17)."""
+    shop = ShopFactory(workshop=member.workshop, stock=True)
+    address = reverse("suppliers:stock_shop_payments", kwargs={"key": shop.pk})
+    return address, lambda: money_moved(shop, "11248650.55")
+
+
+def new_purchase_rows(member):
+    """New purchase, with one more product that this shop brings for each row, beside its last price
+    (STOCK-22, STOCK-23), and what is to pay before it (STOCK-60)."""
+    shop = ShopFactory(workshop=member.workshop, stock=True)
+    keys = {"key": shop.pk, "new_key": uuid.uuid7()}
+
+    def add_row():
+        bought_goods(shop, ProductFactory(workshop=member.workshop))
+
+    return reverse("suppliers:new_purchase", kwargs=keys), add_row
+
+
+def saved_purchase_rows(name):
+    """A purchase's change, or the question that deletes it, with one more product on it for each
+    row. Each was bought before, so its last price shows, and each was counted since, so the
+    question says what the count holds (STOCK-23, STOCK-48)."""
+
+    def rows(member):
+        shop = ShopFactory(workshop=member.workshop, stock=True)
+        purchase = bought_goods(shop, ProductFactory(workshop=member.workshop))
+
+        def add_row():
+            product = ProductFactory(workshop=member.workshop)
+            bought_goods(shop, product)
+            PurchaseLineFactory(
+                workshop=member.workshop, purchase=purchase, movement__product=product
+            )
+            counted_differently(member.workshop, product, timezone.now())
+
+        keys = {"key": purchase.pk, "change_key": uuid.uuid7()}
+        return f"{reverse(name, kwargs=keys)}?back={shop.pk}", add_row
+
+    return rows
+
+
 def stocked_category(member):
     """What adds one category to the Stock list, with a product in each state a row shows: full,
     with the widest number, so the accessibility test measures it; low, none left and below zero;
@@ -538,8 +658,8 @@ def counted_differently(workshop, product, moment):
 
 
 def product_page_rows(member):
-    """A product's page, with its stock history: for each row goods that came, some that were used,
-    and a count that differed (STOCK-13)."""
+    """A product's page, with its stock history: for each row goods that came with a purchase, which
+    names its shop, some that were used, and a count that differed (STOCK-13)."""
     product = ProductFactory(workshop=member.workshop)
     common = {"workshop": member.workshop, "product": product}
     hours = itertools.count(1)
@@ -547,6 +667,9 @@ def product_page_rows(member):
     def add_row():
         moment = timezone.now() - timedelta(hours=next(hours))
         StockMovementFactory(quantity=Decimal("999999.99"), happened_at=moment, **common)
+        PurchaseLineFactory(
+            workshop=member.workshop, movement__product=product, movement__happened_at=moment
+        )
         StockMovementFactory(used=True, happened_at=moment, **common)
         counted_differently(member.workshop, product, moment)
 
@@ -599,6 +722,13 @@ WITH_ROWS = {
     "suppliers:statement": statement_rows("suppliers:statement"),
     "suppliers:statement_pdf": statement_rows("suppliers:statement_pdf"),
     "suppliers:change_part": part_card_rows,
+    "suppliers:stock_shops": stock_shops_rows("suppliers:stock_shops"),
+    "suppliers:new_stock_shop": stock_shops_rows("suppliers:new_stock_shop", key=uuid.uuid7()),
+    "suppliers:stock_shop": stock_shop_page_rows,
+    "suppliers:stock_shop_payments": stock_shop_payments_rows,
+    "suppliers:new_purchase": new_purchase_rows,
+    "suppliers:change_purchase": saved_purchase_rows("suppliers:change_purchase"),
+    "suppliers:delete_purchase": saved_purchase_rows("suppliers:delete_purchase"),
 }
 
 
@@ -831,3 +961,45 @@ def test_rows_that_never_reach_the_page_are_caught(client):
 def test_a_page_that_is_refused_is_caught(client):
     with pytest.raises(AssertionError, match="answered 404"):
         assert_same_queries(client, "/no-such-page/", BranchFactory)
+
+
+def a_long_bill(member, lines):
+    """What New purchase sends for a bill with so many products, each counted long ago and bought
+    before, so the page has a last price and a count to read for each."""
+    shop = ShopFactory(workshop=member.workshop, stock=True)
+    sent = {"came_on": timezone.localdate().isoformat(), "total": str(1000 * lines)}
+    for product in ProductFactory.create_batch(lines, workshop=member.workshop):
+        StockMovementFactory(
+            workshop=member.workshop,
+            product=product,
+            counted=True,
+            happened_at=timezone.now() - timedelta(days=30),
+        )
+        PurchaseLineFactory(workshop=member.workshop, movement__product=product)
+        row = uuid.uuid7()
+        sent |= {f"row-{row}": product.pk, f"quantity-{row}": "2", f"amount-{row}": "1000"}
+    keys = {"key": shop.pk, "new_key": uuid.uuid7()}
+    boxes = {"bill_number": "", "bill_date": ""}
+    return reverse("suppliers:new_purchase", kwargs=keys), sent | boxes
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("ask", "answer"), [("?do=read", 200), ("", 302)], ids=["as it is typed", "as it is saved"]
+)
+def test_stock_23_a_long_bill_costs_no_more_queries_than_a_short_one(client, ask, answer):
+    """The figures under a bill are asked for with each figure typed (STOCK-23), and its save locks,
+    checks and writes every line at once (STOCK-57)."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+    counts = []
+    for lines in (FEW, MANY):
+        address, sent = a_long_bill(member, lines)
+        headers = {"HX-Request": "true"} if ask else None
+        with CaptureQueriesContext(connection) as queries:
+            response = client.post(address + ask, sent, headers=headers)
+        assert response.status_code == answer, response.text
+        counts.append(len(queries))
+
+    few, many = counts
+    assert few == many

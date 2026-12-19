@@ -1,9 +1,11 @@
 """Pages of suppliers: thin, from the request to a form, a service and the answer (ADR-0005).
 
-Four pages: the Spare shops list, a shop's page, its statement, and Parts in hand. A GET on an
-address that saves shows the page it belongs to, with its card open when it has one: so a card
-works with no script (docs/DESIGN.md), and a session that ended while someone saved comes back to a
-real page (SIGN-38).
+The pages: the two lists of shops, Spare shops and Stock shops, a shop's page, its statement, New
+purchase with a purchase's change, and Parts in hand. What the two lists do alike has one body, with
+a view of its own for each list, because a page's mark names its module (ADR-0026). A GET on an
+address that saves shows the page it belongs to, with its card open when it has one: so a card works
+with no script (docs/DESIGN.md), and a session that ended while someone saved comes back to a real
+page (SIGN-38).
 
 Some cards come only when they are asked for: a part's change, a delete, and a shop's payments.
 Each opens over the page its link is on, a shop's page as it was left or Parts in hand. Its address
@@ -25,14 +27,13 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
-from apps.audit.selectors import figures_after, figures_before, kept_delete
+from apps.audit.selectors import figures_after, figures_before
 from apps.audit.services import PastTheWindow
 from apps.core.forms import (
-    PeriodForm,
+    FORM_USED,
     old_form_change_words,
     old_form_words,
     point_at_the_problem,
@@ -40,9 +41,10 @@ from apps.core.forms import (
 )
 from apps.core.htmx import asks_for_a_part, whole_page_to
 from apps.core.money import PaymentMethod
-from apps.core.pages import PAGE, page_number
+from apps.core.pages import page_number
 from apps.core.pdf import pdf_answer
 from apps.core.text import kept_as_typed
+from apps.inventory.services import ProductTurnedOff
 from apps.suppliers import services
 from apps.suppliers.forms import (
     AddPartForm,
@@ -53,34 +55,39 @@ from apps.suppliers.forms import (
     SumForm,
     sum_parts,
 )
-from apps.suppliers.models import Shop, ShopDiscount, ShopPart, ShopPayment
+from apps.suppliers.models import (
+    Purchase,
+    ShopDiscount,
+    ShopKind,
+    ShopPart,
+    ShopPayment,
+)
 from apps.suppliers.selectors import (
     MONEY_RECORDS,
-    SEEN_BY,
-    SHOP_FIRST_PERIOD,
-    SHOP_PERIODS,
     STATEMENT_LINES,
-    HistoryAsk,
-    SeenBy,
     ShopMoney,
     ShopPayments,
     asked_with,
     history_of,
     is_as_typed,
     kept_payment,
+    lines_of,
     money_of,
     money_without,
     paid_on_the_spot,
     parts_in_hand_for,
     payments_count,
     payments_of,
+    products_bought,
+    purchases_of,
     saved_by_card,
     saved_part,
     saved_pay,
     saved_record,
     saved_shop,
+    shelves_without,
     shop_of,
-    spare_shops_for,
+    shops_for,
     statement_file_name,
     statement_of,
     was_deleted,
@@ -95,11 +102,20 @@ from apps.suppliers.services import (
     TypedPay,
     check_pay,
 )
+from apps.suppliers.shop_pages import (
+    SHOP_PAGES,
+    Behind,
+    behind_of,
+    gone,
+    history_asked,
+    nothing_changed,
+    page_of,
+    product_is_off_words,
+    shop_is_off,
+    turned_off_words,
+)
 from apps.workshops.services import KeyUsed
 
-#: The name a card gives the shop's page it opened over, in its address (SHOP-38). With no such
-#: shop, it opened over Parts in hand.
-BACK = "back"
 #: The page of the payments' card, in its address, beside the page of the history behind it.
 PAYMENTS_PAGE = "payments_page"
 #: What a box that cannot be read holds, so it is never equal to a saved value.
@@ -107,37 +123,67 @@ UNREAD = object()
 
 
 # ---------------------------------------------------------------------------------------
-# The Spare shops list, and a shop's page
+# The two lists of shops, and a shop's page
 # ---------------------------------------------------------------------------------------
+
+
+#: Each kind's two templates: its list, and a shop's page.
+LIST_TEMPLATES = {
+    ShopKind.SPARE: "suppliers/spare_shops.html",
+    ShopKind.STOCK: "suppliers/stock_shops.html",
+}
+SHOP_TEMPLATES = {
+    ShopKind.SPARE: "suppliers/spare_shop.html",
+    ShopKind.STOCK: "suppliers/stock_shop.html",
+}
 
 
 @page("spare_shop_ledgers", "suppliers.see_shops")
 @require_GET
 def spare_shops(request):
-    """The Spare shops list, with a new shop's key in New shop's address (SHOP-6, SHOP-15)."""
-    return _list_page(request, uuid.uuid7(), _form(request))
+    """The Spare shops list (SHOP-15)."""
+    return _list_page(request, ShopKind.SPARE)
+
+
+@page("stock_shop_ledgers", "suppliers.see_shops")
+@require_GET
+def stock_shops(request):
+    """The Stock shops list, the Spare shops list's twin (STOCK-15)."""
+    return _list_page(request, ShopKind.STOCK)
 
 
 @page("spare_shop_ledgers", "suppliers.save_shop")
 @require_http_methods(["GET", "POST"])
 def new_shop(request, key):
-    """Adds a shop, once, and opens its page (SHOP-6). A refused card opens again with what was
-    typed (SHOP-8)."""
+    """Adds a spare shop (SHOP-6)."""
+    return _new_shop(request, ShopKind.SPARE, key)
+
+
+@page("stock_shop_ledgers", "suppliers.save_shop")
+@require_http_methods(["GET", "POST"])
+def new_stock_shop(request, key):
+    """Adds a stock shop (SHOP-6, STOCK-15)."""
+    return _new_shop(request, ShopKind.STOCK, key)
+
+
+def _new_shop(request, kind, key):
+    """Adds a shop to the list of its kind, once, and opens its page (SHOP-2, SHOP-6). A refused
+    card opens again with what was typed (SHOP-8)."""
     # First, because the form's checks would refuse a repeat as a taken name.
     saved = saved_shop(request.workshop, key)
     if saved is not None:
         return _repeat(request, saved) if request.method == "POST" else _to(saved)
     if request.method == "GET":
-        return _list_page(request, key, _form(request), card_open=True)
+        return _list_page(request, kind, key, _form(request), card_open=True)
     form = _form(request, request.POST)
     if form.is_valid():
         try:
-            shop = services.add_shop(request.workshop, key, **form.cleaned_data)
+            shop = services.add_shop(request.workshop, key, kind=kind, **form.cleaned_data)
         except ValidationError as refused:
             form.add_error("name", refused.messages)
         else:
             return _added(request, shop)
-    return _list_page(request, key, form, card_open=True)
+    return _list_page(request, kind, key, form, card_open=True)
 
 
 @page("spare_shop_ledgers", "suppliers.save_shop")
@@ -147,24 +193,42 @@ def add_cash_purchase(request):
     SHOP-68). It needs no key in its address: there is one for a workshop, so a second tap gets the
     same answer."""
     if request.method == "GET":
-        return _list_page(request, uuid.uuid7(), _form(request))
+        return _list_page(request, ShopKind.SPARE)
     return _added(request, services.add_cash_purchase(request.workshop))
 
 
 @page("spare_shop_ledgers", "suppliers.see_shops")
 @require_GET
 def shop(request, key):
-    """A shop's page, turned on or off (SHOP-12, SHOP-44 to SHOP-46). Its address keeps the
+    """A spare shop's page, turned on or off (SHOP-12, SHOP-44 to SHOP-46). Its address keeps the
     period, the day its history is seen by, and the page (SHOP-28, SHOP-45)."""
-    return _shop_page(request, shop_of(request.workshop, key))
+    return _shop_page(request, shop_of(request.workshop, key, kind=ShopKind.SPARE))
+
+
+@page("stock_shop_ledgers", "suppliers.see_shops")
+@require_GET
+def stock_shop(request, key):
+    """A stock shop's page, turned on or off (STOCK-17). Its address keeps the period and the page
+    (SHOP-45)."""
+    return _shop_page(request, shop_of(request.workshop, key, kind=ShopKind.STOCK))
 
 
 @page("spare_shop_ledgers", "suppliers.save_shop")
 @require_http_methods(["GET", "POST"])
 def edit_shop(request, key):
+    return _edit_shop(request, ShopKind.SPARE, key)
+
+
+@page("stock_shop_ledgers", "suppliers.save_shop")
+@require_http_methods(["GET", "POST"])
+def edit_stock_shop(request, key):
+    return _edit_shop(request, ShopKind.STOCK, key)
+
+
+def _edit_shop(request, kind, key):
     """Changes a shop's name, phone and address: only what this person changed (SHOP-7). A
     refused card opens again with what was typed (SHOP-8). Cash purchase has no Edit (SHOP-67)."""
-    found = shop_of(request.workshop, key, is_cash_purchase=False)
+    found = shop_of(request.workshop, key, kind=kind, is_cash_purchase=False)
     if request.method == "GET":
         return _shop_page(request, found, edit_open=True)
     if not found.is_active:
@@ -173,7 +237,7 @@ def edit_shop(request, key):
     if form.is_valid():
         changes = form.changes()
         if not changes:
-            _nothing_changed(request)
+            nothing_changed(request)
             return _to(found)
         try:
             changed = services.change_shop(request.workshop, key, changes=changes)
@@ -190,11 +254,21 @@ def edit_shop(request, key):
 @page("spare_shop_ledgers", "suppliers.save_shop")
 @require_http_methods(["GET", "POST"])
 def turn_off_shop(request, key):
+    return _turn_off_shop(request, ShopKind.SPARE, key)
+
+
+@page("stock_shop_ledgers", "suppliers.save_shop")
+@require_http_methods(["GET", "POST"])
+def turn_off_stock_shop(request, key):
+    return _turn_off_shop(request, ShopKind.STOCK, key)
+
+
+def _turn_off_shop(request, kind, key):
     """Turns a shop off. It asks no question: Turn on undoes it, on the same page (SHOP-11). While
     anything is to pay, the page says how much instead (SHOP-10). Cash purchase has no Turn off
     (SHOP-67)."""
+    found = shop_of(request.workshop, key, kind=kind, is_cash_purchase=False)
     if request.method == "GET":
-        found = shop_of(request.workshop, key, is_cash_purchase=False)
         return _shop_page(request, found, turn_off_asked=True)
     try:
         turned = services.turn_off(request.workshop, key)
@@ -207,9 +281,20 @@ def turn_off_shop(request, key):
 @page("spare_shop_ledgers", "suppliers.save_shop")
 @require_http_methods(["GET", "POST"])
 def turn_on_shop(request, key):
+    return _turn_on_shop(request, ShopKind.SPARE, key)
+
+
+@page("stock_shop_ledgers", "suppliers.save_shop")
+@require_http_methods(["GET", "POST"])
+def turn_on_stock_shop(request, key):
+    return _turn_on_shop(request, ShopKind.STOCK, key)
+
+
+def _turn_on_shop(request, kind, key):
     """Turns a shop back on (SHOP-9)."""
+    found = shop_of(request.workshop, key, kind=kind, is_cash_purchase=False)
     if request.method == "GET":
-        return _shop_page(request, shop_of(request.workshop, key, is_cash_purchase=False))
+        return _shop_page(request, found)
     turned = services.turn_on(request.workshop, key)
     messages.success(request, _("%(name)s turned on.") % {"name": turned.name})
     return _to(turned)
@@ -224,11 +309,7 @@ def _form(request, data=None, shop=None):
 
 def _to(shop, asked=None):
     """A shop's page, as it was left when `asked` says how: its period, its day and its page."""
-    return redirect(_page_of(shop) + (asked.query if asked is not None else ""))
-
-
-def _page_of(shop):
-    return reverse("suppliers:shop", kwargs={"key": shop.pk})
+    return redirect(page_of(shop) + (asked.query if asked is not None else ""))
 
 
 def _added(request, shop):
@@ -246,7 +327,7 @@ def _repeat(request, saved):
     name = typed.pop("name")
     if name and name.lower() != saved.name.lower():
         messages.warning(request, old_form_words(saved.name, name))
-        return redirect("suppliers:spare_shops")
+        return redirect(SHOP_PAGES[saved.kind].shops)
     if any(value != getattr(saved, box) for box, value in typed.items()):
         messages.warning(
             request,
@@ -260,41 +341,22 @@ def _repeat(request, saved):
     return _added(request, saved)
 
 
-def _turned_off_words(shop):
-    """A card that was open while someone turned the shop off saves nothing (SHOP-12)."""
-    return _("Nothing was saved, because %(name)s is turned off.") % {"name": shop.name}
-
-
 def _turned_off_first(request, shop, asked=None):
-    messages.warning(request, _turned_off_words(shop))
+    messages.warning(request, turned_off_words(shop))
     return _to(shop, asked)
 
 
-def _nothing_changed(request):
-    messages.info(request, _("Nothing changed, so nothing was saved."))
-
-
-def _list_page(request, new_key, form, *, card_open=False):
-    """The list, with New shop's card (SHOP-6, SHOP-13, SHOP-15 to SHOP-17)."""
+def _list_page(request, kind, new_key=None, form=None, *, card_open=False):
+    """The list of one kind of shop, with New shop's card, whose address holds a new shop's key
+    (SHOP-6, SHOP-13, SHOP-15 to SHOP-17, STOCK-15)."""
     context = {
-        "listed": spare_shops_for(request.workshop, request.branch),
-        "new_key": new_key,
-        "form": form,
+        "listed": shops_for(request.workshop, request.branch, kind),
+        "pages": SHOP_PAGES[kind],
+        "new_key": new_key or uuid.uuid7(),
+        "form": form or _form(request),
         "card_open": card_open,
     }
-    return render(request, "suppliers/spare_shops.html", context)
-
-
-def _history_asked(request):
-    """What a shop's page shows of its history, as its address asks: anything it cannot read
-    shows what the page opens on (SHOP-28, SHOP-45, PERIOD-9)."""
-    form = PeriodForm(request.GET, offered=SHOP_PERIODS, first_period=SHOP_FIRST_PERIOD)
-    seen_by = request.GET.get(SEEN_BY)
-    return HistoryAsk(
-        chosen=form.chosen(),
-        seen_by=seen_by if seen_by in SeenBy.values else SeenBy.ORDERED,
-        page=page_number(request.GET.get(PAGE)),
-    )
+    return render(request, LIST_TEMPLATES[kind], context)
 
 
 def _shop_page(
@@ -312,17 +374,24 @@ def _shop_page(
     as the address asks, and the card that is open over it, if any: Edit shop, why it was not turned
     off, Pay's question, or a card that was asked for. Cash purchase has no Record a payment: each
     part there is paid with its price (SHOP-71)."""
-    asked = _history_asked(request)
+    asked = history_asked(request, shop)
     money = money_of(request.workshop, request.branch, shop)
-    history = history_of(request.workshop, request.branch, shop, asked, money.covered)
-    address = _page_of(shop)
+    if shop.kind == ShopKind.STOCK:
+        history = purchases_of(request.workshop, request.branch, shop, asked)
+        products = products_bought(request.workshop, request.branch, purchase__shop=shop)
+    else:
+        history = history_of(request.workshop, request.branch, shop, asked, money.covered)
+        products = {}
+    address = page_of(shop)
     may_be_paid = shop.is_active and not shop.is_cash_purchase
     if not (may_be_paid and request.user.has_perm("suppliers.pay_shop")):
         pay = None
     elif pay is None:
         pay = PayRow(_pay_form(request), uuid.uuid7())
+    pages = SHOP_PAGES[shop.kind]
     context = {
         "shop": shop,
+        "pages": pages,
         "money": money,
         # Edit shop, Turn off and Turn on: for a shop that a person added (SHOP-67).
         "may_change": request.user.has_perm("suppliers.save_shop") and not shop.is_cash_purchase,
@@ -330,6 +399,10 @@ def _shop_page(
         # Its payments and discounts of the period, behind the top block's button (SHOP-47).
         "payments_count": payments_count(request.workshop, request.branch, shop, asked.chosen),
         "history": history,
+        # How many different products were ever bought from a stock shop, and New purchase's key
+        # (STOCK-17, STOCK-29).
+        "products": products.get(shop.pk, 0),
+        "new_purchase_key": uuid.uuid7(),
         "form": form or _form(request, shop=shop),
         "edit_open": edit_open,
         # How much keeps the shop turned on, in every branch together when the service said it.
@@ -343,9 +416,9 @@ def _shop_page(
         "card_query": Behind(shop, history.asked).card_query,
         "asked_card": asked_card,
         # A card has an address of its own, so the page names the menu row it lights (ROLE-37).
-        "own_tab": "suppliers:spare_shops",
+        "own_tab": pages.shops,
     }
-    return render(request, "suppliers/shop.html", context)
+    return render(request, SHOP_TEMPLATES[shop.kind], context)
 
 
 # ---------------------------------------------------------------------------------------
@@ -382,13 +455,23 @@ def _pay_form(request, data=None):
 @page("spare_shop_ledgers", "suppliers.pay_shop")
 @require_http_methods(["GET", "POST"])
 def pay_shop(request, key, new_key):
+    return _pay_shop(request, ShopKind.SPARE, key, new_key)
+
+
+@page("stock_shop_ledgers", "suppliers.pay_shop")
+@require_http_methods(["GET", "POST"])
+def pay_stock_shop(request, key, new_key):
+    return _pay_shop(request, ShopKind.STOCK, key, new_key)
+
+
+def _pay_shop(request, kind, key, new_key):
     """Records what was paid to a shop, its discount, or both (SHOP-50 to SHOP-57). A send is first
     answered with the question (SHOP-52), whose Pay sends the same boxes again, with the advance the
     question spoke of. The address holds the key both are saved under, so a double tap saves them
     once (SHOP-54), and the page's period, so the answer comes back to the page as it was. Cash
     purchase is never paid (SHOP-71)."""
-    found = shop_of(request.workshop, key, is_cash_purchase=False)
-    asked = _history_asked(request)
+    found = shop_of(request.workshop, key, kind=kind, is_cash_purchase=False)
+    asked = history_asked(request)
     form = _pay_form(request, request.POST if request.method == "POST" else None)
     # First, because the form's checks would refuse a repeat, like a discount paid off already.
     saved = saved_pay(request.workshop, request.branch, new_key)
@@ -478,16 +561,26 @@ def _pay_key_used(request, shop, asked):
             "then type it again if it is not there."
         ),
     )
-    return redirect(_page_of(shop) + asked.all_time_query)
+    return redirect(page_of(shop) + asked.all_time_query)
 
 
 @page("spare_shop_ledgers", "suppliers.see_shops")
 @require_GET
 def payments(request, key):
+    return _payments(request, ShopKind.SPARE, key)
+
+
+@page("stock_shop_ledgers", "suppliers.see_shops")
+@require_GET
+def stock_shop_payments(request, key):
+    return _payments(request, ShopKind.STOCK, key)
+
+
+def _payments(request, kind, key):
     """A shop's payments and discounts of its page's period, on a card over that page (SHOP-47), 15
     to a page. With no script, its address sends the page with the card open."""
-    found = shop_of(request.workshop, key)
-    asked = _history_asked(request)
+    found = shop_of(request.workshop, key, kind=kind)
+    asked = history_asked(request)
     listed = payments_of(
         request.workshop,
         request.branch,
@@ -511,15 +604,15 @@ def statement(request, key):
     off (SHOP-72 to SHOP-75, SHOP-86). Its address keeps the shop's page as it was left, so the back
     control goes there. A period too long for one paper says so in its place (SHOP-88). Cash
     purchase has none (SHOP-87)."""
-    found = shop_of(request.workshop, key, is_cash_purchase=False)
-    asked = _history_asked(request)
+    found = shop_of(request.workshop, key, kind=ShopKind.SPARE, is_cash_purchase=False)
+    asked = history_asked(request)
     address = _statement_address("statement", found)
     made = statement_of(request.workshop, request.branch, found, asked.chosen)
     context = {
         "shop": found,
         "statement": made,
         "most_lines": STATEMENT_LINES,
-        "back_address": _page_of(found) + asked.query,
+        "back_address": page_of(found) + asked.query,
         "chosen": asked.chosen,
         "statement_address": address,
         "period_menu": asked.chosen.menu(address, asked.period_keep),
@@ -538,8 +631,8 @@ def statement(request, key):
 def statement_pdf(request, key):
     """The same statement as one A4 PDF, named after the shop and the days (SHOP-74). A period too
     long for one goes to the statement's page, which says so (SHOP-88)."""
-    found = shop_of(request.workshop, key, is_cash_purchase=False)
-    chosen = _history_asked(request).chosen
+    found = shop_of(request.workshop, key, kind=ShopKind.SPARE, is_cash_purchase=False)
+    chosen = history_asked(request).chosen
     made = statement_of(request.workshop, request.branch, found, chosen)
     if made is None:
         return redirect(_statement_address("statement", found) + chosen.query)
@@ -593,13 +686,7 @@ def add_part(request, key):
                 return _part_repeat(request, saved)
             # Its part was deleted since: the form again as it was typed, under a new key.
             key = uuid.uuid7()
-            form.add_error(
-                None,
-                _(
-                    "This form was used already, so nothing was saved. Check it, then save it "
-                    "again."
-                ),
-            )
+            form.add_error(None, FORM_USED)
         except ValidationError as refused:
             refuse(form, refused)
         else:
@@ -684,49 +771,17 @@ def _hand_page(request, new_key=None, form=None, *, add_open=False, asked_card=N
 
 
 @dataclass(frozen=True)
-class Behind:
-    """The page a card opened over, and goes back to (SHOP-38): a shop's page with its period, day
-    and page, or Parts in hand when there is no shop."""
-
-    shop: Shop | None = None
-    asked: HistoryAsk | None = None
-
-    @property
-    def address(self):
-        if self.shop is None:
-            return reverse("suppliers:parts_in_hand")
-        return _page_of(self.shop) + self.asked.query
-
-    @property
-    def card_query(self):
-        """What a card's own address holds, so it comes back here."""
-        if self.shop is None:
-            return ""
-        return f"?{urlencode({BACK: self.shop.pk} | self.asked.keys)}"
-
-
-def _behind(request):
-    """The page this card opened over, from its address. Anything else is Parts in hand, so an
-    address typed by hand leads nowhere but to these two pages."""
-    try:
-        key = uuid.UUID(request.GET.get(BACK, ""))
-    except ValueError:
-        return Behind()
-    shop = saved_shop(request.workshop, key)
-    return Behind(shop, _history_asked(request)) if shop is not None else Behind()
-
-
-@dataclass(frozen=True)
 class AskedCard:
     """A card that was asked for, as its template shows it, and the page behind it. A part's change
     and a delete have the record, the form, and the key their send keeps the change under.
     `changed_first` says someone else changed the part while its card was open (SHOP-82). A delete
-    has what it would leave of the shop's figures, and the payment of a part paid on the spot, which
-    goes with it (SHOP-71). A shop's payments have their rows (SHOP-47)."""
+    has what it would leave of the shop's figures, the payment of a part paid on the spot, which
+    goes with it (SHOP-71), and for a purchase what the shelf would then say (STOCK-28). A shop's
+    payments have their rows (SHOP-47)."""
 
     template: str
     behind: Behind
-    record: ShopPart | ShopPayment | ShopDiscount | None = None
+    record: ShopPart | ShopPayment | ShopDiscount | Purchase | None = None
     form: object = None
     key: uuid.UUID | None = None
     delete_key: uuid.UUID | None = None
@@ -734,6 +789,22 @@ class AskedCard:
     after: ShopMoney | None = None
     payment: ShopPayment | None = None
     payments: ShopPayments | None = None
+    shelves: list | None = None
+
+    @property
+    def is_purchase(self):
+        return isinstance(self.record, Purchase)
+
+    @property
+    def is_counted_since(self):
+        """Whether a count since holds any of its goods, which may have gone back to the shop after
+        it (STOCK-48)."""
+        return any(one.may_be_given_back for one in self.shelves or ())
+
+    @property
+    def amount(self):
+        """How much of the shop's money the record is: a part's may be empty."""
+        return self.record.total if self.is_purchase else self.record.amount
 
     @property
     def is_payment(self):
@@ -744,15 +815,21 @@ class AskedCard:
         return isinstance(self.record, ShopDiscount)
 
     @property
+    def pages(self):
+        """The pages of the kind of shop behind the card, for the links of its payments."""
+        return SHOP_PAGES[self.behind.shop.kind]
+
+    @property
     def delete_address(self):
         """Where this record's delete is sent, under the card's own key."""
-        page_name = "delete_part"
+        page_name = "suppliers:delete_part"
         if self.is_payment:
-            page_name = "delete_payment"
+            page_name = SHOP_PAGES[self.record.shop.kind].delete_payment
         elif self.is_discount:
-            page_name = "delete_discount"
-        keys = {"key": self.record.pk, "change_key": self.key}
-        return reverse(f"suppliers:{page_name}", kwargs=keys)
+            page_name = "suppliers:delete_discount"
+        elif self.is_purchase:
+            page_name = "suppliers:delete_purchase"
+        return reverse(page_name, kwargs={"key": self.record.pk, "change_key": self.key})
 
     @property
     def previous_query(self):
@@ -778,12 +855,12 @@ def change_part(request, key, change_key):
     """A part's card, from its pencil, and its save (SHOP-29, SHOP-30, SHOP-82). The address holds
     the change's own key, so a double tap keeps one change (SHOP-33). Then the page it opened over,
     at that part's row (SHOP-38)."""
-    behind = _behind(request)
+    behind = behind_of(request)
     part = saved_part(request.workshop, request.branch, key)
     if part is None:
-        return _gone(request, ShopPart, key, behind)
+        return gone(request, ShopPart, key, behind)
     if not part.shop.is_active:
-        return _shop_is_off(request, part.shop, behind)
+        return shop_is_off(request, part.shop, behind)
     saved_already = saved_by_card(request.workshop, request.branch, part, change_key) is not None
     if request.method == "GET":
         if saved_already:
@@ -794,7 +871,7 @@ def change_part(request, key, change_key):
     form = _change_form(request, part, request.POST)
     if form.is_valid():
         if form.nothing_typed() and not saved_already:
-            _nothing_changed(request)
+            nothing_changed(request)
             return redirect(_row_address(request, behind, part))
         try:
             saved = services.change_part(
@@ -808,9 +885,9 @@ def change_part(request, key, change_key):
                 reason=form.cleaned_data.get("reason", ""),
             )
         except Http404:
-            return _gone(request, ShopPart, key, behind)
+            return gone(request, ShopPart, key, behind)
         except ShopTurnedOff as refused:
-            return _shop_is_off(request, refused.shop, behind)
+            return shop_is_off(request, refused.shop, behind)
         except PastTheWindow as late:
             # The part was paid on the spot, and the card opened while Office still might change it.
             messages.warning(request, _("Nothing was saved. %(why)s") % {"why": late.words})
@@ -865,23 +942,46 @@ def delete_part(request, key, change_key):
 @page("spare_shop_ledgers", "suppliers.pay_shop")
 @require_http_methods(["GET", "POST"])
 def delete_payment(request, key, change_key):
-    """Deletes a payment to a shop after its question, with the reason (SHOP-60 to SHOP-62)."""
-    return _delete_page(request, ShopPayment, services.delete_payment, key, change_key)
+    """Deletes a payment to a spare shop after its question, with the reason (SHOP-60 to
+    SHOP-62)."""
+    return _delete_page(
+        request, ShopPayment, services.delete_payment, key, change_key, kind=ShopKind.SPARE
+    )
+
+
+@page("stock_shop_ledgers", "suppliers.pay_shop")
+@require_http_methods(["GET", "POST"])
+def delete_stock_payment(request, key, change_key):
+    """The same for a payment to a stock shop (STOCK-17)."""
+    return _delete_page(
+        request, ShopPayment, services.delete_payment, key, change_key, kind=ShopKind.STOCK
+    )
 
 
 @page("shop_discounts", "suppliers.pay_shop")
 @require_http_methods(["GET", "POST"])
 def delete_discount(request, key, change_key):
-    """Deletes a shop's discount after its question, with the reason (SHOP-60 to SHOP-62)."""
+    """Deletes the discount of a shop of either kind after its question, with the reason (SHOP-60 to
+    SHOP-62)."""
     return _delete_page(request, ShopDiscount, services.delete_discount, key, change_key)
 
 
-def _delete_page(request, model, delete, key, change_key):
+@page("stock_purchases", "suppliers.save_purchase", also="inventory.save_goods")
+@require_http_methods(["GET", "POST"])
+def delete_purchase(request, key, change_key):
+    """Deletes a purchase with its goods after its question, with the reason (STOCK-28)."""
+    return _delete_page(request, Purchase, services.delete_purchase, key, change_key)
+
+
+def _delete_page(request, model, delete, key, change_key, *, kind=None):
     """A delete's question, and the delete itself. The address holds the key the delete is kept
     under, so a double tap keeps one (SHOP-33, SHOP-62). Then the page it opened over. A person who
-    may not delete it now is told why, before anything is asked (CHANGE-12)."""
-    behind = _behind(request)
+    may not delete it now is told why, before anything is asked (CHANGE-12). A page of one kind of
+    shop's records names that `kind`, and any other kind's record is not found."""
+    behind = behind_of(request)
     record = saved_record(request.workshop, request.branch, model, key)
+    if record is not None and kind is not None and record.shop.kind != kind:
+        raise Http404
     form = DeleteForm(request.POST if request.method == "POST" else None, model=model)
     if form.is_valid():
         try:
@@ -894,11 +994,13 @@ def _delete_page(request, model, delete, key, change_key):
                 reason=form.cleaned_data["reason"],
             )
         except Http404:
-            return _gone(request, model, key, behind)
+            return gone(request, model, key, behind)
         except ShopTurnedOff as refused:
-            return _shop_is_off(request, refused.shop, behind)
+            return shop_is_off(request, refused.shop, behind)
         except PastTheWindow as late:
             return _too_late(request, late.words, behind)
+        except ProductTurnedOff as refused:
+            return _too_late(request, product_is_off_words(refused.product), behind)
         except ValidationError as refused:
             form.add_error(None, refused)
         else:
@@ -913,13 +1015,20 @@ def _delete_page(request, model, delete, key, change_key):
             messages.success(request, said % words)
             return redirect(behind.address)
     if record is None:
-        return _gone(request, model, key, behind)
+        return gone(request, model, key, behind)
     if not record.shop.is_active:
-        return _shop_is_off(request, record.shop, behind)
+        return shop_is_off(request, record.shop, behind)
     refusal = window_refusal(request.workshop, request.branch, request.user, record)
     if refusal is not None:
         return _too_late(request, refusal, behind)
     is_part = isinstance(record, ShopPart)
+    shelves = None
+    if isinstance(record, Purchase):
+        lines = lines_of(request.workshop, request.branch, record)
+        off = next((line.product for line in lines if not line.product.is_active), None)
+        if off is not None:
+            return _too_late(request, product_is_off_words(off), behind)
+        shelves = shelves_without(request.workshop, request.branch, lines)
     card = AskedCard(
         DELETE_CARD,
         behind,
@@ -928,13 +1037,15 @@ def _delete_page(request, model, delete, key, change_key):
         key=change_key,
         after=money_without(request.workshop, request.branch, record),
         payment=paid_on_the_spot(request.workshop, request.branch, record) if is_part else None,
+        shelves=shelves,
     )
     return _card(request, card)
 
 
 def _too_late(request, why, behind):
-    """Office past the edit window, or the payment of a part alone: nothing is deleted, and the page
-    says why, and who can or what to do instead (SHOP-61, SHOP-71, CHANGE-12)."""
+    """Office past the edit window, the payment of a part alone, or goods of a turned-off product:
+    nothing is deleted, and the page says why, and who can or what to do instead (SHOP-61, SHOP-71,
+    STOCK-5, CHANGE-12)."""
     messages.warning(request, _("Nothing was deleted. %(why)s") % {"why": why})
     return whole_page_to(request, behind.address)
 
@@ -980,42 +1091,3 @@ def _row_address(request, behind, part):
         asked = asked_with(request.workshop, request.branch, behind.shop, behind.asked, part)
         behind = Behind(behind.shop, asked)
     return f"{behind.address}#part-{part.pk}"
-
-
-#: What a page says about a record that someone deleted while its card was open (SHOP-82): on a
-#: save, and when the card is only asked for.
-DELETED_FIRST = gettext_lazy("%(record)s was deleted by %(who)s on %(when)s, so nothing was saved.")
-DELETED_ALREADY = gettext_lazy("%(record)s is deleted already, by %(who)s on %(when)s.")
-
-
-def _gone(request, model, key, behind):
-    """A card for a part, a payment or a discount that someone deleted meanwhile: the page says who
-    deleted it, and when (SHOP-82). Any other key is not found (ROLE-10)."""
-    kept = kept_delete(request.workshop, request.branch, model.CHANGED_AS, key)
-    if kept is None:
-        raise Http404
-    words = DELETED_FIRST if request.method == "POST" else DELETED_ALREADY
-    messages.warning(
-        request,
-        words
-        % {
-            "record": kept.label,
-            "who": kept.by.shown_name(),
-            "when": date_format(timezone.localtime(kept.at), "DATETIME_FORMAT"),
-        },
-    )
-    return whole_page_to(request, behind.address)
-
-
-def _shop_is_off(request, shop, behind):
-    """A card for a shop that is turned off changes nothing (SHOP-12): a send from a card opened
-    before it was turned off, or a link on a page as old."""
-    if request.method == "POST":
-        messages.warning(request, _turned_off_words(shop))
-    else:
-        messages.warning(
-            request,
-            _("%(name)s is turned off. Turn it on first, to change anything on it.")
-            % {"name": shop.name},
-        )
-    return whole_page_to(request, behind.address)

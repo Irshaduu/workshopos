@@ -1,0 +1,19 @@
+{% load i18n %}
+{% comment %}
+One product on a purchase's page (STOCK-22, STOCK-23), v1's New Bill row: its quantity, the amount its bill
+prints, and the price per unit they make beside the last one. On a phone the amount comes only once a
+quantity is typed, so a long list stays short (purchases.css). A row says its product in a box of its own,
+because one product may stand on two rows.
+{% endcomment %}
+{% with product=row.product %}
+<li class="line">
+  <input type="hidden" name="row-{{ row.id }}" value="{{ product.pk }}">
+  <p class="line__who"><span class="line__name">{{ product.name }}</span><span class="line__under">{{ product.category }}</span></p>
+  <div class="unit-box line__quantity"><label class="sr-only" for="{{ quantity.auto_id }}">{{ quantity.label }}</label>{{ quantity }}<span class="unit-box__unit" aria-hidden="true">{{ product.units }}</span></div>
+  <label class="line__amount-word" for="{{ amount.auto_id }}">{% translate "Amount on the bill" %}<span class="sr-only"> {{ product.name }}</span></label>
+  <div class="pay__money line__amount">{{ amount }}</div>
+  <p class="line__per" id="per-{{ row.id }}">{% include "suppliers/_line_price.html" %}</p>
+  {% if quantity.errors %}<p class="field__error line__error" id="{{ quantity.auto_id }}_error">{{ quantity.errors.0 }}</p>{% endif %}
+  {% if amount.errors %}<p class="field__error line__error" id="{{ amount.auto_id }}_error">{{ amount.errors.0 }}</p>{% endif %}
+</li>
+{% endwith %}

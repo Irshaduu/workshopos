@@ -1,0 +1,50 @@
+{% load i18n static %}
+{% comment %}
+A stock shop's purchase history (STOCK-17), v1's Restock Bills on the page itself: the purchases of the
+period by the day they came, the newest first, 45 to a page. Closed, a row says its day, its bill's number,
+how many products and its total. Open, it shows its lines, what the bill has under them, who typed it, and
+Change. The goods' block has the purchase's own address, so the browser opens the row when the page comes
+back to it.
+{% endcomment %}
+{% with asked=history.asked may_change=perms.suppliers.save_purchase %}
+<section class="panel" aria-labelledby="history-title">
+  <div class="panel__head">
+    <h2 class="panel__title" id="history-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#receipt-indian-rupee"></use></svg>{% translate "Purchase history" %} <span class="title-count title-count--card num">{{ history.count }}</span></h2>
+    <div class="panel__tools">{% include "suppliers/_new_purchase_button.html" with small=True %}</div>
+  </div>
+  {% if history.count %}
+    <ol class="purchases">
+      {% for row in history.rows %}
+        {% with purchase=row.purchase %}
+          <li><details class="purchase">
+            <summary class="purchase__row">
+              <span class="purchase__when">{{ purchase.came_on }}</span>
+              <span class="purchase__what">{% if purchase.bill_number %}{% blocktranslate with number=purchase.bill_number %}Bill {{ number }}{% endblocktranslate %}, {% endif %}{% blocktranslate count count=row.products %}{{ count }} product{% plural %}{{ count }} products{% endblocktranslate %}</span>
+              <span class="purchase__total num">&#8377; {{ purchase.total|floatformat:"-2g" }}</span>
+              <svg class="icon purchase__chevron" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#chevron-down"></use></svg>
+            </summary>
+            <div class="purchase__open" id="purchase-{{ purchase.pk }}">
+              <ul class="goods">
+                {% for line in row.lines %}
+                  <li>{% if perms.inventory.see_stock %}<a class="goods__one" href="{% url 'inventory:product' line.product.pk %}">{% else %}<div class="goods__one">{% endif %}<span class="goods__name">{{ line.product.name }}</span><span class="goods__many"><span>{{ line.shown_quantity }}{% if line.amount %},{% endif %}</span>{% if line.amount %} <span>{% blocktranslate with price=line.price_per_unit|floatformat:"-2g" %}{{ price }} per unit{% endblocktranslate %}</span>{% endif %}</span><span class="goods__amount num">{% if line.amount %}&#8377; {{ line.amount|floatformat:"-2g" }}{% else %}{% translate "Free" %}{% endif %}</span>{% if perms.inventory.see_stock %}</a>{% else %}</div>{% endif %}</li>
+                {% endfor %}
+                {% if purchase.gst %}<li><div class="goods__one"><span class="goods__name">{% translate "GST" %}</span><span class="goods__amount num">&#8377; {{ purchase.gst|floatformat:"-2g" }}</span></div></li>{% endif %}
+                {% if purchase.other_charge %}<li><div class="goods__one"><span class="goods__name">{% translate "Other charge" %}</span><span class="goods__amount num">&#8377; {{ purchase.other_charge|floatformat:"-2g" }}</span></div></li>{% endif %}
+                {% if purchase.discount %}<li><div class="goods__one"><span class="goods__name">{% translate "Discount" %}</span><span class="goods__amount num">&#8377; -{{ purchase.discount|floatformat:"-2g" }}</span></div></li>{% endif %}
+                {% if row.round_off %}<li><div class="goods__one"><span class="goods__name">{% translate "Round off" %}</span><span class="goods__amount num">&#8377; {{ row.round_off|floatformat:"-2g" }}</span></div></li>{% endif %}
+              </ul>
+              <div class="purchase__foot">
+                <p>{% with figures=purchase.figures %}{% if figures.car_parts %}{% blocktranslate with total=figures.bill_total|floatformat:"-2g" parts=figures.car_parts|floatformat:"-2g" %}The bill says {{ total }}, with {{ parts }} for parts for a car, which belong in Spare shops.{% endblocktranslate %} {% elif figures.given_back %}{% blocktranslate with total=figures.bill_total|floatformat:"-2g" back=figures.given_back|floatformat:"-2g" %}The bill says {{ total }}, because it takes off {{ back }} for goods given back.{% endblocktranslate %} {% endif %}{% endwith %}{% if purchase.bill_date %}{% blocktranslate with day=purchase.bill_date %}The bill is of {{ day }}.{% endblocktranslate %} {% endif %}{% blocktranslate with who=purchase.typed_by.shown_name when=purchase.typed_at %}Typed by {{ who }}, {{ when }}{% endblocktranslate %}</p>
+                {% if may_change and perms.inventory.save_goods and shop.is_active %}<a class="btn btn--small" href="{% url 'suppliers:change_purchase' purchase.pk row.change_key %}{{ card_query }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Change" %}</a>{% endif %}
+              </div>
+            </div>
+          </details></li>
+        {% endwith %}
+      {% endfor %}
+    </ol>
+    {% include "components/list_pages.html" with listing=history address=page_address inside=True %}
+  {% else %}
+    <p class="panel__none">{% blocktranslate with period=asked.chosen.in_a_sentence %}No purchases {{ period }}.{% endblocktranslate %} <a href="{{ page_address }}{{ asked.all_time_query }}">{% translate "Show all time" %}</a></p>
+  {% endif %}
+</section>
+{% endwith %}

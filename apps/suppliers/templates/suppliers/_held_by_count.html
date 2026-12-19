@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}
+What a count does to these goods (STOCK-10), said before it matters: what the shelf will then say (STOCK-27);
+that it stays, for goods that may have gone back to the shop after that count (STOCK-48); or that goods which
+were in it are added to it, because a new day puts them after it.
+{% endcomment %}{% with name=one.shelf.product.name day=one.shelf.counted_on|date then=one.shelf.shown_then %}{% if one.may_be_given_back %}{% blocktranslate %}{{ name }} was counted on {{ day }}, after these goods came, so the shelf still says {{ then }}. If goods went back to the shop after that day, count it again.{% endblocktranslate %}{% elif one.leaves_the_count %}{% blocktranslate %}{{ name }} was counted on {{ day }} with these goods in it. Now they come after that count, so the shelf will then say {{ then }}.{% endblocktranslate %}{% else %}{% blocktranslate %}{{ name }} was counted on {{ day }}, after these goods came, so the shelf will then say {{ then }}.{% endblocktranslate %}{% endif %}{% endwith %}

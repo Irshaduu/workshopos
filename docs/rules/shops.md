@@ -256,8 +256,8 @@ Built with shop parts; payments and discounts join it with theirs.
 
 - **SHOP-40** What is to pay to a shop is what was bought from it, less its payments, less its
   discounts, over all time. What was bought is its parts' amounts, and a part not priced adds
-  nothing. It is worked out from these rows each time it is read, in one place, and never stored.
-  The opening balance joins it with Go-live tools, and purchases of stock with Stock shops. *v1,
+  nothing. It is worked out from these rows each time it is read, in one place, and never stored. A
+  purchase of stock adds its total (STOCK-24). The opening balance joins it with Go-live tools. *v1,
   changed: v1 stored the totals and refreshed them by hand, and a missed refresh once showed 1,000
   owed to two shops (AUD-0080).*
 - **SHOP-41** Above zero it reads To pay, like To pay 22,150; below zero, Advance, like Advance
@@ -542,7 +542,7 @@ Built with the shops, each permission with its page.
 
 - Each shop's opening balance, typed once by an owner and then locked, the oldest debt: with
   Go-live tools.
-- Purchases of stock, what each shop sells, and the stock shops' own Cash purchase: Stock shops
+- The stock shops' own Cash purchase (STOCK-30), their paid marks and their statement: Stock shops
   (`docs/rules/stock.md`).
 - Putting a part in hand on a car and taking it off, a part ordered from the job card, and Parts
   transport: with Parts on the job card.

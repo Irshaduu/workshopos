@@ -1,0 +1,94 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+New purchase, and a purchase's change (docs/rules/stock.md, STOCK-19 to STOCK-28, STOCK-55, STOCK-57): one
+page, from v1's New Bill and its edit, as the Stock lab chose it. What the shop's bill prints at its top;
+a row for each product (suppliers/_purchase_row.html), with the search for another one under them; and the
+foot, with Total on the bill. The server works out every figure as it is typed (suppliers/_purchase_read.html),
+because a script never works out money (ADR-0016). A save that has something to ask comes back with one
+card over the page, inside the page's own form, so its answers go with all that was typed
+(suppliers/_purchase_question.html, STOCK-37).
+Enter goes from box to box and never saves, and leaving with something typed asks first
+(static/js/box-list.js). With no script the search has a button of its own, and the page comes back whole
+with what it found.
+{% endcomment %}
+{% block title %}{% if purchase %}{% translate "Change the purchase" %}{% else %}{% translate "New purchase" %}{% endif %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
+  <link rel="stylesheet" href="{% static 'suppliers/parts.css' %}">
+  <link rel="stylesheet" href="{% static 'suppliers/purchases.css' %}">
+{% endblock %}
+{% block page_js %}
+  <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/box-list.js' %}" type="module"></script>
+  <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>
+  <script src="{% static 'suppliers/purchase.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+{% include "suppliers/_asked_card.html" %}
+<div class="page-top"><a class="back" href="{{ opened.back_address }}">{{ shop.shown_name }}</a></div>
+<div class="page-head"><div class="page-head__text">
+  <h1 class="list-title list-title--sign"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#truck"></use></svg>{% if purchase %}{% translate "Change the purchase" %}{% else %}{% translate "New purchase" %}{% endif %}</h1>
+  <p class="page-head__line">{% if purchase %}{% translate "Wrong shop? Delete it, then type it at the right one." %}{% else %}{% translate "Type it from the shop's bill. If the bill has not come, get it first." %}{% endif %}</p>
+</div></div>
+{% if changed_first %}
+  <div class="notice notice--warning" role="alert">
+    <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg>
+    <p class="notice__text">{% translate "This purchase changed after the page opened. Here it is as it is now: check it, then change it again." %}</p>
+  </div>
+{% endif %}
+
+<form id="purchase-form" action="{{ opened.send_address }}" method="post" data-box-list{% if not purchase %} data-new{% endif %}{% if form.is_bound %} data-unsaved{% endif %}>
+  {% csrf_token %}
+  {% if purchase %}<input type="hidden" name="opened" value="{{ stamp }}">{% endif %}
+  {% if questions %}{% include "suppliers/_purchase_question.html" %}{% endif %}
+
+  <section class="card bill-top" aria-labelledby="bill-title">
+    <h2 class="bill-top__title" id="bill-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "From the bill" %}</h2>
+    <div class="bill-top__boxes">
+      {% include "components/field.html" with field=form.bill_number %}
+      {% include "components/field.html" with field=form.bill_date %}
+      {% include "components/field.html" with field=form.came_on %}
+    </div>
+  </section>
+
+  <section class="panel lines" aria-labelledby="lines-title">
+    <div class="panel__head"><h2 class="panel__title" id="lines-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#boxes"></use></svg>{% translate "Products" %}</h2><span class="title-count title-count--card num" id="lines-typed">{% include "suppliers/_lines_typed.html" %}</span></div>
+    <p class="lines__words" aria-hidden="true"><span>{% translate "Product" %}</span><span>{% translate "Quantity" %}</span><span class="lines__wide">{% translate "Amount on the bill" %}</span><span class="lines__wide">{% translate "Price" %} {% include "components/per_unit.html" %}</span></p>
+    {% comment %}Any figure typed here, or in the foot, asks the server for them all again; a newer ask stops an older one.{% endcomment %}
+    <ul class="lines__rows" id="purchase-rows" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
+      {% for row, quantity, amount, price in goods %}{% include "suppliers/_purchase_row.html" %}{% endfor %}
+    </ul>
+    <div class="finder">
+      <div class="field">
+        <label class="field__label" for="find-product">{% if goods %}{% translate "Another product" %}{% else %}{% translate "Find a product" %}{% endif %}</label>
+        <div class="search"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg><input class="search__input" id="find-product" name="find" type="search" maxlength="201" value="{{ search }}" placeholder="{% translate 'Type its name or category' %}" autocomplete="off" spellcheck="false" hx-get="{{ opened.find_address }}" hx-trigger="input delay:300ms" hx-target="#products-found" hx-swap="innerHTML" hx-sync="this:replace"></div>
+        <noscript><button class="btn" type="submit" formaction="{{ opened.find_address }}" formnovalidate>{% translate "Find" %}</button></noscript>
+      </div>
+      <div id="products-found">{% if products is not None %}{% include "suppliers/_products_found.html" %}{% endif %}</div>
+    </div>
+  </section>
+
+  <section class="card bill-foot" aria-label="{% translate 'The total' %}">
+    <p class="bill-foot__sum" id="bill-sum">{% include "suppliers/_bill_sum.html" %}</p>
+    {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
+    <div class="bill-foot__row" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
+      <div><label class="field__label" for="{{ form.total.auto_id }}">{{ form.total.label }}</label><p class="field__hint" id="{{ form.total.auto_id }}_helptext">{{ form.total.help_text }}</p></div>
+      <div class="pay__money bill-foot__box">{{ form.total }}</div>
+    </div>
+    {% if form.total.errors %}<p class="field__error" id="{{ form.total.auto_id }}_error">{{ form.total.errors.0 }}</p>{% endif %}
+    <div class="bill-foot__says" id="bill-says" aria-live="polite">{% include "suppliers/_bill_says.html" %}</div>
+    {% if not purchase %}<p class="bill-foot__before" id="bill-before">{% include "suppliers/_bill_before.html" %}</p>{% endif %}
+    {% if form.reason %}
+      <span id="why-needed">{% if asks_why %}<span data-moves></span>{% endif %}</span>
+      <div class="purchase-why">{% include "components/field.html" with field=form.reason %}</div>
+    {% endif %}
+    <button class="btn btn--primary bill-foot__save" type="submit" data-after-boxes>{% if purchase %}{% translate "Save" %}{% else %}{% translate "Save purchase" %}{% endif %}</button>
+    {% if purchase %}
+      <div class="card-delete"><a class="btn btn--danger-outline" href="{{ opened.delete_address }}" hx-get="{{ opened.delete_address }}" hx-target="#asked-card" hx-swap="innerHTML" hx-indicator="#card-progress" hx-sync="#asked-card:replace" data-card-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#trash"></use></svg>{% translate "Delete this purchase" %}</a></div>
+    {% endif %}
+  </section>
+</form>
+{% endblock %}

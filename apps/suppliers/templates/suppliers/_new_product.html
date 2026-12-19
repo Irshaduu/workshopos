@@ -1,0 +1,24 @@
+{% load i18n static %}
+{% comment %}
+New product, on a card over a purchase's page (STOCK-6, STOCK-22): the Stock list's own boxes
+(inventory/_product_boxes.html), sent alone, so nothing typed on the purchase is lost. Saved, the product
+gets a row there. One whose name another category has asks first, and a yes gives that product the row; one
+that is turned off opens on its own page first, in a new tab (STOCK-5).
+{% endcomment %}
+<dialog class="form-dialog" id="asked-dialog" aria-labelledby="asked-dialog-title">
+  <div class="form-dialog__head">
+    <h2 class="form-dialog__title" id="asked-dialog-title">{% translate "New product" %}</h2>
+    <button class="form-dialog__close" type="button" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></button>
+  </div>
+  <form class="form-dialog__form" hx-post="{{ card_address }}" hx-target="#asked-card" hx-swap="innerHTML" hx-indicator="#card-progress" hx-sync="this:drop">
+    {% csrf_token %}
+    {% include "inventory/_product_boxes.html" with product=None %}
+    {% if same_name %}
+      {% include "inventory/_same_name.html" %}
+      {% if same_name.is_active %}<button class="btn btn--primary" type="submit" name="use" value="{{ same_name.pk }}">{% translate "Yes, use that one" %}</button>{% else %}<a class="btn btn--primary" href="{% url 'inventory:product' same_name.pk %}" target="_blank">{% translate "Yes, open that one" %}</a>{% endif %}
+      <button class="btn" type="submit" name="another" value="{{ same_name.pk }}">{% translate "No, it is another product" %}</button>
+    {% else %}
+      <button class="btn btn--primary" type="submit">{% translate "Add product" %}</button>
+    {% endif %}
+  </form>
+</dialog>

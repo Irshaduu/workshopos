@@ -1,0 +1,10 @@
+{% comment %}
+The server's answer as a bill is typed (STOCK-23, STOCK-24, STOCK-59, STOCK-60): every figure on the page,
+each put in its own place, and never a box, so nothing a person is typing moves.
+{% endcomment %}
+<span id="lines-typed" hx-swap-oob="innerHTML">{% include "suppliers/_lines_typed.html" %}</span>
+{% for row, quantity, amount, price in goods %}<p id="per-{{ row.id }}" hx-swap-oob="innerHTML">{% include "suppliers/_line_price.html" %}</p>
+{% endfor %}<p id="bill-sum" hx-swap-oob="innerHTML">{% include "suppliers/_bill_sum.html" %}</p>
+<div id="bill-says" hx-swap-oob="innerHTML">{% include "suppliers/_bill_says.html" %}</div>
+{% if before is not None %}<p id="bill-before" hx-swap-oob="innerHTML">{% include "suppliers/_bill_before.html" %}</p>{% endif %}
+{% if purchase %}<span id="why-needed" hx-swap-oob="innerHTML">{% if asks_why %}<span data-moves></span>{% endif %}</span>{% endif %}

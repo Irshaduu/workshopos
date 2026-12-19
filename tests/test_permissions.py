@@ -13,6 +13,7 @@ A page that only shows refuses a save, so a read-only role added later can never
 save (ROLE-5). A form never hides a field a role may not change (ROLE-13).
 """
 
+import re
 import uuid
 from decimal import Decimal
 from functools import partial
@@ -38,6 +39,7 @@ from apps.jobs.models import HoldReason, JobCardStatus
 from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.suppliers.tests.factories import (
+    PurchaseFactory,
     ShopDiscountFactory,
     ShopFactory,
     ShopPartFactory,
@@ -80,6 +82,9 @@ TO_STAFF_LIST = "/staff/"
 TO_NEW_JOB_CARD = "/job-cards/new/"
 TO_LOGINS = "/logins/"
 TO_PROFILE = "/profile/"
+TO_STOCK_LIST = "/stock/"
+#: A stock shop's page, whose address holds that shop's own key.
+TO_ITS_STOCK_SHOP = re.compile(r"/stock-shops/[0-9a-f-]{36}/")
 
 #: A page's answer when only owners may in, and a GET goes on to this page.
 ONLY_OWNERS_GO_TO_STAFF_LIST = {
@@ -310,6 +315,33 @@ MATRIX = {
     # A shop's statement and its PDF are for the roles that see the shops' money (SHOP-74).
     "suppliers:statement": OFFICE_AND_OWNERS,
     "suppliers:statement_pdf": OFFICE_AND_OWNERS,
+    # Stock shops: the same pages as Spare shops, for the same roles (STOCK-34).
+    "suppliers:stock_shops": OFFICE_AND_OWNERS,
+    "suppliers:new_stock_shop": OFFICE_AND_OWNERS,
+    "suppliers:stock_shop": OFFICE_AND_OWNERS,
+    "suppliers:edit_stock_shop": OFFICE_AND_OWNERS,
+    "suppliers:turn_off_stock_shop": OFFICE_AND_OWNERS,
+    "suppliers:turn_on_stock_shop": OFFICE_AND_OWNERS,
+    "suppliers:pay_stock_shop": OFFICE_AND_OWNERS,
+    "suppliers:stock_shop_payments": OFFICE_AND_OWNERS,
+    "suppliers:delete_stock_payment": OFFICE_AND_OWNERS,
+    # They type a purchase from its bill, and change and delete it (STOCK-34, STOCK-35).
+    "suppliers:new_purchase": OFFICE_AND_OWNERS,
+    "suppliers:change_purchase": OFFICE_AND_OWNERS,
+    "suppliers:delete_purchase": OFFICE_AND_OWNERS,
+    # It opens a purchase on its shop's page (STOCK-13).
+    "suppliers:purchase": {
+        **OFFICE_AND_OWNERS,
+        OWNER: TO_ITS_STOCK_SHOP,
+        OFFICE: TO_ITS_STOCK_SHOP,
+    },
+    # A card for the script of a purchase's page. With none, a product is added on the Stock list
+    # (STOCK-22).
+    "suppliers:new_product_of_purchase": {
+        **OFFICE_AND_OWNERS,
+        OWNER: TO_STOCK_LIST,
+        OFFICE: TO_STOCK_LIST,
+    },
     # Every role sees Parts in hand and adds a part there, Floor with no price (SHOP-32,
     # SHOP-77). Only Office and owners type a shop price, and change or delete a part. A GET of
     # each card's address shows its page with the card open, for no script.
@@ -340,6 +372,14 @@ def a_signed_in_device(workshop=None):
     code = DeviceCodeFactory(user=login.user, used=True)
     signed_in_device(login.user, code)
     return code
+
+
+def a_stock_shop_payment(**more):
+    """A payment to a stock shop, whose pages alone reach it (STOCK-17). To choose the branch, give
+    the workshop too."""
+    workshop = more.pop("workshop", None) or WorkshopFactory()
+    shop = ShopFactory(workshop=workshop, stock=True)
+    return ShopPaymentFactory(workshop=workshop, shop=shop, **more)
 
 
 #: Each page that finds a record by the key in its address, and how to make such a
@@ -391,6 +431,19 @@ RECORD_PAGES = {
     "suppliers:delete_discount": ShopDiscountFactory,
     "suppliers:change_part": ShopPartFactory,
     "suppliers:delete_part": ShopPartFactory,
+    "suppliers:stock_shop": partial(ShopFactory, stock=True),
+    "suppliers:edit_stock_shop": partial(ShopFactory, stock=True),
+    "suppliers:turn_off_stock_shop": partial(ShopFactory, stock=True),
+    "suppliers:turn_on_stock_shop": partial(ShopFactory, stock=True, is_active=False),
+    "suppliers:pay_stock_shop": partial(ShopFactory, stock=True),
+    "suppliers:stock_shop_payments": partial(ShopFactory, stock=True),
+    "suppliers:delete_stock_payment": a_stock_shop_payment,
+    # The shop the purchase, or the product's card, is for.
+    "suppliers:new_purchase": partial(ShopFactory, stock=True),
+    "suppliers:new_product_of_purchase": partial(ShopFactory, stock=True),
+    "suppliers:change_purchase": PurchaseFactory,
+    "suppliers:delete_purchase": PurchaseFactory,
+    "suppliers:purchase": PurchaseFactory,
 }
 
 A_PRODUCT_IS_SHARED = "a product is shared by the workshop's branches (STOCK-1)"
@@ -414,6 +467,14 @@ WORKSHOP_WIDE_PAGES = {
     "suppliers:payments": A_SHOP_IS_SHARED,
     "suppliers:statement": A_SHOP_IS_SHARED,
     "suppliers:statement_pdf": A_SHOP_IS_SHARED,
+    "suppliers:stock_shop": A_SHOP_IS_SHARED,
+    "suppliers:edit_stock_shop": A_SHOP_IS_SHARED,
+    "suppliers:turn_off_stock_shop": A_SHOP_IS_SHARED,
+    "suppliers:turn_on_stock_shop": A_SHOP_IS_SHARED,
+    "suppliers:pay_stock_shop": A_SHOP_IS_SHARED,
+    "suppliers:stock_shop_payments": A_SHOP_IS_SHARED,
+    "suppliers:new_purchase": A_SHOP_IS_SHARED,
+    "suppliers:new_product_of_purchase": A_SHOP_IS_SHARED,
 }
 
 #: Each page whose key is a new record's, not yet saved (ADR-0022).
@@ -426,6 +487,7 @@ NEW_KEY_PAGES = {
     # The key one send's counts are saved under (STOCK-12).
     "inventory:count_stock",
     "suppliers:new_shop",
+    "suppliers:new_stock_shop",
     "suppliers:add_part",
 }
 
@@ -439,6 +501,12 @@ SECOND_NEW_KEY = {
     "suppliers:delete_discount": "change_key",
     "suppliers:change_part": "change_key",
     "suppliers:delete_part": "change_key",
+    "suppliers:pay_stock_shop": "new_key",
+    "suppliers:delete_stock_payment": "change_key",
+    "suppliers:new_purchase": "new_key",
+    "suppliers:new_product_of_purchase": "new_key",
+    "suppliers:change_purchase": "change_key",
+    "suppliers:delete_purchase": "change_key",
 }
 
 
@@ -558,9 +626,13 @@ def test_role_9_each_visitor_gets_in_or_is_refused(client, name, visitor):
     expected = MATRIX[name][visitor]
     if isinstance(expected, int):
         assert response.status_code == expected
+        return
+    assert response.status_code == 302
+    went_to = urlsplit(response.url).path
+    if isinstance(expected, re.Pattern):
+        assert expected.fullmatch(went_to), went_to
     else:
-        assert response.status_code == 302
-        assert urlsplit(response.url).path == expected
+        assert went_to == expected
 
 
 def test_role_10_every_page_with_a_key_says_what_its_key_is():

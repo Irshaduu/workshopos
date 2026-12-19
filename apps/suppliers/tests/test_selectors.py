@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.core.periods import Period, chosen_period
+from apps.suppliers.models import ShopKind
 from apps.suppliers.selectors import (
     SHOP_FIRST_PERIOD,
     SHOP_PERIODS,
@@ -24,8 +25,8 @@ from apps.suppliers.selectors import (
     saved_part,
     saved_shop,
     shop_of,
+    shops_for,
     shops_to_choose,
-    spare_shops_for,
     to_pay_everywhere,
 )
 from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory
@@ -107,7 +108,7 @@ def test_shop_40_what_is_to_pay_is_the_amounts_of_every_part(workshop, branch, s
 
     assert (money.items, money.not_priced) == (5, 1)
     assert money.purchased == money.to_pay == Decimal("19225.00")
-    assert money.last_ordered == timezone.localdate()
+    assert money.last_bought == timezone.localdate()
 
 
 def test_shop_40_a_shop_with_nothing_bought_has_nothing_to_pay(workshop, branch, shop):
@@ -119,7 +120,7 @@ def test_shop_42_the_list_and_the_shops_page_show_one_number(workshop, branch, s
     for price in ("0.05", "1250.50", None, "99999.99"):
         a_part(shop, price, quantity=Decimal("2.5"))
 
-    (row,) = spare_shops_for(workshop, branch).turned_on
+    (row,) = shops_for(workshop, branch, ShopKind.SPARE).turned_on
 
     assert row.money == money_of(workshop, branch, shop)
     assert row.money.to_pay == sum(
@@ -165,7 +166,7 @@ def test_shop_16_the_shops_last_bought_from_come_first_then_those_with_nothing_b
             a_part(shop, "100", ordered_on=ago(days))
             a_part(shop, "100", ordered_on=ago(days + 30))
 
-    listed = spare_shops_for(workshop, branch)
+    listed = shops_for(workshop, branch, ShopKind.SPARE)
 
     # Of one day by name, whatever the capitals.
     assert names(listed.turned_on) == ["Euro", "star motors", "Bosch", "ABC", "lubes"]
@@ -178,7 +179,7 @@ def test_shop_13_the_turned_off_shops_come_apart_by_name(workshop, branch):
     a_part(old, None)
     ShopFactory(workshop=workshop, name="City Electricals", is_active=False)
 
-    listed = spare_shops_for(workshop, branch)
+    listed = shops_for(workshop, branch, ShopKind.SPARE)
 
     assert names(listed.turned_on) == ["Euro Spares"]
     assert names(listed.turned_off) == ["City Electricals", "old highway"]
@@ -188,7 +189,7 @@ def test_shop_16_the_order_does_not_depend_on_the_servers_own_language_setting(w
     # This server's setting may already ignore capitals, and another server's may not, so the
     # query itself must ask.
     with CaptureQueriesContext(connection) as queries:
-        spare_shops_for(workshop, branch)
+        shops_for(workshop, branch, ShopKind.SPARE)
 
     assert 'ORDER BY LOWER("suppliers_shop"."name")' in queries.captured_queries[-1]["sql"]
 
@@ -199,13 +200,13 @@ def test_shop_15_what_is_to_pay_to_every_shop_is_added_up_with_how_many_shops(wo
         for amount in amounts:
             a_part(shop, amount)
 
-    listed = spare_shops_for(workshop, branch)
+    listed = shops_for(workshop, branch, ShopKind.SPARE)
 
     assert (listed.to_pay, listed.shops_to_pay) == (30650, 2)
 
 
 def test_shop_15_with_nothing_to_pay_the_total_is_nothing(workshop, branch, shop):
-    listed = spare_shops_for(workshop, branch)
+    listed = shops_for(workshop, branch, ShopKind.SPARE)
 
     assert (listed.to_pay, listed.shops_to_pay) == (0, 0)
 
@@ -213,7 +214,7 @@ def test_shop_15_with_nothing_to_pay_the_total_is_nothing(workshop, branch, shop
 def test_shop_3_the_list_shows_only_this_workshops_shops_and_parts(workshop, branch, shop):
     a_part(ShopFactory(name="Theirs"), "700")
 
-    listed = spare_shops_for(workshop, branch)
+    listed = shops_for(workshop, branch, ShopKind.SPARE)
 
     assert names(listed.turned_on) == ["Bosch Kochi"]
     assert listed.to_pay == 0
@@ -425,8 +426,8 @@ def test_shop_33_a_saved_part_is_found_by_its_key_in_its_branch(workshop, branch
 @pytest.mark.parametrize(
     ("read", "queries"),
     [
-        pytest.param(lambda w, b, s: spare_shops_for(w, b), 4, id="the list"),
-        pytest.param(lambda w, b, s: money_of(w, b, s), 3, id="a shop's figures"),
+        pytest.param(lambda w, b, s: shops_for(w, b, ShopKind.SPARE), 5, id="the list"),
+        pytest.param(lambda w, b, s: money_of(w, b, s), 4, id="a shop's figures"),
         pytest.param(lambda w, b, s: history_of(w, b, s, asked(), 0), 3, id="its history"),
         pytest.param(lambda w, b, s: parts_in_hand_for(w, b), 1, id="parts in hand"),
     ],

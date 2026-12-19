@@ -5,7 +5,8 @@ A shop's page (docs/rules/shops.md), as the Spare shops lab chose it (ADR-0045):
 beside the back control (SHOP-45); its top block, with its name, phone and address, its Payments
 button and its three dots, which hold Edit shop and Turn off, or Turn on (SHOP-48), and under a thin
 line its figures, for all time (SHOP-44); Record a payment (suppliers/_pay.html); then its purchase
-history (suppliers/_history.html). A turned-off shop says so at the top, and nothing on it changes
+history. A spare shop's page and a stock shop's build on it, and say only what differs: their list, their
+sign, what they count, and what was bought (STOCK-17). A turned-off shop says so at the top, and nothing on it changes
 (SHOP-12). Cash purchase has a line of help in place of a phone and an address, no three dots
 (SHOP-67), and no Record a payment, because each part there is paid with its price (SHOP-71).
 Each card over the page is sent open when its address asked for it or its save was refused (SHOP-8),
@@ -19,6 +20,7 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
   <link rel="stylesheet" href="{% static 'suppliers/shops.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/parts.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/payments.css' %}">
+  {% block bought_css %}{% endblock %}
 {% endblock %}
 {% block page_js %}
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
@@ -26,15 +28,15 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
   <script src="{% static 'js/card-menu.js' %}" type="module"></script>
   <script src="{% static 'js/date-chip.js' %}" type="module"></script>
   <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>
-  <script src="{% static 'suppliers/paid-by.js' %}" type="module"></script>
+  {% block bought_js %}{% endblock %}
 {% endblock %}
 
 {% block content %}
 {% include "suppliers/_asked_card.html" %}
 <div class="page-top">
-  <a class="back" href="{% url 'suppliers:spare_shops' %}">{% translate "Spare shops" %}</a>
+  <a class="back" href="{% url pages.shops %}">{% block list_name %}{% endblock %}</a>
   {% comment %}With nothing bought and nothing paid at all there is no period to choose, as on Paid bills (PAID-9).{% endcomment %}
-  {% if money.items or money.covered %}{% include "components/period.html" with chosen=history.asked.chosen menu=period_menu address=page_address keep=period_keep menu_id="history-period-menu" %}{% endif %}
+  {% if money.has_bought or money.covered %}{% include "components/period.html" with chosen=history.asked.chosen menu=period_menu address=page_address keep=period_keep menu_id="history-period-menu" %}{% endif %}
 </div>
 
 {% if pay.check %}{% include "suppliers/_pay_question.html" %}{% endif %}
@@ -47,9 +49,9 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
   <dialog class="form-dialog page-card" id="edit-shop" aria-labelledby="edit-shop-title"{% if edit_open %} open{% endif %}>
     <div class="form-dialog__head">
       <h2 class="form-dialog__title" id="edit-shop-title">{% translate "Edit shop" %}</h2>
-      <a class="form-dialog__close" href="{% url 'suppliers:shop' shop.pk %}" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
+      <a class="form-dialog__close" href="{% url pages.shop shop.pk %}" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></a>
     </div>
-    <form class="form-dialog__form" action="{% url 'suppliers:edit_shop' shop.pk %}" method="post">
+    <form class="form-dialog__form" action="{% url pages.edit shop.pk %}" method="post">
       {% csrf_token %}
       {% for field in form %}{% include "components/field.html" %}{% endfor %}
       <button class="btn btn--primary" type="submit">{% translate "Save" %}</button>
@@ -62,7 +64,7 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
       <h2 class="confirm__title" id="still-to-pay-title">{% translate "Not turned off" %}</h2>
       <p class="confirm__text">{% blocktranslate with amount=still_to_pay|floatformat:"-2g" %}There is still {{ amount }} to pay to this shop. Pay it first, then turn it off.{% endblocktranslate %}</p>
       <div class="confirm__actions">
-        <a class="btn btn--primary" href="{% url 'suppliers:shop' shop.pk %}" data-dialog-close>{% translate "OK" %}</a>
+        <a class="btn btn--primary" href="{% url pages.shop shop.pk %}" data-dialog-close>{% translate "OK" %}</a>
       </div>
     </dialog>
   {% endif %}
@@ -70,27 +72,27 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
 
 {% if may_change %}
   {% comment %}The last row of the shop's menu sends this form, which stands outside the head, so it takes no room there. Two addresses, never one switch (SHOP-11).{% endcomment %}
-  <form id="shop-turn" action="{% if shop.is_active %}{% url 'suppliers:turn_off_shop' shop.pk %}{% else %}{% url 'suppliers:turn_on_shop' shop.pk %}{% endif %}" method="post">{% csrf_token %}</form>
+  <form id="shop-turn" action="{% if shop.is_active %}{% url pages.turn_off shop.pk %}{% else %}{% url pages.turn_on shop.pk %}{% endif %}" method="post">{% csrf_token %}</form>
 {% endif %}
 <section class="top-block" aria-labelledby="shop-name">
   <div class="top-block__head">
-    <span class="sign-tile"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% if shop.is_cash_purchase %}hand-coins{% else %}cog{% endif %}"></use></svg></span>
+    <span class="sign-tile"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% block sign %}{% endblock %}"></use></svg></span>
     <div class="top-block__who">
       <h1 class="top-block__name" id="shop-name">{{ shop.shown_name }}</h1>
       {% if shop.is_cash_purchase %}<p class="top-block__line">{% include "suppliers/_cash_purchase_help.html" %}</p>{% else %}{% include "suppliers/_shop_lines.html" %}{% endif %}
     </div>
     <div class="top-block__actions">
-      {% url 'suppliers:payments' shop.pk as payments_address %}
+      {% url pages.payments shop.pk as payments_address %}
       <a class="btn btn--small" href="{{ payments_address }}{{ page_query }}" hx-get="{{ payments_address }}{{ page_query }}" hx-target="#asked-card" hx-swap="innerHTML" hx-indicator="#card-progress" hx-sync="#asked-card:replace" data-card-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wallet"></use></svg>{% blocktranslate with count=payments_count|floatformat:"0g" %}Payments ({{ count }}){% endblocktranslate %}</a>
       {% if may_change %}
         <details class="card-menu">
           <summary aria-label="{% blocktranslate with name=shop.shown_name %}More for {{ name }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
           <div class="card-menu__list">
             {% if shop.is_active %}
-              <a class="card-menu__item" href="{% url 'suppliers:edit_shop' shop.pk %}" data-dialog-open="edit-shop"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Edit shop" %}</a>
+              <a class="card-menu__item" href="{% url pages.edit shop.pk %}" data-dialog-open="edit-shop"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#pencil"></use></svg>{% translate "Edit shop" %}</a>
               <hr class="card-menu__line">
               {% if still_to_pay > 0 %}
-                <a class="card-menu__item card-menu__warn" href="{% url 'suppliers:turn_off_shop' shop.pk %}" data-dialog-open="still-to-pay"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turn off" %}</a>
+                <a class="card-menu__item card-menu__warn" href="{% url pages.turn_off shop.pk %}" data-dialog-open="still-to-pay"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turn off" %}</a>
               {% else %}
                 <button class="card-menu__item card-menu__warn" type="submit" form="shop-turn"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>{% translate "Turn off" %}</button>
               {% endif %}
@@ -104,7 +106,7 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
   </div>
   {% with purchased=money.purchased|floatformat:"-2g" paid=money.paid|floatformat:"-2g" to_pay=money.to_pay|floatformat:"-2g" advance=money.advance|floatformat:"-2g" %}
   <dl class="tiles">
-    <div class="tile"><dt>{% translate "Items" %}</dt><dd class="num">{{ money.items|floatformat:"0g" }}</dd></div>
+    {% block counted %}{% endblock %}
     <div class="tile"><dt>{% translate "Total purchased" %}</dt><dd class="num">&#8377; {{ purchased }}</dd></div>
     <div class="tile{% if money.paid %} tile--paid{% endif %}"><dt>{% translate "Total paid" %}</dt><dd class="num">&#8377; {{ paid }}{% if money.discount %}<span class="tile__under">{% blocktranslate with discount=money.discount|floatformat:"-2g" %}+ {{ discount }} discount{% endblocktranslate %}</span>{% endif %}</dd></div>
     {% if money.to_pay %}
@@ -120,20 +122,5 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
 
 {% if pay %}{% include "suppliers/_pay.html" %}{% endif %}
 
-{% if money.items %}
-  {% include "suppliers/_history.html" %}
-{% else %}
-  <div class="empty">
-    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#package"></use></svg>
-    <p class="empty__title">{% translate "Nothing bought yet" %}</p>
-    {% if shop.is_active and perms.suppliers.save_part_in_hand %}
-      <p class="empty__text">{% translate "The parts bought from this shop will show here. Add one on Parts in hand." %}</p>
-      <a class="btn" href="{% url 'suppliers:parts_in_hand' %}">{% translate "Parts in hand" %}</a>
-    {% else %}
-      <p class="empty__text">{% translate "The parts bought from this shop will show here." %}</p>
-    {% endif %}
-    {% comment %}With an advance paid and nothing bought yet, there is something to state (SHOP-86). Cash purchase never comes here paid, because a payment there has its part.{% endcomment %}
-    {% if money.covered %}{% include "suppliers/_statement_button.html" %}{% endif %}
-  </div>
-{% endif %}
+{% block bought %}{% endblock %}
 {% endblock %}

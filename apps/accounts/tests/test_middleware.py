@@ -49,6 +49,16 @@ def money_page(request):
     return HttpResponse("money")
 
 
+@page("roles", "jobs.see_live_board", also="tests.see_money")
+def board_and_money_page(request):
+    return HttpResponse("both")
+
+
+@page("roles", "tests.see_money", also="jobs.see_live_board")
+def money_and_board_page(request):
+    return HttpResponse("both")
+
+
 @page("roles", "jobs.see_live_board")
 def branch_page(request):
     # It asks twice, as a page with a list and a total would.
@@ -72,6 +82,8 @@ urlpatterns = [
     path("no-permission/", workshop_page_with_no_permission),
     path("unknown-module/", page_of_an_unknown_module),
     path("money/", money_page),
+    path("board-and-money/", board_and_money_page),
+    path("money-and-board/", money_and_board_page),
     path("admin/", admin.site.urls),
 ]
 
@@ -220,6 +232,18 @@ def test_role_6_a_page_of_a_module_not_in_the_list_is_refused(client):
     client.force_login(MembershipFactory(owner=True).user)
 
     assert client.get("/unknown-module/").status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("address", ["/board-and-money/", "/money-and-board/"])
+def test_stock_35_a_page_that_names_two_permissions_needs_them_both(client, address):
+    """Every role has the first or the second, and only Office and owners have both."""
+    answers = {}
+    for role in (Role.OFFICE, Role.FLOOR):
+        client.force_login(MembershipFactory(role=role).user)
+        answers[role] = client.get(address).status_code
+
+    assert answers == {Role.OFFICE: 200, Role.FLOOR: 403}
 
 
 @pytest.mark.django_db

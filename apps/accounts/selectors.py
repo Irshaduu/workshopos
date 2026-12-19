@@ -105,8 +105,9 @@ def may_open(user, view):
     """May this account open this page? The one check (ROLE-6), read by every page.
 
     The page's mark must name a module in the list, and a permission the
-    account has. A page with no mark is refused to everyone (ROLE-8). Only a
-    public page, or one that works without a workshop, may name no permission.
+    account has, or two when it names two. A page with no mark is refused to
+    everyone (ROLE-8). Only a public page, or one that works without a
+    workshop, may name no permission.
     """
     mark = getattr(view, "page_mark", None)
     if mark is None or mark.module not in MODULES:
@@ -114,7 +115,7 @@ def may_open(user, view):
     if mark.permission is None:
         public = not getattr(view, "login_required", True)
         return public or not getattr(view, "workshop_required", True)
-    return user.has_perm(mark.permission)
+    return user.has_perm(mark.permission) and (mark.also is None or user.has_perm(mark.also))
 
 
 def signs_in_by_email(membership):

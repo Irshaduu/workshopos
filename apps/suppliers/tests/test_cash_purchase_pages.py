@@ -223,7 +223,7 @@ def test_shop_67_new_shop_refuses_its_name_beside_the_box(client, office):
     html = client.post(address, {"name": "cash purchase", "phone": "", "address": ""}).text
 
     assert words_of(part_of(html, 'id="id_name_error"', "</p>")).endswith(
-        "Cash purchase is the ready-made shop at the end of the list, for parts paid on the spot. "
+        "Cash purchase is the name of a ready-made shop, for what is paid on the spot. "
         "Give this shop another name."
     )
     assert not Shop.objects.exists()

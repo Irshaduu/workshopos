@@ -1,0 +1,14 @@
+{% load i18n static %}
+{% comment %}
+What the search on a purchase's page finds (STOCK-22): a tap gives the product a row at the end of the list.
+One that is there already may be found again, because a bill may list one oil in two can sizes. With nothing
+found, or not the right one, New product opens the Stock list's own card over the page (STOCK-6); with no
+script it opens the Stock list in a new tab, so nothing typed here is lost. Each ask sends only its own
+words, never a figure of the bill, and a second tap while the first is on its way adds no second row.
+{% endcomment %}
+{% if search %}
+<ul class="finder__found">
+  {% for product in products %}<li><button class="finder__row" type="submit" name="add" value="{{ product.pk }}" formaction="{{ opened.add_address }}" formnovalidate hx-get="{{ opened.add_address }}" hx-target="#products-found" hx-swap="innerHTML" hx-indicator="#card-progress" hx-sync="this:drop">{{ product.name }} <small>{{ product.category }}</small></button></li>{% empty %}<li class="finder__none">{% translate "No product matches." %}</li>{% endfor %}
+  {% if perms.inventory.save_product %}{% url 'suppliers:new_product_of_purchase' shop.pk new_product_key as card_address %}<li><a class="finder__row finder__new" href="{% url 'inventory:new_product' new_product_key %}" target="_blank" hx-get="{{ card_address }}?find={{ search|urlencode }}" hx-target="#asked-card" hx-swap="innerHTML" hx-indicator="#card-progress" hx-sync="#asked-card:replace"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% translate "New product" %}</a></li>{% endif %}
+</ul>
+{% endif %}

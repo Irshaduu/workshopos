@@ -23,7 +23,7 @@ own, never what was typed behind it since, and the advance it spoke of.
       {% if check.money.not_priced %}<p>{% blocktranslate count parts=check.money.not_priced %}{{ parts }} part is not priced yet, so more may be to pay.{% plural %}{{ parts }} parts are not priced yet, so more may be to pay.{% endblocktranslate %}</p>{% endif %}
     {% endif %}
   </div>
-  <form action="{% url 'suppliers:pay_shop' shop.pk pay.key %}{{ page_query }}" method="post">
+  <form action="{% url pages.pay shop.pk pay.key %}{{ page_query }}" method="post">
     {% csrf_token %}
     {% for box in pay.form %}<input type="hidden" name="{{ box.html_name }}" value="{{ box.data|default_if_none:'' }}">{% endfor %}
     <div class="confirm__actions">

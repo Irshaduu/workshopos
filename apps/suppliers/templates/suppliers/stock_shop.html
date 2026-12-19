@@ -1,0 +1,24 @@
+{% extends "suppliers/shop.html" %}
+{% load i18n static %}
+{% comment %}
+A stock shop's page: what it has of its own (STOCK-17, suppliers/shop.html has the rest). It counts the
+different products ever bought there, and its purchase history is the purchases, each one row that opens
+(suppliers/_purchases.html), with New purchase at its head.
+{% endcomment %}
+{% block bought_css %}<link rel="stylesheet" href="{% static 'suppliers/purchases.css' %}">{% endblock %}
+{% block list_name %}{% translate "Stock shops" %}{% endblock %}
+{% block sign %}truck{% endblock %}
+{% block counted %}<div class="tile"><dt>{% translate "Products" %}</dt><dd class="num">{{ products|floatformat:"0g" }}</dd></div>{% endblock %}
+
+{% block bought %}
+{% if money.has_bought %}
+  {% include "suppliers/_purchases.html" %}
+{% else %}
+  <div class="empty">
+    <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#truck"></use></svg>
+    <p class="empty__title">{% translate "Nothing bought yet" %}</p>
+    <p class="empty__text">{% translate "Each bill you type from this shop will show here, with its goods on the shelf." %}</p>
+    {% include "suppliers/_new_purchase_button.html" %}
+  </div>
+{% endif %}
+{% endblock %}

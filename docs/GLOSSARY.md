@@ -154,15 +154,16 @@ the code (models, functions, files, URLs) and in the docs.
 | Shop | `Shop` | supplier, vendor, dealer, except in the app's name `suppliers` | A place the workshop buys from: a spare shop or a stock shop. Every kind of shop has the same records and money rules (ADR-0044) |
 | Spare shop | a `Shop` on the Spare shops list | | A shop the workshop buys parts from for its cars |
 | Spare shops | `spare_shops`, the page `spare-shops/` | | The list of the workshop's spare shops, with what is to pay to all of them, for Office and owners |
-| Stock shop | a `Shop` on the Stock shops list | Supplies shop, supplier shop | A shop the workshop buys stock from, for the shelf. Not built yet |
-| Stock shops | `stock_shops`, the page `stock-shops/` | Supplies Shops | The list of the workshop's stock shops, the twin of Spare shops, for Office and owners. Not built yet |
+| Stock shop | a `Shop` on the Stock shops list | Supplies shop, supplier shop | A shop the workshop buys stock from, for the shelf. |
+| Stock shops | `stock_shops`, the page `stock-shops/` | Supplies Shops | The list of the workshop's stock shops, the twin of Spare shops, for Office and owners. |
 | Shop part | `ShopPart` | spare item, purchase line | One part really ordered or bought from a shop, with its quantity and its shop price per unit. It is owed from the day it is ordered, priced or not, and stays one record until it is on a car (ADR-0044) |
 | Parts in hand | `parts_in_hand`, the page `parts-in-hand/` | Unassigned spares, unassigned, loose parts | The shop parts on no car: bought ahead, or ordered for a car, and put on its job card later. One may still be On the way |
 | Shop price per unit | `shop_price` | cost, rate, unit price, price each | What a shop asks for one of a part, with GST, as the workshop pays it. The words per unit stand small after the name, on this price as on every other. Empty is Not priced, and 0 is a free part |
 | Amount, of a part | `ShopPart.amount` | line total, total price | A part's quantity times its shop price per unit, rounded half up to the paisa, worked out by PostgreSQL. Never typed |
-| Purchase history | `History`, `history_of()` | ledger, purchases | The parts bought from a shop in a period, each under its day, on the shop's page |
+| Purchase history | `History`, `history_of()`; `PurchaseHistory`, `purchases_of()` | ledger, purchases | What was bought from a shop in a period, on the shop's page: a spare shop's parts, each under its day, and a stock shop's purchases, each a row that opens |
 | Items, of a shop | `ShopMoney.items` | | How many parts were ever bought from a shop, each row counted once, whatever its quantity |
-| Purchased, Total purchased | `ShopMoney.purchased` | spent, total cost | The amounts of every part bought from a shop, added up. A part not priced adds nothing |
+| Purchased, Total purchased | `ShopMoney.purchased` | spent, total cost | The amounts of every part bought from a shop, or the totals of every purchase, added up. A part not priced adds nothing |
+| Products, of a stock shop | `products_bought()` | items, catalogue | How many different products were ever bought from a stock shop, on its card and its page, where a spare shop counts its items |
 | Ordered for | `ordered_for` | vehicle info | The car a shop part was bought for, in words, like BMW X5 KL07AB1234 |
 | Ordered, Received | `ordered_on`, `received_on` | order date, delivery date | A shop part's two days. Ordered is its day on its shop's page, in the period filter and on the statement |
 | On the way | `on_the_way` | pending, in transit | A shop part ordered and not received yet: its Received is empty |
@@ -178,17 +179,19 @@ the code (models, functions, files, URLs) and in the docs.
 | Statement | `Statement`, `statement_of()`, the page `statement/` of a shop | Purchase Report, ledger print | One shop's parts, payments and discounts for a period, from what was to pay before it to what is to pay at its end, as one PDF. It goes to the shop, so it never shows a plate or a customer |
 | Cash purchase | `Shop.is_cash_purchase`, `add_cash_purchase()` | cash shop, petty purchase | The ready-made shop for parts paid on the spot at any shop. A part saved there with a price is paid when it is saved, and its payment follows it, so nothing is ever to pay there. It stands on the Spare shops list under Paid on the spot |
 | Paid by | `PaidByField`, the payment's `method` | mode | How a part at Cash purchase is paid, on Add a part and on its card: in cash unless another method is chosen |
-| Purchase | `Purchase` | restock bill, stock entry, supplier bill; delivery, which is a car going back | The goods that came from a stock shop on one day, with their lines. It is typed from the shop's bill, every line with its amount. Not built yet |
-| Purchase line | `PurchaseLine` | bill item | One product of a purchase, with its quantity and its amount. Not built yet |
-| New purchase | `new_purchase` | New Stock Entry, New Bill | The page where a purchase is typed, from its shop's page. Not built yet |
-| Came on | `came_on` | bill date, delivery date | The day a purchase's goods came: its place among the stock movements, and its day in the money. Not built yet |
-| Bill number and Bill date, of a purchase | `Purchase.bill_number`, `Purchase.bill_date` | invoice number | What the shop's own bill prints at its top. Both may stay empty. The workshop's own bill has its own Bill number. Not built yet |
-| Total on the bill | `Purchase.total` | grand total | The last figure of a shop's own bill, without an old balance. Always typed: it is what is owed for the purchase, and it checks the lines. Not built yet |
-| GST on the bill | `Purchase.gst` | tax, CGST, SGST, IGST | The GST a shop's bill adds under its products, as one figure. The page reads it from the total by itself. It is owed, and each line's cost takes its share. Not built yet |
-| Other charge | `Purchase.other_charge` | freight, parcel | What else a shop adds at the bottom of its bill, like transport. It is owed, and each line's cost takes its share. Not built yet |
-| Discount, on a shop's bill | `Purchase.discount` | scheme, credit note; Shop discount, which is typed in Record a payment | What a shop's bill takes off at its bottom. It is kept with the purchase, and changes no cost. Not built yet |
-| Round off | `Purchase.round_off` | adjustment | The paise between a bill's total and the figures above it, always under a rupee. Worked out, never stored. Not built yet |
-| To pay before this bill | | old balance, which is the paper's own word | What was to pay to a shop before a new purchase, in one line under its total, to compare with the paper. Not built yet |
+| Purchase | `Purchase` | restock bill, stock entry, supplier bill; delivery, which is a car going back | The goods that came from a stock shop on one day, with their lines. It is typed from the shop's bill, every line with its amount. |
+| Purchase line | `PurchaseLine` | bill item | One product of a purchase, with its quantity and its amount. |
+| New purchase | `new_purchase` | New Stock Entry, New Bill | The page where a purchase is typed, from its shop's page. |
+| Came on | `came_on` | bill date, delivery date | The day a purchase's goods came: its place among the stock movements, and its day in the money. |
+| Bill number and Bill date, of a purchase | `Purchase.bill_number`, `Purchase.bill_date` | invoice number | What the shop's own bill prints at its top. Both may stay empty. The workshop's own bill has its own Bill number. |
+| Total on the bill | `Purchase.bill_total` | grand total | The last figure of a shop's own bill, without an old balance or a payment. Always typed, and it checks the lines. |
+| Total, of a purchase | `Purchase.total` | amount due | What is owed for a purchase: the total on its bill, less parts for a car on it, which are owed in Spare shops, or with the goods given back that the bill takes off, which come off their own purchase. |
+| GST on the bill | `Purchase.gst` | tax, CGST, SGST, IGST | The GST a shop's bill adds under its products, as one figure. The page reads it from the total by itself. Its box on the card says GST on these products, because parts for a car on the same bill have a GST of their own. It is owed, and each line's cost takes its share. |
+| Put it right | `reopened` | edit GST, correct bill | The button on a purchase's change that opens the question of its GST, its other charge and its discount again, because an answer may have been wrong |
+| Other charge | `Purchase.other_charge` | freight, parcel | What else a shop adds at the bottom of its bill, like transport. It is owed, and each line's cost takes its share. |
+| Discount, on a shop's bill | `Purchase.discount` | scheme, credit note; Shop discount, which is typed in Record a payment | What a shop's bill takes off at its bottom. It is kept with the purchase, and changes no cost. |
+| Round off | `BillFigures.round_off()` | adjustment | The paise between a bill's total and the figures above it, always under a rupee. Worked out, never stored. |
+| To pay before this bill | `money_up_to()` | old balance, which is the paper's own word | What was to pay to a shop before a new purchase, in one line under its total, to compare with the paper. |
 | Stock | `stock_list`, the page `stock/` | inventory, on screen | What the workshop keeps on its shelf, and the page that lists it, the Stock list. |
 | Product | `Product` | item | A thing the workshop keeps on its shelf, with its category, its name, its unit and how many are usually kept. A part bought for one car is a shop part. |
 | Category | `Category` | group, type | The word the customer's bill prints for a product, like Engine oil, never its brand. |
@@ -197,13 +200,13 @@ the code (models, functions, files, URLs) and in the docs.
 | On the shelf | `on_the_shelf()` | current stock, balance, stock in hand | How many of a product there are: its last count, then what came in and less what was used after it. Worked out when it is read, never stored. |
 | Stock movement | `StockMovement` | move, which is a job card's; entry, transaction | One thing that changed a product's number, with its quantity, when it happened and when it was typed. |
 | Stock history | `stock_history_of()` | ledger, log | All that moved one product, on its page, the newest first: each stock movement with the number after it. v1 gave this name to a page of what was used, which takes another name with Parts on the job card. |
-| Came in, Used, Counted | `MovementKind` | received, issued, drawn, adjusted | The three kinds of stock movement: goods from a purchase, a part on a job card, and a count. Only a count is typed so far; the others come with purchases and with Parts on the job card |
+| Came in, Used, Counted | `MovementKind` | received, issued, drawn, adjusted | The three kinds of stock movement: goods from a purchase, a part on a job card, and a count. Used comes with Parts on the job card |
 | Count | `count_stock()`, the page `stock/count/` | stocktake, stock adjustment, physical stock | Typing how many of a product are really there, never a plus or a minus. |
 | Count history | `count_history`, the page `stock/count-history/` | Counts, adjustments | The list of every count that differed from what the system said, with its reason. |
 | Low stock | `is_low` | reorder list, shortage | A product with a quarter or less left of what is usually kept; one counted in pieces at its last one too. |
 | None left | `is_none_left` | out of stock, nil | A product whose number is 0. |
 | Below zero | `is_below_zero` | stock discrepancy, negative stock | A product of which more was used than was typed in: a purchase is missing, or a count is wrong. Never in Low stock, because ordering is not its answer. |
-| Price per unit | | rate, price each | What one of a product cost on one purchase: its line's amount over its quantity. Not built yet |
+| Price per unit | `price_per_unit()` | rate, price each | What one of a product cost on one purchase: its line's amount over its quantity. |
 | Cost per unit | `cost_per_unit()` | average cost, cost price | What one of a product costs the workshop now, the average of what was really paid. For a product that was only counted it is Not known, never 0. Not built yet |
 | Selling price per unit | `selling_price` | MRP, sale price; customer price, which is one job card's | What a customer usually pays for one of a product, typed on its card. Not built yet |
 | Profit per unit, Markup | | margin | What is left on each one: the selling price less the cost per unit, in rupees, and as a percent of the cost. Only shown, never typed. Not built yet |

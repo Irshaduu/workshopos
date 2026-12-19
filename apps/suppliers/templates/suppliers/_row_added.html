@@ -1,0 +1,8 @@
+{% comment %}
+One more row for a purchase's page (STOCK-22). The card that added a product goes first, if one is open,
+because nothing behind an open card takes the keyboard; then the search's answer; and the row comes at the
+end of the rows.
+{% endcomment %}
+<div id="asked-card" hx-swap-oob="innerHTML"></div>
+<div id="products-found" hx-swap-oob="innerHTML"></div>
+<ul id="purchase-rows" hx-swap-oob="beforeend">{% for row, quantity, amount, price in goods %}{% include "suppliers/_purchase_row.html" %}{% endfor %}</ul>

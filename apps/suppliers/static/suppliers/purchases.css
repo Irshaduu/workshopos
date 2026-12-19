@@ -1,0 +1,646 @@
+/* Purchases of stock (docs/rules/stock.md), as the Stock lab chose them from v1's Restock Bills and New
+   Bill (ADR-0045), in flat warm tints on white cards: a stock shop's purchase history, the page where a
+   purchase is typed, and the one card its save asks with. A page's head and the panel: page-parts.css.
+   Every size is a token. */
+
+@layer page {
+  /* ---------- A stock shop's purchases, each a row that opens (STOCK-17) ---------- */
+  .purchases {
+    container-type: inline-size;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .purchases > li + li {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .purchase__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto var(--icon-size);
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    min-height: var(--menu-row-height);
+    padding: var(--space-3) var(--space-4);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .purchase__row::-webkit-details-marker {
+    display: none;
+  }
+
+  @media (hover: hover) {
+    .purchase__row:hover {
+      background: var(--color-wash-faint);
+    }
+  }
+
+  /* The last row ends at the panel's own corners, unless the list's pages stand under it. */
+  .purchases:last-child > li:last-child .purchase:not([open]) .purchase__row {
+    border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+  }
+
+  .purchase__when,
+  .purchase__total {
+    font-weight: var(--weight-bold);
+  }
+
+  .purchase__total {
+    grid-row: 1;
+    grid-column: 2;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .purchase__what {
+    grid-row: 2;
+    grid-column: 1 / 3;
+    overflow-wrap: anywhere;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .purchase__chevron {
+    grid-row: 1 / 3;
+    grid-column: 3;
+    color: var(--color-text-muted);
+  }
+
+  .purchase[open] .purchase__chevron {
+    rotate: 180deg;
+  }
+
+  @container (min-width: 640px) {
+    .purchase__row {
+      grid-template-columns: var(--stock-day-width) minmax(0, 1fr) auto var(--icon-size);
+    }
+
+    .purchase__what {
+      grid-row: 1;
+      grid-column: 2;
+    }
+
+    .purchase__total {
+      grid-column: 3;
+    }
+
+    .purchase__chevron {
+      grid-row: 1;
+      grid-column: 4;
+    }
+  }
+
+  .purchase__open {
+    padding: 0 var(--space-4) var(--space-4);
+  }
+
+  /* The purchase a person just saved, or opened from a product's page: the browser opens the row that
+     holds the address, and it is lit as a part's row is (SHOP-38), with the row itself in view. */
+  .purchase:has(:target) .purchase__row {
+    background: var(--color-primary-soft);
+  }
+
+  .purchase__open:target {
+    scroll-margin-top: calc(var(--menu-row-height) * 2);
+  }
+
+  /* Its goods, on one sand tile: on a phone the name and the amount, then how many and at what price;
+     on a wide card all on one line. What the bill has under them follows in the same columns. */
+  .goods {
+    container-type: inline-size;
+    margin: 0;
+    padding: var(--space-1) 0;
+    border-radius: var(--radius-lg);
+    background: var(--color-neutral-soft);
+    list-style: none;
+  }
+
+  .goods__one {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 var(--space-3);
+    min-height: var(--tap-min);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  @media (hover: hover) {
+    a.goods__one:hover {
+      background: var(--color-wash);
+    }
+  }
+
+  .goods__name {
+    overflow-wrap: anywhere;
+    font-weight: var(--weight-semibold);
+    text-align: left;
+  }
+
+  /* Beside a product a count holds, on the question that deletes its purchase (STOCK-48). */
+  .goods__name small {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-normal);
+  }
+
+  .goods__many {
+    grid-row: 2;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* A narrow phone breaks between how many and the price, never inside a figure. */
+  .goods__many span {
+    display: inline-block;
+  }
+
+  .goods__amount {
+    grid-column: 2;
+    font-weight: var(--weight-semibold);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  @container (min-width: 600px) {
+    .goods__one {
+      grid-template-columns: minmax(0, 1fr) var(--goods-many-width) minmax(var(--goods-amount-width), auto);
+    }
+
+    .goods__many {
+      grid-row: 1;
+      grid-column: 2;
+    }
+
+    .goods__amount {
+      grid-column: 3;
+    }
+  }
+
+  .purchase__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .purchase__foot .btn {
+    margin-left: auto;
+  }
+
+  /* ---------- What the bill prints at its top (STOCK-26, STOCK-27) ---------- */
+  .bill-top {
+    margin-bottom: var(--space-4);
+    box-shadow: var(--shadow-card);
+  }
+
+  .bill-top__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+    font-size: var(--text-lg);
+  }
+
+  .bill-top__title .icon {
+    color: var(--color-primary-text);
+  }
+
+  .bill-top__boxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--bill-box-width), 100%), 1fr));
+    align-items: start;
+    gap: var(--space-3);
+  }
+
+  .bill-top__boxes .field {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .bill-top__boxes .field__label {
+    white-space: nowrap;
+  }
+
+  /* ---------- The products, each a row of two boxes (STOCK-22, STOCK-23) ---------- */
+  .lines {
+    container-type: inline-size;
+  }
+
+  .lines__words {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--stock-box-width);
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 2px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+  }
+
+  /* The columns have no words while there is no row. */
+  .lines__wide,
+  .lines:not(:has(.line)) .lines__words {
+    display: none;
+  }
+
+  .lines__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* On a phone: the product and its quantity; then, once a quantity is typed, the amount under it. */
+  .line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--stock-box-width);
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    min-height: var(--menu-row-height);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--color-line-faint);
+  }
+
+  .line__who {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .line__name {
+    display: block;
+    font-weight: var(--weight-semibold);
+  }
+
+  .line__under,
+  .line__per {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .line__amount-word {
+    grid-row: 2;
+    grid-column: 1;
+    align-self: end;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+
+  .line__amount {
+    grid-row: 2 / 4;
+    grid-column: 2;
+  }
+
+  /* The rupee sign stands at the box's left, so a long amount never runs under it. */
+  .line__amount .field__input,
+  .bill-foot__box .field__input,
+  .ask__gst .field__input {
+    padding-left: var(--space-8);
+  }
+
+  .line__per {
+    grid-row: 3;
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .line__per .num {
+    white-space: nowrap;
+  }
+
+  /* Far from the last price: amber, with a sign, so colour is never alone. */
+  .line__far {
+    color: var(--color-warning-text);
+    font-weight: var(--weight-bold);
+  }
+
+  .line__far .icon {
+    display: inline-block;
+    margin-right: var(--space-1);
+    vertical-align: text-bottom;
+  }
+
+  .line__error {
+    grid-column: 1 / -1;
+  }
+
+  .line:not(:has(.field__error)):has(.line__quantity input:placeholder-shown)
+    :is(.line__amount-word, .line__amount, .line__per) {
+    display: none;
+  }
+
+  @container (min-width: 700px) {
+    .lines__words,
+    .line {
+      grid-template-columns:
+        minmax(0, 1fr) var(--stock-box-width) var(--pay-amount-width)
+        var(--pay-amount-width);
+    }
+
+    .lines__wide {
+      display: inline;
+    }
+
+    .line__amount,
+    .line__per {
+      grid-row: 1;
+    }
+
+    .line__amount {
+      grid-column: 3;
+    }
+
+    .line__per {
+      grid-column: 4;
+      align-self: center;
+    }
+
+    .line:not(:has(.field__error)):has(.line__quantity input:placeholder-shown)
+      :is(.line__amount, .line__per) {
+      display: block;
+    }
+
+    /* The column's heading says per unit, and the columns say the amount, so the rows need not; a
+       screen reader still hears both. */
+    .line .line__per-word,
+    .line .line__amount-word,
+    .line:not(:has(.field__error)):has(.line__quantity input:placeholder-shown) .line__amount-word {
+      position: absolute;
+      display: block;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .line {
+      position: relative;
+    }
+  }
+
+  /* ---------- The search for another product (STOCK-22) ---------- */
+  .finder {
+    max-width: calc(var(--board-search-max-width) + var(--space-8));
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+
+  .finder__found {
+    display: grid;
+    margin: var(--space-2) 0 0;
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    list-style: none;
+    box-shadow: var(--shadow-md);
+  }
+
+  .finder__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+    width: 100%;
+    min-height: var(--tap-min);
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text);
+    font-weight: var(--weight-semibold);
+    overflow-wrap: anywhere;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .finder__row:hover {
+    background: var(--color-surface-sunken);
+  }
+
+  .finder__row small {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-normal);
+  }
+
+  .finder__new {
+    color: var(--color-primary-text);
+  }
+
+  .finder__none {
+    padding: var(--space-2) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* ---------- The foot: what the lines come to, and the bill's own total ---------- */
+  .bill-foot {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-8);
+    box-shadow: var(--shadow-card);
+  }
+
+  .bill-foot__sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--color-neutral-soft);
+    font-weight: var(--weight-semibold);
+  }
+
+  .bill-foot__sum strong {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-display);
+    white-space: nowrap;
+  }
+
+  .bill-foot__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .bill-foot__row > div:first-child {
+    flex: 1 1 var(--stock-box-width);
+  }
+
+  .bill-foot__box {
+    flex: none;
+    width: var(--pay-method-width);
+  }
+
+  .bill-foot__says {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    text-align: right;
+  }
+
+  /* With nothing to say they take no room. */
+  .bill-foot__says:not(:has(*)),
+  .bill-foot__before:not(:has(*)) {
+    display: none;
+  }
+
+  .bill-foot__says .num {
+    display: inline-block;
+  }
+
+  /* What a person should look at again, with its sign. */
+  .bill-foot__mark {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    color: var(--color-warning-text);
+    font-weight: var(--weight-bold);
+  }
+
+  .bill-foot__mark .icon {
+    flex: none;
+    align-self: center;
+  }
+
+  .bill-foot__before {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    text-align: right;
+  }
+
+  .bill-foot__save {
+    width: 100%;
+  }
+
+  @media (min-width: 768px) {
+    .bill-foot__save {
+      justify-self: end;
+      width: auto;
+      min-width: var(--pay-method-width);
+    }
+  }
+
+  /* Why it changes is asked only once something of it is money, goods or the day: the server says so as
+     it is typed (_purchase_read.html), and a refused send brings the box with its words. */
+  .bill-foot:not(:has([data-moves], .purchase-why .field__error)) > .purchase-why {
+    display: none;
+  }
+
+  #why-needed {
+    display: none;
+  }
+
+  .bill-foot .card-delete {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* ---------- The one card a save asks with (STOCK-37) ---------- */
+  /* A plain block, never a grid: in a grid Safari keeps all of a legend's words on one line, past
+     the card's edge. */
+  .ask {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .ask > * + * {
+    margin-top: var(--space-2);
+  }
+
+  .ask + .ask,
+  .ask + .notice {
+    margin-top: var(--space-2);
+  }
+
+  .ask__title {
+    padding: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-warning-text);
+    font-weight: var(--weight-bold);
+  }
+
+  .ask__older {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-neutral-soft);
+    overflow-wrap: anywhere;
+    font-size: var(--text-sm);
+  }
+
+  .ask__older .num {
+    white-space: nowrap;
+  }
+
+  .ask__choices {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--tap-min);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-md);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+  }
+
+  .choice:has(:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+
+  .choice:has(:focus-visible) {
+    outline: var(--focus-width) solid var(--color-focus);
+  }
+
+  .choice input {
+    flex: none;
+    width: var(--board-mark-size);
+    height: var(--board-mark-size);
+    margin: 0;
+    accent-color: var(--color-primary);
+  }
+
+  .choice input:focus-visible {
+    outline: none;
+  }
+
+  .choice small {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-normal);
+  }
+
+  /* With no script the card stands at the top of the form, on the page's own width. */
+  #ask:not(:modal) {
+    max-width: none;
+  }
+}

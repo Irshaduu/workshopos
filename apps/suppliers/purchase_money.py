@@ -1,0 +1,151 @@
+"""The money of a purchase: what its page reads from a shop's bill, what is left to ask about, and
+what each line of goods cost (docs/rules/stock.md, STOCK-23 to STOCK-25, STOCK-44, STOCK-49 and
+STOCK-59).
+
+Plain sums, with no query and no page behind them, so each rule is one small function with a table
+of tests. Every amount is in rupees and paise, as it was typed or rounded.
+"""
+
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+from apps.core.money import ONE_PAISA, rounded
+
+ZERO = Decimal("0")
+ONE_RUPEE = Decimal("1")
+#: CGST and SGST, the two halves of the usual 18%, as a shop's bill prints them (STOCK-59).
+HALF_OF_THE_GST = Decimal("0.09")
+
+
+def usual_gst(lines):
+    """The usual GST under lines that come to this: 18%, as twice 9%, each half rounded half up, as
+    a shop's bill prints CGST and SGST (STOCK-59)."""
+    return 2 * rounded(lines * HALF_OF_THE_GST)
+
+
+def read_gst(lines, total):
+    """The GST the page reads by itself from the lines' sum and Total on the bill: the usual one
+    when the total is that much above the lines, and 0 when the two are the same, each give or take
+    less than a rupee. When both fit, as on a bill of a few rupees, the nearer one is taken. None
+    when neither fits, so the page has to ask (STOCK-59)."""
+    gst = usual_gst(lines)
+    with_none, with_the_usual = abs(total - lines), abs(total - lines - gst)
+    if min(with_none, with_the_usual) >= ONE_RUPEE:
+        return None
+    return ZERO if with_none <= with_the_usual else gst
+
+
+def left_to_explain(lines, gst, total):
+    """How much of the total the lines and their GST do not explain: above zero, the bill says more;
+    below, less; 0 when it is under a rupee, which is the bill's round-off (STOCK-24, STOCK-49).
+
+    It is counted from whole rupees when the total is one, as shops round: products of 7,627.10 with
+    a GST of 1,372.88 and a total of 8,500 are 500 less, not 499.98."""
+    explained = lines + gst
+    if abs(total - explained) < ONE_RUPEE:
+        return ZERO
+    if total == total.to_integral_value():
+        explained = explained.quantize(ONE_RUPEE, rounding=ROUND_HALF_UP)
+    return total - explained
+
+
+class WhyLeft(models.TextChoices):
+    """What the bill's total has besides the lines and their GST: a person's answer (STOCK-24)."""
+
+    CHARGE = "charge", _("Another charge, like transport")
+    CAR = "car", _("Parts for a car are on the same bill")
+    DISCOUNT = "discount", _("A discount or a credit on the bill")
+    BACK = "back", _("Goods given back to the shop are taken off")
+    WRONG = "wrong", _("Something is typed wrong")
+
+
+#: The answers for a bill that says more, and for one that says less. Wrong saves nothing.
+WHY_MORE = (WhyLeft.CHARGE, WhyLeft.CAR, WhyLeft.WRONG)
+WHY_LESS = (WhyLeft.DISCOUNT, WhyLeft.BACK, WhyLeft.WRONG)
+
+
+@dataclass(frozen=True)
+class BillFigures:
+    """The figures a purchase keeps under its lines: what is owed for it, and the GST, the other
+    charge and the discount of its bill, 0 for one the bill does not have (STOCK-24, STOCK-25).
+
+    `elsewhere` is what its bill has that is typed somewhere else: above zero the parts for a car,
+    owed in Spare shops, and below zero the goods given back, taken off the purchase they came
+    with."""
+
+    total: Decimal
+    gst: Decimal = ZERO
+    other_charge: Decimal = ZERO
+    discount: Decimal = ZERO
+    elsewhere: Decimal = ZERO
+
+    @property
+    def bill_total(self):
+        """Total on the bill, as the paper says it."""
+        return self.total + self.elsewhere
+
+    @property
+    def car_parts(self):
+        """The parts for a car on the bill, which belong in Spare shops; 0 for none."""
+        return max(self.elsewhere, ZERO)
+
+    @property
+    def given_back(self):
+        """What the bill takes off for goods given back, which come off the purchase they came with;
+        0 for none."""
+        return max(-self.elsewhere, ZERO)
+
+    def round_off(self, lines):
+        """The paise between the total and the figures above it, always under a rupee, with a minus
+        when it takes off. Worked out, never stored, because it may be below zero (STOCK-49)."""
+        return self.total - (lines + self.gst + self.other_charge - self.discount)
+
+
+def explained_by(lines, gst, total, why):
+    """The figures a purchase keeps once a person said why the bill has more or less (STOCK-24).
+
+    Another charge is kept with it, and so is a discount. Parts for a car are owed in Spare shops,
+    so only the rest of the total is owed here; goods given back come off the purchase they came
+    with, so this one is owed whole."""
+    left = left_to_explain(lines, gst, total)
+    if why == WhyLeft.CHARGE:
+        return BillFigures(total, gst, other_charge=left)
+    if why == WhyLeft.DISCOUNT:
+        return BillFigures(total, gst, discount=-left)
+    return BillFigures(total - left, gst, elsewhere=left)
+
+
+def costs_of(amounts, figures):
+    """What each line's goods cost: its amount, and its share of the bill's GST, other charge and
+    round-off by its amount, rounded half up to the paisa (STOCK-25, STOCK-44). The paise left over
+    go to the largest line, and a free line takes none. They add up to the total, with the discount
+    on top, because a discount never changes a cost (STOCK-33), and none is ever below zero."""
+    lines = sum(amounts, ZERO)
+    if not lines:
+        return list(amounts)
+    shared = figures.gst + figures.other_charge + figures.round_off(lines)
+    costs = [amount + rounded(shared * amount / lines) for amount in amounts]
+    left_over = sum(costs) - (figures.total + figures.discount)
+    for index in sorted(range(len(costs)), key=lambda index: amounts[index], reverse=True):
+        taken = min(left_over, costs[index])
+        costs[index] -= taken
+        left_over -= taken
+        if not left_over:
+            break
+    return costs
+
+
+def price_per_unit(amount, quantity):
+    """What one costs on the bill: the line's amount over its quantity, before any tax at the
+    bill's bottom, because it is compared with the paper (STOCK-23)."""
+    return rounded(amount / quantity)
+
+
+def is_far_from(price, last):
+    """Whether a price per unit is half the last one or less, or double or more, as when a rate is
+    typed as the line's amount (STOCK-23). A paisa of room, because the paper rounds its rate: 66.67
+    typed as the amount of 2 at 200 for 3 makes 33.34, and half of 66.67 is 33.335."""
+    return price <= last / 2 + ONE_PAISA or price >= last * 2 - ONE_PAISA

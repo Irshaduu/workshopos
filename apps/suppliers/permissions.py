@@ -24,6 +24,9 @@ PERMISSIONS = {
     # Typing a shop price, and changing or deleting a part. It chooses the form with the price
     # box, and shows the pencil and the bin.
     "save_shop_price": {Role.OWNER, Role.OFFICE},
+    # Typing a purchase of stock from a shop's bill, changing it and deleting it: its amounts, the
+    # shop side's part of it. Its pages need the stock side's permission too (STOCK-35).
+    "save_purchase": {Role.OWNER, Role.OFFICE},
     # Paying a shop, typing its discount, and deleting them: Office within the edit window, an owner
     # at any time (SHOP-61).
     "pay_shop": {Role.OWNER, Role.OFFICE},

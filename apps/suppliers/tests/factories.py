@@ -8,12 +8,17 @@ from factory.django import DjangoModelFactory
 
 from apps.accounts.tests.factories import UserFactory
 from apps.core.money import PaymentMethod
+from apps.inventory.selectors import start_of
+from apps.inventory.tests.factories import StockMovementFactory
 from apps.suppliers.models import (
     CASH_PURCHASE,
     PAID_BY,
     PART_BOXES,
+    Purchase,
+    PurchaseLine,
     Shop,
     ShopDiscount,
+    ShopKind,
     ShopPart,
     ShopPayment,
 )
@@ -21,15 +26,18 @@ from apps.workshops.tests.factories import WorkshopFactory, first_branch
 
 
 class ShopFactory(DjangoModelFactory):
-    """A shop turned on. With `cash_purchase=True` it is the workshop's Cash purchase (SHOP-66)."""
+    """A spare shop turned on, with `stock=True` a stock shop (SHOP-2), and with
+    `cash_purchase=True` the spare shops' Cash purchase (SHOP-66)."""
 
     class Meta:
         model = Shop
 
     class Params:
         cash_purchase = factory.Trait(name=CASH_PURCHASE, is_cash_purchase=True)
+        stock = factory.Trait(kind=ShopKind.STOCK)
 
     workshop = factory.SubFactory(WorkshopFactory)
+    kind = ShopKind.SPARE
     name = factory.Sequence(lambda n: f"Shop {n}")
 
 
@@ -90,3 +98,46 @@ class ShopDiscountFactory(DjangoModelFactory):
     amount = Decimal("100")
     given_on = factory.LazyFunction(timezone.localdate)
     typed_by = factory.SubFactory(UserFactory)
+
+
+class PurchaseFactory(DjangoModelFactory):
+    """A purchase from a stock shop, whose goods came today, of 11,800 with a GST of 1,800, and with
+    no line yet. To choose the branch, give the workshop too."""
+
+    class Meta:
+        model = Purchase
+
+    workshop = factory.SubFactory(WorkshopFactory)
+    branch = factory.LazyAttribute(first_branch)
+    shop = factory.SubFactory(ShopFactory, stock=True, workshop=factory.SelfAttribute("..workshop"))
+    came_on = factory.LazyFunction(timezone.localdate)
+    total = Decimal("11800")
+    bill_total = factory.SelfAttribute("total")
+    gst = Decimal("1800")
+    typed_by = factory.SubFactory(UserFactory)
+
+
+class PurchaseLineFactory(DjangoModelFactory):
+    """A purchase's one line: 10 of a product for 10,000, on the shelf from the day they came, at a
+    cost of the purchase's whole total."""
+
+    class Meta:
+        model = PurchaseLine
+
+    workshop = factory.SubFactory(WorkshopFactory)
+    branch = factory.LazyAttribute(first_branch)
+    purchase = factory.SubFactory(
+        PurchaseFactory,
+        workshop=factory.SelfAttribute("..workshop"),
+        branch=factory.SelfAttribute("..branch"),
+    )
+    movement = factory.SubFactory(
+        StockMovementFactory,
+        workshop=factory.SelfAttribute("..workshop"),
+        branch=factory.SelfAttribute("..branch"),
+        cost=factory.SelfAttribute("..purchase.total"),
+        happened_at=factory.LazyAttribute(
+            lambda goods: start_of(goods.factory_parent.purchase.came_on)
+        ),
+    )
+    amount = Decimal("10000")

@@ -8,7 +8,7 @@ from django.db import connection
 from django.http import Http404
 from django.test.utils import CaptureQueriesContext
 
-from apps.suppliers.models import NAME_TAKEN, Shop
+from apps.suppliers.models import NAME_TAKEN, Shop, ShopKind
 from apps.suppliers.services import ShopTurnedOff, add_shop, change_shop, turn_off, turn_on
 from apps.suppliers.tests.factories import ShopFactory
 from apps.workshops.tests.factories import WorkshopFactory
@@ -35,7 +35,12 @@ def test_shop_6_a_new_shop_is_saved_in_the_workshop_and_turned_on(workshop):
     key = uuid.uuid7()
 
     shop = add_shop(
-        workshop, key, name="Kochi Spares", phone="9000000002", address="MG Road, Kochi"
+        workshop,
+        key,
+        kind=ShopKind.SPARE,
+        name="Kochi Spares",
+        phone="9000000002",
+        address="MG Road, Kochi",
     )
 
     assert shop.pk == key
@@ -44,16 +49,18 @@ def test_shop_6_a_new_shop_is_saved_in_the_workshop_and_turned_on(workshop):
 
 
 def test_shop_4_a_new_shop_is_tidied_with_no_form_in_front(workshop):
-    shop = add_shop(workshop, uuid.uuid7(), name="  kochi   spares ", phone=" 9000000002 ")
+    shop = add_shop(
+        workshop, uuid.uuid7(), kind=ShopKind.SPARE, name="  kochi   spares ", phone=" 9000000002 "
+    )
 
     assert as_saved(shop) == ("kochi spares", "9000000002", "", True)
 
 
 def test_shop_6_a_repeat_adds_one_shop_and_gets_the_one_saved_first(workshop):
     key = uuid.uuid7()
-    add_shop(workshop, key, name="Kochi Spares")
+    add_shop(workshop, key, kind=ShopKind.SPARE, name="Kochi Spares")
 
-    repeat = add_shop(workshop, key, name="Typed Again")
+    repeat = add_shop(workshop, key, kind=ShopKind.SPARE, name="Typed Again")
 
     assert (repeat.pk, repeat.name) == (key, "Kochi Spares")
     assert shops_in(workshop).count() == 1
@@ -68,10 +75,10 @@ def test_shop_6_a_repeat_adds_one_shop_and_gets_the_one_saved_first(workshop):
     ],
 )
 def test_shop_5_a_taken_name_is_refused_with_a_new_key(workshop, second):
-    add_shop(workshop, uuid.uuid7(), name="Kochi Spares")
+    add_shop(workshop, uuid.uuid7(), kind=ShopKind.SPARE, name="Kochi Spares")
 
     with pytest.raises(ValidationError, match="already on the list"):
-        add_shop(workshop, uuid.uuid7(), name=second)
+        add_shop(workshop, uuid.uuid7(), kind=ShopKind.SPARE, name=second)
 
     assert shops_in(workshop).count() == 1
 
@@ -92,20 +99,20 @@ def test_shop_5_a_name_that_looks_the_same_is_taken_however_its_letters_are_stor
 ):
     # One device stores the letter as one character, another as two. Both look the same.
     assert one_way != another
-    add_shop(workshop, uuid.uuid7(), name=another)
+    add_shop(workshop, uuid.uuid7(), kind=ShopKind.SPARE, name=another)
 
     with pytest.raises(ValidationError, match="already on the list"):
-        add_shop(workshop, uuid.uuid7(), name=one_way)
+        add_shop(workshop, uuid.uuid7(), kind=ShopKind.SPARE, name=one_way)
 
 
 def test_shop_5_two_people_typing_one_name_at_once_get_the_same_answer(workshop, monkeypatch):
     # The name was free when it was checked, then another person took it. The answer is the
     # plain refusal, not a server error page.
-    add_shop(workshop, uuid.uuid7(), name="Kochi Spares")
+    add_shop(workshop, uuid.uuid7(), kind=ShopKind.SPARE, name="Kochi Spares")
     monkeypatch.setattr(Shop, "full_clean", lambda *args, **kwargs: None)
 
     with pytest.raises(ValidationError) as refused:
-        add_shop(workshop, uuid.uuid7(), name="Kochi Spares")
+        add_shop(workshop, uuid.uuid7(), kind=ShopKind.SPARE, name="Kochi Spares")
 
     assert refused.value.messages == [NAME_TAKEN]
     # The refused save left the test's own transaction working.
@@ -116,7 +123,7 @@ def test_shop_3_a_key_taken_in_another_workshop_is_not_found_and_changes_nothing
     theirs = ShopFactory(name="Theirs")
 
     with pytest.raises(Http404):
-        add_shop(workshop, theirs.pk, name="Ours")
+        add_shop(workshop, theirs.pk, kind=ShopKind.SPARE, name="Ours")
 
     assert not shops_in(workshop).exists()
     assert as_saved(theirs)[0] == "Theirs"

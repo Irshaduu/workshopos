@@ -5,7 +5,8 @@ first, with no join (SHOP-43). A shop turned off changes nothing (SHOP-12).
 """
 
 import datetime
-from dataclasses import dataclass
+import uuid
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -19,28 +20,43 @@ from django.utils.translation import gettext_lazy
 
 from apps.audit.selectors import kept_change, money_date_problem
 from apps.audit.services import PastTheWindow, keep_change
-from apps.core.money import PaymentMethod
+from apps.core.money import BIGGEST_AMOUNT, PaymentMethod
 from apps.core.text import kept_as_typed, tidy_spaces
+from apps.inventory.services import GoodsIn, check_goods_may_move, lock_products, set_goods
 from apps.suppliers.models import (
     CASH_PURCHASE,
     MONEY_BOXES,
     NAME_TAKEN,
     PAID_BY,
     PART_BOXES,
+    Purchase,
+    PurchaseLine,
     Shop,
     ShopDiscount,
+    ShopKind,
     ShopPart,
     ShopPayment,
     amount_of,
 )
+from apps.suppliers.purchase_check import (
+    NO_ANSWERS,
+    check_purchase,
+    figures_of,
+    stands_as_answered,
+    typed_as,
+)
+from apps.suppliers.purchase_money import costs_of
 from apps.suppliers.selectors import (
     MONEY_RECORDS,
     ZERO,
     SavedPay,
     ShopMoney,
     is_as_typed,
+    lines_of,
     money_of,
     paid_on_the_spot,
+    purchase_figures,
+    purchase_stamp,
     saved_by_card,
     saved_part,
     saved_pay,
@@ -59,6 +75,7 @@ WHY_DELETED = {
     ShopPart: gettext_lazy("Type why this part is deleted."),
     ShopPayment: gettext_lazy("Type why this payment is deleted."),
     ShopDiscount: gettext_lazy("Type why this discount is deleted."),
+    Purchase: gettext_lazy("Type why this purchase is deleted."),
 }
 NOTHING_TYPED = gettext_lazy("Type the amount paid, or a discount.")
 
@@ -72,13 +89,14 @@ class ShopTurnedOff(Exception):
         self.shop = shop
 
 
-def add_shop(workshop, key, *, name, phone="", address=""):
-    """Adds a shop, turned on, once, however many times its form is sent (SHOP-6).
+def add_shop(workshop, key, *, kind, name, phone="", address=""):
+    """Adds a shop to the list of its kind, turned on, once, however many times its form is sent
+    (SHOP-2, SHOP-6).
 
-    It answers with the shop saved: a repeat gets the one saved first. A taken name raises
-    ValidationError (SHOP-5).
+    It answers with the shop saved: a repeat gets the one saved first. A name taken on that list
+    raises ValidationError (SHOP-5).
     """
-    shop = Shop(id=key, workshop=workshop, name=name, phone=phone, address=address)
+    shop = Shop(id=key, workshop=workshop, kind=kind, name=name, phone=phone, address=address)
     try:
         saved, _saved_now = save_once(shop)
     except IntegrityError:
@@ -88,11 +106,14 @@ def add_shop(workshop, key, *, name, phone="", address=""):
 
 
 def add_cash_purchase(workshop):
-    """Makes the workshop's Cash purchase, the ready-made shop for parts paid on the spot, and
+    """Makes the spare shops' Cash purchase, the ready-made shop for parts paid on the spot, and
     answers with it (SHOP-66). One for each workshop: asked again, it answers with the one there is
     (SHOP-68)."""
     shop, _made_now = Shop.objects.for_workshop(workshop).get_or_create(
-        workshop=workshop, is_cash_purchase=True, defaults={"name": CASH_PURCHASE}
+        workshop=workshop,
+        kind=ShopKind.SPARE,
+        is_cash_purchase=True,
+        defaults={"name": CASH_PURCHASE},
     )
     return shop
 
@@ -205,7 +226,8 @@ def add_part(
     there is a money day, priced or not (SHOP-70). At any other shop `method` says nothing.
     """
     with transaction.atomic():
-        locked = _locked(workshop, shop.pk)
+        # A part is bought for a car, so only ever from a spare shop (SHOP-1).
+        locked = _locked(workshop, shop.pk, kind=ShopKind.SPARE)
         if not locked.is_active and saved_part(workshop, branch, key) is None:
             raise ShopTurnedOff(locked)
         if was_deleted(workshop, branch, key, ShopPart):
@@ -525,7 +547,305 @@ def pay_shop(workshop, branch, shop_key, key, by, typed, *, advance_seen):
 
 
 # ---------------------------------------------------------------------------------------
-# Deleting a part, a payment or a discount (SHOP-31, SHOP-60 to SHOP-62)
+# A purchase of stock (STOCK-19 to STOCK-29, STOCK-36, STOCK-37, ADR-0046)
+# ---------------------------------------------------------------------------------------
+
+NO_GOODS = gettext_lazy("Type the quantity and the amount of each product on the bill.")
+FREE_GOODS_ALONE = gettext_lazy(
+    "Every product here is free, so the total is 0. If one is not, type its amount."
+)
+TOO_MUCH = gettext_lazy("These amounts come to too much. Check each one.")
+WHY_PURCHASE_CHANGES = gettext_lazy("Type why it changes.")
+#: What a change of a purchase calls money: its day, its total and its lines (STOCK-28). The bill's
+#: number and its date are none.
+MONEY_OF_A_PURCHASE = {"came_on", "total", "lines"}
+
+
+class Asks(Exception):
+    """A save of a purchase has something to ask, or to say, before anything is saved (STOCK-37). It
+    carries what the save would do, so the page can put it all on one card."""
+
+    def __init__(self, check):
+        super().__init__("A purchase asks before it is saved.")
+        self.check = check
+
+
+class PurchaseChanged(Exception):
+    """This purchase's money changed after the page opened, or the page's key has kept a change
+    already, so the send is refused whole (STOCK-29, SHOP-82). It carries the purchase as it is
+    now."""
+
+    def __init__(self, purchase):
+        super().__init__(str(purchase))
+        self.purchase = purchase
+
+
+def check_typed(typed):
+    """Refuses a bill no purchase may have, in plain words: one with no product, a total for free
+    goods alone (STOCK-25), or amounts too large for a money column."""
+    if not typed.lines:
+        raise ValidationError(NO_GOODS)
+    if not typed.lines_sum and typed.total:
+        raise ValidationError({"total": [FREE_GOODS_ALONE]})
+    if typed.lines_sum > BIGGEST_AMOUNT:
+        raise ValidationError(TOO_MUCH)
+
+
+def add_purchase(workshop, branch, shop_key, key, by, typed, answers=NO_ANSWERS):
+    """Saves a purchase typed from a stock shop's bill, with its goods on the shelf, once, however
+    many times it is sent (STOCK-19, STOCK-20, STOCK-29). It answers with the purchase saved.
+
+    A usual one is saved with no question. One with something to ask or to say raises Asks, unless
+    `answers` are those of the very card a person saw (STOCK-37); the check runs under the locks, so
+    an older bill or a count saved a moment ago is asked about too. A send under a used key that
+    holds something else raises KeyUsed, and so does one whose purchase was deleted since. A
+    turned-off shop raises ShopTurnedOff, and a turned-off product ProductTurnedOff (STOCK-5). A
+    spare shop is not found: what it sells is typed as parts (SHOP-1).
+    """
+    with transaction.atomic():
+        shop = _locked(workshop, shop_key, kind=ShopKind.STOCK)
+        saved = saved_record(workshop, branch, Purchase, key)
+        if saved is not None:
+            if saved.shop_id != shop.pk:
+                raise Http404
+            if not _is_saved_as(saved, lines_of(workshop, branch, saved), typed, answers):
+                raise KeyUsed
+            return saved
+        if was_deleted(workshop, branch, key, Purchase):
+            raise KeyUsed
+        if not shop.is_active:
+            raise ShopTurnedOff(shop)
+        check_typed(typed)
+        products = lock_products(workshop, {line.product for line in typed.lines})
+        check = check_purchase(workshop, branch, shop, typed, answers)
+        check_goods_may_move(products, (), _goods_of((), typed, check.moments))
+        if not check.questions.answered_by(answers):
+            raise Asks(check)
+        purchase = Purchase(
+            id=key,
+            workshop=workshop,
+            branch=branch,
+            shop=shop,
+            came_on=typed.came_on,
+            bill_number=typed.bill_number,
+            bill_date=typed.bill_date,
+            typed_by=by,
+        )
+        _keep_figures(purchase, check.figures)
+        purchase, _saved_now = save_once(purchase, parent="shop")
+        _set_lines(purchase, (), typed, check, products, by)
+    return purchase
+
+
+def change_purchase(
+    workshop,
+    branch,
+    key,
+    change_key,
+    by,
+    *,
+    typed,
+    changed,
+    opened,
+    answers=NO_ANSWERS,
+    reason="",
+):
+    """Changes a purchase, never its shop: only what this person changed, over the purchase as it is
+    now (STOCK-28, STOCK-29, STOCK-57). It answers with the purchase.
+
+    `changed` names the boxes this person changed, with "lines" for any quantity, amount, or row,
+    and `opened` is the purchase_stamp() the page opened with. A change of its money is refused
+    whole with PurchaseChanged when someone else changed that meanwhile, and so is a send under a
+    used key that is no double tap (SHOP-82). Its questions are New purchase's (Asks), about what
+    changes.
+
+    A change of an amount, a quantity, the total, a figure under the lines or the day needs its
+    reason, and is kept in the change history under `change_key`, at any time (CHANGE-19).
+    """
+    with transaction.atomic():
+        purchase = _locked_record(workshop, branch, Purchase, key)
+        if purchase is None:
+            raise Http404
+        lines = lines_of(workshop, branch, purchase)
+        saved = typed_as(purchase, lines)
+        wanted = replace(saved, **{box: getattr(typed, box) for box in changed})
+        kept = kept_change(workshop, branch, change_key)
+        if kept is not None:
+            if kept.record_key != purchase.pk:
+                raise Http404
+            is_again = _is_saved_as(purchase, lines, wanted, answers, changed=changed)
+            if not is_again or kept.reason != tidy_spaces(reason):
+                raise PurchaseChanged(purchase)
+            return purchase
+        if wanted == saved and _keeps_its_figures(purchase, wanted, answers):
+            return purchase
+        if not purchase.shop.is_active:
+            raise ShopTurnedOff(purchase.shop)
+        moves_money = any(
+            getattr(wanted, box) != getattr(saved, box) for box in MONEY_OF_A_PURCHASE
+        )
+        if (moves_money or answers.reopened) and opened != purchase_stamp(purchase, lines):
+            raise PurchaseChanged(purchase)
+        check_typed(wanted)
+        if moves_money:
+            _needs_why(reason)
+        products = lock_products(
+            workshop,
+            {line.product.pk for line in lines} | {line.product for line in wanted.lines},
+        )
+        # Read again after that lock, so each product has the name it has now: a rename of this very
+        # moment would else read as a line that went and a line that came.
+        lines = lines_of(workshop, branch, purchase)
+        check = check_purchase(
+            workshop, branch, purchase.shop, wanted, answers, purchase=purchase, lines=lines
+        )
+        # Before anything is asked, because no answer can save it.
+        there = [line.movement for line in lines]
+        check_goods_may_move(products, there, _goods_of(lines, wanted, check.moments))
+        if not check.questions.answered_by(answers):
+            raise Asks(check)
+        before = _kept_figures(purchase, lines)
+        purchase.came_on = wanted.came_on
+        purchase.bill_number, purchase.bill_date = wanted.bill_number, wanted.bill_date
+        _keep_figures(purchase, check.figures)
+        purchase.full_clean()
+        purchase.save(
+            update_fields=[
+                "came_on",
+                "bill_number",
+                "bill_date",
+                "bill_total",
+                "total",
+                "gst",
+                "other_charge",
+                "discount",
+            ]
+        )
+        _set_lines(purchase, lines, wanted, check, products, by)
+        after = _kept_figures(purchase, lines_of(workshop, branch, purchase))
+        if before != after:
+            _needs_why(reason)
+            _keep(
+                workshop,
+                branch,
+                purchase,
+                change_key,
+                by,
+                before=before,
+                after=after,
+                reason=reason,
+            )
+    return purchase
+
+
+def _keeps_its_figures(purchase, wanted, answers):
+    """Whether a send that changes no box leaves the figures under the lines as they are: nobody
+    opened their question again, or the card was answered as the purchase has it already, as when
+    such a send is sent twice (STOCK-28, STOCK-29)."""
+    if not answers.reopened:
+        return True
+    return answers.gst is not None and figures_of(wanted, answers) == purchase.figures
+
+
+def _needs_why(reason):
+    if not tidy_spaces(reason):
+        raise ValidationError({"reason": [WHY_PURCHASE_CHANGES]})
+
+
+def _is_saved_as(purchase, lines, typed, answers, *, changed=None):
+    """Whether a saved purchase holds just what this send does, so it is a double tap (STOCK-29):
+    the same boxes, and the same answers. The total may have been answered about, so it is the
+    figures that are compared. `changed` names the boxes of a change, which keeps its own figures
+    while the card asked nothing of them, so there the same total says it."""
+    if _boxes_of(typed_as(purchase, lines)) != _boxes_of(typed):
+        return False
+    if answers.came:
+        # A change places its new lines, and all of them when it moves the day. The lines are in the
+        # order they were typed in.
+        placed = [
+            line.movement
+            for line, one in zip(lines, typed.lines, strict=True)
+            if changed is None or "came_on" in changed or one.key != line.pk
+        ]
+        place = (purchase.workshop, purchase.branch, purchase.came_on)
+        if not stands_as_answered(*place, placed, answers.came):
+            return False
+    if changed is not None and answers.gst is None:
+        return typed.total == purchase.bill_total
+    return figures_of(typed, answers) == purchase.figures
+
+
+def _boxes_of(typed):
+    """What was typed but its total, with each line's key left out: a new line has none yet."""
+    lines = tuple((line.product, line.quantity, line.amount) for line in typed.lines)
+    return typed.came_on, kept_as_typed(typed.bill_number), typed.bill_date, lines
+
+
+def _keep_figures(purchase, figures):
+    purchase.bill_total, purchase.total = figures.bill_total, figures.total
+    purchase.gst = figures.gst
+    purchase.other_charge, purchase.discount = figures.other_charge, figures.discount
+
+
+def _kept_figures(purchase, lines):
+    rows = [(line.pk, line.product, line.quantity, line.amount) for line in lines]
+    return purchase_figures(purchase, purchase.figures, rows)
+
+
+def _set_lines(purchase, saved, typed, check, products, by):
+    """Makes a purchase's lines, and its goods on the shelf, just what was typed, in the purchase's
+    own save (STOCK-57, ADR-0046). Each line's goods cost its amount with its share of the bill's
+    GST, other charge and round-off (STOCK-44). A new line and its stock movement have one key, each
+    in its own table."""
+    workshop, branch = purchase.workshop, purchase.branch
+    costs = costs_of([line.amount for line in typed.lines], check.figures)
+    goods = _goods_of(saved, typed, check.moments, costs)
+    there = {line.pk: line for line in saved}
+    # A line points down to its movement, so it goes first.
+    gone = there.keys() - {line.key for line in typed.lines}
+    rows = PurchaseLine.objects.for_workshop(workshop).for_branch(branch)
+    rows.filter(pk__in=gone).delete()
+    movements = [line.movement for line in saved]
+    set_goods(workshop, branch, by, products=products, saved=movements, goods=goods)
+    new = []
+    for one, line in zip(goods, typed.lines, strict=True):
+        if line.key not in there:
+            new.append(
+                PurchaseLine(
+                    id=one.key,
+                    workshop=workshop,
+                    branch=branch,
+                    purchase=purchase,
+                    movement_id=one.key,
+                    amount=line.amount,
+                )
+            )
+        elif there[line.key].amount != line.amount:
+            there[line.key].amount = line.amount
+            there[line.key].save(update_fields=["amount"])
+    PurchaseLine.objects.for_workshop(workshop).for_branch(branch).bulk_create(new)
+
+
+def _goods_of(saved, typed, moments, costs=None):
+    """The goods of each line typed, for the shelf: a saved line's own stock movement, or a new key
+    for a new line. With no `costs` they only ask whether they may move (check_goods_may_move())."""
+    there = {line.pk: line.movement_id for line in saved}
+    costs = [ZERO] * len(typed.lines) if costs is None else costs
+    return [
+        GoodsIn(there.get(line.key) or uuid.uuid7(), line.product, line.quantity, moment, cost)
+        for line, moment, cost in zip(typed.lines, moments, costs, strict=True)
+    ]
+
+
+def delete_purchase(workshop, branch, key, change_key, by, *, reason):
+    """Deletes a purchase with its lines and its goods, at any time, and keeps it whole in the
+    change history (STOCK-28, CHANGE-19). The shelf of a turned-off product does not move, so one of
+    those raises ProductTurnedOff (STOCK-5)."""
+    return _delete(workshop, branch, Purchase, key, change_key, by, reason=reason)
+
+
+# ---------------------------------------------------------------------------------------
+# Deleting a part, a payment, a discount or a purchase (SHOP-31, SHOP-60 to SHOP-62, STOCK-28)
 # ---------------------------------------------------------------------------------------
 
 
@@ -570,7 +890,10 @@ def _delete(workshop, branch, model, key, change_key, by, *, reason):
         if not tidy_spaces(reason):
             raise ValidationError({"reason": [WHY_DELETED[model]]})
         payment = paid_on_the_spot(workshop, branch, record) if model is ShopPart else None
-        before = record.kept_figures()
+        if model is Purchase:
+            before = _take_goods_away(workshop, branch, record, by)
+        else:
+            before = record.kept_figures()
         if payment is not None:
             # It goes with its part, and is kept once, with it.
             before |= payment.figures_of_its_part()
@@ -580,6 +903,21 @@ def _delete(workshop, branch, model, key, change_key, by, *, reason):
         )
         record.delete()
     return kept
+
+
+def _take_goods_away(workshop, branch, purchase, by):
+    """Takes a purchase's lines and their goods away, for its delete, and answers with all its
+    figures, to keep it whole (STOCK-28)."""
+    lines = lines_of(workshop, branch, purchase)
+    products = lock_products(workshop, {line.product.pk for line in lines})
+    # Read again after that lock, as set_goods() asks.
+    lines = lines_of(workshop, branch, purchase)
+    before = _kept_figures(purchase, lines)
+    rows = PurchaseLine.objects.for_workshop(workshop).for_branch(branch)
+    rows.filter(purchase=purchase).delete()
+    movements = [line.movement for line in lines]
+    set_goods(workshop, branch, by, products=products, saved=movements, goods=())
+    return before
 
 
 def _is_this_delete(kept, model, key, reason):
@@ -592,9 +930,9 @@ def _is_this_delete(kept, model, key, reason):
 
 
 def _locked_record(workshop, branch, model, key):
-    """The shop part, the payment or the discount with this key, with its shop, both locked until
-    the transaction ends; None when there is none. The shop's row first (SHOP-43), then the
-    record's, read again after both locks, so a save that waited sees it as it is now. Its shop
+    """The shop part, the purchase, the payment or the discount with this key, with its shop, both
+    locked until the transaction ends; None when there is none. The shop's row first (SHOP-43), then
+    the record's, read again after both locks, so a save that waited sees it as it is now. Its shop
     never changes (SHOP-29, SHOP-60), so the first read names the right one."""
     record = saved_record(workshop, branch, model, key)
     if record is None:

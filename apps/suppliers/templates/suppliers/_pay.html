@@ -13,7 +13,7 @@ something is to pay.
     <h2 class="pay__title" id="pay-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg>{% translate "Record a payment" %}</h2>
     <span class="pay__name">{{ shop.shown_name }}</span>
   </div>
-  <form action="{% url 'suppliers:pay_shop' shop.pk pay.key %}{{ page_query }}" method="post" data-box-row>
+  <form action="{% url pages.pay shop.pk pay.key %}{{ page_query }}" method="post" data-box-row>
     {% csrf_token %}
     <div class="pay__scroll">
       <div class="pay__row">
@@ -30,6 +30,7 @@ something is to pay.
     {% endfor %}
     {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
   </form>
-  <p class="pay__foot"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>{% translate "Payments cover the oldest parts first." %}</p>
+  {% comment %}How the paid marks are worked out, where there are any: a stock shop's come with them (STOCK-17).{% endcomment %}
+  {% if shop.kind == "spare" %}<p class="pay__foot"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#info"></use></svg>{% translate "Payments cover the oldest parts first." %}</p>{% endif %}
 </section>
 {% endwith %}
