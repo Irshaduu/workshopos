@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.models import LABEL_MAX_LENGTH, ChangedRecord
+from apps.core.days import wrong_day
 from apps.core.money import BIGGEST_AMOUNT, DECIMAL_PLACES, MoneyField, PaymentMethod, rounded
 from apps.core.quantity import (
     QUANTITY_ABOVE_ZERO,
@@ -122,7 +123,6 @@ PAID_BY = "method"
 
 TYPE_THE_PART = _("Type the part.")
 TYPE_THE_ORDERED_DAY = _("Type the day it was ordered.")
-DAY_IN_THE_FUTURE = _("This day is in the future. Check the year.")
 RECEIVED_TOO_EARLY = _("Received is before Ordered. Fix one of the two days.")
 AMOUNT_TOO_BIG = _("This quantity and price come to too much. Check both.")
 
@@ -143,12 +143,16 @@ def amount_problem(quantity, shop_price):
     return AMOUNT_TOO_BIG if amount is not None and amount > BIGGEST_AMOUNT else None
 
 
+def wrong_days(days):
+    """What is wrong with these typed days, by box, in words (SHOP-26). One may be None."""
+    problems = {box: wrong_day(day) for box, day in days.items() if day is not None}
+    return {box: problem for box, problem in problems.items() if problem}
+
+
 def days_problems(ordered_on, received_on):
-    """What is wrong with a part's two days, by box, in words: neither is in the future, India
-    time, and it is never received before it was ordered (SHOP-26). Either may be None."""
-    today = timezone.localdate()
-    days = {"ordered_on": ordered_on, "received_on": received_on}
-    problems = {box: DAY_IN_THE_FUTURE for box, day in days.items() if day and day > today}
+    """What is wrong with a part's two days, by box, in words: as every typed day (wrong_days()),
+    and it is never received before it was ordered (SHOP-26). Either may be None."""
+    problems = wrong_days({"ordered_on": ordered_on, "received_on": received_on})
     if not problems and ordered_on and received_on and received_on < ordered_on:
         problems["received_on"] = RECEIVED_TOO_EARLY
     return problems

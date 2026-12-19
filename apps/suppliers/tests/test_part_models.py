@@ -2,7 +2,7 @@
 (docs/rules/shops.md, SHOP-18 to SHOP-26, ADR-0044)."""
 
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -205,6 +205,13 @@ def test_shop_26_neither_day_is_in_the_future_and_received_is_never_before_order
     )
 
     assert refused(part) == problems
+
+
+def test_shop_26_a_year_typed_with_two_digits_is_refused():
+    """Typed as 18/12/26, the year 26."""
+    part = a_part(ordered_on=date(26, 12, 18), received_on=None)
+
+    assert refused(part) == {"ordered_on": ["This day is long past. Check the year."]}
 
 
 @pytest.mark.parametrize("days_ago", [0, 4, 400])

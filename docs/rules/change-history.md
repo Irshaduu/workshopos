@@ -77,7 +77,9 @@ keep that for every money record, in one place.
 
 - **CHANGE-13** A typed money date starts at today, India time. *v1: `posted_date`.*
 - **CHANGE-14** A money date in the future is refused, never moved to today, because it is
-  a mistyped year far more often than a plan. *v1: `is_future`.*
+  a mistyped year far more often than a plan. So is one before the year 2000, for everyone: a
+  paper prints 18/12/26, and a date box takes that year as 0026. Every day a person types is
+  held the same way, a car's and a part's too. *v1: `is_future`. The year is new.*
 - **CHANGE-15** Office may date money up to 3 days back: on the 22nd, the 19th at the
   earliest. An older date is refused, naming the earliest day and saying to ask an owner.
   The date box shows that earliest day, but only the server decides. *v1: `money_dates`,

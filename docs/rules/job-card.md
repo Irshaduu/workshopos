@@ -137,8 +137,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   off or their designation has changed, so opening an old card never clears them. *v1:
   `MechanicChoiceField`, and its tests.*
 - **JOB-24** The admitted date is required and starts at today, in India time. A date
-  in the future is refused, never moved to today. An earlier date is fine. The picker
-  stops at today, but only the server decides. *v1: `clean_admitted_date`.*
+  in the future is refused, never moved to today, and so is one before the year 2000
+  (CHANGE-14). An earlier date is fine. The picker stops at today, but only the server
+  decides. *v1: `clean_admitted_date`.*
 - **JOB-25** The internal note is optional, up to 255 characters, about this visit.
   Every role may write it. It is never printed on a bill. Its box starts one row tall
   and grows with its words. *v1: `JobCard.notes`.*
