@@ -156,7 +156,8 @@ polish, not decoration.
   and small accents, like the words of a lit chip (ADR-0036).
 - **Money has two colours.** What is still to pay is red, and what was paid
   is green, as v1 showed them; amber is for what waits, like a part paid in
-  part (ADR-0045).
+  part (ADR-0045). A loss is red too, with its word, like a product sold below
+  its cost.
 - **A figure stands on a flat warm tile.** On a white card, with white gaps
   between the tiles: sand for a plain figure, soft red for what is to pay,
   soft green for what is paid or done. No gradient and no dark block. A

@@ -23,9 +23,10 @@ discounts, Cash purchase, for a part paid on the spot at any shop, and a shop's 
 plain PDF for a cross-check. The stock has its products, with how many there are, Low stock and
 the count (ADR-0046), and the stock shops, on the same shop records: a purchase is typed from the
 shop's bill, and puts its goods on the shelf and its total in what is to pay. Each purchase has its
-paid mark, and a stock shop has the same plain statement. The cost comes next, with the selling
-price. The read-only Job card view comes after go-live, with Car profiles, and the Live report with
-Overview.
+paid mark, and a stock shop has the same plain statement. Each product has its cost per unit, the
+average of what was really paid, and its selling price, with what is left on each one and a mark when
+its price rose. Parts on the job card comes next. The read-only Job card view comes after go-live,
+with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -232,8 +233,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built: the statement, for a period of a shop: what was to pay before it, each
     part, payment and discount with what is to pay after it, and what is to pay
     at its end, as one PDF that holds only the two names
-- [~] Stock shops, the stock and its cost, on the same shop records (ADR-0046,
-      `docs/rules/stock.md`), in four pull requests
+- [x] Stock shops, the stock and its cost, on the same shop records (ADR-0046,
+      `docs/rules/stock.md`)
   - built: the stock: the products, by category, with how many of each are on
     the shelf, worked out from its stock movements; Low stock; a page for each
     product with all that moved it; and the count, of one product or of many,
@@ -246,6 +247,10 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built: the paid mark of each purchase; one line on the pages of a shop that
     is on both lists, with the two accounts together; and a stock shop's
     statement, each purchase with its goods as its bill has them
+  - built: the cost per unit of each product, the average of what was really
+    paid, walked from its movements each time it is read; its selling price, with
+    what is left on each one; Price rose, when what it costs went up and the
+    selling price stayed; and what a count found, in rupees
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received
