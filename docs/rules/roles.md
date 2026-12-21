@@ -83,8 +83,8 @@ checks its own line again, and its pages' marks follow it.
   puts a card on hold, marks it completed, and adds photos. It may not
   undo a completion: Office does, because an undo can put a second open
   job card on the floor for one plate. *v1: `undo_completed`.*
-- **ROLE-16** Floor never sees a price: no cost, customer price, transport
-  cost, markup or suggested price, on any screen. The server keeps to it.
+- **ROLE-16** Floor never sees a price: no cost, selling price, customer price,
+  transport cost, markup or suggested price, on any screen. The server keeps to it.
   *v1: `PRICE_FIELDS`, `spare_price_hint`.*
 - **ROLE-17** Floor never sees who the customer is: no name and no phone.
   The job card's note about the car is open to every role. Its box is

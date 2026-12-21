@@ -204,14 +204,16 @@ the code (models, functions, files, URLs) and in the docs.
 | Came in, Used, Counted | `MovementKind` | received, issued, drawn, adjusted | The three kinds of stock movement: goods from a purchase, a part on a job card, and a count. Used comes with Parts on the job card |
 | Count | `count_stock()`, the page `stock/count/` | stocktake, stock adjustment, physical stock | Typing how many of a product are really there, never a plus or a minus. |
 | Count history | `count_history`, the page `stock/count-history/` | Counts, adjustments | The list of every count that differed from what the system said, with its reason. |
+| Worth | `worth_of()` | value, amount | What a count found more or less, in rupees: as many, at what one cost at that moment. |
 | Low stock | `is_low` | reorder list, shortage | A product with a quarter or less left of what is usually kept; one counted in pieces at its last one too. |
 | None left | `is_none_left` | out of stock, nil | A product whose number is 0. |
 | Below zero | `is_below_zero` | stock discrepancy, negative stock | A product of which more was used than was typed in: a purchase is missing, or a count is wrong. Never in Low stock, because ordering is not its answer. |
 | Price per unit | `price_per_unit()` | rate, price each | What one of a product cost on one purchase: its line's amount over its quantity. |
-| Cost per unit | `cost_per_unit()` | average cost, cost price | What one of a product costs the workshop now, the average of what was really paid. For a product that was only counted it is Not known, never 0. Not built yet |
-| Selling price per unit | `selling_price` | MRP, sale price; customer price, which is one job card's | What a customer usually pays for one of a product, typed on its card. Not built yet |
-| Profit per unit, Markup | | margin | What is left on each one: the selling price less the cost per unit, in rupees, and as a percent of the cost. Only shown, never typed. Not built yet |
-| Price rose | `price_rose` | | The mark of a product whose last two purchases cost more than before, while its selling price stayed. Not built yet |
+| Cost per unit | `cost_per_unit`, worked out by `walk()` | average cost, cost price | What one of a product costs the workshop now, the average of what was really paid, with the GST on the bills. For a product that was only counted it is Not known, never 0. On a row of goods that came in, what one of those goods cost. |
+| Selling price per unit | `selling_price` | MRP, sale price; customer price, which is one job card's | What a customer usually pays for one of a product, typed on its card. Empty is a thing with no usual price. |
+| Profit per unit, Loss per unit | `Prices` | margin | What is left on each one: the selling price less the cost per unit, in rupees, then as a percent of the cost, v1's markup. Only shown, never typed. |
+| Price rose | `PriceRise`, `price_rise()` | | The mark of a product whose last two purchases cost more than the last one before its selling price was typed. A changed price, or Keep, takes it away. |
+| Keep, a selling price | `keep_selling_price()` | dismiss, ignore | The button beside Price rose that types the same selling price again, because the person looked and it stays. |
 | Money column | `MoneyField` | | A database column for an amount of rupees and paise. All have one size, and each says whether zero is allowed |
 | Money box | `MoneyFormField` | | The box a person types an amount into |
 | Money that moved | `MoneyField()` | | An amount that really changed hands, like a payment. Always above zero |

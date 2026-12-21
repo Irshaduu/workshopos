@@ -80,7 +80,7 @@ One Django project, split into small apps that sit on floors
 Business   billing            bills, settling, payments
            jobs               job cards, known plates, the live board
            suppliers          the shops, what is bought from them, paying them
-           inventory          the stock: products, how many there are, counts
+           inventory          the stock: products, how many, what one costs
            vehicles, staff    cars and customers; the staff list
 Services   audit              who changed money, when and why
 Base       accounts           sign-in, roles, devices
@@ -138,9 +138,9 @@ passwords, roles, the staff list, the live board, the job card with known plates
 settling and cancelling a bill, its PDF on the workshop's own letterhead, the
 shops the workshop buys from, for a car and for the shelf, with what is bought,
 what is paid and a statement for a cross-check, and the stock on the shelf, with low
-stock and counts. Next comes the rest of the daily work, like what stock costs, parts
-on the job card and the cashbook; then the first workshop goes live on it. The
-[plan](docs/PLAN.md) shows every step.
+stock, counts, what each product costs and what it is sold for. Next comes the rest of
+the daily work, like parts on the job card and the cashbook; then the first workshop
+goes live on it. The [plan](docs/PLAN.md) shows every step.
 
 ## Run it locally
 
