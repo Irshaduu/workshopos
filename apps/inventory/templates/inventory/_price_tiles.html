@@ -1,0 +1,17 @@
+{% load i18n %}
+{% comment %}
+A product's prices beside its number (STOCK-51), each for a role that sees it: what it costs, the average of
+what was really paid; what it is sold for, with who typed that and when (STOCK-50); and what is left on each
+one, in rupees first and then as a percent of the cost. Sold below its cost, the tile says Loss, in the soft
+red. A cost that is not known says so and is never 0 (STOCK-42), and with one of the two missing the page
+shows what there is.
+{% endcomment %}
+{% if perms.inventory.see_cost %}
+  <div class="tile"><dt>{% translate "Cost" %} {% include "components/per_unit.html" %}</dt>{% if prices.shown_cost is None %}<dd><span class="tile__words">{% translate "Not known" %}</span><span class="tile__under">{% translate "no price paid yet" %}</span></dd>{% else %}<dd class="num">&#8377; {{ prices.shown_cost|floatformat:"-2g" }}<span class="tile__under">{% translate "average of what was paid" %}</span></dd>{% endif %}</div>
+{% endif %}
+{% if perms.inventory.see_selling_price %}
+  <div class="tile"><dt>{% translate "Selling price" %} {% include "components/per_unit.html" %}</dt>{% if prices.selling_price is None %}<dd><span class="tile__words">{% translate "Not typed" %}</span></dd>{% else %}<dd class="num">&#8377; {{ prices.selling_price|floatformat:"-2g" }}<span class="tile__under">{% blocktranslate with who=product.selling_price_typed_by.shown_name day=product.selling_price_typed_at|date %}typed by {{ who }}, <span class="tile__day">{{ day }}</span>{% endblocktranslate %}</span></dd>{% endif %}</div>
+{% endif %}
+{% if prices.left is not None and perms.inventory.see_cost and perms.inventory.see_selling_price %}
+  <div class="tile{% if prices.is_loss %} tile--owed{% endif %}"><dt>{% if prices.is_loss %}{% translate "Loss" %}{% else %}{% translate "Profit" %}{% endif %} {% include "components/per_unit.html" %}</dt><dd class="num">&#8377; {{ prices.shown_left|floatformat:"-2g" }}{% if prices.percent is not None %}<span class="tile__under">{% if prices.is_loss %}{% blocktranslate with percent=prices.percent|floatformat:"0g" %}{{ percent }}% under the cost{% endblocktranslate %}{% else %}{% blocktranslate with percent=prices.percent|floatformat:"0g" %}{{ percent }}% on the cost{% endblocktranslate %}{% endif %}</span>{% endif %}</dd></div>
+{% endif %}

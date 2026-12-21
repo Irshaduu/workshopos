@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
+from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -35,11 +36,13 @@ from apps.inventory.forms import (
     StockSearchForm,
     counted_box,
     keys_of_boxes,
+    product_form,
 )
 from apps.inventory.models import Product, with_unit
 from apps.inventory.selectors import (
     SHOW,
     CountLook,
+    Prices,
     categories_with_products,
     count_history_for,
     count_list_for,
@@ -57,6 +60,7 @@ from apps.inventory.selectors import (
 from apps.inventory.services import (
     CategoryThere,
     NumberMoved,
+    PriceMoved,
     ProductTurnedOff,
     SameName,
     StillOnTheShelf,
@@ -64,6 +68,18 @@ from apps.inventory.services import (
 from apps.workshops.services import KeyUsed
 
 STOCK_LIST = "inventory:stock_list"
+
+
+def _sees_cost(request):
+    """Whether this person may see what a product costs (STOCK-34)."""
+    return request.user.has_perm("inventory.see_cost")
+
+
+def _sees_prices(request):
+    """Whether they may see the selling price beside it too, as Price rose and what is left on each
+    one say both (STOCK-34, STOCK-52)."""
+    return _sees_cost(request) and request.user.has_perm("inventory.see_selling_price")
+
 
 # ---------------------------------------------------------------------------------------
 # The Stock list, New product and Change a category
@@ -94,14 +110,16 @@ def new_product(request, key):
     if saved is not None:
         return _repeat(request, saved) if request.method == "POST" else _to(saved)
     if request.method == "GET":
-        return _list_page(request, new=ProductCard(ProductForm(), key), new_open=True)
-    form = ProductForm(request.POST)
+        card = ProductCard(product_form(request.user), key)
+        return _list_page(request, new=card, new_open=True)
+    form = product_form(request.user, request.POST)
     card = ProductCard(form, key)
     if form.is_valid():
         try:
             product = services.add_product(
                 request.workshop,
                 key,
+                request.user,
                 **form.cleaned_data,
                 another=key_sent(request.POST, "another"),
             )
@@ -184,6 +202,7 @@ def _listed(request):
         show=request.GET.get(SHOW, ""),
         search=form.cleaned_data[SEARCH] if form.is_valid() else "",
         page=page_number(request.GET.get(PAGE)),
+        with_prices=_sees_prices(request),
     )
 
 
@@ -197,7 +216,7 @@ def _list_page(
     context = {
         "listing": listing,
         "search_form": StockSearchForm(initial={SEARCH: listing.search}),
-        "new": new or ProductCard(ProductForm(), uuid.uuid7()),
+        "new": new or ProductCard(product_form(request.user), uuid.uuid7()),
         "new_open": new_open,
         "category": category,
         "category_open": category_open,
@@ -221,7 +240,7 @@ def _repeat(request, saved):
     """A send whose key is already saved (STOCK-6). The same boxes are a double tap, and get the
     same answer. Anything else came from an old card, like a page brought back by Back, and was not
     saved, so the notice says so."""
-    form = ProductForm(request.POST)
+    form = product_form(request.user, request.POST)
     if form.holds(saved):
         return _added(request, saved)
     name = form.cleaned_data.get("name", "")
@@ -240,8 +259,8 @@ def _repeat(request, saved):
 @page("stock_list", "inventory.see_stock")
 @require_GET
 def product(request, key):
-    """A product's page, turned on or off: how many are on the shelf, and its stock history
-    (STOCK-13)."""
+    """A product's page, turned on or off: how many are on the shelf, its prices for a role that
+    sees them (STOCK-51), and its stock history (STOCK-13)."""
     return _product_page(request, product_of(request.workshop, key))
 
 
@@ -264,7 +283,11 @@ def edit_product(request, key):
             return _to(found)
         try:
             changed = services.change_product(
-                request.workshop, key, changes=changes, another=key_sent(request.POST, "another")
+                request.workshop,
+                key,
+                request.user,
+                changes=changes,
+                another=key_sent(request.POST, "another"),
             )
         except ProductTurnedOff as refused:
             return _turned_off_first(request, refused.product)
@@ -277,6 +300,36 @@ def edit_product(request, key):
             return _to(changed)
     point_at_the_problem(form)
     return _product_page(request, found, edit=card, edit_open=True)
+
+
+@page("selling_price", "inventory.save_selling_price", also="inventory.see_cost")
+@require_http_methods(["GET", "POST"])
+def keep_selling_price(request, key):
+    """Keeps the selling price as it is, which takes the mark Price rose away (STOCK-52). It says
+    what the price is now, so a double tap, or someone who changed it meanwhile, gets a true word
+    too."""
+    if request.method == "GET":
+        return _product_page(request, product_of(request.workshop, key))
+    try:
+        kept = services.keep_selling_price(
+            request.workshop,
+            request.branch,
+            key,
+            request.user,
+            seen=request.POST.get("seen", ""),
+        )
+    except ProductTurnedOff as refused:
+        return _turned_off_first(request, refused.product)
+    except PriceMoved:
+        messages.warning(
+            request,
+            _("Nothing was saved, because its prices moved meanwhile. Look at them again."),
+        )
+        return redirect("inventory:product", key=key)
+    if kept.selling_price is not None:
+        words = {"name": kept.name, "price": floatformat(kept.selling_price, "-2g")}
+        messages.success(request, _("The selling price of %(name)s stays %(price)s.") % words)
+    return _to(kept)
 
 
 @page("stock_list", "inventory.save_product")
@@ -311,7 +364,9 @@ def _edit_form(request, found, data=None):
     # so a changed unit is refused beside its box, never dropped in silence (STOCK-4).
     sent_a_unit = data is not None and "unit" in data
     is_fixed = not sent_a_unit and has_moved(request.workshop, found)
-    return ProductForm(data, product=found, unit_is_fixed=is_fixed, auto_id="edit-%s")
+    return product_form(
+        request.user, data, product=found, unit_is_fixed=is_fixed, auto_id="edit-%s"
+    )
 
 
 def _to(found):
@@ -352,8 +407,8 @@ def _product_page(
     count=None,
     count_open=False,
 ):
-    """A product's page: its number, what that says, and its history, with the card that is open
-    over it, if any: Edit product, why it was not turned off, or Count."""
+    """A product's page: its number, what that says, its prices and its history, with the card that
+    is open over it, if any: Edit product, why it was not turned off, or Count."""
     history = stock_history_of(
         request.workshop, request.branch, request.user, found, page_number(request.GET.get(PAGE))
     )
@@ -369,6 +424,7 @@ def _product_page(
     context = {
         "product": found,
         "shelf": history.shelf,
+        "prices": Prices(found.selling_price, history.cost_per_unit),
         "history": history,
         "page_address": reverse("inventory:product", kwargs={"key": found.pk}),
         "edit": edit,
@@ -427,12 +483,18 @@ def count_product(request, key, count_key):
             )
             return _to(found)
     point_at_the_problem(form)
-    card = CountCard(form, count_key, look_at([shelf], typed) if typed else None)
+    card = CountCard(form, count_key, _look(request, [shelf], typed) if typed else None)
     return _product_page(request, found, count=card)
 
 
 def _one_count_form(shelf, data=None):
     return CountForm(data, rows=[shelf], alone=True)
+
+
+def _look(request, rows, typed):
+    """What these counts would change, with what each difference is worth for a role that sees what
+    a product costs (STOCK-9)."""
+    return look_at(request.workshop, request.branch, rows, typed, with_costs=_sees_cost(request))
 
 
 @page("count", "inventory.see_stock")
@@ -443,7 +505,7 @@ def count_difference(request, key):
     shelf = shelf_of(request.workshop, request.branch, product_of(request.workshop, key))
     form = _one_count_form(shelf, request.GET)
     typed = form.typed() if form.is_valid() else []
-    look = look_at([shelf], typed) if typed else None
+    look = _look(request, [shelf], typed) if typed else None
     return render(request, "inventory/_difference.html", {"look": look})
 
 
@@ -483,7 +545,7 @@ def count_stock(request, key):
             refuse(form, refused)
         else:
             return _many_counted(request, saved)
-    return _count_page(request, key, to_count, form, look_at(to_count.rows, typed))
+    return _count_page(request, key, to_count, form, _look(request, to_count.rows, typed))
 
 
 def _save_count(request, key, form, typed):
@@ -562,8 +624,11 @@ def count_history(request):
     """Every count that was not what the system said, so the owners see what went missing
     (STOCK-56)."""
     asked = page_number(request.GET.get(PAGE))
+    history = count_history_for(
+        request.workshop, request.branch, asked, with_costs=_sees_cost(request)
+    )
     context = {
-        "history": count_history_for(request.workshop, request.branch, asked),
+        "history": history,
         "page_address": reverse("inventory:count_history"),
         "own_tab": STOCK_LIST,
     }

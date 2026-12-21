@@ -1,7 +1,7 @@
 /* The stock (docs/rules/stock.md), as the Stock lab chose it: v1's list by category, each row filled by
    how full the shelf is (ADR-0045), in flat warm tints on white cards. Here: the Stock list, a
-   product's number and its history, and the count. A page's head, the top block, the panel and the
-   chips: page-parts.css and components.css. Every size is a token. */
+   product's number, its prices and its history, and the count. A page's head, the top block, the panel
+   and the chips: page-parts.css and components.css. Every size is a token. */
 
 @layer page {
   /* ---------- The Stock list's head: the title, the search and its three dots ---------- */
@@ -131,7 +131,10 @@
     min-width: 0;
   }
 
+  /* A name is a little taller than its words, so over a badge, on a phone, a finger on it still
+     lands on its own row. */
   .stock-row__name {
+    padding-block: 2px;
     overflow-wrap: anywhere;
     color: inherit;
     font-weight: var(--weight-semibold);
@@ -165,6 +168,11 @@
     overflow-wrap: anywhere;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  /* Over another line, like a category over what one cost (STOCK-52). */
+  .stock-row__under--over {
+    flex-basis: 100%;
   }
 
   /* A row of two lines has more room. */
@@ -223,6 +231,45 @@
 
   .tile--none dd {
     color: var(--color-danger-text);
+  }
+
+  /* ---------- A product's prices (STOCK-51, STOCK-52) ---------- */
+  /* Words where a figure would stand, like Not known: quiet, and never a 0. */
+  .tile__words {
+    color: var(--color-text-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+  }
+
+  /* A long name breaks, where a figure and a day never do. */
+  .tiles .tile__under {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .tile__day {
+    white-space: nowrap;
+  }
+
+  /* Why a price rose, and its two ways on, which take a line of their own on a phone. */
+  .price-rose {
+    flex-wrap: wrap;
+    margin-bottom: var(--space-4);
+  }
+
+  .price-rose__ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  @media (max-width: 767px) {
+    .price-rose__ways {
+      flex-basis: 100%;
+      justify-content: flex-end;
+    }
   }
 
   /* Its unit on the card, once it is fixed: a word where the box was (STOCK-4). */
@@ -420,7 +467,8 @@
     font-size: var(--text-sm);
   }
 
-  /* The look at what will change: a product, by how much, and the two numbers under it. */
+  /* The look at what will change: a product and by how much; under them the two numbers, and what the
+     difference is worth. */
   .look {
     display: grid;
     margin: 0;
@@ -429,10 +477,9 @@
   }
 
   .look li {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
-    justify-content: space-between;
     gap: 0 var(--space-3);
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--color-line-faint);
@@ -443,10 +490,19 @@
     font-weight: var(--weight-semibold);
   }
 
-  .look__more {
-    flex-basis: 100%;
+  .look__more,
+  .look__worth {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .look__more:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .look__change,
+  .look__worth {
+    text-align: right;
   }
 
   .look__change,

@@ -37,14 +37,15 @@ def product_card(**typed):
         "name": "5W-30 Castrol Edge",
         "unit": "litre",
         "usually_kept": "60",
+        "selling_price": "",
     }
-    return ProductForm(right | typed)
+    return ProductForm(right | typed, may_price=True)
 
 
 def test_stock_1_a_new_product_starts_with_its_category_and_its_unit_at_piece():
-    form = ProductForm()
+    form = ProductForm(may_price=True)
 
-    assert list(form.fields) == ["category", "name", "unit", "usually_kept"]
+    assert list(form.fields) == ["category", "name", "unit", "usually_kept", "selling_price"]
     assert boxes_with_the_keyboard(form) == ["category"]
     assert '<option value="piece" selected>' in str(form["unit"])
     # The categories there are, offered as the box is typed (STOCK-2).
@@ -60,6 +61,7 @@ def test_stock_1_what_is_typed_is_read_as_it_is_kept():
         "name": "5W-30 Castrol Edge",
         "unit": "litre",
         "usually_kept": D("6.5"),
+        "selling_price": None,
     }
 
 
@@ -73,9 +75,17 @@ def test_stock_1_what_is_typed_is_read_as_it_is_kept():
         ("usually_kept", "1,000", "Type the quantity in numbers, like 4 or 6.5."),
         ("unit", "gallon", "Select a valid choice. gallon is not one of the available choices."),
         ("name", "x" * 101, "Ensure this value has at most 100 characters (it has 101)."),
+        # A thing given free stays empty: a 0 is typed on the job card, on purpose (SETTLE-55).
+        ("selling_price", "0", "Type an amount above zero, or leave it empty."),
+        ("selling_price", "-5", "Type an amount above zero, or leave it empty."),
+        (
+            "selling_price",
+            "1,500",
+            "Type the amount in numbers, like 2950.50, with no commas.",
+        ),
     ],
 )
-def test_stock_1_each_box_says_what_is_wrong_beside_it(box, typed, words):
+def test_stock_1_and_50_each_box_says_what_is_wrong_beside_it(box, typed, words):
     form = product_card(**{box: typed})
 
     assert not form.is_valid()
@@ -90,32 +100,68 @@ def test_stock_4_half_a_piece_is_never_kept():
     # The unit of a product that has moved has no box, and it still counts.
     filters = ProductFactory(unit=Unit.PIECE, usually_kept=4)
     typed = {"category": filters.category.name, "name": filters.name, "usually_kept": "4.5"}
-    form = ProductForm(typed, product=filters, unit_is_fixed=True)
+    form = ProductForm(typed, product=filters, unit_is_fixed=True, may_price=False)
     assert form.errors["usually_kept"] == [WHOLE]
 
 
 @pytest.mark.django_db
 def test_stock_54_edit_product_gives_only_what_this_person_changed():
-    oil = ProductFactory(name="5W-30 Castrol Edge", usually_kept=D("60.00"))
-    form = ProductForm(product=oil)
+    oil = ProductFactory(
+        name="5W-30 Castrol Edge", usually_kept=D("60.00"), selling_price=D("1500.00")
+    )
+    form = ProductForm(product=oil, may_price=True)
     # Each box beside the value its card opened with (ADR-0030).
     opened = {form[name].html_initial_name: form[name].value() for name in form.fields}
     boxes = {name: form[name].value() for name in form.fields}
 
-    same = ProductForm(opened | boxes, product=oil)
-    changed = ProductForm(opened | boxes | {"usually_kept": "80"}, product=oil)
+    def sent(**typed):
+        form = ProductForm(opened | boxes | typed, product=oil, may_price=True)
+        assert form.is_valid()
+        return form.changes()
 
-    assert same.is_valid()
-    assert same.changes() == {}
-    assert changed.is_valid()
-    assert changed.changes() == {"usually_kept": 80}
+    assert sent() == {}
+    assert sent(usually_kept="80") == {"usually_kept": 80}
+    assert sent(selling_price="1600") == {"selling_price": 1600}
+    # Emptied on purpose, it has no selling price any more.
+    assert sent(selling_price="") == {"selling_price": None}
     assert boxes_with_the_keyboard(form) == []
     assert 'name="initial-usually_kept" value="60"' in str(form["usually_kept"])
 
 
 @pytest.mark.django_db
 def test_stock_4_a_product_that_has_moved_has_no_box_for_its_unit():
-    assert "unit" not in ProductForm(product=ProductFactory(), unit_is_fixed=True).fields
+    form = ProductForm(product=ProductFactory(), unit_is_fixed=True, may_price=True)
+
+    assert "unit" not in form.fields
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("product", [None, {"selling_price": 1500}])
+def test_stock_50_and_role_13_a_role_that_may_not_price_has_no_box_and_none_is_read(product):
+    """Left out, never hidden: a price sent by hand is not even read."""
+    oil = product and ProductFactory(**product)
+    sent = {"category": "Engine oil", "name": "5W-30", "unit": "litre", "usually_kept": "60"}
+
+    form = ProductForm(sent | {"selling_price": "1"}, product=oil, may_price=False)
+
+    assert form.is_valid()
+    assert "selling_price" not in form.cleaned_data
+    assert "selling_price" not in str(form)
+
+
+@pytest.mark.django_db
+def test_stock_6_and_50_a_card_sent_again_is_a_double_tap_only_with_the_same_price():
+    common = {"name": "5W-30 Castrol Edge", "usually_kept": 60}
+    priced, unpriced = ProductFactory(selling_price=1500, **common), ProductFactory(**common)
+
+    def holds(product, price):
+        card = product_card(category=product.category.name.upper(), selling_price=price)
+        return card.holds(product)
+
+    assert holds(priced, "1500.00")
+    assert not any(holds(priced, other) for other in ("1600", "", "abc"))
+    assert holds(unpriced, "")
+    assert not holds(unpriced, "1500")
 
 
 # Change a category.

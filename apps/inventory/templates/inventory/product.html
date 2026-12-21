@@ -3,10 +3,12 @@
 {% comment %}
 A product's page (docs/rules/stock.md, STOCK-13), as the Stock lab chose it. v1 had none, so it starts
 from a shop's page, its block of figures on top, and from v1's Stock History. How many are on the shelf is
-the biggest figure; under it, what a number at zero or below it may mean (STOCK-8); then all that moved
-the product (inventory/_history.html). Its three dots hold Edit product, then after a thin line Count and
-Turn off, in amber (STOCK-58), or Turn on: each only for a role that may (STOCK-34). A turned-off product
-says so at the top, and nothing on it changes (STOCK-5). It shows no price yet, and to Floor never.
+the biggest figure. Beside it, for a role that sees prices and never Floor, stand the cost per unit, the
+selling price and what is left on each one (inventory/_price_tiles.html). Under them, why its price rose
+(inventory/_price_rose.html), and what a number at zero or below it may mean (STOCK-8); then all that
+moved the product (inventory/_history.html). Its three dots hold Edit product, then after a thin line Count
+and Turn off, in amber (STOCK-58), or Turn on: each only for a role that may (STOCK-34). A turned-off
+product says so at the top, and nothing on it changes (STOCK-5).
 Each card over the page is sent open when its address asked for it or its save was refused, so it works
 with no script; static/js/dialog.js opens it again over the page.
 {% endcomment %}
@@ -76,9 +78,11 @@ with no script; static/js/dialog.js opens it again over the page.
   <dl class="tiles">
     {% comment %}A turned-off product is never low: nobody buys it any more.{% endcomment %}
     <div class="tile tile--main{% if product.is_active %}{% if shelf.is_none_left %} tile--none{% elif shelf.is_low or shelf.is_below_zero %} tile--low{% endif %}{% endif %}"><dt>{% translate "On the shelf" %}</dt><dd class="num">{{ shelf.shown }}<span class="tile__under">{{ shelf.unit_word }}{% if shelf.is_below_zero %}, {% translate "below zero" %}{% elif shelf.is_low and not shelf.is_none_left %}, {% translate "low" %}{% endif %}</span></dd></div>
+    {% include "inventory/_price_tiles.html" %}
   </dl>
 </section>
 
+{% if shelf.rise and perms.inventory.see_cost and perms.inventory.see_selling_price %}{% include "inventory/_price_rose.html" with rise=shelf.rise %}{% endif %}
 {% if shelf.is_below_zero %}
   <div class="notice notice--warning">
     <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg>

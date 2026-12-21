@@ -1,5 +1,6 @@
 {% load i18n %}{% comment %}
-What the number in a count's card would change (STOCK-9): the server's answer while it is typed, and the
-line as a refused card comes back. Nothing while it cannot be read. More than the system says may be a
-purchase nobody typed yet, and a count would hide it.
-{% endcomment %}{% if look %}{% for row in look.differing %}<span data-differs>{% blocktranslate with difference=row.difference %}{{ difference }} than the system says.{% endblocktranslate %}</span>{% if row.is_more %} <span class="count-more">{% translate "Is a purchase not typed yet? Type that first." %}</span>{% endif %}{% empty %}{% translate "As the system says." %}{% endfor %}{% endif %}
+What the number in a count's card would change (STOCK-9), and what that is worth, which the server sends
+only to a role that sees what a product costs: its answer while the number is typed, and the line as a
+refused card comes back. Nothing while it cannot be read. More than the system says may be a purchase nobody
+typed yet, and a count would hide it.
+{% endcomment %}{% if look %}{% for row in look.differing %}<span data-differs>{% if row.worth is not None %}{% blocktranslate with difference=row.difference worth=row.worth|floatformat:"-2g" %}{{ difference }} than the system says, worth {{ worth }}.{% endblocktranslate %}{% else %}{% blocktranslate with difference=row.difference %}{{ difference }} than the system says.{% endblocktranslate %}{% endif %}</span>{% if row.is_more %} <span class="count-more">{% translate "Is a purchase not typed yet? Type that first." %}</span>{% endif %}{% empty %}{% translate "As the system says." %}{% endfor %}{% endif %}

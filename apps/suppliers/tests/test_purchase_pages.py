@@ -787,11 +787,12 @@ def product_boxes(**values):
         "name": "0W-20 Mobil 1",
         "unit": "litre",
         "usually_kept": "20",
+        "selling_price": "1250",
     }
     return right | values
 
 
-def test_stock_22_a_product_not_found_is_added_on_a_card_and_gets_its_row(office, shop):
+def test_stock_22_a_product_not_found_is_added_on_a_card_and_gets_its_row(office, member, shop):
     card = office.get(product_address(shop), {"find": "  0W-20   Mobil 1 "}, headers=FROM_HTMX)
     assert "<html" not in card.text
     assert 'value="0W-20 Mobil 1"' in card.text
@@ -802,6 +803,8 @@ def test_stock_22_a_product_not_found_is_added_on_a_card_and_gets_its_row(office
 
     product = Product.objects.get()
     assert (product.pk, product.name) == (key, "0W-20 Mobil 1")
+    # The card has every box of the Stock list's, the selling price too (STOCK-50).
+    assert (product.selling_price, product.selling_price_typed_by) == (1250, member.user)
     assert f'value="{product.pk}"' in answer.text
     # The card goes before the row comes, because nothing behind an open card takes the keyboard.
     assert answer.text.index('id="asked-card"') < answer.text.index('id="purchase-rows"')

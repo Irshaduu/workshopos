@@ -216,6 +216,13 @@ def rounded(amount):
     return amount.quantize(ONE_PAISA, rounding=ROUND_HALF_UP)
 
 
+def whole_percent(part, whole):
+    """What percent of the whole a part is, a whole number, rounded half up as money is: for a
+    figure that is only read, like a discount's share of its bill (PAID-20), or what is left on a
+    product (STOCK-51). The whole is never 0."""
+    return int((part * 100 / whole).to_integral_value(rounding=ROUND_HALF_UP))
+
+
 def paise_always(amount):
     """An amount as words name it, in the style a bill shows it: paise always, like 17,800.00
     (docs/DESIGN.md, Numbers and dates). For a message or a refusal that names an amount."""

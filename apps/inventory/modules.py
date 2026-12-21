@@ -9,4 +9,6 @@ MODULES = (
     Module("stock_list", _("Stock list and low stock")),
     # Count stock, the count of one product, and Count history. It counts what is on the list.
     Module("count", _("Count"), needs=("stock_list",)),
+    # What a product is sold for, what is left on each one, and Price rose with its button Keep.
+    Module("selling_price", _("Selling price"), needs=("stock_list",)),
 )

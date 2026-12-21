@@ -78,6 +78,7 @@ def typed(**values):
         "name": "5W-30 Castrol Edge",
         "unit": "litre",
         "usually_kept": "60",
+        "selling_price": "",
     }
     return right | values
 
@@ -89,6 +90,7 @@ def edited(product, **values):
         "name": product.name,
         "unit": product.unit,
         "usually_kept": f"{Decimal(product.usually_kept).normalize():f}",
+        "selling_price": "" if product.selling_price is None else f"{product.selling_price:f}",
     }
     return {f"initial-{box}": value for box, value in opened.items()} | opened | values
 
@@ -569,15 +571,15 @@ def test_stock_13_a_products_page_shows_its_number_and_all_that_moved_it(client,
     html = content(client.get(address("product", oil)))
 
     assert "Engine oil, usually 60 litres" in html
-    tile = part_of(html, '<dl class="tiles">', "</dl>")
+    tile = part_of(html, '<div class="tile tile--main', "</div>")
     assert words_of(tile) == "On the shelf 43 litres"
     assert "tile--low" not in tile
     moves = part_of(html, '<ol class="moves">', "</ol>").split("</li>")[:-1]
     who = office.user.shown_name()
     assert [words_of(move).split(" ", 3)[3] for move in moves] == [
-        f"Counted 43 litres 1 litre less than the system said. Spilled. {who} -1 then 43",
+        f"Counted 43 litres 1 litre less than the system said, worth 20. Spilled. {who} -1 then 43",
         "Used -6 then 44",
-        "Came in +50 then 50",
+        "Came in cost 20 per unit +50 then 50",
     ]
 
 
@@ -593,8 +595,9 @@ def test_stock_13_a_products_page_shows_its_number_and_all_that_moved_it(client,
 def test_stock_8_and_14_the_number_says_what_it_means(client, office, number, unit_line, colour):
     oil = a_product(office, number=number)
 
-    tile = part_of(content(client.get(address("product", oil))), '<dl class="tiles">', "</dl>")
+    html = content(client.get(address("product", oil)))
 
+    tile = part_of(html, '<div class="tile tile--main', "</div>")
     assert words_of(tile) == f"On the shelf {number} {unit_line}"
     assert colour in tile
 

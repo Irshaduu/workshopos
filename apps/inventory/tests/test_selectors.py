@@ -35,11 +35,11 @@ from apps.inventory.selectors import (
     same_named,
     saved_product,
     shelf_of,
+    steps_of,
     still_there,
     stock_history_of,
     stock_list_for,
     walk,
-    walk_of,
 )
 from apps.inventory.tests.factories import CategoryFactory, ProductFactory, StockMovementFactory
 from apps.workshops.tests.factories import BranchFactory, WorkshopFactory, first_branch
@@ -114,6 +114,12 @@ def number_of(branch, product):
     return shelf_of(product.workshop, branch, product).number
 
 
+def walked(branch, product):
+    """All that moved the product on this branch's shelf, the first first, with the number after
+    each."""
+    return walk(steps_of(product.workshop, branch, product=product)[product.pk])
+
+
 # How many are on the shelf.
 
 
@@ -159,7 +165,7 @@ def test_stock_46_goods_come_first_in_their_day_before_its_uses_and_its_counts(b
     came_in(oil, "20", 0)
 
     assert number_of(branch, oil) == 8
-    assert [(row.step.kind, row.after) for row in walk_of(oil.workshop, branch, oil)] == [
+    assert [(row.step.kind, row.after) for row in walked(branch, oil)] == [
         (MovementKind.CAME_IN, 20),
         (MovementKind.USED, 16),
         (MovementKind.COUNTED, 8),
@@ -175,7 +181,7 @@ def test_stock_46_of_one_moment_a_count_holds_all_that_happened(branch, oil):
     StockMovementFactory(used=True, quantity=2, **common)
 
     assert number_of(branch, oil) == 5
-    assert walk_of(oil.workshop, branch, oil)[-1].after == 5
+    assert walked(branch, oil)[-1].after == 5
 
 
 def test_stock_7_each_branch_has_its_own_number(workshop, branch, oil):
@@ -207,7 +213,8 @@ def a_history(dice, rows):
             while moment in counts:
                 moment += timedelta(microseconds=1)
             counts.add(moment)
-        steps.append(Step(uuid.uuid7(), kind, quantity, moment, moment))
+        cost = D(dice.randrange(5000)) if kind == MovementKind.CAME_IN else None
+        steps.append(Step(uuid.uuid7(), kind, quantity, moment, moment, cost))
     return steps
 
 
@@ -232,7 +239,7 @@ def test_stock_7_and_38_postgresqls_number_is_the_walks_for_any_history(workshop
                 happened_at=step.happened_at,
                 typed_at=step.typed_at,
                 typed_by=by,
-                cost=0 if step.kind == MovementKind.CAME_IN else None,
+                cost=step.cost,
                 said=step.quantity if step.kind == MovementKind.COUNTED else None,
                 count_key=uuid.uuid7() if step.kind == MovementKind.COUNTED else None,
             )
@@ -479,7 +486,8 @@ def test_stock_13_each_row_says_by_how_many_and_what_it_left(workshop, branch, s
 
 def test_stock_13_a_counts_difference_follows_what_is_typed_since(workshop, branch, someone, oil):
     """10 more were counted than typed. Once their purchase is typed for a day before the count, the
-    rows still add up, and the count agrees; Count history keeps what was seen (STOCK-56)."""
+    rows still add up, and the count agrees. Count history says so too, beside what the system said
+    as it was counted (STOCK-56)."""
     counted(oil, "2", 9)
     counted(oil, "12", 2, said="2", reason="A bill is missing")
 
@@ -491,7 +499,8 @@ def test_stock_13_a_counts_difference_follows_what_is_typed_since(workshop, bran
         ("+10", "12", ""),
         ("+2", "2", "2 litres more"),
     ]
-    assert [row.shown_change for row in count_history_for(workshop, branch).rows] == ["+10"]
+    (row,) = count_history_for(workshop, branch).rows
+    assert (row.shown_said, row.shown_change, row.says_now) == ("2", "0", "12")
 
 
 def test_stock_13_the_history_shows_45_to_a_page_each_with_the_number_it_left(
@@ -612,7 +621,7 @@ def test_stock_9_the_look_shows_what_differs_and_counts_the_rest(workshop, branc
         TypedCount(a_shelf["Mahle"].pk, D(6), D(6)),
     ]
 
-    look = look_at(count_list_for(workshop, branch).rows, typed)
+    look = look_at(workshop, branch, count_list_for(workshop, branch).rows, typed)
 
     assert [
         (row.product.name, row.difference, row.shown_counted, row.shown_said, row.is_more)
@@ -625,6 +634,7 @@ def test_stock_9_the_look_shows_what_differs_and_counts_the_rest(workshop, branc
 
 
 def test_stock_56_count_history_lists_the_counts_that_differed(workshop, branch, oil):
+    came_in(oil, "10", 7)
     counted(oil, "8", 6, said="10", reason="Spilled")
     counted(oil, "8", 5)
     counted(oil, "9", 1, said="8", reason="Found one behind")

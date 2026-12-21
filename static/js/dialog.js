@@ -8,7 +8,8 @@
 // link's address sends the page with the card open, or closed. With a script, the card
 // opens or closes in place, and a card menu's row closes its menu (docs/DESIGN.md). A card
 // sent open shows with no script; with one, it opens again over the page, so the keyboard
-// stays inside it.
+// stays inside it. An opener that is about one box of its card names it with
+// data-dialog-focus="its id", and that box takes the keyboard.
 
 // Whether a click on the dialog itself landed outside its box, on the shaded page. A
 // click on the box's own padding has the dialog as its target too, and must not close
@@ -32,6 +33,9 @@ document.addEventListener("click", (event) => {
       menu.open = false;
     }
     document.getElementById(opener.dataset.dialogOpen).showModal();
+    if (opener.dataset.dialogFocus) {
+      document.getElementById(opener.dataset.dialogFocus).focus();
+    }
   }
   if (event.target.closest("[data-dialog-close]")) {
     event.preventDefault();

@@ -4,7 +4,8 @@
 The Stock list (docs/rules/stock.md, STOCK-5, STOCK-14, STOCK-53), as the Stock lab chose it
 (docs/design/stock.jpg), from v1's list by category (ADR-0045): its head with how many products are kept,
 the search and its three dots; the chips; then a card for each category, or for Low stock and Below zero
-one list, the emptiest first. Each row is inventory/_stock_row.html, filled by how full the shelf is.
+one list, the emptiest first, and for Price rose, which only a role that sees prices has, the biggest rise
+first (STOCK-52). Each row is inventory/_stock_row.html, filled by how full the shelf is.
 Last, closed under their count, the turned-off products, for a role that can turn one on.
 Count stock is the last row of the three dots, in amber after a thin line, never a button on the page,
 because a count changes the numbers (STOCK-58). New product and Change a category are cards over the
@@ -94,8 +95,8 @@ which htmx puts into the line already on the page, so a screen reader hears them
       <a class="btn" href="{{ stock_address }}">{% translate "Clear the search" %}</a>
     </div>
   {% elif listing.show and listing.rows %}
-    <p class="stock-note">{% if listing.show == "below" %}{% include "inventory/_below_zero.html" %}{% else %}{% translate "A quarter or less of what you usually keep, the emptiest first." %}{% endif %}</p>
-    <div class="shelf"><ul class="shelf__rows">{% for row in listing.rows %}{% include "inventory/_stock_row.html" with flat=True %}{% endfor %}</ul></div>
+    <p class="stock-note">{% if listing.show == "below" %}{% include "inventory/_below_zero.html" %}{% elif listing.show == "rose" %}{% translate "The last 2 purchases cost more than before, and the selling price stayed. The biggest rise first." %}{% else %}{% translate "A quarter or less of what you usually keep, the emptiest first." %}{% endif %}</p>
+    <div class="shelf"><ul class="shelf__rows">{% if listing.show == "rose" %}{% for row in listing.rows %}{% include "inventory/_stock_row.html" with flat=True rose=True %}{% endfor %}{% else %}{% for row in listing.rows %}{% include "inventory/_stock_row.html" with flat=True %}{% endfor %}{% endif %}</ul></div>
   {% elif listing.show %}
     <div class="empty">
       <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>

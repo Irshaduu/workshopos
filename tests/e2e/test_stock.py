@@ -1,14 +1,17 @@
 """The Stock list, a product's page and the count in a real browser (docs/rules/stock.md): the cards
 over the page, the new product's row, the search as it is typed, the way to the turned-off products,
-the line that says what a count would change, Enter from box to box, the round button, and leaving a
-count half typed. The rules themselves are tested at their services; the pages' wiring, in
-apps/inventory/tests/test_pages.py and test_count_pages.py."""
+a price that rose changed at its own box, the line that says what a count would change, Enter from
+box to box, the round button, and leaving a count half typed. The rules themselves are tested at
+their services; the pages' wiring, in apps/inventory/tests/ (test_pages.py, test_price_pages.py and
+test_count_pages.py)."""
 
 import re
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from playwright.sync_api import expect
 
 from apps.inventory.models import MovementKind, Product, StockMovement, Unit
@@ -58,7 +61,7 @@ def test_stock_3_and_6_a_product_is_added_on_a_card_and_its_row_is_lit(
     # A name another category has comes back with its question, over the page (STOCK-3).
     card.get_by_label("Category").fill("category 8")
     card.get_by_label("Name").fill("Bosch 1")
-    card.get_by_label("Unit").select_option("litre")
+    card.get_by_label("Unit", exact=True).select_option("litre")
     card.get_by_label("Usually kept").fill("20")
     card.get_by_role("button", name="Add product").click()
     expect(card.get_by_text("Bosch 1 is already there, in Category 1.")).to_be_visible()
@@ -126,6 +129,46 @@ def test_stock_5_a_product_turned_off_is_found_again_under_turned_off_products(
     expect(row).to_be_hidden()
 
 
+def test_stock_52_a_price_that_rose_is_changed_at_its_own_box(
+    page, sign_in, office, workshop, shelf
+):
+    oil = shelf["Bosch 1"]
+    Product.objects.filter(pk=oil.pk).update(
+        selling_price=1500,
+        selling_price_typed_by=office,
+        selling_price_typed_at=timezone.now() - timedelta(days=9),
+    )
+    for days, cost in ((30, 10000), (5, 12000), (2, 12100)):
+        StockMovementFactory(
+            workshop=workshop,
+            product=oil,
+            quantity=10,
+            cost=cost,
+            happened_at=timezone.now() - timedelta(days=days),
+        )
+    # Its 10 of the shelf came at a price of their own, long before.
+    StockMovement.objects.filter(product=oil, cost=1000).update(
+        happened_at=timezone.now() - timedelta(days=90)
+    )
+    sign_in(page.context, office)
+    page.goto(f"{reverse('inventory:stock_list')}?show=rose")
+    page.locator(".stock-row").click(position={"x": 5, "y": 5})
+    expect(page.get_by_text("The last 2 purchases cost 1,200 and 1,210 per unit.")).to_be_visible()
+
+    # Its card opens over the page with the keyboard in the price's box, not at its first one.
+    page.get_by_role("link", name="Change the price").click()
+    card = page.get_by_role("dialog", name="Edit product")
+    assert card.evaluate("dialog => dialog.matches(':modal')")
+    box = card.get_by_label("Selling price")
+    expect(box).to_be_focused()
+    box.fill("1800")
+    card.get_by_role("button", name="Save").click()
+
+    expect(page.get_by_text("Bosch 1 updated.")).to_be_visible()
+    expect(page.locator(".price-rose")).to_have_count(0)
+    expect(page.locator(".tiles")).to_contain_text("1,800")
+
+
 def test_stock_9_one_product_is_counted_on_its_card(page, sign_in, office, workshop, shelf):
     oil = shelf["Bosch 1"]
     sign_in(page.context, office)
@@ -140,7 +183,7 @@ def test_stock_9_one_product_is_counted_on_its_card(page, sign_in, office, works
 
     # The server says what the number would change as it is typed, and only then asks why.
     box.press_sequentially("8.5")
-    expect(card.get_by_text("1.5 litres less than the system says.")).to_be_visible()
+    expect(card.get_by_text("1.5 litres less than the system says, worth 150.")).to_be_visible()
     expect(why).to_be_visible()
     # Now at its tallest, and on a phone too it ends inside the screen, so its button is whole.
     assert card.evaluate("dialog => dialog.getBoundingClientRect().bottom <= window.innerHeight")

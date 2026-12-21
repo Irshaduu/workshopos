@@ -11,7 +11,7 @@ from django.db.models import F, Sum
 from django.test.utils import isolate_apps
 
 from apps.core.models import BaseModel
-from apps.core.money import BIGGEST_AMOUNT, MoneyField, MoneyFormField, rounded
+from apps.core.money import BIGGEST_AMOUNT, MoneyField, MoneyFormField, rounded, whole_percent
 
 ABOVE_ZERO = "Type an amount above zero."
 NOT_NEGATIVE = "An amount cannot be negative."
@@ -639,6 +639,21 @@ def test_postgresql_rounds_a_worked_out_amount_the_same_way(amount, kept):
         (by_postgresql,) = cursor.fetchone()
 
     assert by_postgresql == rounded(Decimal(amount)) == Decimal(kept)
+
+
+@pytest.mark.parametrize(
+    ("part", "whole", "percent"),
+    [
+        pytest.param("500", "1000", 50, id="even"),
+        pytest.param("124.99", "1000", 12, id="under half goes down"),
+        pytest.param("125", "1000", 13, id="half goes up after an even one"),
+        pytest.param("135", "1000", 14, id="half goes up after an odd one"),
+        pytest.param("0", "1000", 0, id="nothing at all"),
+        pytest.param("3977.25", "759.75", 523, id="more than the whole"),
+    ],
+)
+def test_a_whole_percent_is_rounded_half_up(part, whole, percent):
+    assert whole_percent(Decimal(part), Decimal(whole)) == percent
 
 
 def test_the_biggest_amount_is_what_the_column_holds():
