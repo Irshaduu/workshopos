@@ -21,7 +21,8 @@ class CategoryFactory(DjangoModelFactory):
 
 
 class ProductFactory(DjangoModelFactory):
-    """A product turned on, in litres, of which 20 are usually kept. Nothing has moved it yet."""
+    """A product turned on, in litres, of which 20 are usually kept. Nothing has moved it yet, and
+    it has no selling price: with `selling_price=1500` someone typed it just now."""
 
     class Meta:
         model = Product
@@ -31,6 +32,9 @@ class ProductFactory(DjangoModelFactory):
     name = factory.Sequence(lambda n: f"Product {n}")
     unit = Unit.LITRE
     usually_kept = Decimal("20")
+    selling_price = None
+    selling_price_typed_by = factory.Maybe("selling_price", factory.SubFactory(UserFactory))
+    selling_price_typed_at = factory.Maybe("selling_price", factory.LazyFunction(timezone.now))
 
 
 class StockMovementFactory(DjangoModelFactory):

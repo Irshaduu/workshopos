@@ -1,10 +1,10 @@
 {% load i18n static %}
 {% comment %}
 The one look at what a count will change, before anything is saved (STOCK-9): each product that differs,
-with how many more or fewer, and how many are as the system says; then why, once for all of them. One with
-more than the system says may have a purchase nobody typed yet, so that is said first. Its button sends
-what it shows, from boxes of its own, never what was typed behind it since. The other products come along
-with no number, so the page behind stays whole.
+with how many more or fewer, and what that is worth for a role that sees what a product costs; how many are
+as the system says; then why, once for all of them. One with more than the system says may have a purchase
+nobody typed yet, so that is said first. Its button sends what it shows, from boxes of its own, never what
+was typed behind it since. The other products come along with no number, so the page behind stays whole.
 {% endcomment %}
 <dialog class="form-dialog form-dialog--wide page-card" id="count-look" aria-labelledby="count-look-title" open>
   <div class="form-dialog__head">
@@ -18,7 +18,7 @@ with no number, so the page behind stays whole.
     {% if look.differing %}
       <ul class="look">
         {% for row in look.differing %}
-          <li><span class="look__name">{{ row.product.name }}</span><span class="look__change num">{{ row.difference }}</span><span class="look__more">{% blocktranslate with counted=row.shown_counted said=row.shown_said %}{{ counted }} counted, the system says {{ said }}{% endblocktranslate %}</span></li>
+          <li><span class="look__name">{{ row.product.name }}</span><span class="look__change num">{{ row.difference }}</span><span class="look__more">{% blocktranslate with counted=row.shown_counted said=row.shown_said %}{{ counted }} counted, the system says {{ said }}{% endblocktranslate %}</span>{% if row.worth is not None %}<span class="look__worth num">{% blocktranslate with worth=row.worth|floatformat:"-2g" %}worth {{ worth }}{% endblocktranslate %}</span>{% endif %}</li>
         {% endfor %}
       </ul>
     {% endif %}

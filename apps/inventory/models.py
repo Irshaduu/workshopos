@@ -39,6 +39,7 @@ NAME_TAKEN = _(
 )
 CATEGORY_TAKEN = _("This category is already there.")
 WHOLE_PIECES = _("A piece is a whole number, like 4.")
+PRICE_ABOVE_ZERO = _("Type an amount above zero, or leave it empty.")
 WHY_DIFFERENT = _("Type why the count is different.")
 
 
@@ -128,6 +129,22 @@ class Product(WorkshopModel):
         decimal_places=QUANTITY_PLACES,
         validators=[MinValueValidator(SMALLEST_QUANTITY, QUANTITY_ABOVE_ZERO)],
     )
+    #: What a customer usually pays for one, often the MRP; empty for a thing that is never sold or
+    #: has no usual price (STOCK-50). Who typed it last and when stand beside it: Price rose reads
+    #: the moment, to tell which purchases came after (STOCK-52).
+    selling_price = MoneyField(_("selling price"), null=True, blank=True)
+    selling_price_typed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=_("selling price typed by"),
+    )
+    selling_price_typed_at = models.DateTimeField(
+        _("selling price typed at"), null=True, blank=True, editable=False
+    )
     # False means turned off. A product is never deleted, because all that moved it points to it
     # (STOCK-5).
     is_active = models.BooleanField(_("turned on"), default=True, db_default=True)
@@ -162,6 +179,25 @@ class Product(WorkshopModel):
                 condition=~Q(unit=Unit.PIECE) | Q(usually_kept=Floor("usually_kept")),
                 name="inventory_product_whole_pieces",
                 violation_error_message=WHOLE_PIECES,
+            ),
+            models.CheckConstraint(
+                condition=Q(selling_price__gt=0),
+                name="inventory_product_selling_price_above_zero",
+                violation_error_message=PRICE_ABOVE_ZERO,
+            ),
+            # A selling price always says who typed it and when, and none says neither.
+            models.CheckConstraint(
+                condition=Q(
+                    selling_price__isnull=True,
+                    selling_price_typed_by__isnull=True,
+                    selling_price_typed_at__isnull=True,
+                )
+                | Q(
+                    selling_price__isnull=False,
+                    selling_price_typed_by__isnull=False,
+                    selling_price_typed_at__isnull=False,
+                ),
+                name="inventory_product_selling_price_whole",
             ),
         ]
 

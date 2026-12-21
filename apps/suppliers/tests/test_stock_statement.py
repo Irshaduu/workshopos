@@ -437,8 +437,8 @@ def test_stock_49_what_stands_under_a_purchase_adds_up_to_what_is_owed(shop):
 
 def test_stock_31_and_shop_80_the_paper_never_holds_what_is_the_workshops_own(workshop, member):
     """Each thing the two rules name that a stock shop's records can hold today, filled with a
-    marked value. What a product is sold for comes with the selling price, and joins this list
-    there."""
+    marked value: one bought at 1,000 and sold at 6,543 leaves 5,543, which is 554% of its
+    cost."""
     typist = MembershipFactory(workshop=workshop, user__username="marked-typist").user
     shop = ShopFactory(
         workshop=workshop, stock=True, name="Kochi Oils", phone="9000000077", address="Marked Road"
@@ -454,6 +454,7 @@ def test_stock_31_and_shop_80_the_paper_never_holds_what_is_the_workshops_own(wo
         workshop=workshop,
         name="Castrol",
         usually_kept=D("777"),
+        selling_price=D("6543"),
     )
     purchase = save(member, shop, a_bill(a_line(oil, "10", "10000"), came_on=december(3)))
     type(purchase).objects.filter(pk=purchase.pk).update(typed_by=typist)
@@ -476,6 +477,9 @@ def test_stock_31_and_shop_80_the_paper_never_holds_what_is_the_workshops_own(wo
         "777",
         "888",
         "999",
+        "6,543",
+        "5,543",
+        "554",
         "<img",
         typist.shown_name().lower(),
     ):

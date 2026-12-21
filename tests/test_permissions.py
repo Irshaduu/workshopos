@@ -280,15 +280,16 @@ MATRIX = {
     "staff:edit": ONLY_OWNERS_GO_TO_STAFF_LIST,
     "staff:turn_off": ONLY_OWNERS_GO_TO_STAFF_LIST,
     "staff:turn_on": ONLY_OWNERS_GO_TO_STAFF_LIST,
-    # Every role sees the Stock list and a product's page, with no price on them (STOCK-34). Office
-    # and owners add and change a product, count, and see every count that differed (STOCK-56). A
-    # GET of an address that saves shows the page it belongs to, with its card open when it has one
-    # (SIGN-38).
+    # Every role sees the Stock list and a product's page, Floor with no price on them (STOCK-34).
+    # Office and owners add and change a product, type and keep its selling price (STOCK-50,
+    # STOCK-52), count, and see every count that differed (STOCK-56). A GET of an address that saves
+    # shows the page it belongs to, with its card open when it has one (SIGN-38).
     "inventory:stock_list": EVERY_ROLE_OPENS,
     "inventory:product": EVERY_ROLE_OPENS,
     "inventory:new_product": OFFICE_AND_OWNERS,
     "inventory:change_category": OFFICE_AND_OWNERS,
     "inventory:edit_product": OFFICE_AND_OWNERS,
+    "inventory:keep_selling_price": OFFICE_AND_OWNERS,
     "inventory:turn_off_product": OFFICE_AND_OWNERS,
     "inventory:turn_on_product": OFFICE_AND_OWNERS,
     "inventory:count_product": OFFICE_AND_OWNERS,
@@ -418,6 +419,7 @@ RECORD_PAGES = {
     "accounts:remove_device": a_signed_in_device,
     "inventory:product": ProductFactory,
     "inventory:edit_product": ProductFactory,
+    "inventory:keep_selling_price": ProductFactory,
     "inventory:turn_off_product": ProductFactory,
     "inventory:turn_on_product": partial(ProductFactory, is_active=False),
     "inventory:count_product": ProductFactory,
@@ -460,6 +462,7 @@ WORKSHOP_WIDE_PAGES = {
     "accounts:remove_device": "a device's login belongs to the workshop (ADR-0028)",
     "inventory:product": A_PRODUCT_IS_SHARED,
     "inventory:edit_product": A_PRODUCT_IS_SHARED,
+    "inventory:keep_selling_price": A_PRODUCT_IS_SHARED,
     "inventory:turn_off_product": A_PRODUCT_IS_SHARED,
     "inventory:turn_on_product": A_PRODUCT_IS_SHARED,
     "inventory:count_product": A_PRODUCT_IS_SHARED,

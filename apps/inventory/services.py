@@ -33,14 +33,17 @@ from apps.inventory.selectors import (
     category_named,
     has_moved,
     on_the_shelf,
+    price_rise_of,
     right_after,
     same_named,
     still_there,
 )
 from apps.workshops.services import KeyUsed, save_once
 
-#: The boxes of a product, in their order on its card.
-PRODUCT_BOXES = ("category", "name", "unit", "usually_kept")
+#: What a product's selling price is kept in: the price, who typed it last, and when (STOCK-50).
+SELLING_PRICE = ("selling_price", "selling_price_typed_by", "selling_price_typed_at")
+#: What a change of a product saves: the boxes of its card, in their order there.
+PRODUCT_COLUMNS = ("category", "name", "unit", "usually_kept", *SELLING_PRICE)
 UNIT_FIXED = _("Its unit is fixed now, because its stock has moved.")
 
 
@@ -81,6 +84,11 @@ class NumberMoved(Exception):
         self.products = products
 
 
+class PriceMoved(Exception):
+    """A product's mark Price rose says something else by now than the page did, so a yes to keep
+    its selling price is about figures that are gone: nothing is saved (STOCK-52)."""
+
+
 class CategoryThere(Exception):
     """A category is given a name that another one has already: the page asks whether to move its
     products there (STOCK-2). It carries that category, and how many would move."""
@@ -92,13 +100,16 @@ class CategoryThere(Exception):
 
 
 # ---------------------------------------------------------------------------------------
-# Products and categories (STOCK-1 to STOCK-6, STOCK-54)
+# Products, categories and selling prices (STOCK-1 to STOCK-6, STOCK-50, STOCK-52, STOCK-54)
 # ---------------------------------------------------------------------------------------
 
 
-def add_product(workshop, key, *, category, name, unit, usually_kept, another=None):
+def add_product(
+    workshop, key, by, *, category, name, unit, usually_kept, selling_price=None, another=None
+):
     """Adds a product, turned on, once, however many times its form is sent (STOCK-6). It answers
-    with the product saved: a repeat gets the one saved first.
+    with the product saved: a repeat gets the one saved first. Its selling price may stay empty
+    (STOCK-50).
 
     `category` is the word typed: the one there is, whatever the capitals, or a new one (STOCK-2).
     A name its category has already raises ValidationError. One that another category has raises
@@ -117,6 +128,7 @@ def add_product(workshop, key, *, category, name, unit, usually_kept, another=No
             unit=unit,
             usually_kept=usually_kept,
         )
+        _type_selling_price(product, selling_price, by)
         try:
             saved, _saved_now = save_once(product)
         except IntegrityError:
@@ -125,9 +137,10 @@ def add_product(workshop, key, *, category, name, unit, usually_kept, another=No
     return saved
 
 
-def change_product(workshop, key, *, changes, another=None):
+def change_product(workshop, key, by, *, changes, another=None):
     """Changes a product: only the boxes this person changed, so nobody undoes another person's save
-    (STOCK-54, ADR-0030). Its unit changes only while nothing has moved it (STOCK-4).
+    (STOCK-54, ADR-0030). Its unit changes only while nothing has moved it (STOCK-4), and a changed
+    selling price keeps who typed it, and when (STOCK-50).
 
     The name asks as add_product() does. A turned-off product raises ProductTurnedOff (STOCK-5).
     """
@@ -144,15 +157,48 @@ def change_product(workshop, key, *, changes, another=None):
         if changes.get("unit", product.unit) != product.unit and has_moved(workshop, product):
             raise ValidationError({"unit": [UNIT_FIXED]})
         for box, value in changes.items():
-            setattr(product, box, _category(workshop, value) if box == "category" else value)
+            if box == "selling_price":
+                _type_selling_price(product, value, by)
+            else:
+                setattr(product, box, _category(workshop, value) if box == "category" else value)
         product.full_clean()
         try:
             # Its own savepoint, so a refused save leaves this transaction working.
             with transaction.atomic():
-                product.save(update_fields=list(PRODUCT_BOXES))
+                product.save(update_fields=list(PRODUCT_COLUMNS))
         except IntegrityError:
             raise ValidationError({"name": [NAME_TAKEN]}) from None
     return product
+
+
+def keep_selling_price(workshop, branch, key, by, *, seen):
+    """Types a product's selling price again as it is, because a person looked at its mark Price
+    rose and keeps the price, so the mark goes (STOCK-52). It answers with the product.
+
+    `seen` is all that the mark said (PriceRise.seen). When it says something else by now, as after
+    one more purchase, nothing is saved and it raises PriceMoved. With no mark left, as on a double
+    tap, there is nothing to do. A turned-off product raises ProductTurnedOff (STOCK-5).
+    """
+    with transaction.atomic():
+        product = _locked(workshop, key)
+        if not product.is_active:
+            raise ProductTurnedOff(product)
+        rise = price_rise_of(workshop, branch, product)
+        if rise is not None:
+            if rise.seen != seen:
+                raise PriceMoved
+            _type_selling_price(product, product.selling_price, by)
+            product.save(update_fields=list(SELLING_PRICE))
+    return product
+
+
+def _type_selling_price(product, price, by):
+    """Gives a product its selling price, with who typed it and when, the moment Price rose counts
+    from (STOCK-50, STOCK-52). An empty one says neither."""
+    typed = price is not None
+    product.selling_price = price
+    product.selling_price_typed_by = by if typed else None
+    product.selling_price_typed_at = timezone.now() if typed else None
 
 
 def turn_off(workshop, key):

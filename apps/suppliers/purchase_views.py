@@ -28,7 +28,7 @@ from apps.core.forms import FORM_USED, PeriodForm, key_sent, point_at_the_proble
 from apps.core.htmx import asks_for_a_part
 from apps.core.periods import PERIOD, Period
 from apps.core.text import kept_as_typed
-from apps.inventory.forms import ProductForm
+from apps.inventory.forms import product_form
 from apps.inventory.selectors import (
     categories_with_products,
     product_of,
@@ -260,13 +260,14 @@ def new_product_of_purchase(request, key, new_key):
         return redirect("inventory:stock_list")
     saved = saved_product(request.workshop, new_key)
     if request.method == "GET":
-        form = ProductForm(initial={"name": kept_as_typed(request.GET.get(FIND, ""))})
+        found = {"name": kept_as_typed(request.GET.get(FIND, ""))}
+        form = product_form(request.user, initial=found)
         # The same link opened in a tab of its own may have saved its product already.
         return _product_card(request, key, uuid.uuid7() if saved else new_key, form)
     # Yes, it is the same product as the one the card named: that one gets the row.
     if (use := key_sent(request.POST, "use")) is not None:
         return _row_added(request, product_of(request.workshop, use))
-    form = ProductForm(request.POST)
+    form = product_form(request.user, request.POST)
     if saved is not None:
         # First, as on the Stock list: a double tap gets the answer of the first send. Anything else
         # was not saved, and the card says so, under a new key.
@@ -280,6 +281,7 @@ def new_product_of_purchase(request, key, new_key):
             product = add_product(
                 request.workshop,
                 new_key,
+                request.user,
                 **form.cleaned_data,
                 another=key_sent(request.POST, "another"),
             )

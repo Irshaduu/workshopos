@@ -5,7 +5,7 @@ save."""
 import threading
 import uuid
 from dataclasses import replace
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -20,7 +20,7 @@ from apps.audit.models import Change
 from apps.audit.selectors import figures_after, figures_before
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.inventory.models import MovementKind, Product, StockMovement, Unit
-from apps.inventory.selectors import shelf_of
+from apps.inventory.selectors import shelf_of, stock_history_of
 from apps.inventory.services import ProductTurnedOff
 from apps.inventory.tests.factories import ProductFactory, StockMovementFactory
 from apps.suppliers import services
@@ -613,6 +613,44 @@ def test_with_nothing_changed_nothing_is_saved(member, shop, oil):
     assert change(member, purchase, [], a_bill(total="5")) == purchase
 
     assert not Change.objects.exists()
+
+
+# Nothing worked out is stored, so every save is in the next read (STOCK-45).
+
+
+def test_stock_45_a_late_bill_an_amount_a_new_day_and_a_delete_are_in_the_next_read(
+    member, shop, oil
+):
+    """4 of 10 litres are used. Then each save that can change what those 4 cost is made as its page
+    makes it, and no code runs for the cost: the page that reads it next walks the movements."""
+
+    def read():
+        """What one costs now, and what the 4 cost."""
+        history = stock_history_of(member.workshop, branch_of(member.workshop), member.user, oil)
+        (use,) = (row for row in history.rows if row.movement.kind == MovementKind.USED)
+        return history.cost_per_unit, use.worth
+
+    first = save(member, shop, a_bill(a_line(oil, "10", "10000"), came_on=ago(20)))
+    noon = timezone.now() - timedelta(days=10)
+    StockMovementFactory(
+        used=True, workshop=member.workshop, product=oil, quantity=D(4), happened_at=noon
+    )
+    assert read() == (1000, 4000)
+
+    save(member, shop, a_bill(a_line(oil, "10", "14000"), came_on=ago(15)))
+    assert read() == (1200, 4800)
+
+    (line,) = saved_lines(first)
+    put_right = a_bill(a_line(oil, "10", "12000", key=line.pk))
+    change(member, first, ["lines", "total"], put_right)
+    assert read() == (1300, 5200)
+
+    # It came after the use: the 4 were of the other 10 alone.
+    change(member, first, ["came_on"], a_bill(total="12000", came_on=ago(5)))
+    assert read() == (1275, 5600)
+
+    delete(member, first)
+    assert read() == (1400, 5600)
 
 
 # Deleting one (STOCK-28).

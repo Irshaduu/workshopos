@@ -12,6 +12,8 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.core.periods import Period, chosen_period
+from apps.inventory.models import Product
+from apps.inventory.selectors import costs_per_unit, price_rise_of
 from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers import selectors
 from apps.suppliers.models import Purchase
@@ -205,6 +207,36 @@ def test_stock_23_only_a_price_far_from_the_last_one_is_marked(price, last, far)
 
 
 # A stock shop's figures and its history (STOCK-15, STOCK-17, STOCK-60).
+
+
+def test_stock_44_and_52_the_gst_counts_the_same_wherever_a_bill_has_it(
+    member, workshop, branch, shop
+):
+    """One shop prints its amounts with the GST, and another adds it at the bottom: 10 litres for
+    11,800 either way. So what one costs is the same, and no price rose, until one really does."""
+    oil = ProductFactory(workshop=workshop)
+
+    def buy(days, amount, total):
+        bill = a_bill(a_line(oil, "10", amount), total=total, came_on=ago(days), number=f"B-{days}")
+        save(member, shop, bill)
+
+    buy(30, "11800", "11800")
+    Product.objects.filter(pk=oil.pk).update(
+        selling_price=1500,
+        selling_price_typed_by=member.user,
+        selling_price_typed_at=timezone.now(),
+    )
+    oil.refresh_from_db()
+    buy(20, "10000", "11800")
+    buy(10, "10000", "11800")
+
+    assert costs_per_unit(workshop, branch, [oil.pk]) == {oil.pk: 1180}
+    assert price_rise_of(workshop, branch, oil) is None
+
+    buy(5, "11000", "12980")
+    buy(2, "11000", "12980")
+    rise = price_rise_of(workshop, branch, oil)
+    assert (rise.shown_before, rise.shown_last_two) == (1180, [1298])
 
 
 def test_stock_15_each_shop_counts_its_products_once_whatever_is_turned_off_since(

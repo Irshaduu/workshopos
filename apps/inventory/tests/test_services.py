@@ -65,7 +65,11 @@ def add(workshop, key=None, **values):
         "unit": Unit.LITRE,
         "usually_kept": D("20"),
     }
-    return add_product(workshop, key or uuid.uuid7(), **(right | values))
+    return add_product(workshop, key or uuid.uuid7(), UserFactory(), **(right | values))
+
+
+def change(workshop, key, **more):
+    return change_product(workshop, key, UserFactory(), **more)
 
 
 def products(workshop):
@@ -151,15 +155,15 @@ def test_stock_6_a_key_of_another_workshop_is_not_found(workshop):
 
 def test_stock_54_only_what_this_person_changed_is_saved(workshop, oil):
     """Two people with one card open: each keeps what the other typed (ADR-0030)."""
-    change_product(workshop, oil.pk, changes={"usually_kept": D("60")})
-    change_product(workshop, oil.pk, changes={"name": "5W-30 Castrol"})
+    change(workshop, oil.pk, changes={"usually_kept": D("60")})
+    change(workshop, oil.pk, changes={"name": "5W-30 Castrol"})
 
     oil.refresh_from_db()
     assert (oil.name, oil.usually_kept) == ("5W-30 Castrol", 60)
 
 
 def test_stock_54_a_product_moves_to_another_category(workshop, oil):
-    changed = change_product(workshop, oil.pk, changes={"category": "Gear oil"})
+    changed = change(workshop, oil.pk, changes={"category": "Gear oil"})
 
     assert changed.category.name == "Gear oil"
     oil.refresh_from_db()
@@ -171,27 +175,27 @@ def test_stock_3_a_changed_name_asks_about_another_category_too(workshop, oil):
     bosch = ProductFactory(workshop=workshop, category=wipers, name="Bosch")
 
     with pytest.raises(SameName) as asked:
-        change_product(workshop, oil.pk, changes={"name": "bosch"})
+        change(workshop, oil.pk, changes={"name": "bosch"})
     assert asked.value.product == bosch
 
-    changed = change_product(workshop, oil.pk, changes={"name": "bosch"}, another=bosch.pk)
+    changed = change(workshop, oil.pk, changes={"name": "bosch"}, another=bosch.pk)
     assert changed.name == "bosch"
 
 
 def test_stock_3_a_products_own_name_in_other_capitals_asks_nothing(workshop, oil):
     changes = {"name": "5w-30 castrol edge"}
 
-    assert change_product(workshop, oil.pk, changes=changes).name == "5w-30 castrol edge"
+    assert change(workshop, oil.pk, changes=changes).name == "5w-30 castrol edge"
     # Nor when it moves to a new category in the same save.
     changes |= {"name": oil.name, "category": "Motor oil"}
-    assert change_product(workshop, oil.pk, changes=changes).category.name == "Motor oil"
+    assert change(workshop, oil.pk, changes=changes).category.name == "Motor oil"
 
 
 def test_stock_3_a_taken_name_is_refused_on_a_change(workshop, oil):
     other = ProductFactory(workshop=workshop, category=oil.category, name="0W-20 Mobil 1")
 
     with pytest.raises(ValidationError) as refused:
-        change_product(workshop, other.pk, changes={"name": oil.name})
+        change(workshop, other.pk, changes={"name": oil.name})
 
     assert refused.value.message_dict == {"name": [TAKEN]}
 
@@ -203,36 +207,36 @@ def test_stock_3_a_move_to_another_category_asks_only_when_that_one_has_the_name
     other = ProductFactory(workshop=workshop, category=gear_oil, name=oil.name.upper())
 
     with pytest.raises(ValidationError) as refused:
-        change_product(workshop, other.pk, changes={"category": "engine oil"})
+        change(workshop, other.pk, changes={"category": "engine oil"})
     assert refused.value.message_dict == {"name": [TAKEN]}
 
-    changed = change_product(workshop, other.pk, changes={"category": "Axle oil"})
+    changed = change(workshop, other.pk, changes={"category": "Axle oil"})
     assert changed.category.name == "Axle oil"
 
 
 def test_stock_4_a_unit_changes_only_until_the_product_has_moved(workshop, oil):
-    assert change_product(workshop, oil.pk, changes={"unit": Unit.PIECE}).unit == Unit.PIECE
+    assert change(workshop, oil.pk, changes={"unit": Unit.PIECE}).unit == Unit.PIECE
 
     StockMovementFactory(workshop=workshop, product=oil)
     with pytest.raises(ValidationError) as refused:
-        change_product(workshop, oil.pk, changes={"unit": Unit.LITRE})
+        change(workshop, oil.pk, changes={"unit": Unit.LITRE})
 
     assert refused.value.message_dict == {
         "unit": ["Its unit is fixed now, because its stock has moved."]
     }
     # The same unit sent again is no change.
-    assert change_product(workshop, oil.pk, changes={"unit": Unit.PIECE}).unit == Unit.PIECE
+    assert change(workshop, oil.pk, changes={"unit": Unit.PIECE}).unit == Unit.PIECE
 
 
 def test_stock_5_a_turned_off_product_changes_nothing_until_it_is_turned_on(workshop, oil):
     turn_off(workshop, oil.pk)
 
     with pytest.raises(ProductTurnedOff) as refused:
-        change_product(workshop, oil.pk, changes={"name": "Other"})
+        change(workshop, oil.pk, changes={"name": "Other"})
     assert refused.value.product == oil
 
     turn_on(workshop, oil.pk)
-    assert change_product(workshop, oil.pk, changes={"name": "Other"}).name == "Other"
+    assert change(workshop, oil.pk, changes={"name": "Other"}).name == "Other"
 
 
 @pytest.mark.parametrize("kind", ["came in", "used"])
@@ -266,12 +270,12 @@ def test_stock_5_turning_off_twice_changes_nothing_more(workshop, oil):
     assert turn_on(workshop, oil.pk).is_active
 
 
-@pytest.mark.parametrize("change", [turn_off, turn_on])
-def test_a_product_of_another_workshop_is_never_changed(workshop, change):
+@pytest.mark.parametrize("turn", [turn_off, turn_on])
+def test_a_product_of_another_workshop_is_never_changed(workshop, turn):
     with pytest.raises(Http404):
-        change(workshop, ProductFactory().pk)
+        turn(workshop, ProductFactory().pk)
     with pytest.raises(Http404):
-        change_product(workshop, ProductFactory().pk, changes={"name": "Other"})
+        change(workshop, ProductFactory().pk, changes={"name": "Other"})
 
 
 # Change a category.

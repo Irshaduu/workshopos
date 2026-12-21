@@ -6,7 +6,7 @@ only shows the same figures (ADR-0032, decision 10 of the build plan).
 
 import datetime
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.db.models import Prefetch, Q, Sum
@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy
 
 from apps.audit.selectors import figures_after, money_change_refusal
 from apps.billing.models import Bill, BillingSettings, Payment
-from apps.core.money import PaymentMethod
+from apps.core.money import PaymentMethod, whole_percent
 from apps.core.pages import PAGE, SEARCH, one_page
 from apps.core.periods import PERIOD, Period, chosen_period
 from apps.core.text import named_file, tidy_spaces
@@ -465,12 +465,9 @@ def discount_audit_for(workshop, branch, *, chosen=None, page=1, today=None):
 
 
 def discount_share(discount, total):
-    """A discount's share of its bill's total in whole percent, rounded half up on purpose; None
-    under half a percent, which reads as under 1% (PAID-20)."""
-    if total <= 0:
-        return None
-    percent = (discount * 100 / total).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-    return int(percent) if percent >= 1 else None
+    """A discount's share of its bill's total in whole percent; None under half a percent, which
+    reads as under 1% (PAID-20)."""
+    return (whole_percent(discount, total) or None) if total > 0 else None
 
 
 @dataclass(frozen=True)

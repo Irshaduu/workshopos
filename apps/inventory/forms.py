@@ -1,4 +1,8 @@
-"""Checks what was typed about a product, a category and a count (ADR-0005, docs/rules/stock.md)."""
+"""Checks what was typed about a product, a category and a count (ADR-0005, docs/rules/stock.md).
+
+A product's card holds only what its person's role may change: the selling price has a permission of
+its own (STOCK-50, ROLE-13).
+"""
 
 import uuid
 from decimal import Decimal
@@ -9,11 +13,13 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.forms import ListSearchForm, WordsField, text_box
+from apps.core.money import MoneyFormField
 from apps.core.quantity import QuantityFormField
 from apps.core.text import kept_as_typed
 from apps.inventory.models import (
     NAME_MAX_LENGTH,
     NUMBER_DIGITS,
+    PRICE_ABOVE_ZERO,
     REASON_MAX_LENGTH,
     TYPE_A_CATEGORY,
     TYPE_A_NAME,
@@ -44,8 +50,9 @@ class ProductForm(forms.Form):
 
     Each box of Edit product keeps the value its card opened with, in a hidden opening value, so
     changes() gives only what this person changed (ADR-0030). It has no unit once the product has
-    moved, because its old numbers would change their meaning (STOCK-4). The name's two rules this
-    form cannot check, that it is free and that no other category has it, come from the service.
+    moved, because its old numbers would change their meaning (STOCK-4), and no selling price for a
+    role that may not type one (STOCK-50). The name's two rules this form cannot check, that it is
+    free and that no other category has it, come from the service.
     """
 
     category = WordsField(
@@ -73,13 +80,27 @@ class ProductForm(forms.Form):
         label=_("Usually kept"),
         help_text=_("How many when the shelf is full. Low stock is measured from it."),
     )
+    selling_price = MoneyFormField(
+        label=_("Selling price"),
+        required=False,
+        is_per_unit=True,
+        error_messages={"min_value": PRICE_ABOVE_ZERO},
+        # The MRP on a can is the whole can's, and oil is kept in litres (STOCK-4).
+        help_text=_(
+            "What a customer usually pays for one, often the MRP. For oil kept in litres, type the "
+            "price of 1 litre, not of the can. Leave it empty if it is never sold."
+        ),
+    )
 
-    def __init__(self, *args, product=None, unit_is_fixed=False, **kwargs):
+    def __init__(self, *args, may_price, product=None, unit_is_fixed=False, **kwargs):
         kwargs.setdefault("auto_id", "product-%s")
         super().__init__(*args, **kwargs)
         self.product = product
         if unit_is_fixed:
             del self.fields["unit"]
+        if not may_price:
+            # Left out, never hidden: a price sent by hand is not even read (ROLE-13).
+            del self.fields["selling_price"]
         if product is None:
             # New product starts with its category.
             self.fields["category"].widget.attrs["autofocus"] = True
@@ -88,9 +109,10 @@ class ProductForm(forms.Form):
                 value = getattr(product, name)
                 field.initial = value.name if name == "category" else value
                 field.show_hidden_initial = True
-        self.fields["usually_kept"].widget.attrs.update(
-            {"class": "field__input num", "autocomplete": "off"}
-        )
+        for box in {"usually_kept", "selling_price"} & self.fields.keys():
+            self.fields[box].widget.attrs.update(
+                {"class": "field__input num", "autocomplete": "off"}
+            )
 
     @property
     def unit_now(self):
@@ -113,12 +135,20 @@ class ProductForm(forms.Form):
         typed = self.cleaned_data
         category = kept_as_typed(typed.get("category", "")).lower()
         return category == product.category.name.lower() and all(
-            typed.get(box) == getattr(product, box) for box in ("name", "unit", "usually_kept")
+            box in typed and typed[box] == getattr(product, box)
+            for box in self.fields
+            if box != "category"
         )
 
     def changes(self):
         """The boxes this person changed since the card opened, as they are kept (STOCK-54)."""
         return {name: self.cleaned_data[name] for name in self.changed_data}
+
+
+def product_form(user, *args, **kwargs):
+    """A product's card with the boxes this person's role may change, chosen by a permission
+    (STOCK-50, ROLE-13)."""
+    return ProductForm(*args, may_price=user.has_perm("inventory.save_selling_price"), **kwargs)
 
 
 class CategoryForm(forms.Form):

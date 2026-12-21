@@ -93,8 +93,9 @@ NO_ROWS = {
     "billing:workshop_profile",
     "billing:workshop_profile_save",
     "billing:logo",
-    # These four show a product's page, through the same selectors as inventory:product.
+    # These five show a product's page, through the same selectors as inventory:product.
     "inventory:edit_product",
+    "inventory:keep_selling_price",
     "inventory:turn_off_product",
     "inventory:turn_on_product",
     "inventory:count_product",
@@ -655,20 +656,47 @@ def saved_purchase_rows(name):
     return rows
 
 
+#: The most a money column holds.
+WIDEST_PRICE = Decimal("9999999999.99")
+
+
+def a_price_that_rose(member, **more):
+    """A product sold at the widest price, bought once before that was typed, and twice a moment
+    ago, dearer each time and up to the widest price too, so it is marked Price rose (STOCK-52). 3
+    of it are on the shelf."""
+    product = ProductFactory(
+        workshop=member.workshop,
+        selling_price=WIDEST_PRICE,
+        selling_price_typed_by=member.user,
+        selling_price_typed_at=timezone.now() - timedelta(days=10),
+        **more,
+    )
+    for ago, price in ((timedelta(days=20), 2), (timedelta(minutes=2), 3), (timedelta(0), None)):
+        StockMovementFactory(
+            workshop=member.workshop,
+            product=product,
+            quantity=1,
+            cost=price or WIDEST_PRICE,
+            happened_at=timezone.now() - ago,
+        )
+    return product
+
+
 def stocked_category(member):
     """What adds one category to the Stock list, with a product in each state a row shows: full,
-    with the widest number, so the accessibility test measures it; low, none left and below zero;
-    and one turned off (STOCK-5, STOCK-14)."""
+    with the widest number, so the accessibility test measures it; low, with a price that rose to
+    the widest one too (STOCK-52); none left and below zero; and one turned off (STOCK-5,
+    STOCK-14)."""
     common = {"workshop": member.workshop}
     widest = Decimal("999999.99")
 
     def add_row():
         category = CategoryFactory(**common)
-        full, low, _none, below = ProductFactory.create_batch(
-            4, category=category, usually_kept=widest, **common
+        a_price_that_rose(member, category=category, usually_kept=widest)
+        full, _none, below = ProductFactory.create_batch(
+            3, category=category, usually_kept=widest, **common
         )
         StockMovementFactory(product=full, quantity=widest, **common)
-        StockMovementFactory(product=low, quantity=Decimal("0.5"), **common)
         StockMovementFactory(product=below, used=True, quantity=widest, **common)
         ProductFactory(category=category, is_active=False, **common)
 
@@ -696,9 +724,10 @@ def counted_differently(workshop, product, moment):
 
 
 def product_page_rows(member):
-    """A product's page, with its stock history: for each row goods that came with a purchase, which
-    names its shop, some that were used, and a count that differed (STOCK-13)."""
-    product = ProductFactory(workshop=member.workshop)
+    """A product's page, with its prices, the widest one too, and why its price rose (STOCK-51,
+    STOCK-52); and its stock history: for each row goods that came with a purchase, which names its
+    shop, some that were used, and a count that differed (STOCK-13)."""
+    product = a_price_that_rose(member)
     common = {"workshop": member.workshop, "product": product}
     hours = itertools.count(1)
 
@@ -938,7 +967,7 @@ def test_paid_bills_answer_to_a_search_as_it_is_typed_makes_no_more_queries(clie
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("asked", ["?show=low", "?show=below", "?search=product"])
+@pytest.mark.parametrize("asked", ["?show=low", "?show=below", "?show=rose", "?search=product"])
 @pytest.mark.parametrize("headers", [None, {"HX-Request": "true"}])
 def test_the_stock_list_by_a_chip_or_a_search_makes_no_more_queries(client, asked, headers):
     """Each reads the same list (STOCK-53), and so does the answer htmx asks for as the search is

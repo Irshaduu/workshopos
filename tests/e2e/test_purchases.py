@@ -195,7 +195,7 @@ def test_stock_22_a_product_is_found_and_a_new_one_is_added_with_nothing_typed_l
     expect(card.get_by_text("Type a category.")).to_be_visible()
     assert card.evaluate("dialog => dialog.matches(':modal')")
     card.get_by_label("Category").fill("Truck oil")
-    card.get_by_label("Unit").select_option("litre")
+    card.get_by_label("Unit", exact=True).select_option("litre")
     card.get_by_role("button", name="Add product").click()
 
     # The card goes, its row is there with the keyboard in it, and all that was typed stays.

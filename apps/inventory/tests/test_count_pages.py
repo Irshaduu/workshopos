@@ -108,7 +108,8 @@ def test_stock_9_a_count_that_differs_comes_back_with_its_line_and_asks_why(clie
     card = card_of(html, "count-product")
     assert is_open(html, "count-product")
     assert f'action="{count_address(oil, key)}"' in card
-    assert "<span data-differs>1.5 litres less than the system says.</span>" in card
+    line = "1.5 litres less than the system says, worth 150."
+    assert f"<span data-differs>{line}</span>" in card
     assert "Type why the count is different." in card
     assert 'value="8.5"' in card
     assert re.findall(r'name="(\w+)"[^>]* autofocus', card) == ["reason"]
@@ -206,8 +207,12 @@ def test_stock_9_a_number_that_cannot_be_read_is_refused_beside_its_box(
 @pytest.mark.parametrize(
     ("number", "words"),
     [
-        ("8", "2 litres less than the system says."),
-        ("11", "1 litre more than the system says. Is a purchase not typed yet? Type that first."),
+        ("8", "2 litres less than the system says, worth 200."),
+        (
+            "11",
+            "1 litre more than the system says, worth 100. Is a purchase not typed yet? Type that "
+            "first.",
+        ),
         ("10", "As the system says."),
         ("", ""),
         ("ten", ""),
@@ -271,8 +276,8 @@ def test_stock_9_a_send_is_answered_with_one_look_at_what_changes(client, office
     look = card_of(html, "count-look")
     assert is_open(html, "count-look")
     assert [words_of(row) for row in re.findall(r"<li>(.*?)</li>", look)] == [
-        "5W-30 Castrol Edge 1.5 litres less 8.5 litres counted, the system says 10",
-        "Mann HU 816 x 2 pieces more 4 pieces counted, the system says 2",
+        "5W-30 Castrol Edge 1.5 litres less 8.5 litres counted, the system says 10 worth 150",
+        "Mann HU 816 x 2 pieces more 4 pieces counted, the system says 2 worth 1,000",
     ]
     assert "1 product is as the system says." in look
     assert "There is more than the system says. Is a purchase not typed yet?" in look
@@ -477,6 +482,7 @@ def test_stock_56_count_history_says_who_found_what_and_why(client, office, oil)
     who = office.user.shown_name()
     assert words_of(row).split(" ", 3)[3] == (
         f"5W-30 Castrol Edge 8 litres counted, the system said 10. Spilled while filling. {who} -2"
+        " &#8377; 200"
     )
     assert f'<a class="move__what" href="{address("product", oil)}">' in row
     assert '<span class="title-count num">1 count</span>' in html

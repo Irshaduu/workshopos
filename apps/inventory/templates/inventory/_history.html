@@ -1,9 +1,10 @@
 {% load i18n static %}
 {% comment %}
 All that moved a product, the newest first, 45 to a page (STOCK-13): its day, what happened, by how many,
-and the number after it. A count says how it differs from the movements before it, as they are now. Goods
-that came in name their shop and open their purchase, for a role that may see the shops: a tap anywhere on
-the row.
+and the number after it. A count says how it differs (inventory/_count_words.html). Goods that came in say
+what one of them cost, with its share of the bill's GST (STOCK-44), or that they were free, for a role that
+sees what a product costs (STOCK-34). They name their shop and open their purchase, for a role that may see
+the shops: a tap anywhere on the row.
 {% endcomment %}
 <section class="panel" aria-labelledby="history-title">
   <div class="panel__head"><h2 class="panel__title" id="history-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw-clock"></use></svg>{% translate "Stock history" %} <span class="title-count title-count--card num">{{ history.count }}</span></h2></div>
@@ -13,8 +14,8 @@ the row.
         <li class="move">
           <span class="move__day">{{ movement.happened_at|date }}</span>
           <span class="move__what">{% if row.is_count %}{% blocktranslate with shown=row.shown_counted %}Counted {{ shown }}{% endblocktranslate %}{% else %}{% if row.source %}<a class="move__what" href="{{ row.source.address }}">{{ movement.get_kind_display }}</a>{% else %}{{ movement.get_kind_display }}{% endif %}{% endif %}</span>
-          {% if row.source %}<span class="move__under">{{ row.source.words }}</span>{% endif %}
-          {% if row.is_count %}<span class="move__under">{% if row.difference %}{% blocktranslate with difference=row.difference %}{{ difference }} than the system said.{% endblocktranslate %}{% else %}{% translate "As the system said." %}{% endif %}{% if movement.reason %} {{ movement.shown_reason }}{% endif %} {{ movement.typed_by.shown_name }}</span>{% endif %}
+          {% if row.is_goods and perms.inventory.see_cost %}<span class="move__under">{% if row.source %}{{ row.source.words }}, {% endif %}{% if movement.cost %}{% blocktranslate with cost=row.shown_cost_per_unit|floatformat:"-2g" %}cost {{ cost }} per unit{% endblocktranslate %}{% else %}{% translate "free" %}{% endif %}</span>{% elif row.source %}<span class="move__under">{{ row.source.words }}</span>{% endif %}
+          {% if row.is_count %}<span class="move__under">{% include "inventory/_count_words.html" %}{% if movement.reason %} {{ movement.shown_reason }}{% endif %} {{ movement.typed_by.shown_name }}</span>{% endif %}
           <span class="move__change num">{{ row.shown_change }}</span>
           <span class="move__after num">{% blocktranslate with number=row.shown_after %}then {{ number }}{% endblocktranslate %}</span>
         </li>
