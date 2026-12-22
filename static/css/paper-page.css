@@ -53,7 +53,7 @@
     margin: 0;
   }
 
-  /* On a phone, the fewest rows (his idea, 2026-12-12): the paper's state and the three dots
+  /* On a phone, the fewest rows (decided 2026-12-12): the paper's state and the three dots
      on the first, then the buttons, sharing a row equally while their words fit. A row too
      tight sends the last one down, where it takes the whole row: an owner's Settle bill, after
      Share and WhatsApp. */

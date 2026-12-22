@@ -676,7 +676,7 @@ def test_shop_29_only_the_price_has_a_rupee_sign_whatever_page_is_behind_the_car
 
 
 def test_shop_22_the_price_says_per_unit_and_with_gst_wherever_it_is_typed(client, office):
-    """His word (2026-12-18): typed without its GST, what is to pay is less than the shop says. The
+    """Decided 2026-12-18: typed without its GST, what is to pay is less than the shop says. The
     line is told with its box to a person who cannot see it, on the part's card and on Add a part,
     whose row has no room for it."""
     card = client.get(card_address("change_part", a_part(a_shop(office))), headers=FROM_HTMX).text

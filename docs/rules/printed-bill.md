@@ -54,7 +54,7 @@ customer opens on a phone, and it must look the same on every phone.
   prints it at its true size. *v1, changed: v1's Print / Save PDF printed the page itself.*
 - **PRINT-8** Share sends the PDF itself, as a file named as PRINT-4 says, to WhatsApp or any
   app the device offers, with no text beside it. It shows on every device whose browser can
-  share a file: a phone, a tablet and a computer. *New. On a computer too: his idea,
+  share a file: a phone, a tablet and a computer. *New. On a computer too: decided
   2026-12-17.*
   - On a phone or a tablet the PDF is asked for as the page opens, so it is ready before the
     tap, on a slow network too. Share shows at once, busy until then, so the bar never changes
@@ -86,7 +86,7 @@ customer opens on a phone, and it must look the same on every phone.
   Download PDF is a row of the bill's menu. Where the browser cannot share a file, it is the
   button on every device, in Share's place. In an app installed on an iPhone, neither Download
   PDF nor Open PDF is offered, because a PDF or a download opened there fills the app with no
-  way back; Share's own Save to Files does the same there. *New (his question, 2026-12-12; the
+  way back; Share's own Save to Files does the same there. *New (asked 2026-12-12; the
   button on a computer, 2026-12-17).*
 - **PRINT-11** Printing the bill page itself, like with Ctrl+P, prints only the sheet: never
   the bar, the notices, the menu or the tab bar. *v1: `.no-print`.*
@@ -99,7 +99,7 @@ customer opens on a phone, and it must look the same on every phone.
   number. A preview prints the day its PDF is made and its job card's number, and no bill
   number, because it has none yet (SETTLE-28). The paper never says Preview: the bill page's
   bar does (SETTLE-2). *v1, changed: v1 printed the day the car came in and one number,
-  which every bill had from the start. His decision, 2026-12-12: the customer gets this paper
+  which every bill had from the start. Decided 2026-12-12: the customer gets this paper
   before paying, so it reads as a bill, not as a draft.*
 - **PRINT-14** A date on the paper prints as 5-Oct-2026: the day with no leading zero, the
   month's short word and the year. *v1: `j-M-Y`, from the workshop's own bill.*
@@ -120,7 +120,7 @@ customer opens on a phone, and it must look the same on every phone.
   name and phone. A branch with no letterhead yet prints the workshop's name, and no foot.
   *v1, changed: v1 typed the client's details into four templates, and the workshop's name was
   only inside its logo. Here they are each workshop's own, because the repository is public and
-  other workshops will join (his decision, 2026-12-12).*
+  other workshops will join (decided 2026-12-12).*
 - **PRINT-18** The logo prints at most 56 mm wide and at most 20 mm tall, in its own shape, so
   it is never stretched, and a square or tall logo never pushes the bill onto a second page. A
   wide logo, like v1's, prints 56 mm wide. *v1, changed: v1 printed every logo 56 mm wide,
@@ -168,7 +168,7 @@ Built with Parts on the job card (Phase 6).
 
 ## Left out for now
 
-- The UPI QR: after go-live, only if the owners ask (his decision, 2026-12-12). It needs one
+- The UPI QR: after go-live, only if the owners ask (decided 2026-12-12). It needs one
   more library, and a choice about the amount, because the discount is agreed at payment.
 - The installed app (Phone, tablet and laptop, Go-live): PRINT-8 and PRINT-26 already keep an
   iPhone there to Share. Tried on the owners' iPhones in the staging trial, once the app

@@ -96,10 +96,10 @@ advance, with payments.
   for each shop: its name, phone and address; its To pay, Advance or Nothing to pay, in a box at the
   card's right; "2 parts not priced" when it has some; and three small figures, Purchased, Paid
   (with any discount under it) and Items. Each figure stands on a flat tile: To pay red on soft red,
-  as v1's was (his wish, 2026-12-15), Nothing to pay green on soft green, and an advance and every
+  as v1's was (decided 2026-12-15), Nothing to pay green on soft green, and an advance and every
   plain figure on sand. Two columns of cards on a laptop. *v1: `shop_list.html`, a card for each
   shop with its balance and three figures. v1, changed: the top block holds the total, where v1's
-  dark bar held only the count; flat warm tints on white in place of the dark bar (his choice,
+  dark bar held only the count; flat warm tints on white in place of the dark bar (decided
   2026-12-15); two columns on a laptop, where v1 had one on every screen.*
 - **SHOP-16** The shops come in the order they were last bought from, the newest first, so the
   shops used every day are at the top. A shop with nothing bought yet comes after them, by name.
@@ -136,7 +136,7 @@ Built with shop parts.
   it. A line of help says so wherever it is typed: "With GST, as you pay it." It may stay empty, as
   Not priced, which adds nothing to what is to pay, while 0 typed is a free part. It is typed in a
   money box (ADR-0029). *v1: an empty price stored nothing, because "zero is reserved" for free. v1,
-  changed: the price of one, never the whole line (SHOP-23). The line about GST is new (his yes,
+  changed: the price of one, never the whole line (SHOP-23). The line about GST is new (decided
   2026-12-18): a bearing at 2,000 with a GST of 360 under it, typed as 2,000, shows 2,000 to pay
   where the shop says 2,360.*
 - **SHOP-23** A part's amount is its quantity times its price per unit, rounded half up to the paisa,
@@ -165,13 +165,13 @@ Built with shop parts.
   marks then read in order. Received shows the day each package came, the parts on the way first,
   under On the way, in every period. The period filter reads the day the list is seen by, and the
   switch lives in the page's address, like the period. *v1: its Received Date and Ordered Date
-  switch. v1, changed: Ordered first, and the money always on the ordered day (his point,
+  switch. v1, changed: Ordered first, and the money always on the ordered day (decided
   2026-12-15: the shop knows the ordered day, the workshop the received one); a part with no day
   showed in every period.*
 - **SHOP-29** A part is changed in a card over the page: its name, quantity, price per unit, days
   and Ordered for. Its shop never changes: a part typed at the wrong shop is deleted (SHOP-31) and
   added again at the right one, so every row of a shop's page was typed at that shop. *v1, changed:
-  v1's Edit moved a part, with its debt, to another shop (his yes, 2026-12-15).*
+  v1's Edit moved a part, with its debt, to another shop (decided 2026-12-15).*
 - **SHOP-30** A change that moves a priced part's amount, by a new price, a new quantity or a price
   emptied, is kept in the change history: each figure that moved, its price per unit and its
   amount, before and after, with who, when and why, in a box that must be filled (CHANGE-1,
@@ -179,7 +179,7 @@ Built with shop parts.
   Typing a part's first price is not a change (CHANGE-7). Whoever may change a part may do it at
   any time: a part is a purchase, checked against the shop's paper days later, and the edit window
   is for money that moved (CHANGE-19). *v1, changed: v1 kept no trail of a changed price, so a price
-  emptied before a delete left none (his yes, 2026-12-15).*
+  emptied before a delete left none (decided 2026-12-15).*
 - **SHOP-31** A part is deleted after a question, with a reason that must be filled. The question
   says what will then be to pay to the shop, or the advance the shop will then hold, as when the
   part was paid already. Every deleted part is kept in the change history, in the same transaction:
@@ -246,7 +246,7 @@ Built with shop parts.
   customer's price never follows it, and a settled bill reads its own copy (SETTLE-34). A part in
   hand is changed whole (SHOP-29). *v1: `spare_shop_update_item_price` changed the cost of a part on
   any car, and never the customer's price. v1, changed: it changed the quantity too, which a settled
-  bill prints, with no lock and no trail (his yes, 2026-12-15). Built with Parts on the job card.*
+  bill prints, with no lock and no trail (decided 2026-12-15). Built with Parts on the job card.*
 - **SHOP-39** Every role finds Parts in hand in the menu, under Stock and shops, and the Spare shops
   list has a button to it, as in v1. *v1, changed: v1's Office reached it only from the button.*
 
@@ -284,7 +284,7 @@ advance and the paid marks with payments.
   phone, four on a wider screen. All four are for all time, because a debt is not a period. A figure
   never breaks over two lines: on a narrow phone it gets smaller, and one with no room beside
   another takes a row of its own. *v1: the shop's header and its four boxes. v1, changed: flat warm
-  tints on white, not v1's dark navy (his choice, 2026-12-15); v1 showed money for all time beside a
+  tints on white, not v1's dark navy (decided 2026-12-15); v1 showed money for all time beside a
   count for the period.*
 - **SHOP-45** The period filter, at the top right beside the back control as in v1, cuts the
   purchase history and the payments, never the figures, and opens on This year (PERIOD-2). *v1:
@@ -298,7 +298,7 @@ advance and the paid marks with payments.
   and the Ordered and Received switch (SHOP-28) are at its head, where v1 had Print and its switch.
   *v1: the Purchase History table. v1, changed: the price per unit and the amount (SHOP-23); the Job
   card and Photos columns come with Parts on the job card and Photos, and the car itself opens the card,
-  in place of v1's column (his idea, 2026-12-15).*
+  in place of v1's column (decided 2026-12-15).*
 - **SHOP-47** Its payments and discounts of the period open from the top block's Payments button,
   with their count, as v1's Payment History: each with its day, its method or Discount, its note and
   who typed it, the newest first, and its Delete, or in its place why it cannot be deleted
@@ -322,7 +322,7 @@ Built with payments.
   shop's running balance: its day, as a chip that says Today; its amount, above zero; its discount
   (SHOP-56); its method, Cash, UPI, Card or Bank transfer, in words, with Cash first; and a note, up
   to 255 characters. It is one row, as v1's: on a phone it opens on the day and the amount, and Pay
-  is its last box, one swipe away, after the method and the note (his word, 2026-12-15). Its edge is
+  is its last box, one swipe away, after the method and the note (decided 2026-12-15). Its edge is
   one thin gold line all round, and v1's travelling light goes round on it in the full gold while
   something is to pay, faster while someone types in it, and still when nothing is to pay or the
   device asks for less motion. A payment here is tied to no part; only one on the spot is (SHOP-69).
@@ -414,7 +414,7 @@ Built with payments.
   parts paid on the spot at any shop: a bulb or a hose clip the helper bought for a car. It is the
   last shop to choose on Add a part: Cash purchase, paid on the spot. The stock shops get their own,
   for oil and other stock paid on the spot (STOCK-30). PostgreSQL holds one for each workshop. *New
-  (his idea, 2026-12-15). Tally makes a cash purchase in one entry, with Cash in place of the
+  (decided 2026-12-15). Tally makes a cash purchase in one entry, with Cash in place of the
   supplier. In v1 a part paid in cash had no shop, and its cash was in no record.*
 - **SHOP-67** Its name is the word Cash purchase, written in the code, so it shows in each language
   and nobody types it; a typed shop may not take that name, in any capitals. It has no phone and no
@@ -500,7 +500,7 @@ has parts, and what that changes (STOCK-31). A shop on both lists has one for ea
   with nothing bought once something is paid, like an advance. *v1: Back, and Print to PDF. New: the
   period on the paper's own page.*
 - **SHOP-87** Cash purchase has no statement: the paper goes to a shop, and no shop stands behind
-  it. *New (his decision, 2026-12-17).*
+  it. *New (decided 2026-12-17).*
 - **SHOP-88** One statement holds at most 1,000 lines, about 40 pages. For a longer period its page
   says so and asks for a shorter one, and makes no PDF; two statements join with no gap (SHOP-73).
   *New: a PDF is laid out in memory, about 0.2 MB for each line, and 2,600 lines took 612 MB
@@ -508,8 +508,8 @@ has parts, and what that changes (STOCK-31). A shop on both lists has one for ea
   test on staging (Phase 7) checks the number, with a stock shop's, which is heavier (STOCK-31).*
 - **SHOP-80** The statement leaves the workshop, and a file that is sent can be passed on. Its job
   is a cross-check between two sides who know each other, so it prints only what that needs. Of the
-  shop and of the workshop it has only the name: no logo, address, phone, email or person (his
-  point, 2026-12-15). The two names stay, because a shop sells to many workshops, and a paper with
+  shop and of the workshop it has only the name: no logo, address, phone, email or person (decided
+  2026-12-15). The two names stay, because a shop sells to many workshops, and a paper with
   no sender checks nothing. A car on it is only its brand and model, from its job card, like BMW X5.
   Never printed: a plate, a VIN, a chassis code or a colour; a customer's name or phone; a customer
   price; the number of a job card or of the workshop's own bill; who typed a line; and what a person

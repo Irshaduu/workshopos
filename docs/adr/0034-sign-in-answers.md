@@ -12,8 +12,8 @@
   service. SIGN-15 said so, and Phase 7 was to close that gap.
 - On 2026-12-01 the developer asked for a page that tells the truth, and the advice was to
   keep one answer: on a shared server, a list of emails could be tested to find the
-  system's customers. He agreed.
-- On 2026-12-03 he tried the sign-in page on his phone. The fake owner had already had its
+  system's customers. That was agreed.
+- On 2026-12-03 the sign-in page was tried on a phone. The fake owner had already had its
   3 codes of the hour. The page said a code was on its way, none came, and nothing said
   why.
 - A real owner may have several emails and forget which one is on the account. With one

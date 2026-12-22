@@ -338,6 +338,9 @@ reads it first.
   and test (`docs/PLAN.md`).
 - **Plain, natural English** in docs, screens and commit messages. Short
   sentences, everyday words, no em dashes, arrows or decorative symbols.
+- **A decision has a date, never a person:** "decided 2026-12-15", or its ADR, not whose idea or
+  whose yes it was. A person in a rule is "they". pre-commit checks every file and every commit
+  message.
 - **Written so another developer could take over.**
 - **No client names, customer data or personal details anywhere in the repo.**
 

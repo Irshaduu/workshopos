@@ -196,7 +196,7 @@ checks its own line again, and its pages' marks follow it.
   page lets in (ROLE-12), so Office never sees the owners' items. *v1, changed:
   v1 had the stock first, with a line under it; parts for cars are bought
   almost every day and the shelf is filled about once a week, so Spare shops
-  comes first (his choice, 2026-12-17). v1's Floor had two sections, Stock and
+  comes first (decided 2026-12-17). v1's Floor had two sections, Stock and
   Spares; now every role has one, Stock and shops, and Office has Parts in hand
   in its menu too (SHOP-39). Low Stock is a chip of the Stock list (STOCK-14).*
 - **ROLE-37** The page you are on is lit in the menu too. *v1.*

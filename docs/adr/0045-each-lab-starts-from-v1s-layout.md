@@ -23,7 +23,7 @@ specification for a screen's layout. ADR-0036's look stays.
   first labs' by 1.05; v1's dark header stands 13.29 to 1 from its page, a light cream block 1.03.
   v1 colours its money: green for paid, red for what is still owed. So a pale block on a pale
   page does not lead the eye. A dark top block, in ink and then in bronze, was tried next and
-  turned down (2026-12-15): the developer asked instead for the warm, light, flat tints of his
+  turned down (2026-12-15): the developer asked instead for the warm, light, flat tints of the
   RentalOS calendar.
 
 ## Decision
@@ -34,9 +34,9 @@ specification for a screen's layout. ADR-0036's look stays.
   why. A second design is still made when the developer asks for one.
 - **v1's look does not come back:** its blue, its gradients, its dark blocks and emoji. Our look
   stays: ink, warm white and gold, and a colour only for a status. One part of v1's returns in our
-  colours, at his wish of 2026-12-15: **money still to pay is red, and money paid green,** as v1
+  colours, decided 2026-12-15: **money still to pay is red, and money paid green,** as v1
   showed them; amber stays for what waits, like a part paid in part.
-- **Flat warm tints carry a page,** from his RentalOS calendar (his choice, 2026-12-15, in the fifth
+- **Flat warm tints carry a page,** from the RentalOS calendar (chosen 2026-12-15, in the fifth
   round of the Spare shops lab): a white card with a soft shadow, its head over a thin line, then
   flat tiles with white gaps between them, sand for a plain figure, soft red where money is to pay
   and soft green where it is paid or done. Dark only for words and a thin line; no gradient and no
@@ -47,7 +47,7 @@ specification for a screen's layout. ADR-0036's look stays.
 
 ## Consequences
 
-- Easier: a lab starts from a layout the developer has already refined, so his care for the
+- Easier: a lab starts from a layout already refined over months, so its care for the
   phone and for the eyes is kept, and a round of redesign is saved.
 - Harder: each lab checks v1's layout against our rules first, like v1's blue, a dark block,
   emoji or a crowded card, and says what it changed.

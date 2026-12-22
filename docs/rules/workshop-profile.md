@@ -17,7 +17,7 @@ PRINT-19). Why its records live in `workshops` and its page in `billing`: ADR-00
 
 - **PROFILE-1** Only owners open the Workshop profile and save it. Office and Floor are not
   allowed. Showing the page and saving it are two permissions, so a read-only role added later
-  can never save (ROLE-5). *New (his decision, 2026-12-12: an owner's page).*
+  can never save (ROLE-5). *New (decided 2026-12-12: an owner's page).*
 - **PROFILE-2** The page is its branch's own: it shows and saves the letterhead of the branch it
   opens in. A letterhead of another workshop or another branch is never found. *New
   (ADR-0028).*
@@ -57,7 +57,7 @@ PRINT-19). Why its records live in `workshops` and its page in `billing`: ADR-00
   PDF stays quick to make. *New.*
 - **PROFILE-11** The logo is kept in the database, with its letterhead, not as a file on a
   disk: the server's PDF reads it from there (PRINT-6), and the database's backup holds it.
-  *New (his decision, 2026-12-12).*
+  *New (decided 2026-12-12).*
 - **PROFILE-12** A new logo takes the old one's place. Remove the logo takes it away, and the
   bill prints the workshop's name again (PRINT-17). A new logo with Remove the logo is refused.
   A browser never keeps a chosen file, so after a refused save the file box is empty, and its
@@ -67,7 +67,7 @@ PRINT-19). Why its records live in `workshops` and its page in `billing`: ADR-00
 
 - **PROFILE-13** Each save keeps a new version of the letterhead, with the moment it was saved.
   A saved version never changes and is never deleted, so a settled bill always prints the
-  letterhead it was settled with (PRINT-19). *New (his decision, 2026-12-12).*
+  letterhead it was settled with (PRINT-19). *New (decided 2026-12-12).*
 - **PROFILE-14** A save changes only what this person changed since the page opened, so two
   owners saving at once never undo each other (ADR-0030). A save that changed nothing keeps no
   version, and says so. *New.*

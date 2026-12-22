@@ -12,7 +12,7 @@
   but v1's live board shows Floor the whole floor (ROLE-14), and the client
   will use one shared Floor login on the floor tablet.
 - The roles are fixed in the code, never made by a workshop, and a new
-  role must need no change to pages (ROLE-1, ROLE-5; his answers,
+  role must need no change to pages (ROLE-1, ROLE-5; answered
   2026-10-26).
 - v1 had three checks named after a ladder of roles: `owner_required`,
   `office_required` (Office and owners) and `staff_required` (every role).

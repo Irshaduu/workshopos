@@ -33,7 +33,7 @@
     max-width: var(--board-search-max-width);
   }
 
-  /* New, outlined in ink (his word, 2026-12-09), always at the row's end. */
+  /* New, outlined in ink (decided 2026-12-09), always at the row's end. */
   .board-new {
     flex: none;
     margin-left: auto;

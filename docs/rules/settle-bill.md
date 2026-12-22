@@ -49,7 +49,7 @@ the discount, and the bill is final.
   It opens the bill page. *v1: the Invoice button, in the job card's head.*
 - **SETTLE-6** The bill page is v1's: a bar with the back control, the bill's state
   (Preview or Settled), Settle bill, and a menu behind three dots with the job card, Change
-  payments (his idea, 2026-12-12) and Cancel bill (SETTLE-61); under it, the bill as it
+  payments (decided 2026-12-12) and Cancel bill (SETTLE-61); under it, the bill as it
   prints: its title, date and number; the customer's name; the car's brand, model and
   plate, and the mileage; Job Performed, the done jobs, with the labour charge as its one
   subtotal; and the total. *v1: `invoice_template.html`, through the lab.* The letterhead, the PDF, its name,

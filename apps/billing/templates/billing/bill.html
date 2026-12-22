@@ -61,7 +61,7 @@ settle box, and a settled bill the change box (SETTLE-38).
         <a class="btn" href="{% url 'jobs:no_charge' card.pk %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#gift"></use></svg>{% translate "No charge" %}</a>
       {% endif %}
     </div>
-    {% comment %}The bill's menu behind three dots, the card menu of the board and the job card's head (his idea, 2026-12-12): what is done less. Open PDF and Download PDF are every paper's (components/pdf_rows.html). Change payments, for who may change the bill now, opens its box over the page; with no script, its address sends the page with the box open (SETTLE-38). Cancel bill comes last, in red, after a thin line, and asks first (SETTLE-61).{% endcomment %}
+    {% comment %}The bill's menu behind three dots, the card menu of the board and the job card's head (2026-12-12): what is done less. Open PDF and Download PDF are every paper's (components/pdf_rows.html). Change payments, for who may change the bill now, opens its box over the page; with no script, its address sends the page with the box open (SETTLE-38). Cancel bill comes last, in red, after a thin line, and asks first (SETTLE-61).{% endcomment %}
     <details class="card-menu paper-bar__menu">
       <summary aria-label="{% blocktranslate with plate=card.plate %}More for the bill of {{ plate }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
       <div class="card-menu__list">
