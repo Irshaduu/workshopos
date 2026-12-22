@@ -101,7 +101,7 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
   <div class="notice notice--danger job-state" role="alert" data-sound-tag="error">
     <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg>
     <div class="notice__text">
-      {{ problems_word }}
+      {{ problems_word }}{% if nothing_lost %} {% translate "Nothing you typed was lost." %}{% endif %}
       <ul class="job-problems">
         {% for where, what in problems %}<li>{{ where }}: {{ what }}</li>{% endfor %}
       </ul>

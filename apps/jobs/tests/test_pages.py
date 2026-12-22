@@ -24,6 +24,7 @@ from apps.accounts.roles import PERMISSIONS
 from apps.accounts.tests.factories import MembershipFactory
 from apps.core.tests.page_reader import notices_of
 from apps.core.tests.postgresql import wait_for_a_lock
+from apps.jobs import views
 from apps.jobs.forms import SEARCH_MAX_LENGTH
 from apps.jobs.models import (
     ConcernStatus,
@@ -39,7 +40,7 @@ from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFac
 from apps.jobs.tests.page_reader import first_button_of, menu_rows, what_the_page_sends
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.vehicles.models import Colour
-from apps.vehicles.tests.factories import CarFactory, CustomerFactory
+from apps.vehicles.tests.factories import CarFactory, CarModelFactory, CustomerFactory
 from apps.workshops.tests.factories import BranchFactory, first_branch
 
 pytestmark = pytest.mark.django_db
@@ -47,6 +48,7 @@ pytestmark = pytest.mark.django_db
 NEW = "/job-cards/new/"
 HOME = "/"
 VIN = "WBA8E9C50GK123456"
+OTHER_VIN = "WBA8E9C50GK654321"
 
 
 @pytest.fixture
@@ -1050,6 +1052,73 @@ def test_job_43_a_row_someone_else_added_stays_and_one_they_removed_stays_remove
     assert [row.text for row in card.concerns.all()] == ["Added"]
 
 
+def test_job_71_what_was_typed_on_a_row_someone_else_removed_is_named(client, office):
+    card = card_of(office)
+    workshop = office.workshop
+    concern = ConcernFactory(workshop=workshop, job_card=card, text="AC not cooling")
+    job = JobLineFactory(workshop=workshop, job_card=card, text="Gas refill")
+    marked = ConcernFactory(workshop=workshop, job_card=card, text="Wiper torn")
+    untouched = ConcernFactory(workshop=workshop, job_card=card, text="Oil leak")
+    emptied = ConcernFactory(workshop=workshop, job_card=card, text="Brake noise")
+    address_of_card = address("jobs:edit", card)
+    left_open = client.get(address_of_card).text
+    boxes = {
+        f"concern-{concern.pk}-text": "AC not cooling at idle",
+        f"concern-{marked.pk}-status": ConcernStatus.FIXED,
+        f"job_line-{job.pk}-done": "on",
+        f"concern-{emptied.pk}-text": "",
+    }
+    for row in (concern, marked, job, untouched, emptied):
+        row.delete()
+
+    response = client.post(address_of_card, what_the_page_sends(left_open, note="Typed", **boxes))
+
+    assert notices_of(response) == [
+        "AC not cooling was taken off this card while you had it open, so what you typed there "
+        "was not saved: AC not cooling at idle. Type it again if it is still needed.",
+        "Wiper torn was taken off this card while you had it open, so your change to it was not "
+        "saved.",
+        "Gas refill was taken off this card while you had it open, so your change to it was not "
+        "saved.",
+        f"{card.plate} updated.",
+    ]
+    assert JobCard.objects.get(pk=card.pk).note == "Typed"
+
+
+def test_job_71_a_row_removed_while_the_save_waited_for_the_card_is_named(
+    client, office, monkeypatch
+):
+    """The page is read before the card is locked, and another save can finish in between."""
+    card = card_of(office)
+    concern = ConcernFactory(workshop=office.workshop, job_card=card, text="AC not cooling")
+    save = views.change_job_card
+
+    def after_another_save(*args, **more):
+        concern.delete()
+        return save(*args, **more)
+
+    monkeypatch.setattr(views, "change_job_card", after_another_save)
+    response = send_card(client, card, **{f"concern-{concern.pk}-text": "AC not cooling at idle"})
+
+    assert "was not saved: AC not cooling at idle." in notices_of(response)[0]
+
+
+def test_job_71_a_refused_save_names_it_too(client, office):
+    """The page comes back without the row, so its words would be gone for good."""
+    card = card_of(office)
+    concern = ConcernFactory(workshop=office.workshop, job_card=card, text="AC not cooling")
+    address_of_card = address("jobs:edit", card)
+    left_open = client.get(address_of_card).text
+    boxes = {f"concern-{concern.pk}-text": "AC not cooling at idle", "mileage": "50k"}
+    concern.delete()
+
+    page = client.post(address_of_card, what_the_page_sends(left_open, **boxes)).text
+
+    assert "was not saved: AC not cooling at idle." in page
+    assert "Not saved: 1 thing to fix." in page
+    assert "Nothing you typed was lost." not in page
+
+
 def test_job_37_a_double_tap_adds_a_new_row_once(client, office):
     card = card_of(office)
     address_of_card = address("jobs:edit", card)
@@ -1203,6 +1272,10 @@ def test_known_13_enter_saves_again_and_never_answers(client, office):
     assert 'tabindex="-1"' in first_button
 
 
+ANSWERS = r'<button[^>]*name="answers" value="([^"]+)"'
+ACTION = r'<form id="job-form"[^>]* action="([^"]+)"'
+
+
 def known_toyota(member):
     return CarFactory(
         workshop=member.workshop,
@@ -1254,6 +1327,17 @@ def asks_to_check_the_vin(client, member):
     return send_new_card(client, plate="KL10AA1000", vin=VIN)
 
 
+def asks_about_another_vin(client, member):
+    known = a_bmw(member, "KL10AA1000", vin=VIN)
+    return send_new_card(client, plate=known.plate, vin=OTHER_VIN)
+
+
+def asks_about_a_saved_cards_vin(client, member):
+    car = a_bmw(member, "KL10AA1000", vin=VIN)
+    visit(member.workshop, car)
+    return send_card(client, card_of(member, car=car), vin=OTHER_VIN)
+
+
 def asks_to_move(client, member):
     other = a_bmw(member, "KL10AB2000")
     return send_card(client, card_of(member), plate=other.plate)
@@ -1283,6 +1367,10 @@ def asks_about_a_new_plate(client, member):
         (asks_about_the_same_car_by_its_vin, 0),
         (asks_about_the_same_car_by_its_vin, 1),
         (asks_to_check_the_vin, 0),
+        (asks_about_another_vin, 0),
+        (asks_about_another_vin, 1),
+        (asks_about_a_saved_cards_vin, 0),
+        (asks_about_a_saved_cards_vin, 1),
         (asks_to_move, 0),
         (asks_to_move_to_an_old_plate, 0),
         (asks_to_move_to_an_old_plate, 1),
@@ -1300,8 +1388,141 @@ def test_known_13_every_button_answers_its_question(client, office, asks, button
     assert response.status_code == 302
 
 
-ANSWERS = r'<button[^>]*name="answers" value="([^"]+)"'
-ACTION = r'<form id="job-form"[^>]* action="([^"]+)"'
+def test_job_68_a_job_typed_again_and_ticked_ticks_the_one_on_the_page(client, office):
+    """Only a done job goes on the bill, so the tick is not lost with the repeat (JOB-37)."""
+    card = card_of(office)
+    JobLineFactory(workshop=office.workshop, job_card=card, text="Oil changed")
+
+    send_card(client, card, **{"job_lines-0-text": "oil changed", "job_lines-0-done": "on"})
+
+    assert [(line.text, line.done) for line in card.job_lines.all()] == [("Oil changed", True)]
+
+
+def test_known_15_the_question_of_a_car_with_no_plate_says_so(client, office):
+    """Another car took its plate (KNOWN-3), and its waiting card gets its new number."""
+    car = a_bmw(office, "", vin=VIN)
+    visit(office.workshop, car, plate="KL10AA1000")
+    card = card_of(office, car=car, plate="KL10AA1000")
+
+    asked = send_card(client, card, plate="KL10BB2000").text
+
+    assert "BMW 520d has no plate now, with earlier visits. Is KL10BB2000 its new plate?" in asked
+    assert "no plate now, with earlier visits. Did it" not in asked
+
+
+def with_a_vin_of_a_car_on_the_floor(client, member, send):
+    """Sends another VIN over the car's own, answers "No, another car", and is refused, because
+    that VIN is on a car with an open job card: the wrong RC lay on the desk (KNOWN-12)."""
+    on_the_floor = CarFactory(workshop=member.workshop, plate="KL10AB2000", vin=OTHER_VIN)
+    card_of(member, car=on_the_floor)
+    asked = send(vin=OTHER_VIN).text
+    answer = re.findall(ANSWERS, asked)[1]
+    assert answer.startswith("own_vin:another:")
+    refused = client.post(
+        re.search(ACTION, asked)[1], {**what_the_page_sends(asked), "answers": answer}
+    ).text
+    assert "which has an open job card" in refused
+    return re.search(ACTION, refused)[1], refused
+
+
+def test_known_20_a_vin_taken_out_after_a_refusal_is_asked_about_again(client, office):
+    """Else the visit would go on the first car in silence, with the X5's name on it."""
+    known = a_bmw(office, "KL10AA1000", vin=VIN)
+    action, refused = with_a_vin_of_a_car_on_the_floor(
+        client, office, lambda **boxes: send_new_card(client, plate=known.plate, **boxes)
+    )
+
+    typed = what_the_page_sends(refused, vin="", car_model="X5")
+    asked = client.post(action, typed).text
+
+    assert f"Its VIN is {VIN}. Is the car in front of you that car?" in asked
+    assert "the VIN you typed takes the place" not in asked
+    another = re.findall(ANSWERS, asked)[1]
+    client.post(action, {**what_the_page_sends(asked), "answers": another})
+    card = JobCard.objects.get(plate="KL10AA1000")
+    assert (card.car.name, card.car.vin) == ("BMW X5", "")
+    known.refresh_from_db()
+    assert (known.name, known.vin, known.plate) == ("BMW 520d", VIN, "")
+
+
+def test_known_20_a_saved_card_asks_again_too_and_the_first_car_keeps_its_vin(client, office):
+    known = a_bmw(office, "KL10AA1000", vin=VIN)
+    visit(office.workshop, known)
+    card = card_of(office, car=known, plate="KL10AA1000")
+    action, refused = with_a_vin_of_a_car_on_the_floor(
+        client, office, lambda **boxes: send_card(client, card, **boxes)
+    )
+
+    asked = client.post(action, what_the_page_sends(refused, vin="")).text
+
+    assert "BMW 520d, KL10AA1000, has earlier visits." in asked
+    known.refresh_from_db()
+    assert known.vin == VIN
+
+
+def test_known_20_a_vin_on_another_car_of_ours_names_both_cars(client, office):
+    known = a_bmw(office, "KL10AA1000")
+    x5 = CarModelFactory(workshop=office.workshop, brand=known.car_model.brand, name="X5")
+    CarFactory(workshop=office.workshop, plate="TMP4521", car_model=x5, vin=VIN)
+
+    asked = send_new_card(client, plate=known.plate, vin=VIN).text
+
+    assert (
+        "The VIN you typed is on another car of ours, BMW X5, TMP4521. Is BMW 520d the car in "
+        "front of you?"
+    ) in asked
+    assert (
+        "If it is another car, BMW 520d keeps its visits, and the next question is about BMW X5."
+    ) in asked
+    assert "takes the place of the saved one" not in asked
+
+
+def test_known_20_a_car_with_no_vin_is_asked_about_again_with_no_vin_in_the_words(client, office):
+    """The VIN was on a car on the floor, so the save was refused, and the VIN was taken out."""
+    on_the_floor = a_bmw(office, "KL10AB2000", vin=VIN)
+    card_of(office, car=on_the_floor)
+    known = CarFactory(
+        workshop=office.workshop, plate="KL10AA1000", car_model=on_the_floor.car_model
+    )
+    asked = send_new_card(client, plate=known.plate, vin=VIN).text
+    action = re.search(ACTION, asked)[1]
+    another = re.findall(ANSWERS, asked)[1]
+    refused = client.post(action, {**what_the_page_sends(asked), "answers": another}).text
+    assert "which has an open job card" in refused
+
+    again = client.post(action, what_the_page_sends(refused, vin="")).text
+
+    assert "KL10AA1000 is the plate of BMW 520d." in again
+    assert "Is the car in front of you that car?" in again
+    assert "Its VIN is" not in again
+
+
+def test_job_37_a_tick_on_a_job_the_page_did_not_show_is_named(client, office):
+    """Office added the job after Floor opened the page, and Floor types it again, ticked."""
+    card = card_of(office)
+    address_of_card = address("jobs:edit", card)
+    left_open = client.get(address_of_card).text
+    JobLineFactory(workshop=office.workshop, job_card=card, text="Oil changed")
+
+    boxes = {"job_lines-0-text": "oil  changed", "job_lines-0-done": "on"}
+    response = client.post(address_of_card, what_the_page_sends(left_open, **boxes))
+
+    assert notices_of(response) == [
+        "Oil changed was on this card already, not done, so your tick was not saved. Tick it "
+        "there if it is done.",
+        f"{card.plate} updated.",
+    ]
+    assert [(line.text, line.done) for line in card.job_lines.all()] == [("Oil changed", False)]
+
+
+def test_known_20_the_question_names_both_vins(client, office):
+    asked = asks_about_another_vin(client, office).text
+
+    assert (
+        f"KL10AA1000 is the plate of BMW 520d.  Its VIN is {VIN}, and you typed {OTHER_VIN}. "
+        "Is the car in front of you that car?"
+    ) in asked
+    assert "the VIN you typed takes the place of the saved one" in asked
 
 
 def test_known_13_a_refused_save_forgets_the_answers_so_each_can_be_changed(client, office):

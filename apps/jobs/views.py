@@ -65,6 +65,7 @@ from apps.jobs.services import (
     not_coming_back,
     not_open_words,
     put_on_hold,
+    still_in_doubt,
     take_off_hold,
     undo_completion,
     undo_no_charge,
@@ -438,6 +439,7 @@ def job_card_edit(request, key):
             "new_concerns": forms.concerns.new_rows(),
             "saved_lines": forms.job_lines.saved_changes(),
             "new_lines": forms.job_lines.new_rows(),
+            "lines_shown": forms.job_lines.shown(),
             "answers": answers,
         }
         try:
@@ -459,6 +461,7 @@ def job_card_edit(request, key):
         except ValidationError as refused:
             forms.refuse(refused)
         else:
+            _name_what_was_left_out(request, forms, saved, saved=True)
             if completing:
                 if completed_now:
                     messages.success(
@@ -477,7 +480,26 @@ def job_card_edit(request, key):
                 words = _("%(plate)s updated. It is off hold now.") % {"plate": saved.plate}
             messages.success(request, words)
             return _open(card)
-    return _card_page(request, forms, card=card, answers=answers, completing=completing, **stopped)
+    # The page comes back without such a row, so its words would be gone for good.
+    something_lost = _name_what_was_left_out(request, forms, card, saved=False)
+    return _card_page(
+        request,
+        forms,
+        card=card,
+        answers=answers,
+        completing=completing,
+        something_lost=something_lost,
+        **stopped,
+    )
+
+
+def _name_what_was_left_out(request, forms, card, *, saved):
+    """A notice for each change this send made that is not on the card (JOB-37, JOB-71). It answers
+    whether there was one."""
+    left_out = forms.left_out(card, saved=saved)
+    for words in left_out:
+        messages.warning(request, words)
+    return bool(left_out)
 
 
 @page("job_card", "jobs.cancel_job_card")
@@ -709,6 +731,7 @@ def _card_page(
     question=None,
     answers=(),
     completing=False,
+    something_lost=False,
     cancel_form=None,
     asking_to_cancel=False,
     no_charge_form=None,
@@ -732,15 +755,17 @@ def _card_page(
         "form": forms.main,
         "problems": problems,
         "problems_word": ngettext(
-            "Not saved: %(count)d thing to fix. Nothing you typed was lost.",
-            "Not saved: %(count)d things to fix. Nothing you typed was lost.",
+            "Not saved: %(count)d thing to fix.",
+            "Not saved: %(count)d things to fix.",
             len(problems),
         )
         % {"count": len(problems)},
+        # Not when a notice over it names what was lost with its row (JOB-71).
+        "nothing_lost": not something_lost,
         "question": question,
         # The answers given come back only with the next question. A refused save forgets them,
-        # so each can be given again, differently (KNOWN-13).
-        "kept_answers": answers if question is not None else (),
+        # so each can be given again, differently (KNOWN-13), but not that a VIN was in doubt.
+        "kept_answers": answers if question is not None else still_in_doubt(answers),
         # Mark Completed comes back with its question too, so the answer completes the card as
         # asked. A refused box forgets it: it stopped both (COMPLETED-12).
         "kept_then": THEN_COMPLETED if completing and question is not None else "",

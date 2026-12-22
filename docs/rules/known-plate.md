@@ -31,8 +31,9 @@ car's record is used for another.
   saves the card, so a page with no script saves the same card. *New.*
 - **KNOWN-3** A car can be left with no plate for a while, when the car in front of you
   takes its plate (KNOWN-10). Its job cards keep the plates they came with, and it is found
-  again by its VIN (KNOWN-11). A car with neither a plate nor a VIN stays, with its history,
-  and its next visit starts a new car. *New.*
+  again by its VIN (KNOWN-11). Its job card that waits for its bill can still be changed, and
+  keeps the plate it came with. A car with neither a plate nor a VIN stays, with its history, and
+  its next visit starts a new car. *New.*
 
 ## Filling a new job card
 
@@ -88,28 +89,46 @@ car's record is used for another.
   (KNOWN-3). A car with that plate today and an open job card is refused before any of this
   (JOB-4). The same question comes when the brand changes on a saved card whose car has
   another visit. *New (ADR-0030).*
+- **KNOWN-20** A VIN typed over the car's own is never saved in silence, because a plate can
+  pass to another car of the same brand, like a number an owner keeps for the next car. The
+  save asks whether the car in front of you is that car, with both VINs: "Its VIN is
+  WBA8E9C50GK123456, and you typed WBA8E9C50GK654321." Same car: the VIN typed takes the place
+  of the saved one, which was typed wrong. Another car: as KNOWN-10, and the other car keeps
+  its VIN too. The brand is the same, so the fill's model may still stand in its box, and the
+  question says to check it. When that VIN finds a car of ours (KNOWN-11), it keeps its own
+  name, unless another one was typed on a new card; a saved card brings no name with it
+  (KNOWN-14). A car with no VIN yet takes the one typed, unless that VIN is on another car of
+  ours of the same brand: the plate may have moved to it, so the save first asks whether the
+  plate's own car is the one in front of you, naming both. The car of a saved card with no
+  other job card takes the VIN typed with no question; here, as in KNOWN-10 and KNOWN-15, a
+  cancelled one counts too. One question says whether it is this car, so a person asked about
+  the brand or an old plate is not asked about the VIN too. *New (decided 2026-12-22): until
+  then the VIN, the model and the colour of the first car were written over.*
 - **KNOWN-11** A VIN saved on another car is never moved quietly: the save asks. When the
   other car has the same brand, and the car in front of you has no record of its own yet (a
   plate the workshop has never seen, a card's car with no other visit, or after the person
   said the car a plate found is another car), it asks "Is it the same car, now with
-  KL10AA1000?". Same car: the card is that car's, and the plate typed
-  is its plate from today, while its earlier cards keep theirs. Otherwise it asks to check
-  the VIN on this car's RC. When this car keeps the VIN, the other car's VIN is emptied, and
-  its empty box asks for it at its next visit (JOB-48). Two cars that both have visits are
-  never joined: there is no merge tool. *New: a VIN never decides alone, and "same car?"
-  comes only when the brand matches. It replaces JOB-20's refusal.*
+  KL10AA1000?". Same car: the card is that car's, and the plate typed is its plate from today,
+  while its earlier cards keep theirs. Otherwise it asks to check the VIN on this car's RC.
+  When this car keeps the VIN, the other car's VIN is emptied, and its empty box asks for it
+  at its next visit (JOB-48). When a plate's car has no VIN yet, KNOWN-20 asks first. Two cars
+  that both have visits are never joined: there is no merge tool. *New: a VIN never decides
+  alone, and "same car?" comes only when the brand matches. It replaces JOB-20's refusal.*
 - **KNOWN-12** A plate or a VIN is never taken from a car with an open job card, because
   then both cars are in the workshop and one card is wrong. The save is refused next to the
   box, naming that card, with a link when it is in this branch, so that card is fixed
   first. An old plate takes nothing from its car, so it asks first: another car is free, and
   same car is refused (JOB-4). *New.*
-- **KNOWN-13** A question is a card at the top of the form, with everything typed kept
-  below it. Its answers are buttons that send the form again, and fixing a box and saving
-  again is always a way out, so Enter in a box saves again and never answers. An answer
-  names the car it is about, so if the records changed in between, the save asks again. One
-  question at a time; an answer already given stays for the next one, and a refused save
-  forgets them all, so each can be given again, differently. It works with no script, and it
-  uses no job card number (JOB-6). *New: v1 never asked.*
+- **KNOWN-13** A question is a card at the top of the form, with everything typed kept below
+  it. Its answers are buttons that send the form again, and fixing a box and saving again is
+  always a way out, so Enter in a box saves again and never answers. An answer names the car
+  it is about, so if the records changed in between, the save asks again. One question at a
+  time; an answer already given stays for the next one, and a refused save forgets them all,
+  so each can be given again, differently. A VIN asked about (KNOWN-20) and then taken out,
+  because it was read from the wrong RC, is still in doubt: after "another car" the next
+  question comes for another car, and after a refusal the save asks again, so no visit ever
+  goes on the first car in silence. It works with no script, and it uses no job card number
+  (JOB-6). *New: v1 never asked.*
 
 ## Moving a job card
 

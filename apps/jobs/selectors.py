@@ -754,10 +754,11 @@ def has_other_visits(workshop, car, card):
 
 
 def last_customer(workshop, car):
-    """A car's customer today: the one on its newest job card that has one (JOB-29). None when
-    no card has one."""
-    newest = _visits(workshop, car).filter(customer__isnull=False).select_related("customer")
-    card = newest.first()
+    """A car's customer today: the one on its newest job card that has one (JOB-29). A cancelled
+    card is left out: it was made by mistake, so its customer may be too. None when no card has
+    one."""
+    visits = _visits(workshop, car).exclude(status=JobCardStatus.CANCELLED)
+    card = visits.filter(customer__isnull=False).select_related("customer").first()
     return card.customer if card is not None else None
 
 

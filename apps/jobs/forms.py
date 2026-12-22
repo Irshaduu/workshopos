@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.days import wrong_day
-from apps.core.forms import ListSearchForm
+from apps.core.forms import ListSearchForm, opened_with
 from apps.core.money import MoneyFormField
 from apps.core.text import tidy_name, tidy_spaces
 from apps.jobs.models import HOLD_NOTE_MAX_LENGTH, MILEAGE_MAX, ConcernStatus, HoldReason
@@ -452,6 +452,45 @@ class FollowUpForm(forms.Form):
     visit = forms.UUIDField()
 
 
+@dataclass(frozen=True)
+class LostChange:
+    """What a person changed on a row that someone else took off the card meanwhile: the row's
+    words as the page opened with them, and the words typed there, empty when only its status or
+    its tick changed (JOB-71)."""
+
+    row: str
+    typed: str
+
+    @property
+    def words(self):
+        if self.typed:
+            return _(
+                "%(row)s was taken off this card while you had it open, so what you typed there "
+                "was not saved: %(typed)s. Type it again if it is still needed."
+            ) % {"row": self.row, "typed": self.typed}
+        return _(
+            "%(row)s was taken off this card while you had it open, so your change to it was not "
+            "saved."
+        ) % {"row": self.row}
+
+
+def lost_changes(data, rows, form_class, word):
+    """What this send changed on rows that are not on the card any more. Each sent box says what it
+    opened with, so a row nobody touched, or one emptied here too, is not named (JOB-71)."""
+    there = {str(row.pk) for row in rows}
+    lost = []
+    for name in data:
+        sent = re.fullmatch(rf"{word}-([0-9a-f-]{{36}})-text", name)
+        if sent is None or sent[1] in there:
+            continue
+        prefix = f"{word}-{sent[1]}"
+        form = form_class(data, prefix=prefix, empty_permitted=True, use_required_attribute=False)
+        changes = form.changes() if form.is_valid() else {}
+        if changes and changes.get("text") != "":
+            lost.append(LostChange(opened_with(form, "text") or "", changes.get("text", "")))
+    return lost
+
+
 @dataclass
 class RowList:
     """One list on the page: a form for each saved row, with its key in its names, and the
@@ -506,6 +545,10 @@ class RowList:
     def new_rows(self):
         """Each new row with words in it. A status or a tick alone is not typing (JOB-35)."""
         return [form.cleaned_data for form in self.new if form.cleaned_data.get("text")]
+
+    def shown(self):
+        """The keys of the saved rows that the page which sent this showed."""
+        return [form.key for form in self.saved if form.is_bound]
 
     def forms(self):
         return [*self.saved, *(self.new.forms if self.new is not None else [])]
@@ -637,6 +680,28 @@ class CardForms:
         # Each is asked, so every error shows at once.
         checks = [self.main.is_valid(), self.concerns.is_valid(), self.job_lines.is_valid()]
         return all(checks)
+
+    def left_out(self, card, *, saved):
+        """What this send changed that is not on this card as it is now, in words: on rows that
+        someone else took off, before the send or while it waited for the card (JOB-71); and, once
+        it is saved, the tick of a job typed again that its page did not show (JOB-37)."""
+        sent, lines = self.main.data, list(card.job_lines.all())
+        lost = lost_changes(sent, card.concerns.all(), ConcernForm, "concern")
+        lost += lost_changes(sent, lines, JobLineForm, "job_line")
+        words = [change.words for change in lost]
+        if saved:
+            not_done = {line.text.lower(): line.text for line in lines if not line.done}
+            typed = [row["text"].lower() for row in self.job_lines.new_rows() if row["done"]]
+            words += [
+                _(
+                    "%(job)s was on this card already, not done, so your tick was not saved. Tick "
+                    "it there if it is done."
+                )
+                % {"job": not_done[text]}
+                for text in map(tidy_spaces, typed)
+                if text in not_done
+            ]
+        return words
 
     def refuse(self, refused):
         """Shows a service's refusal next to its box, or above the form when the box is not on

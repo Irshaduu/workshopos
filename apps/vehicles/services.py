@@ -77,11 +77,12 @@ def _refuse_a_taken_plate_or_vin(car):
         raise ValidationError({"vin": words})
 
 
-def _save(car):
-    """Checks a car and saves it, new or not. A car saved here always has a plate: only
-    empty_plate() leaves one without (KNOWN-3)."""
+def _save(car, *, plate_typed):
+    """Checks a car and saves it, new or not. A new car, or one whose plate is typed, always has a
+    plate: only empty_plate() leaves one without, and that car can still be changed (KNOWN-3)."""
     car.clean()
-    if problem := plate_problem(car.plate):
+    needs_a_plate = plate_typed or car.plate or car._state.adding
+    if needs_a_plate and (problem := plate_problem(car.plate)):
         raise ValidationError({"plate": problem})
     _refuse_a_taken_plate_or_vin(car)
     try:
@@ -111,7 +112,7 @@ def change_car(workshop, car, changes):
     if "colour" in changes:
         car.colour = changes["colour"]
         car.colour_other = changes.get("colour_other", "")
-    _save(car)
+    _save(car, plate_typed="plate" in changes)
     return car
 
 

@@ -1,6 +1,7 @@
 # 0030: Cars and customers as records, and a job card that keeps its visit
 
-**Status:** Accepted (2026-11-05)
+**Status:** Accepted (2026-11-05). A car's customer leaves a cancelled card out since 2026-12-22
+(JOB-29).
 
 ## Context
 

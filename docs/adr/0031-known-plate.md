@@ -1,6 +1,7 @@
 # 0031: Known plate: which car a plate names, and a save that asks first
 
-**Status:** Accepted (2026-11-08)
+**Status:** Accepted (2026-11-08). A plate a car has today also asks over another
+VIN since 2026-12-22 (KNOWN-20).
 
 ## Context
 

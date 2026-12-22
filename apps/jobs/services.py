@@ -87,10 +87,12 @@ class Question(Exception):
     It names the car it is about. A button answers it by sending "question:answer:car key", so
     an answer about any other car is no answer, and if the records changed in between, the save
     asks again. `plate` is the plate typed, `old` says it is only an old plate of the car, `same`
-    says whether "same car" is offered, and `last_in` is the day the car was last in.
+    says whether "same car" is offered, `last_in` is the day the car was last in, and `vin` is the
+    VIN typed over the car's own, or, when it has none, one that is on `vin_on`, another car of ours
+    (KNOWN-20).
     """
 
-    def __init__(self, kind, car, *, plate, old, same, last_in):
+    def __init__(self, kind, car, *, plate, old, same, last_in, vin="", vin_on=None):
         super().__init__(kind)
         self.kind = kind
         self.car = car
@@ -98,10 +100,20 @@ class Question(Exception):
         self.old = old
         self.same = same
         self.last_in = last_in
+        self.vin = vin
+        self.vin_on = vin_on
 
 
 def _answered(answers, question, answer, car):
     return f"{question}:{answer}:{car.pk}" in answers
+
+
+def still_in_doubt(answers):
+    """What a refused save keeps of the answers it had: none of them, so each can be given again,
+    differently (KNOWN-13), but that a VIN typed over a car's own was asked about. With that VIN
+    taken out after the refusal, nothing else on the page would ask again (KNOWN-20)."""
+    asked = (answer.rpartition(":")[2] for answer in answers if answer.startswith("own_vin:"))
+    return [f"own_vin:asked:{key}" for key in dict.fromkeys(asked)]
 
 
 def _another_brand(workshop, car, typed):
@@ -109,9 +121,22 @@ def _another_brand(workshop, car, typed):
     return car_brand_named(workshop, typed) != car.car_model.brand
 
 
-def _ask(workshop, kind, car, plate, *, card=None, same=False):
+def _another_vin(workshop, car, vin):
+    """Whether the VIN typed says that this may be another car (KNOWN-20): it is not the car's own,
+    or the car has none and it is on another car of ours of the same brand, which the plate may
+    have moved to."""
+    if not vin or vin == car.vin:
+        return False
+    if car.vin:
+        return True
+    holder = car_with_vin(workshop, vin, besides=car)
+    return holder is not None and holder.car_model.brand == car.car_model.brand
+
+
+def _ask(workshop, kind, car, plate, *, card=None, same=False, vin=""):
     """The question about this car, with the day it was last in, besides this card."""
     newest = newest_visit(workshop, car, besides=card)
+    speaks_of_another = kind == "own_vin" and vin and not car.vin
     return Question(
         kind,
         car,
@@ -119,19 +144,38 @@ def _ask(workshop, kind, car, plate, *, card=None, same=False):
         old=car.plate != plate,
         same=same,
         last_in=newest.admitted_date if newest is not None else None,
+        vin=vin,
+        vin_on=car_with_vin(workshop, vin, besides=car) if speaks_of_another else None,
     )
 
 
-def _is_another_car(workshop, car, plate, answers, card=None):
-    """Whether the car in front of you is another car than this one, as the person answered.
-    Until they do, the save asks (KNOWN-10). Another car, checked against its RC, takes the
-    plate when this car has it today."""
-    if _answered(answers, "brand", "another", car):
+def _doubt(workshop, car, brand, vin, answers, *, old=False):
+    """The question that says whether this is the car in front of you, None when nothing asks it:
+    "brand", for an old plate or another brand (KNOWN-10), or "own_vin", for a VIN that is not
+    the car's (KNOWN-20). One question is enough, so the brand's comes alone. The VIN's stands
+    when the VIN is emptied after it: a person who said that it is another car still said so, and
+    one whose save was refused since is asked again (KNOWN-13). A box this save does not change is
+    None."""
+    if old or (brand is not None and _another_brand(workshop, car, brand)):
+        return "brand"
+    said = any(_answered(answers, "own_vin", answer, car) for answer in ("another", "asked"))
+    return "own_vin" if _another_vin(workshop, car, vin) or (vin == "" and said) else None
+
+
+def _is_another_car(workshop, car, plate, answers, doubt, *, vin="", card=None):
+    """Whether the car in front of you is another car than this one, as the person answered this
+    doubt; until they do, the save asks (KNOWN-10, KNOWN-20). Another car, checked against its RC,
+    takes the plate when this car has it today, but never from a car with an open job card besides
+    this one: both are in the workshop, so one of the cards is wrong (KNOWN-12)."""
+    if _answered(answers, doubt, "another", car):
         if car.plate == plate:
+            open_card = open_card_of(workshop, car)
+            if open_card is not None and open_card != card:
+                raise CarHasOpenCard(open_card)
             empty_plate(workshop, car)
         return True
-    if not _answered(answers, "brand", "same", car):
-        raise _ask(workshop, "brand", car, plate, card=card)
+    if not _answered(answers, doubt, "same", car):
+        raise _ask(workshop, doubt, car, plate, card=card, vin=vin)
     return False
 
 
@@ -176,28 +220,35 @@ def _not_what_it_holds(filled, car):
     return kept
 
 
+def _is_named(workshop, car, brand, car_model):
+    """Whether these two boxes hold this car's own name, as the fill writes it (KNOWN-4)."""
+    same_model = tidy_spaces(car_model).lower() == car.car_model.name.lower()
+    return same_model and not _another_brand(workshop, car, brand)
+
+
 def _car_for_a_new_card(workshop, typed, answers):
     """The car a new job card is for, saved with what was typed on it (JOB-14).
 
     The plate finds its car, by its plate today or an old one (KNOWN-1). A car with that plate
     today and an open job card is refused first (JOB-4). An old plate always asks first, and
-    so does another brand (KNOWN-10) or a VIN saved on another car (KNOWN-11, KNOWN-12). A box
-    left empty changes nothing.
+    so does another brand (KNOWN-10), another VIN than the car's own (KNOWN-20) or a VIN saved on
+    another car (KNOWN-11, KNOWN-12). A box left empty changes nothing.
     """
     plate = tidy_plate(typed["plate"])
     brand, car_model = typed["brand"], typed["car_model"]
     filled = {box: typed[box] for box in CAR_OWN_BOXES if typed.get(box)}
 
     car = car_for_plate(workshop, plate)
+    not_this_one = None  # the car the plate names, once the person said that it is another
     if car is not None:
         old = car.plate != plate
         if not old:
             _refuse_a_second_open_card(workshop, car)
-        if (old or _another_brand(workshop, car, brand)) and _is_another_car(
-            workshop, car, plate, answers
-        ):
+        vin = filled.get("vin", "")
+        doubt = _doubt(workshop, car, brand, vin, answers, old=old)
+        if doubt and _is_another_car(workshop, car, plate, answers, doubt, vin=vin):
             filled = _not_what_it_holds(filled, car)
-            car = None
+            not_this_one, car = car, None
         elif old:
             _refuse_a_second_open_card(workshop, car)
 
@@ -206,9 +257,11 @@ def _car_for_a_new_card(workshop, typed, answers):
     )
     if car is None:
         return change_car(workshop, new_car(workshop, plate, brand, car_model), filled)
-    return change_car(
-        workshop, car, {"plate": plate, "brand": brand, "car_model": car_model, **filled}
-    )
+    changes = {"plate": plate, "brand": brand, "car_model": car_model, **filled}
+    if not_this_one is not None and _is_named(workshop, not_this_one, brand, car_model):
+        # The fill wrote the other car's name there, and the car its VIN found keeps its own.
+        del changes["brand"], changes["car_model"]
+    return change_car(workshop, car, changes)
 
 
 def _moved_onto(workshop, card, target, plate, shown, answers):
@@ -254,8 +307,9 @@ def _car_after_changes(workshop, card, car_changes, answers):
 
     A plate that names another car moves the card there (KNOWN-14). A plate that names no car
     is the car's new plate, or another car's (KNOWN-15). Another brand on a car with other
-    visits asks first (KNOWN-10), and so does a VIN saved on another car (KNOWN-11). Each move
-    asks first, and the answers come back with the next send (KNOWN-13).
+    visits asks first (KNOWN-10), and so does another VIN than its own (KNOWN-20), or a VIN saved
+    on another car (KNOWN-11). Each move asks first, and the answers come back with the next send
+    (KNOWN-13).
     """
     car = card.car
     # The car's boxes as the page shows them: the car's own, with what this person changed.
@@ -291,14 +345,15 @@ def _car_after_changes(workshop, card, car_changes, answers):
             elif not _answered(answers, "plate", "new", car):
                 raise _ask(workshop, "plate", car, plate, card=card)
 
-    if (
-        "brand" in car_changes
-        and target == car
-        and _another_brand(workshop, car, car_changes["brand"])
-        and has_other_visits(workshop, car, card)
-        and _is_another_car(workshop, car, plate, answers, card=card)
-    ):
-        target = None
+    if target == car:
+        vin = car_changes.get("vin")
+        doubt = _doubt(workshop, car, car_changes.get("brand"), vin, answers)
+        if (
+            doubt
+            and has_other_visits(workshop, car, card)
+            and _is_another_car(workshop, car, plate, answers, doubt, vin=vin or "", card=card)
+        ):
+            target = None
 
     # A card moving to another car asks about a typed VIN only if that car takes it, below.
     if car_changes.get("vin") and (target is None or target == car):
@@ -372,19 +427,32 @@ def _add_concerns(card, by, rows, saved_words):
     return added
 
 
-def _add_job_lines(card, rows, saved_words):
+def _add_job_lines(card, rows, saved=(), shown=()):
     """Adds new job lines, each with its tick (JOB-68), leaving out repeats, the same way
-    (JOB-37). It answers whether it added any."""
-    added = False
+    (JOB-37). A repeat sent ticked ticks the job it repeats, because the person said that it is
+    done, and only a done job goes on the bill (JOB-69). It does so only for a job their page
+    showed, `shown` by its key, or one this same send adds: sent again hours later, it never puts
+    back the tick of a job it added the first time, when someone took it off since (JOB-43). It
+    answers whether it changed any."""
+    by_words = {line.text.lower(): line for line in saved}
+    may_tick = set(shown)
+    changed = False
     for row in rows:
-        text = tidy_spaces(row["text"])
-        if text and text.lower() not in saved_words:
-            saved_words.add(text.lower())
-            JobLine(
-                workshop=card.workshop, job_card=card, text=text, done=bool(row.get("done"))
-            ).save()
-            added = True
-    return added
+        text, done = tidy_spaces(row["text"]), bool(row.get("done"))
+        if not text:
+            continue
+        line = by_words.get(text.lower())
+        if line is None:
+            line = JobLine(workshop=card.workshop, job_card=card, text=text, done=done)
+            may_tick.add(line.pk)
+        elif done and not line.done and line.pk in may_tick:
+            line.done = True
+        else:
+            continue
+        line.save()
+        by_words[text.lower()] = line
+        changed = True
+    return changed
 
 
 def _end_hold(card, by):
@@ -463,7 +531,7 @@ def make_job_card(
             raise
         _step(card, by, StepKind.CAR_IN)
         _add_concerns(card, by, concerns, set())
-        _add_job_lines(card, job_lines, set())
+        _add_job_lines(card, job_lines)
     return card
 
 
@@ -539,7 +607,7 @@ def _change_concerns(card, by, saved, new):
     return changed or bool(added), started or ConcernStatus.WORKING in added
 
 
-def _change_job_lines(card, saved, new):
+def _change_job_lines(card, saved, new, shown):
     """The same for job lines, which have a Done tick in place of a status (JOB-36, JOB-43,
     JOB-68): a tick changed on its own is saved, as words are, and only what this person
     changed. It answers whether a job line changed."""
@@ -557,7 +625,7 @@ def _change_job_lines(card, saved, new):
         if (row.text, row.done) != before:
             row.save()
             changed = True
-    return _add_job_lines(card, new, {row.text.lower() for row in rows.values()}) or changed
+    return _add_job_lines(card, new, rows.values(), shown) or changed
 
 
 def change_job_card(
@@ -571,11 +639,13 @@ def change_job_card(
     new_concerns=(),
     saved_lines=(),
     new_lines=(),
+    lines_shown=(),
     answers=frozenset(),
 ):
     """Applies only what this person changed since opening the page, in one locked
     transaction (JOB-43). So a tablet left open all morning can never put back Office's fix
-    or a concern's old status. A repeat changes nothing more (JOB-37, JOB-41).
+    or a concern's old status. A repeat changes nothing more (JOB-37, JOB-41). `lines_shown` are
+    the keys of the job lines their page showed.
 
     A change of the car's boxes can move the card to the right car, after asking (KNOWN-14,
     KNOWN-15), and a car the move leaves with no job card is removed (KNOWN-16). A question
@@ -594,10 +664,14 @@ def change_job_card(
         car_changes = {box: changes[box] for box in CAR_BOXES if box in changes}
         if car_changes:
             car = _car_after_changes(workshop, card, car_changes, answers)
-            if car != card.car:
+            moved = car != card.car
+            if moved:
                 left = card.car
             card.car = car
-            card.plate = car.plate
+            # Else the card keeps the plate it came with, whatever its car has by now (JOB-13): a
+            # newer one, or none, when another car took it (KNOWN-3).
+            if moved or "plate" in car_changes:
+                card.plate = car.plate
         _change_customer(card, changes)
         for box in CARD_BOXES:
             if box in changes:
@@ -617,7 +691,7 @@ def change_job_card(
         if left is not None:
             remove_if_unused(workshop, left)
         concerns_changed, started = _change_concerns(card, by, saved_concerns, new_concerns)
-        lines_changed = _change_job_lines(card, saved_lines, new_lines)
+        lines_changed = _change_job_lines(card, saved_lines, new_lines, lines_shown)
         if changes or concerns_changed or lines_changed:
             if started:
                 _end_hold(card, by)
