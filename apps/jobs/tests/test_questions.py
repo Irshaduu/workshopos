@@ -1,7 +1,7 @@
 """What a save asks before it uses one car's record for another, and moving an open job card
 to the right car (docs/rules/known-plate.md, KNOWN-1 to KNOWN-3, KNOWN-10 to KNOWN-17 and
 KNOWN-20;
-apps/jobs/services.py). The page's wiring: test_pages.py."""
+apps/jobs/services.py). The cards' words and the notice after them: test_pages.py."""
 
 import threading
 import time
@@ -868,41 +868,48 @@ def test_known_20_another_vin_on_a_known_plate_asks_first_and_saves_nothing(plac
         make(place, plate="KL10AA1000", vin=OTHER_VIN, car_model="X5", chassis_code="G05")
 
     question = asked.value
-    assert (question.kind, question.car, question.vin) == ("own_vin", known, OTHER_VIN)
+    assert (question.kind, question.car, question.over) == ("vin", known, known)
+    assert (question.vin, question.same) == (OTHER_VIN, False)
     assert question.last_in == timezone.localdate() - timedelta(days=40)
     assert (again(known).vin, again(known).name) == (VIN, "BMW 520d")
     assert numbers_used(place) == 0
 
 
-def test_known_20_same_car_takes_the_vin_typed(place):
+def test_known_20_a_vin_that_was_checked_takes_the_place_of_the_saved_one(place):
     known = a_car(place, "KL10AA1000", vin=VIN)
 
-    card = make(place, plate="KL10AA1000", vin=OTHER_VIN, answers={said("own_vin", "same", known)})
+    card = make(place, plate="KL10AA1000", vin=OTHER_VIN, answers={said("vin", "keep", known)})
 
     assert card.car == known
     assert again(known).vin == OTHER_VIN
 
 
-def test_known_20_another_car_takes_the_plate_and_the_other_keeps_its_vin(place):
-    known = a_car(place, "KL10AA1000", vin=VIN, chassis_code="G30", colour=Colour.BLACK)
-    earlier = visit(place, known)
+@pytest.mark.parametrize("answer", ["same", "another"])
+def test_known_20_no_answer_about_a_vin_makes_a_second_car(place, answer):
+    """Its one button says that the plate and the VIN are right. A plate that passed to another car
+    is taken off the first one by hand (Car profiles)."""
+    known = a_car(place, "KL10AA1000", vin=VIN)
 
-    card = make(
-        place,
-        plate="KL10AA1000",
-        car_model="X5",
-        vin=OTHER_VIN,
-        # The fill wrote the other car's colour, and nobody changed it (KNOWN-10).
-        colour=Colour.BLACK,
-        answers={said("own_vin", "another", known)},
-    )
+    with pytest.raises(Question):
+        make(place, plate="KL10AA1000", vin=OTHER_VIN, answers={said("vin", answer, known)})
 
-    assert card.car != known
-    assert (card.car.plate, card.car.vin, card.car.name) == ("KL10AA1000", OTHER_VIN, "BMW X5")
-    assert card.car.colour == ""
-    known = again(known)
-    assert (known.plate, known.vin, known.name, known.chassis_code) == ("", VIN, "BMW 520d", "G30")
-    assert fresh(earlier).car == known
+    assert cars(place).get() == known
+    assert (again(known).plate, again(known).vin) == ("KL10AA1000", VIN)
+
+
+def test_known_20_one_card_asks_about_the_cars_own_vin_and_the_car_the_typed_one_is_on(place):
+    known = a_car(place, "KL10AA1000", vin=VIN)
+    x5 = a_car(place, "KL07AB1234", model="X5", vin=OTHER_VIN)
+
+    with pytest.raises(Question) as asked:
+        make(place, plate="KL10AA1000", vin=OTHER_VIN)
+    question = asked.value
+    assert (question.kind, question.car, question.over) == ("vin", x5, known)
+    assert (question.vin, question.same) == (OTHER_VIN, False)
+
+    card = make(place, plate="KL10AA1000", vin=OTHER_VIN, answers={said("vin", "keep", x5)})
+    assert card.car == known
+    assert (again(known).vin, again(x5).vin) == (OTHER_VIN, "")
 
 
 @pytest.mark.parametrize(
@@ -940,21 +947,11 @@ def test_known_20_a_saved_card_asks_only_when_its_car_has_another_visit(place):
     visit(place, lone.car)
     with pytest.raises(Question) as asked:
         change(place, lone, changes={"vin": VIN})
-    assert (asked.value.kind, asked.value.vin) == ("own_vin", VIN)
+    assert (asked.value.kind, asked.value.over, asked.value.vin) == ("vin", lone.car, VIN)
     assert fresh(lone).car.vin == OTHER_VIN
 
-
-def test_known_20_a_saved_card_moves_to_a_new_car_when_it_is_another(place):
-    card = make(place, plate="KL10AA1000", vin=VIN)
-    left = card.car
-    visit(place, left)
-
-    change(place, card, changes={"vin": OTHER_VIN}, answers={said("own_vin", "another", left)})
-
-    card = fresh(card)
-    assert card.car != left
-    assert (card.plate, card.car.plate, card.car.vin) == ("KL10AA1000", "KL10AA1000", OTHER_VIN)
-    assert (again(left).plate, again(left).vin) == ("", VIN)
+    change(place, lone, changes={"vin": VIN}, answers={said("vin", "keep", lone.car)})
+    assert (fresh(lone).car, again(lone.car).vin) == (lone.car, VIN)
 
 
 @pytest.mark.parametrize(("brand", "model"), [("BMW", "X5"), ("Audi", "A4")])
@@ -970,17 +967,22 @@ def test_known_20_a_car_with_no_vin_is_only_asked_to_check_the_vin(place, brand,
     assert (asked.value.kind, asked.value.car, asked.value.same) == ("vin", holder, False)
 
 
-def test_known_20_a_vin_of_a_car_on_the_floor_is_refused_with_no_question_first(place):
-    """The other car's RC lay on the desk, and the car in front of you has no VIN yet (KNOWN-12)."""
-    known = a_car(place, "KL10AA1000")
-    on_the_floor = a_car(place, "KL07AB1234", model="X5", vin=VIN)
+@pytest.mark.parametrize(
+    "saved", [pytest.param("", id="no VIN yet"), pytest.param(VIN, id="a VIN of its own")]
+)
+def test_known_20_a_vin_of_a_car_on_the_floor_is_refused_with_no_question_first(place, saved):
+    """The other car's RC lay on the desk (KNOWN-12). The VIN is taken out, and the visit goes on
+    the car its plate names, with its own VIN."""
+    known = a_car(place, "KL10AA1000", vin=saved)
+    on_the_floor = a_car(place, "KL07AB1234", model="X5", vin=OTHER_VIN)
     open_card = visit(place, on_the_floor, status=JobCardStatus.OPEN)
 
     with pytest.raises(CarHasOpenCard) as refused:
-        make(place, plate="KL10AA1000", vin=VIN)
+        make(place, plate="KL10AA1000", vin=OTHER_VIN)
     assert (refused.value.card, refused.value.box) == (open_card, "vin")
 
     assert make(place, plate="KL10AA1000", vin="").car == known
+    assert again(known).vin == saved
 
 
 def test_known_20_an_old_plate_asks_only_its_own_question(place):
@@ -1009,75 +1011,86 @@ def test_known_20_a_saved_card_with_another_brand_and_vin_asks_once(place):
     assert (again(card.car).vin, again(card.car).name) == (OTHER_VIN, "Audi A4")
 
 
-def test_known_20_the_car_found_by_its_vin_keeps_its_own_name(place):
-    """The number moved from a 520d to the owner's X5. The fill wrote 520d in the boxes, and nobody
-    typed it, so the X5 is never renamed."""
-    old_car = a_car(place, "KL10AA1000", vin=VIN)
+# KNOWN-11: after "another car" the car the VIN is on may be the one in front of you.
+
+
+def test_known_11_the_car_found_by_its_vin_keeps_its_own_name(place):
+    """An old plate of the 520d is on the X5 now. The fill wrote 520d in the boxes, and nobody typed
+    it, so the X5 is never renamed."""
+    old_car = a_car(place, "KL10BB2000", vin=VIN)
+    visit(place, old_car, plate="KL10AA1000")
     x5 = a_car(place, "TMP4521", model="X5", vin=OTHER_VIN)
-    answers = {said("own_vin", "another", old_car), said("vin", "same", x5)}
+    answers = {said("brand", "another", old_car), said("vin", "same", x5)}
 
     card = make(place, plate="KL10AA1000", car_model="520D", vin=OTHER_VIN, answers=answers)
 
     assert card.car == x5
     assert (again(x5).name, again(x5).plate) == ("BMW X5", "KL10AA1000")
-    assert (again(old_car).plate, again(old_car).vin) == ("", VIN)
+    assert (again(old_car).plate, again(old_car).vin) == ("KL10BB2000", VIN)
 
 
-def test_known_20_a_name_typed_for_the_car_found_by_its_vin_is_its_name(place):
-    old_car = a_car(place, "KL10AA1000", vin=VIN)
+def test_known_11_a_name_typed_for_the_car_found_by_its_vin_is_its_name(place):
+    old_car = a_car(place, "KL10BB2000", vin=VIN)
+    visit(place, old_car, plate="KL10AA1000")
     x5 = a_car(place, "TMP4521", model="X5", vin=OTHER_VIN)
-    answers = {said("own_vin", "another", old_car), said("vin", "same", x5)}
+    answers = {said("brand", "another", old_car), said("vin", "same", x5)}
 
     make(place, plate="KL10AA1000", car_model="X5 M", vin=OTHER_VIN, answers=answers)
 
     assert again(x5).name == "BMW X5 M"
 
 
-def test_known_13_another_car_stays_another_car_when_the_vin_is_emptied_after_it(place):
-    """The VIN was read from the wrong RC, so the person takes it out and saves again."""
-    known = a_car(place, "KL10AA1000", vin=VIN)
-    answers = {said("own_vin", "another", known)}
-
-    card = make(place, plate="KL10AA1000", car_model="X5", vin="", answers=answers)
-
-    assert (card.car.name, card.car.vin) == ("BMW X5", "")
-    assert (again(known).name, again(known).vin, again(known).plate) == ("BMW 520d", VIN, "")
-
-
-def test_known_13_a_vin_put_right_after_another_car_is_this_car_again(place):
-    """Fixing a box and saving again is always a way out."""
-    known = a_car(place, "KL10AA1000", vin=VIN)
-
-    card = make(place, plate="KL10AA1000", vin=VIN, answers={said("own_vin", "another", known)})
-
-    assert card.car == known
-    assert again(known).plate == "KL10AA1000"
-
-
-def test_known_13_the_same_on_a_saved_card(place):
-    card = make(place, plate="KL10AA1000", vin=VIN)
-    left = card.car
-    visit(place, left)
-
-    change(place, card, changes={"vin": ""}, answers={said("own_vin", "another", left)})
-
-    assert fresh(card).car != left
-    assert (again(left).vin, fresh(card).car.vin) == (VIN, "")
+# KNOWN-13: the likeliest reason for a question is a typing slip, so fixing its box and saving again
+# is the first way out, and it changes nothing on the car that was asked about.
 
 
 @pytest.mark.parametrize(
-    ("kind", "changes"),
-    [("own_vin", {"vin": OTHER_VIN}), ("brand", {"brand": "Audi", "car_model": "A4"})],
+    ("typed", "put_right"),
+    [
+        pytest.param(
+            {"plate": "KL10AA1000", "car_model": "X5", "vin": OTHER_VIN},
+            {"plate": "KL10AA1001"},
+            id="the plate of another BMW",
+        ),
+        pytest.param(
+            {"plate": "KL10AA1000", "brand": "Audi", "car_model": "A4"},
+            {"plate": "KL10AA1001"},
+            id="the plate of a car of another brand",
+        ),
+        pytest.param(
+            {"plate": "KL10AA1000", "vin": OTHER_VIN}, {"vin": VIN}, id="a VIN from the wrong RC"
+        ),
+        pytest.param({"plate": "DL01AB1234"}, {"plate": "KL10AA1000"}, id="its old plate by habit"),
+        pytest.param(
+            {"plate": "KL10AA1007", "vin": VIN},
+            {"plate": "KL10AA1000"},
+            id="its own plate with one digit wrong",
+        ),
+    ],
 )
-def test_known_12_a_waiting_card_never_takes_the_plate_of_a_car_on_the_floor(place, kind, changes):
+def test_known_13_a_slip_put_right_in_its_box_changes_nothing_on_the_car(place, typed, put_right):
+    car = a_car(place, "KL10AA1000", vin=VIN)
+    visit(place, car, plate="DL01AB1234")
+
+    with pytest.raises(Question) as asked:
+        make(place, **typed)
+    assert asked.value.car == car
+    make(place, **{**typed, **put_right})
+
+    now = again(car)
+    assert (now.name, now.plate, now.vin) == ("BMW 520d", "KL10AA1000", VIN)
+
+
+def test_known_12_a_waiting_card_never_takes_the_plate_of_a_car_on_the_floor(place):
     """The car waits for its bill on one card, and is back on another."""
     waiting = make(place, plate="KL10AA1000", vin=VIN)
     JobCard.objects.filter(pk=waiting.pk).update(status=JobCardStatus.COMPLETED)
     on_the_floor = make(place, plate="KL10AA1000")
     assert on_the_floor.car == waiting.car
+    changes = {"brand": "Audi", "car_model": "A4"}
 
     with pytest.raises(CarHasOpenCard) as refused:
-        change(place, waiting, changes=changes, answers={said(kind, "another", waiting.car)})
+        change(place, waiting, changes=changes, answers={said("brand", "another", waiting.car)})
 
     assert refused.value.card == on_the_floor
     assert again(waiting.car).plate == "KL10AA1000"
@@ -1087,7 +1100,7 @@ def test_known_12_a_waiting_card_never_takes_the_plate_of_a_car_on_the_floor(pla
 @pytest.mark.parametrize(
     ("kind", "changes"),
     [
-        ("own_vin", {"vin": OTHER_VIN}),
+        ("vin", {"vin": OTHER_VIN}),
         ("brand", {"brand": "Audi", "car_model": "A4"}),
         ("plate", {"plate": "KL10BB2000"}),
     ],

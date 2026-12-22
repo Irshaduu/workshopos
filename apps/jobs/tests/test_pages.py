@@ -11,13 +11,14 @@ own: the open row's new names (tests/js/job-card.test.js), and the colour a know
 import re
 import threading
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from django.db import connection, transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from apps.accounts.models import Role
 from apps.accounts.roles import PERMISSIONS
@@ -34,13 +35,19 @@ from apps.jobs.models import (
     NumberCounter,
     StepKind,
 )
+from apps.jobs.selectors import cars_before_an_answered_save, what_the_answers_did
 from apps.jobs.services import end_as_settled, lock_job_card, put_on_hold
 from apps.jobs.tests.cards import visit
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
-from apps.jobs.tests.page_reader import first_button_of, menu_rows, what_the_page_sends
+from apps.jobs.tests.page_reader import (
+    first_button_of,
+    menu_rows,
+    question_of,
+    what_the_page_sends,
+)
 from apps.staff.tests.factories import StaffMemberFactory
-from apps.vehicles.models import Colour
-from apps.vehicles.services import empty_vin
+from apps.vehicles.models import Car, Colour
+from apps.vehicles.services import remove_if_unused
 from apps.vehicles.tests.factories import CarFactory, CustomerFactory
 from apps.workshops.tests.factories import BranchFactory, first_branch
 
@@ -1203,7 +1210,7 @@ def test_known_13_an_answer_given_comes_back_with_the_next_question(client, offi
 
     assert f'<input type="hidden" name="answers" value="{first}">' in html
     assert f'name="answers" value="vin:same:{bmw.pk}"' in html
-    assert "Is it the same car, now with KL10AA1000?" in html
+    assert "Did it get a new plate, KL10AA1000?" in html
     assert not cards_of(office).exists()
 
 
@@ -1329,9 +1336,26 @@ def asks_to_check_the_vin(client, member):
     return send_new_card(client, plate="KL10AA1000", vin=VIN)
 
 
+def asks_to_check_the_vin_of_a_car_with_none(client, member):
+    a_bmw(member, "KL10AA1000")
+    return asks_to_check_the_vin(client, member)
+
+
 def asks_about_another_vin(client, member):
     known = a_bmw(member, "KL10AA1000", vin=VIN)
     return send_new_card(client, plate=known.plate, vin=OTHER_VIN)
+
+
+def asks_about_another_vin_that_is_on_another_car(client, member):
+    a_bmw(member, "KL10AA1000", vin=VIN)
+    CarFactory(
+        workshop=member.workshop,
+        plate="KL07AB1234",
+        vin=OTHER_VIN,
+        car_model__brand__name="Audi",
+        car_model__name="A4",
+    )
+    return send_new_card(client, plate="KL10AA1000", vin=OTHER_VIN)
 
 
 def asks_about_a_saved_cards_vin(client, member):
@@ -1345,10 +1369,23 @@ def asks_to_move(client, member):
     return send_card(client, card_of(member), plate=other.plate)
 
 
+def asks_to_move_from_a_car_with_visits(client, member):
+    other = a_bmw(member, "KL10AB2000")
+    car = known_toyota(member)
+    visit(member.workshop, car)
+    return send_card(client, card_of(member, car=car), plate=other.plate)
+
+
 def asks_to_move_to_an_old_plate(client, member):
     other = a_bmw(member, "KL10AB2000")
     visit(member.workshop, other, plate="KA01AB1234")
-    return send_card(client, card_of(member), plate="KA01AB1234")
+    audi = CarFactory(
+        workshop=member.workshop,
+        plate="KL07AB1234",
+        car_model__brand__name="Audi",
+        car_model__name="A4",
+    )
+    return send_card(client, card_of(member, car=audi), plate="KA01AB1234")
 
 
 def asks_about_a_new_plate(client, member):
@@ -1357,37 +1394,260 @@ def asks_about_a_new_plate(client, member):
     return send_card(client, card_of(member, car=car), plate="KL10AA1001")
 
 
+TYPED_WRONG = "If it was typed wrong, fix it below and save again."
+FIX_THE_PLATE = f"Check the plate on the car in front of you. {TYPED_WRONG}"
+FIX_THE_BRAND = (
+    "Check the plate on the car in front of you. If the plate or the brand was typed wrong, fix it "
+    "below and save again."
+)
+FIX_THE_VIN = (
+    "Check the plate and the VIN on this car's RC. If one was typed wrong, fix it below and save "
+    "again."
+)
+SAME_OR_ANOTHER = ["The plate is right, same car", "The plate is right, another car"]
+BOTH_ARE_RIGHT = ["Both are right"]
+
+
 @pytest.mark.parametrize(
-    ("asks", "button"),
+    ("asks", "title", "words", "buttons"),
     [
-        (asks_about_another_brand, 0),
-        (asks_about_another_brand, 1),
-        (asks_about_an_old_plate, 0),
-        (asks_about_an_old_plate, 1),
-        (asks_about_a_saved_cards_brand, 0),
-        (asks_about_a_saved_cards_brand, 1),
-        (asks_about_the_same_car_by_its_vin, 0),
-        (asks_about_the_same_car_by_its_vin, 1),
-        (asks_to_check_the_vin, 0),
-        (asks_about_another_vin, 0),
-        (asks_about_another_vin, 1),
-        (asks_about_a_saved_cards_vin, 0),
-        (asks_about_a_saved_cards_vin, 1),
-        (asks_to_move, 0),
-        (asks_to_move_to_an_old_plate, 0),
-        (asks_to_move_to_an_old_plate, 1),
-        (asks_about_a_new_plate, 0),
-        (asks_about_a_new_plate, 1),
+        (
+            asks_about_another_brand,
+            "Check the plate",
+            f"KL10AA1000 is the plate of Toyota Innova. You typed BMW 520d. {FIX_THE_BRAND}",
+            SAME_OR_ANOTHER,
+        ),
+        (
+            asks_about_an_old_plate,
+            "Check the plate",
+            "KA01AB1234 was a plate of BMW 520d. Its plate now is KL10AA2000. Last in on "
+            f"{{day}}. {FIX_THE_PLATE}",
+            SAME_OR_ANOTHER,
+        ),
+        (
+            asks_about_a_saved_cards_brand,
+            "Check the plate",
+            "BMW 520d, KL10AA1000, has earlier visits. Last in on {day}. You typed Toyota 520d. "
+            f"{FIX_THE_BRAND}",
+            SAME_OR_ANOTHER,
+        ),
+        (
+            asks_about_the_same_car_by_its_vin,
+            "Is this a new plate?",
+            "This VIN is on BMW 520d, KA01AB1234. Did it get a new plate, KL10AA1000? If the plate "
+            "or the VIN was typed wrong, fix it below and save again.",
+            ["Yes, a new plate", "The VIN is right, another car"],
+        ),
+        (
+            asks_to_check_the_vin,
+            "Check the VIN",
+            f"This VIN is on Toyota Innova, KA01AB1234. {FIX_THE_VIN}",
+            BOTH_ARE_RIGHT,
+        ),
+        (
+            asks_about_another_vin,
+            "Check the VIN",
+            f"KL10AA1000 is the plate of BMW 520d. Its VIN is {VIN}, and you typed {OTHER_VIN}. "
+            f"{FIX_THE_VIN}",
+            BOTH_ARE_RIGHT,
+        ),
+        (
+            asks_about_another_vin_that_is_on_another_car,
+            "Check the VIN",
+            f"KL10AA1000 is the plate of BMW 520d. Its VIN is {VIN}, and you typed {OTHER_VIN}. "
+            f"This VIN is on Audi A4, KL07AB1234. {FIX_THE_VIN}",
+            BOTH_ARE_RIGHT,
+        ),
+        (
+            asks_about_a_saved_cards_vin,
+            "Check the VIN",
+            "BMW 520d, KL10AA1000, has earlier visits. Last in on {day}. "
+            f"Its VIN is {VIN}, and you typed {OTHER_VIN}. {FIX_THE_VIN}",
+            BOTH_ARE_RIGHT,
+        ),
+        (
+            asks_to_move,
+            "Move this job card?",
+            f"KL10AB2000 is the plate of BMW 520d. {TYPED_WRONG}",
+            ["Move job card"],
+        ),
+        (
+            asks_to_move_to_an_old_plate,
+            "Check the plate",
+            "KA01AB1234 was a plate of BMW 520d. Its plate now is KL10AB2000. Last in on "
+            f"{{day}}. {FIX_THE_PLATE}",
+            SAME_OR_ANOTHER,
+        ),
+        (
+            asks_about_a_new_plate,
+            "Is this a new plate?",
+            "BMW 520d has the plate KL10AA1000, with earlier visits. Did it get a new plate, "
+            f"KL10AA1001? {TYPED_WRONG}",
+            ["Yes, a new plate", "No, another car"],
+        ),
     ],
 )
-def test_known_13_every_button_answers_its_question(client, office, asks, button):
+def test_known_13_a_card_says_what_to_check_and_its_buttons_what_is_right(
+    client, office, asks, title, words, buttons
+):
+    """A person who typed wrong finds no true button, and the words send them to the box."""
+    asked = question_of(asks(client, office).text)
+
+    day = date_format(timezone.localdate() - timedelta(days=30), "DATE_FORMAT")
+    assert (asked.title, asked.words, asked.buttons) == (title, words.format(day=day), buttons)
+
+
+A_NEW_PLATE = "A new plate is the car's from today, and its earlier job cards keep theirs."
+
+
+@pytest.mark.parametrize(
+    ("asks", "more"),
+    [
+        (
+            asks_about_another_brand,
+            "Same car: it gets the brand and model you typed. Another car: this car takes "
+            "KL10AA1000 from Toyota Innova, which keeps its visits.",
+        ),
+        (
+            asks_about_an_old_plate,
+            "Same car: its plate is KA01AB1234 again. Another car: this car takes KA01AB1234, and "
+            "nothing changes on BMW 520d.",
+        ),
+        (
+            asks_about_a_saved_cards_brand,
+            "Same car: it gets the brand and model you typed. Another car: this job card moves "
+            "to a new car with KL10AA1000, and BMW 520d keeps its visits.",
+        ),
+        (
+            asks_about_the_same_car_by_its_vin,
+            f"{A_NEW_PLATE} Another car: this car keeps the VIN, and the VIN of BMW 520d is asked "
+            "again at its next visit.",
+        ),
+        (asks_to_check_the_vin, "Then the VIN of Toyota Innova is asked again at its next visit."),
+        (asks_about_another_vin, "Then the VIN you typed takes the place of the saved one."),
+        (
+            asks_about_another_vin_that_is_on_another_car,
+            "Then the VIN you typed takes the place of the saved one, and the VIN of Audi A4 is "
+            "asked again at its next visit.",
+        ),
+        (
+            asks_to_move,
+            "NUMBER keeps its number and everything on it, and the car's boxes then show that "
+            "car's own.",
+        ),
+        (
+            asks_to_move_to_an_old_plate,
+            "Same car: NUMBER moves to BMW 520d with everything on it, and its plate is KA01AB1234 "
+            "again. Another car: this car takes KA01AB1234, and nothing changes on BMW 520d.",
+        ),
+        (
+            asks_about_a_new_plate,
+            f"{A_NEW_PLATE} Another car: this job card moves to a new car with KL10AA1001, and BMW "
+            "520d keeps KL10AA1000.",
+        ),
+    ],
+)
+def test_known_13_the_small_words_say_what_each_button_does(client, office, asks, more):
+    asked = question_of(asks(client, office).text)
+
+    assert re.sub(r"F-\d+", "NUMBER", asked.more) == more
+
+
+@pytest.mark.parametrize(
+    ("asks", "button", "did"),
+    [
+        (asks_about_another_brand, 0, "KL10AA1000 is BMW 520d now. It was Toyota Innova."),
+        (
+            asks_about_another_brand,
+            1,
+            "It is saved as a new car. The other car, Toyota Innova, has no plate now, and keeps "
+            "its visits.",
+        ),
+        (
+            asks_about_an_old_plate,
+            0,
+            "The plate of BMW 520d is KA01AB1234 now. It was KL10AA2000.",
+        ),
+        (
+            asks_about_an_old_plate,
+            1,
+            "It is saved as a new car. The other car, BMW 520d, KL10AA2000, stays as it was.",
+        ),
+        (asks_about_a_saved_cards_brand, 0, "KL10AA1000 is Toyota 520d now. It was BMW 520d."),
+        (
+            asks_about_a_saved_cards_brand,
+            1,
+            "It is saved as a new car. The other car, BMW 520d, has no plate now, and keeps its "
+            "visits.",
+        ),
+        (
+            asks_about_the_same_car_by_its_vin,
+            0,
+            "The plate of BMW 520d is KL10AA1000 now. It was KA01AB1234.",
+        ),
+        (
+            asks_about_the_same_car_by_its_vin,
+            1,
+            "It is saved as a new car. The other car, BMW 520d, KA01AB1234, has no VIN now.",
+        ),
+        (
+            asks_to_check_the_vin,
+            0,
+            "It is saved as a new car. The other car, Toyota Innova, KA01AB1234, has no VIN now.",
+        ),
+        # Its own car had no VIN, so there is nothing to say of it.
+        (
+            asks_to_check_the_vin_of_a_car_with_none,
+            0,
+            "The other car, Toyota Innova, KA01AB1234, has no VIN now.",
+        ),
+        (asks_about_another_vin, 0, f"The VIN of BMW 520d is changed. It was {VIN}."),
+        (
+            asks_about_another_vin_that_is_on_another_car,
+            0,
+            f"The VIN of BMW 520d is changed. It was {VIN}. The other car, Audi A4, KL07AB1234, "
+            "has no VIN now.",
+        ),
+        (asks_about_a_saved_cards_vin, 0, f"The VIN of BMW 520d is changed. It was {VIN}."),
+        (asks_to_move, 0, "This job card is on BMW 520d now."),
+        # The car it leaves is not told about: no question named it, and nothing changed on it.
+        (asks_to_move_from_a_car_with_visits, 0, "This job card is on BMW 520d now."),
+        (
+            asks_to_move_to_an_old_plate,
+            0,
+            "This job card is on BMW 520d now. The plate of BMW 520d is KA01AB1234 now. It was "
+            "KL10AB2000.",
+        ),
+        (
+            asks_to_move_to_an_old_plate,
+            1,
+            "The plate of Audi A4 is KA01AB1234 now. It was KL07AB1234. The other car, BMW 520d, "
+            "KL10AB2000, stays as it was.",
+        ),
+        (
+            asks_about_a_new_plate,
+            0,
+            "The plate of BMW 520d is KL10AA1001 now. It was KL10AA1000.",
+        ),
+        (
+            asks_about_a_new_plate,
+            1,
+            "It is saved as a new car. The other car, BMW 520d, KL10AA1000, stays as it was.",
+        ),
+    ],
+)
+def test_known_21_the_notice_says_what_each_button_did(client, office, asks, button, did):
     asked = asks(client, office).text
-    value = re.findall(r'<button[^>]*name="answers" value="([^"]+)"', asked)[button]
-    action = re.search(r'<form id="job-form"[^>]* action="([^"]+)"', asked)[1]
+    value = re.findall(ANSWERS, asked)[button]
+    action = re.search(ACTION, asked)[1]
 
     response = client.post(action, {**what_the_page_sends(asked), "answers": value})
 
     assert response.status_code == 302
+    (notice,) = notices_of(response)
+    saved, _dot, rest = notice.partition(". ")
+    assert saved.startswith("Job card JC-") or saved.endswith(" updated")
+    assert rest == did
 
 
 def test_job_68_a_job_typed_again_and_ticked_ticks_the_one_on_the_page(client, office):
@@ -1412,71 +1672,78 @@ def test_known_15_the_question_of_a_car_with_no_plate_says_so(client, office):
     assert "no plate now, with earlier visits. Did it" not in asked
 
 
-def with_a_vin_of_a_car_on_the_floor(client, member, send):
-    """Sends another VIN over the car's own, answers "No, another car", and is refused, because
-    that VIN is on a car with an open job card: the wrong RC lay on the desk (KNOWN-12)."""
-    on_the_floor = CarFactory(workshop=member.workshop, plate="KL10AB2000", vin=OTHER_VIN)
-    card_of(member, car=on_the_floor)
-    asked = send(vin=OTHER_VIN).text
-    answer = re.findall(ANSWERS, asked)[1]
-    assert answer.startswith("own_vin:another:")
-    refused = client.post(
-        re.search(ACTION, asked)[1], {**what_the_page_sends(asked), "answers": answer}
-    ).text
+def test_known_11_a_car_with_no_plate_is_asked_about_its_new_one(client, office):
+    """Another car took its plate (KNOWN-3), and it is found again by its VIN."""
+    a_bmw(office, "", vin=VIN)
+
+    asked = send_new_card(client, plate="KL10BB2000", vin=VIN).text
+
+    assert question_of(asked).words.startswith(
+        "This VIN is on BMW 520d, no plate now. Is KL10BB2000 its new plate?"
+    )
+    yes = re.findall(ANSWERS, asked)[0]
+    action = re.search(ACTION, asked)[1]
+    saved = client.post(action, {**what_the_page_sends(asked), "answers": yes})
+    assert notices_of(saved) == [
+        "Job card JC-0001 saved for KL10BB2000. The plate of BMW 520d is KL10BB2000 now."
+    ]
+
+
+def test_known_21_a_vin_taken_out_of_a_saved_card_is_told_with_nothing_asked(client, office):
+    """A VIN from the wrong RC was refused, and the person empties the box. The car's own VIN goes
+    with it, so the notice gives it back to type again."""
+    car = a_bmw(office, "KL10AA1000", vin=VIN)
+    visit(office.workshop, car)
+    card = card_of(office, car=car)
+    card_of(office, car=CarFactory(workshop=office.workshop, vin=OTHER_VIN))
+    refused = send_card(client, card, vin=OTHER_VIN).text
     assert "which has an open job card" in refused
-    return re.search(ACTION, refused)[1], refused
+
+    saved = client.post(address("jobs:edit", card), what_the_page_sends(refused, vin=""))
+
+    assert notices_of(saved) == [f"KL10AA1000 updated. BMW 520d has no VIN now. It was {VIN}."]
 
 
-def test_known_20_a_vin_taken_out_after_a_refusal_is_asked_about_again(client, office):
-    """Else the visit would go on the first car in silence, with the X5's name on it."""
-    known = a_bmw(office, "KL10AA1000", vin=VIN)
-    action, refused = with_a_vin_of_a_car_on_the_floor(
-        client, office, lambda **boxes: send_new_card(client, plate=known.plate, **boxes)
+def test_known_21_a_car_with_no_plate_is_named_by_its_job_cards_own(client, office):
+    """Another car took its plate while it waits for its bill (KNOWN-3)."""
+    car = a_bmw(office, "", vin=VIN)
+    visit(office.workshop, car, plate="KL10AA1000")
+    card = card_of(office, car=car, plate="KL10AA1000")
+    asked = send_card(client, card, brand="Audi", car_model="A4").text
+    same = re.findall(ANSWERS, asked)[0]
+
+    saved = client.post(address("jobs:edit", card), {**what_the_page_sends(asked), "answers": same})
+
+    assert notices_of(saved) == ["KL10AA1000 updated. KL10AA1000 is Audi A4 now. It was BMW 520d."]
+
+
+def test_known_21_a_car_removed_since_the_save_is_left_out(office):
+    """Another save moved the card just after this one, and its empty car went (KNOWN-16)."""
+    car = a_bmw(office, "KL10AA1000")
+    card = card_of(office, car=car)
+    before = cars_before_an_answered_save(office.workshop, [f"vin:keep:{car.pk}"], card=card)
+    JobCard.objects.filter(pk=card.pk).update(car=CarFactory(workshop=office.workshop))
+    remove_if_unused(office.workshop, Car.objects.get(pk=car.pk))
+
+    assert what_the_answers_did(office.workshop, before, card) == []
+
+
+def test_known_21_an_answer_that_changed_two_things_names_both(client, office):
+    """The plate was right for this car, and its brand, model and VIN were typed wrong once."""
+    toyota = known_toyota(office)
+    toyota.vin = VIN
+    toyota.save()
+    asked = send_new_card(client, plate=toyota.plate, vin=OTHER_VIN).text
+    same = re.findall(ANSWERS, asked)[0]
+
+    saved = client.post(
+        re.search(ACTION, asked)[1], {**what_the_page_sends(asked), "answers": same}
     )
 
-    typed = what_the_page_sends(refused, vin="", car_model="X5")
-    asked = client.post(action, typed).text
-
-    assert f"Its VIN is {VIN}. Is the car in front of you that car?" in asked
-    assert "the VIN you typed takes the place" not in asked
-    another = re.findall(ANSWERS, asked)[1]
-    client.post(action, {**what_the_page_sends(asked), "answers": another})
-    card = JobCard.objects.get(plate="KL10AA1000")
-    assert (card.car.name, card.car.vin) == ("BMW X5", "")
-    known.refresh_from_db()
-    assert (known.name, known.vin, known.plate) == ("BMW 520d", VIN, "")
-
-
-def test_known_20_a_saved_card_asks_again_too_and_the_first_car_keeps_its_vin(client, office):
-    known = a_bmw(office, "KL10AA1000", vin=VIN)
-    visit(office.workshop, known)
-    card = card_of(office, car=known, plate="KL10AA1000")
-    action, refused = with_a_vin_of_a_car_on_the_floor(
-        client, office, lambda **boxes: send_card(client, card, **boxes)
-    )
-
-    asked = client.post(action, what_the_page_sends(refused, vin="")).text
-
-    assert "BMW 520d, KL10AA1000, has earlier visits." in asked
-    known.refresh_from_db()
-    assert known.vin == VIN
-
-
-def test_known_20_a_car_that_lost_its_vin_since_is_asked_about_with_no_vin_in_the_words(
-    client, office
-):
-    """The save was refused, and before the next one another save took this car's VIN (KNOWN-11)."""
-    known = a_bmw(office, "KL10AA1000", vin=VIN)
-    action, refused = with_a_vin_of_a_car_on_the_floor(
-        client, office, lambda **boxes: send_new_card(client, plate=known.plate, **boxes)
-    )
-    empty_vin(office.workshop, known)
-
-    again = client.post(action, what_the_page_sends(refused, vin="")).text
-
-    assert "KL10AA1000 is the plate of BMW 520d." in again
-    assert "Is the car in front of you that car?" in again
-    assert "Its VIN is" not in again
+    assert notices_of(saved) == [
+        "Job card JC-0001 saved for KL10AA1000. KL10AA1000 is BMW 520d now. It was Toyota Innova. "
+        f"The VIN of BMW 520d is changed. It was {VIN}."
+    ]
 
 
 def test_job_37_a_tick_on_a_job_the_page_did_not_show_is_named(client, office):
@@ -1497,16 +1764,6 @@ def test_job_37_a_tick_on_a_job_the_page_did_not_show_is_named(client, office):
     assert [(line.text, line.done) for line in card.job_lines.all()] == [("Oil changed", False)]
 
 
-def test_known_20_the_question_names_both_vins(client, office):
-    asked = asks_about_another_vin(client, office).text
-
-    assert (
-        f"KL10AA1000 is the plate of BMW 520d.  Its VIN is {VIN}, and you typed {OTHER_VIN}. "
-        "Is the car in front of you that car?"
-    ) in asked
-    assert "the VIN you typed takes the place of the saved one" in asked
-
-
 def test_known_13_a_refused_save_forgets_the_answers_so_each_can_be_changed(client, office):
     # An old plate's car has an open card: "same car" is refused, and "another car" is free.
     car = a_bmw(office, "KL10AA2000")
@@ -1521,7 +1778,7 @@ def test_known_13_a_refused_save_forgets_the_answers_so_each_can_be_changed(clie
     assert 'name="answers"' not in refused
 
     again = client.post(action, what_the_page_sends(refused)).text
-    assert "Is this the same car?" in again
+    assert question_of(again).title == "Check the plate"
 
     made = client.post(action, {**what_the_page_sends(again), "answers": another})
     assert made.status_code == 302
@@ -1540,7 +1797,7 @@ def test_known_13_a_refused_move_can_still_be_answered_another_way(client, offic
     assert 'name="answers"' not in refused
 
     again = client.post(action, what_the_page_sends(refused)).text
-    assert "Move this job card?" in again
+    assert question_of(again).title == "Check the plate"
 
     saved = client.post(action, {**what_the_page_sends(again), "answers": another})
     assert saved.status_code == 302

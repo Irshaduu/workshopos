@@ -33,6 +33,12 @@ def car_with_vin(workshop, vin, *, besides=None):
     return _car_with(workshop, "vin", vin, besides)
 
 
+def cars_by_key(workshop, keys):
+    """The workshop's cars with these keys, each by its key, with its brand and model."""
+    cars = Car.objects.for_workshop(workshop).filter(pk__in=keys)
+    return {car.pk: car for car in cars.select_related("car_model__brand")}
+
+
 #: A customer's own chat on WhatsApp, opened empty (PRINT-9).
 WHATSAPP_CHAT = "https://wa.me/91{digits}"
 

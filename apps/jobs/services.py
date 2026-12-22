@@ -87,11 +87,13 @@ class Question(Exception):
     It names the car it is about. A button answers it by sending "question:answer:car key", so
     an answer about any other car is no answer, and if the records changed in between, the save
     asks again. `plate` is the plate typed, `old` says it is only an old plate of the car, `same`
-    says whether "same car" is offered, `last_in` is the day the car was last in, and `vin` is the
-    VIN typed over the car's own (KNOWN-20).
+    says whether this may be that car with a new plate, and `last_in` is the day it was last in.
+    `typed_name` is the name typed for it when that has another brand (KNOWN-10). `vin` is a VIN
+    typed over another one, and `over` the car it is typed over (KNOWN-20): the car asked about, or
+    the car in front of you when the VIN is on another one.
     """
 
-    def __init__(self, kind, car, *, plate, old, same, last_in, vin=""):
+    def __init__(self, kind, car, *, plate, old, same, last_in, typed_name="", vin="", over=None):
         super().__init__(kind)
         self.kind = kind
         self.car = car
@@ -99,19 +101,13 @@ class Question(Exception):
         self.old = old
         self.same = same
         self.last_in = last_in
+        self.typed_name = typed_name
         self.vin = vin
+        self.over = over
 
 
 def _answered(answers, question, answer, car):
     return f"{question}:{answer}:{car.pk}" in answers
-
-
-def still_in_doubt(answers):
-    """What a refused save keeps of the answers it had: none of them, so each can be given again,
-    differently (KNOWN-13), but that a VIN typed over a car's own was asked about. With that VIN
-    taken out after the refusal, nothing else on the page would ask again (KNOWN-20)."""
-    asked = (answer.rpartition(":")[2] for answer in answers if answer.startswith("own_vin:"))
-    return [f"own_vin:asked:{key}" for key in dict.fromkeys(asked)]
 
 
 def _another_brand(workshop, car, typed):
@@ -119,7 +115,7 @@ def _another_brand(workshop, car, typed):
     return car_brand_named(workshop, typed) != car.car_model.brand
 
 
-def _ask(workshop, kind, car, plate, *, card=None, same=False, vin=""):
+def _ask(workshop, kind, car, plate, *, card=None, same=False, **facts):
     """The question about this car, with the day it was last in, besides this card."""
     newest = newest_visit(workshop, car, besides=card)
     return Question(
@@ -129,51 +125,43 @@ def _ask(workshop, kind, car, plate, *, card=None, same=False, vin=""):
         old=car.plate != plate,
         same=same,
         last_in=newest.admitted_date if newest is not None else None,
-        vin=vin,
+        **facts,
     )
 
 
-def _doubt(workshop, car, brand, vin, answers, *, old=False):
-    """The question that says whether this is the car in front of you, None when nothing asks it:
-    "brand", for an old plate or another brand (KNOWN-10), or "own_vin", for a VIN typed over the
-    car's own (KNOWN-20). One question is enough, so the brand's comes alone. The VIN's stands
-    when the VIN is emptied after it: a person who said that it is another car still said so, and
-    one whose save was refused since is asked again (KNOWN-13). A box this save does not change is
-    None."""
-    if old or (brand is not None and _another_brand(workshop, car, brand)):
-        return "brand"
-    typed_over = vin and car.vin and vin != car.vin
-    said = any(_answered(answers, "own_vin", answer, car) for answer in ("another", "asked"))
-    return "own_vin" if typed_over or (vin == "" and said) else None
-
-
-def _is_another_car(workshop, car, plate, answers, doubt, *, vin="", card=None):
-    """Whether the car in front of you is another car than this one, as the person answered this
-    doubt; until they do, the save asks (KNOWN-10, KNOWN-20). Another car, checked against its RC,
-    takes the plate when this car has it today, but never from a car with an open job card besides
-    this one: both are in the workshop, so one of the cards is wrong (KNOWN-12)."""
-    if _answered(answers, doubt, "another", car):
+def _is_another_car(workshop, car, plate, answers, *, typed_name="", card=None):
+    """Whether the car in front of you is another car than this one, as the person answered; until
+    they do, the save asks (KNOWN-10). Another car, checked against its RC, takes the plate when
+    this car has it today, but never from a car with an open job card besides this one: both are in
+    the workshop, so one of the cards is wrong (KNOWN-12)."""
+    if _answered(answers, "brand", "another", car):
         if car.plate == plate:
             open_card = open_card_of(workshop, car)
             if open_card is not None and open_card != card:
                 raise CarHasOpenCard(open_card)
             empty_plate(workshop, car)
         return True
-    if not _answered(answers, doubt, "same", car):
-        raise _ask(workshop, doubt, car, plate, card=card, vin=vin)
+    if not _answered(answers, "brand", "same", car):
+        raise _ask(workshop, "brand", car, plate, card=card, typed_name=typed_name)
     return False
 
 
 def _car_by_its_vin(workshop, vin, car, brand, plate, answers, *, alone, card=None):
-    """The car the card is for once the VIN typed is settled (KNOWN-11, KNOWN-12): `car`, or the
-    car the VIN is on, when the person says it is the same one. That is offered only for a car
-    with no record of its own yet (`alone`), of the same brand. Otherwise this car keeps the VIN,
-    and the other car's is emptied."""
-    if car is not None and car.vin == vin:
+    """The car the card is for once the VIN typed is settled (KNOWN-11, KNOWN-12, KNOWN-20): `car`,
+    or the car the VIN is on, when the person says it is the same one. That is offered only for a
+    car with no record of its own yet (`alone`), of the same brand. Otherwise this car keeps the VIN
+    typed, in place of its own, and the other car's is emptied; one card asks about both."""
+    if not vin or (car is not None and car.vin == vin):
         return car
+    over = car if car is not None and car.vin and not alone else None
     holder = car_with_vin(workshop, vin, besides=car)
     if holder is None:
-        return car
+        if over is None or _answered(answers, "vin", "keep", over):
+            return car
+        # A person who said that this is the same car is not asked about its VIN too.
+        if _answered(answers, "brand", "same", over):
+            return car
+        raise _ask(workshop, "vin", over, plate, card=card, vin=vin, over=over)
     open_card = open_card_of(workshop, holder)
     # Not this card itself: the car it is leaving can hold the VIN typed again.
     if open_card is not None and open_card != card:
@@ -189,7 +177,7 @@ def _car_by_its_vin(workshop, vin, car, brand, plate, answers, *, alone, card=No
     if _answered(answers, "vin", "keep", holder):
         empty_vin(workshop, holder)
         return car
-    raise _ask(workshop, "vin", holder, plate, card=card, same=same)
+    raise _ask(workshop, "vin", holder, plate, card=card, same=same, vin=vin, over=over)
 
 
 def _not_what_it_holds(filled, car):
@@ -229,9 +217,12 @@ def _car_for_a_new_card(workshop, typed, answers):
         old = car.plate != plate
         if not old:
             _refuse_a_second_open_card(workshop, car)
-        vin = filled.get("vin", "")
-        doubt = _doubt(workshop, car, brand, vin, answers, old=old)
-        if doubt and _is_another_car(workshop, car, plate, answers, doubt, vin=vin):
+        typed_name = ""
+        if _another_brand(workshop, car, brand):
+            typed_name = tidy_spaces(f"{brand} {car_model}")
+        if (old or typed_name) and _is_another_car(
+            workshop, car, plate, answers, typed_name=typed_name
+        ):
             filled = _not_what_it_holds(filled, car)
             not_this_one, car = car, None
         elif old:
@@ -330,14 +321,14 @@ def _car_after_changes(workshop, card, car_changes, answers):
             elif not _answered(answers, "plate", "new", car):
                 raise _ask(workshop, "plate", car, plate, card=card)
 
-    if target == car:
-        vin = car_changes.get("vin")
-        doubt = _doubt(workshop, car, car_changes.get("brand"), vin, answers)
-        if (
-            doubt
-            and has_other_visits(workshop, car, card)
-            and _is_another_car(workshop, car, plate, answers, doubt, vin=vin or "", card=card)
-        ):
+    if (
+        "brand" in car_changes
+        and target == car
+        and _another_brand(workshop, car, car_changes["brand"])
+        and has_other_visits(workshop, car, card)
+    ):
+        typed_name = tidy_spaces(f"{shown['brand']} {shown['car_model']}")
+        if _is_another_car(workshop, car, plate, answers, typed_name=typed_name, card=card):
             target = None
 
     # A card moving to another car asks about a typed VIN only if that car takes it, below.

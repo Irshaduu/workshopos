@@ -182,7 +182,9 @@ def test_completed_12_a_question_keeps_mark_completed_so_its_answer_completes_th
     answered = client.post(address("jobs:edit", card), answer)
 
     assert answered.url == HOME
-    assert notices_of(answered) == [f"{other.plate} marked completed."]
+    assert notices_of(answered) == [
+        f"{other.plate} marked completed. This job card is on {other.name} now."
+    ]
     card.refresh_from_db()
     assert (card.car, card.is_completed) == (other, True)
 
