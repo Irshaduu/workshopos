@@ -270,7 +270,8 @@ def test_stock_28_a_purchase_is_changed_with_its_reason_and_its_figures_put_righ
     page, sign_in, office, shop, products, bought
 ):
     sign_in(page.context, office)
-    page.goto(reverse("suppliers:stock_shop", kwargs={"key": shop.pk}))
+    # For all time: nine days ago can be last year, and the page opens on this year.
+    page.goto(reverse("suppliers:stock_shop", kwargs={"key": shop.pk}) + "?period=all_time")
     page.locator(".purchase__row").click()
     page.get_by_role("link", name="Change", exact=True).click()
     expect(page.get_by_role("heading", name="Change the purchase", level=1)).to_be_visible()

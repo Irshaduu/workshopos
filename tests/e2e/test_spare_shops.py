@@ -106,7 +106,8 @@ def test_shop_24_30_and_38_a_price_is_changed_from_its_pencil_and_the_page_comes
         received_on=None,
     )
     sign_in(page.context, office)
-    page.goto(reverse("suppliers:shop", kwargs={"key": shop.pk}))
+    # For all time: its row is of January 2026, and the page opens on this year.
+    page.goto(reverse("suppliers:shop", kwargs={"key": shop.pk}) + "?period=all_time")
     opened_at = page.url
     card = page.get_by_role("dialog", name="Change the part")
     why = card.get_by_label("Why does the amount change?")
