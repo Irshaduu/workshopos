@@ -50,13 +50,12 @@ def said(question, answer, car):
 
 
 def visit(workshop, car, plate=None, days_ago=30, **values):
-    """An earlier visit of the car, closed, that came with this plate."""
+    """An earlier visit of the car, settled, that came with this plate."""
     return JobCardFactory(
         workshop=workshop,
         car=car,
         plate=plate or car.plate,
-        status=JobCardStatus.CANCELLED,
-        cancel_reason="Finished before this test",
+        status=values.pop("status", JobCardStatus.SETTLED),
         admitted_date=timezone.localdate() - timedelta(days=days_ago),
         **values,
     )

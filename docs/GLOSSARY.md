@@ -94,7 +94,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Internal note | `note` | notes, remarks | A line about this visit for the workshop only, never printed |
 | Customer | `Customer` | owner, client (for a car's owner); fleet account, bulk payer | A name and a contact number, as one record in a workshop. A company that sends many cars is one customer |
 | Contact number | `contact_number` | phone, mobile (as a name) | The number a customer is reached on |
-| Last customer | `last_customer()` | owner, for a car | The customer on a car's newest job card that has one. A new job card offers them to Office and owners |
+| Last customer | `last_customer()` | owner, for a car | The customer on a car's newest job card that has one, a cancelled card left out. A new job card offers them to Office and owners |
 | Customer profile | `customer_profile` | customer history, for this page | An owner's page about one customer: their cars, visits, billed and discounts. Not built yet |
 | Join | `join_customers()` | merge, for customers | An owner puts two customer records of one person together, so the customer profile shows them as one person with both numbers. It changes no visit and no bill, and it can be undone. Not built yet |
 | Concern | `Concern` | complaint; Customer Concerns, for the list | One thing wrong with the car: what the customer reported, or what the owner or a mechanic found, with its status: Pending, Working or Fixed. The list is called Car Concerns |

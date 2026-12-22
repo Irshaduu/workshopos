@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
+from apps.jobs.models import JobCardStatus
 from apps.jobs.selectors import car_for_plate, known_car, last_customer
 from apps.jobs.tests.cards import visit
 from apps.jobs.tests.factories import JobCardFactory
@@ -84,6 +85,18 @@ def test_job_29_a_cars_customer_is_on_its_newest_card_that_has_one():
     visit(car.workshop, car, days_ago=5)
 
     assert last_customer(car.workshop, car) == newer
+
+
+def test_job_29_a_cancelled_cards_customer_is_never_offered():
+    """A card made by mistake, for the wrong car, is no visit (JOB-49)."""
+    car = CarFactory()
+    owner = CustomerFactory(workshop=car.workshop, name="Arun K")
+    mistake = CustomerFactory(workshop=car.workshop, name="Ravi M")
+    visit(car.workshop, car, customer=owner, days_ago=90)
+    cancelled = {"status": JobCardStatus.CANCELLED, "cancel_reason": "The wrong car"}
+    visit(car.workshop, car, customer=mistake, days_ago=5, **cancelled)
+
+    assert last_customer(car.workshop, car) == owner
 
 
 def test_known_8_with_no_customer_asked_for_none_is_read():

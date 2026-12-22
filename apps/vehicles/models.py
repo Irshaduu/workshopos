@@ -173,8 +173,8 @@ class Car(WorkshopModel):
     It keeps its plate today. Each job card keeps the plate it came with, so a new plate
     changes the car from that day on (JOB-13). It can be left with no plate for a while,
     when the car in front of you takes it, and its VIN finds it again (KNOWN-3). It has no
-    owner: a car's customer is the one on its newest job card that has one, so a sale is
-    only the next card (JOB-29).
+    owner: a car's customer is the one on its newest job card that has one, a cancelled card
+    left out, so a sale is only the next card (JOB-29).
     """
 
     plate = models.CharField(_("plate number"), max_length=PLATE_MAX_LENGTH, blank=True)

@@ -66,12 +66,13 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   change on a job card changes the car, so it is right on the next visit. *New. A
   settled bill keeps its own frozen copy (Settle bill).*
 - **JOB-13** A job card keeps the plate of that visit. A new plate changes the car from
-  that day on, and an old card still shows the plate it came with. *New.*
+  that day on, and an old card still shows the plate it came with, also one that waits for
+  its bill and is changed after that. *New.*
 - **JOB-14** A plate typed on a new job card finds its car, by its plate today or an old
   plate (KNOWN-1), and a plate the workshop has never seen makes a new car. What was typed
   is the car in front of you, so it replaces what the record says, and a box left empty
   changes nothing. A known plate fills the boxes first (KNOWN-4), and the save asks before
-  another brand replaces the saved one (KNOWN-10). *New.*
+  another brand replaces the saved one (KNOWN-10), or another VIN (KNOWN-20). *New.*
 - **JOB-15** Changing the plate on an open job card: a plate that names no car becomes the
   car's plate, and asks first when the car has another visit (KNOWN-15). A plate that names
   another car moves the card to it, after asking (KNOWN-14). *v1, changed: v1's card held
@@ -161,7 +162,8 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   name's capitals corrects the record. A record left with no card stays, and shows
   nowhere. *New.*
 - **JOB-29** A car's customer today is the customer on its newest job card that has
-  one. It is not saved on the car, so a sale changes nothing but the next card. *v1:
+  one. A cancelled card is left out, because it was made by mistake, so its customer may be
+  too (JOB-49). It is not saved on the car, so a sale changes nothing but the next card. *v1:
   `known_car.py`, "from the newest visit that recorded either".*
 - **JOB-30** A name is tidied like a staff name (STAFF-6), up to 150 characters. A
   contact number loses its spaces, dashes, dots and brackets, and a leading + stays.
@@ -204,9 +206,13 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-36** Emptying a saved row's words and saving removes that row. *v1: its blank
   rows, worked out again on every submit. Now the server decides.*
 - **JOB-37** The same words twice on one card, whatever the capitals, are one row, and
-  PostgreSQL holds this. A new row that repeats one is left out with no error, so a
-  slow network can never add lines twice. A saved row changed to repeat another is
-  refused next to it. *New.*
+  PostgreSQL holds this. A new row that repeats one is left out with no error, so a slow
+  network can never add lines twice. A job typed again with its Done tick ticks the one it
+  repeats, when the page showed it, because only a done job goes on the bill (JOB-69), and
+  none is ever unticked so. One that the page did not show keeps its state, and a notice says
+  to tick it there: someone else added it, or the same send did the first time, and someone
+  may have taken its tick off since. A saved row changed to repeat another is refused next to
+  it. *New.*
 - **JOB-38** Rows stay in the order they were added. *v1.*
 - **JOB-68** Each job has a Done tick at the end of its row. A new job is not done until
   someone ticks it, because a bill must never show work that was not done. Every role that
@@ -246,7 +252,12 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-43** A save changes only what this person changed since opening the page, in
   one locked transaction. So a tablet left open all morning can never put back Office's
   fix or a concern's old status. When two people change one box, the later save wins. A
-  row someone else removed stays removed. *New: v1 saved every box on the page.*
+  row someone else removed stays removed (JOB-71). *New: v1 saved every box on the page.*
+- **JOB-71** What a person typed on a row that someone else removed, before the save or while
+  it waited, is not saved, and never lost in silence: a notice names the row and the words
+  typed there, or says that the change to it was not saved, for a status or a tick. A save
+  that is refused says it too, because its page comes back without the row. *New (decided
+  2026-12-22): the page said only "updated".*
 - **JOB-44** A refused save says so in a notice with its sound, says how many things to
   fix, and lists each one by what it holds, like "Concern, AC not cooling". Each error
   also sits next to its box, and everything typed stays. *v1: `_collect_problems`.*

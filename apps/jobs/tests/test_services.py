@@ -387,6 +387,49 @@ def test_job_37_a_new_row_that_repeats_one_is_left_out_with_no_error(place):
     assert [row.text for row in card.job_lines.all()] == ["Oil changed"]
 
 
+@pytest.mark.parametrize(
+    ("saved", "again", "after"),
+    [
+        pytest.param(False, True, True, id="ticked now"),
+        pytest.param(True, False, True, id="ticked before"),
+        pytest.param(False, False, False, id="never ticked"),
+    ],
+)
+def test_job_37_a_repeated_job_ticks_the_one_it_repeats_and_never_unticks_it(
+    place, saved, again, after
+):
+    """Only a done job goes on the bill (JOB-69), so a tick lost with its repeat was money lost."""
+    card = make(place, job_lines=[{"text": "Oil changed", "done": saved}])
+    shown = [line.pk for line in card.job_lines.all()]
+
+    change(place, card, new_lines=[{"text": "OIL  changed", "done": again}], lines_shown=shown)
+
+    assert [(row.text, row.done) for row in card.job_lines.all()] == [("Oil changed", after)]
+
+
+def test_job_43_the_same_send_again_hours_later_never_puts_back_a_tick_taken_off(place):
+    """The answer was lost, so the tablet sends the same page again: that page never showed the job
+    it added itself, and Office has unticked it meanwhile."""
+    card = make(place)
+    sent = {"new_lines": [{"text": "Brake pads replaced", "done": True}], "lines_shown": ()}
+    change(place, card, **sent)
+    card.job_lines.update(done=False)
+
+    change(place, card, **sent)
+
+    assert [(row.text, row.done) for row in card.job_lines.all()] == [
+        ("Brake pads replaced", False)
+    ]
+
+
+def test_job_37_of_two_new_jobs_with_the_same_words_one_tick_is_enough(place):
+    rows = [{"text": "Oil changed", "done": False}, {"text": "oil changed", "done": True}]
+
+    card = make(place, job_lines=rows)
+
+    assert [(row.text, row.done) for row in card.job_lines.all()] == [("Oil changed", True)]
+
+
 def test_job_37_two_new_rows_with_the_same_words_are_one(place):
     card = make(place, concerns=[concern_row("Oil leak"), concern_row("oil leak")])
 
