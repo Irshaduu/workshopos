@@ -1,9 +1,11 @@
 """What is typed on a job card (apps/jobs/forms.py)."""
 
+import time
 from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.forms import HiddenInput
 from django.utils import timezone
 
@@ -796,3 +798,18 @@ def test_nocharge_5_a_reason_must_be_typed_up_to_255_characters():
     ]
     assert NoChargeForm({"reason": "x" * 255}).is_valid()
     assert "reason" in NoChargeForm({"reason": "x" * 256}).errors
+
+
+def test_job_22_a_very_long_line_is_refused_at_once():
+    """The pattern tries again for each space: 800 of them, three times, once took 10 seconds."""
+    line = f"1{' ' * 800}k{' ' * 800}m{' ' * 800}x"
+    start = time.perf_counter()
+
+    with pytest.raises(ValidationError):
+        MileageField().clean(line)
+
+    assert time.perf_counter() - start < 1
+
+
+def test_job_22_the_longest_way_to_write_a_mileage_is_read():
+    assert MileageField().clean("  20,00,000   k. m. s  ") == 2000000

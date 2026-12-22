@@ -3,6 +3,7 @@ the files from outside as they were checked: htmx and the heading font."""
 
 import hashlib
 
+import pytest
 from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import path
@@ -106,3 +107,14 @@ def test_the_bill_font_is_the_one_checked(settings):
         .read_text(encoding="utf-8-sig")
         .startswith("Copyright 2013 The Carlito Project Authors")
     )
+
+
+@pytest.mark.django_db
+def test_a_form_too_big_to_be_real_is_refused_before_any_page_reads_it(client, settings):
+    """Anyone may send to the sign-in page, so what one send may hold has a limit of ours."""
+    limit = settings.DATA_UPLOAD_MAX_MEMORY_SIZE
+    # Ours, not Django's own of 2.5 MB.
+    assert limit == 1024 * 1024
+
+    assert client.post("/sign-in/", {"who": "x" * (limit // 2)}).status_code == 200
+    assert client.post("/sign-in/", {"who": "x" * (limit + 1)}).status_code == 400

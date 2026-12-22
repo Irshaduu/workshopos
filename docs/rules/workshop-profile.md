@@ -45,7 +45,9 @@ PRINT-19). Why its records live in `workshops` and its page in `billing`: ADR-00
 
 - **PROFILE-8** A logo is a PNG or a JPEG. Pillow reads the file itself, and only as one of
   those two, so a file is never judged by its name, and no other kind of file reaches a reader
-  (ADR-0039). Anything else, or a broken file, is refused in plain words. *New.*
+  (ADR-0039). A phone's photo can hold a second picture behind its first, which Pillow calls MPO:
+  it is a JPEG, and its first picture is kept. Anything else, or a broken file, is refused in plain
+  words. *New.*
 - **PROFILE-9** A logo file is at most 5 MB, and at least 300 pixels wide, so it prints
   sharp. A file of more than 16 million pixels is refused before it is opened, so a small file
   that would unpack into a huge picture never fills the server's memory. *New.*

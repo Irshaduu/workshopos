@@ -27,8 +27,11 @@ MAX_PIXELS = 16_000_000
 #: 20 mm tall (PROFILE-10, PRINT-18).
 KEPT_SIZE = (800, 400)
 JPEG_QUALITY = 90
-#: Pillow's names for the two kinds, and what each is kept as.
-KINDS = {"PNG": LogoKind.PNG, "JPEG": LogoKind.JPEG}
+#: The two readers a file may reach (PROFILE-8).
+READERS = ["PNG", "JPEG"]
+#: Pillow's names for what they read, and what each is kept as. MPO is a JPEG with more pictures
+#: behind its first, like many an iPhone's photo: only the first is read.
+KINDS = {"PNG": LogoKind.PNG, "JPEG": LogoKind.JPEG, "MPO": LogoKind.JPEG}
 #: The colours every screen and the PDF take a picture to be in.
 SRGB = ImageCms.createProfile("sRGB")
 
@@ -59,7 +62,7 @@ def logo_from_file(file):
     ImageFile.LOAD_TRUNCATED_IMAGES = False
     file.seek(0)
     try:
-        with Image.open(file, formats=list(KINDS)) as image:
+        with Image.open(file, formats=READERS) as image:
             # From the file's first bytes: nothing is unpacked yet.
             if image.width * image.height > MAX_PIXELS:
                 raise ValidationError(

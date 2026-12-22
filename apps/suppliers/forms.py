@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -655,7 +656,23 @@ class PurchaseForm(forms.Form):
             self._clean_row(row, cleaned)
         if not self.errors and not self.lines():
             self.add_error(None, self._nothing_left())
+        self._clean_gst(cleaned)
         return cleaned
+
+    def _clean_gst(self, cleaned):
+        """A GST above the products it is on is a slip, and it would go into what each one cost
+        (STOCK-24). It names no rate, because the law can change them."""
+        gst = cleaned.get("gst")
+        # An answer that saves nothing needs no other (STOCK-37), like "Something is typed wrong".
+        if self.errors or gst is None or self.answers().saves_nothing:
+            return
+        goods = sum((line.amount for line in self.lines()), Decimal("0"))
+        if gst > goods:
+            self.add_error(
+                "gst",
+                _("This is more than the products themselves, %(goods)s. Type only their GST.")
+                % {"goods": floatformat(goods, "-2g")},
+            )
 
     def _clean_row(self, row, cleaned):
         """A row has both its boxes or neither (STOCK-22), and a piece is a whole number (STOCK-4).

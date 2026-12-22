@@ -68,6 +68,19 @@ WRONG_CODES_ON_THE_SERVER = 20
 SIGNS_IN_BY_EMAIL = "accounts.sign_in_by_email"
 
 
+#: The longest address kept while a person signs in (SIGN-13). It waits in the session, which
+#: anyone may start, so nobody fills the database with it.
+NEXT_MAX_LENGTH = 500
+
+
+def next_page(request, asked):
+    """The page a person first asked for, to open after signing in: a path of this site, short
+    enough to keep; empty for anything else, which then opens the home page (SIGN-13)."""
+    if not asked.startswith("/") or len(asked) > NEXT_MAX_LENGTH:
+        return ""
+    return asked if on_this_site(request, asked) else ""
+
+
 def on_this_site(request, url):
     """Whether this address is on this site, so going there can never send someone to
     another site (SIGN-13, SIGN-39)."""

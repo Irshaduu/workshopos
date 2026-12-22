@@ -312,6 +312,9 @@ def test_the_box_takes_an_amount_with_two_decimals_like_a_saved_one(typed, amoun
         pytest.param("2_95", IN_NUMBERS, id="an underscore: Python reads it as 295"),
         pytest.param("1_50_000", IN_NUMBERS, id="underscores"),
         pytest.param("1e3", IN_NUMBERS, id="a power of ten: Python reads it as 1000"),
+        pytest.param(
+            "\u0d67\u0d68\u0d69", IN_NUMBERS, id="Malayalam digits: Python reads them as 123"
+        ),
         pytest.param("1.23E+06", IN_NUMBERS, id="as Excel pastes a big number"),
         pytest.param("0e99999999999", IN_NUMBERS, id="a zero PostgreSQL cannot read"),
         pytest.param("abc", IN_NUMBERS, id="letters"),

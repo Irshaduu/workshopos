@@ -19,6 +19,7 @@ from django.views.debug import ExceptionReporter
 
 from apps.accounts import views
 from apps.accounts.models import CodeKind, SignInCode, WrongDeviceCode
+from apps.accounts.selectors import NEXT_MAX_LENGTH
 from apps.accounts.services import count_wrong_device_code, new_device_code, send_sign_in_code
 from apps.accounts.sessions import SessionStore
 from apps.accounts.tests.factories import DeviceCodeFactory, MembershipFactory, UserFactory
@@ -1004,3 +1005,41 @@ def test_sign_39_a_page_with_no_htmx_header_still_goes_to_sign_in_itself(client)
 @pytest.mark.django_db
 def test_the_sign_in_pages_are_never_kept_by_the_browser(client):
     assert "no-store" in client.get(STEP_1)["Cache-Control"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "asked",
+    [
+        pytest.param("/" + "x" * 500, id="too long to keep"),
+        pytest.param("x", id="no path of this site, which no page is named by"),
+        pytest.param("https://another.example/", id="another site"),
+        pytest.param("//another.example/", id="another site, with no scheme"),
+    ],
+)
+def test_sign_13_a_page_that_cannot_be_opened_is_never_kept(client, owner, asked):
+    """It waits in the session, which anyone may start, so it has a longest length."""
+    assert 'name="next" value=""' in page(client.get(STEP_1, {"next": asked}))
+
+    client.post(STEP_1, {"who": OWNER_EMAIL, "next": asked})
+    assert client.session[views.PENDING]["next"] == ""
+    assert client.post(CODE_STEP, {"code": code_in_last_email()}).url == HOME
+
+
+@pytest.mark.django_db
+def test_sign_13_a_page_that_cannot_be_kept_opens_the_home_page_never_an_older_one(client, owner):
+    wrong_codes(client, 4)
+    client.post(STEP_1, {"who": "BCDF-BCDF", "next": "/stock/"})
+    assert client.session[views.PENDING]["next"] == "/stock/"
+
+    assert 'name="next" value=""' in page(client.get(STEP_1, {"next": "/" + "x" * 500}))
+
+
+@pytest.mark.django_db
+def test_sign_13_the_longest_page_kept_is_opened(client, owner):
+    asked = "/paid-bills/?search=" + "k" * (NEXT_MAX_LENGTH - 20)
+    assert len(asked) == NEXT_MAX_LENGTH
+
+    client.post(STEP_1, {"who": OWNER_EMAIL, "next": asked})
+
+    assert client.post(CODE_STEP, {"code": code_in_last_email()}).url == asked

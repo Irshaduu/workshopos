@@ -56,6 +56,9 @@ READING = re.compile(
 )
 #: Longer than any odometer, and Python refuses to read a very long line of digits.
 READING_MAX_LENGTH = 20
+#: The most the box reads, km and spaces with it: the pattern tries again for each space, so a very
+#: long line of them would hold the server for seconds.
+TYPED_MAX_LENGTH = 40
 MILEAGE_WORDS = _("Type the kilometres as a whole number, like 132022. Miles are not taken.")
 
 
@@ -89,7 +92,7 @@ class MileageField(forms.IntegerField):
         typed = "" if value is None else str(value).strip()
         if not typed:
             return None
-        match = READING.fullmatch(typed)
+        match = READING.fullmatch(typed) if len(typed) <= TYPED_MAX_LENGTH else None
         if match is None or len(match["digits"]) > READING_MAX_LENGTH:
             raise ValidationError(self.error_messages["invalid"], code="invalid")
         return int(match["digits"].replace(",", ""))

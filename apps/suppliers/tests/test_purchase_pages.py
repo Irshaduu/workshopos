@@ -19,6 +19,7 @@ from django.utils.formats import date_format
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.core.tests.page_reader import notices_of
+from apps.inventory.forms import StockSearchForm
 from apps.inventory.models import Product, StockMovement, Unit
 from apps.inventory.selectors import shelf_of
 from apps.inventory.tests.factories import CategoryFactory, ProductFactory
@@ -370,6 +371,49 @@ def test_stock_24_a_gst_the_bill_prints_is_typed_on_the_card(office, shop, oil):
 
     purchase = Purchase.objects.get()
     assert (purchase.total, purchase.gst, purchase.other_charge) == (D("12800"), D("2800"), 0)
+
+
+def test_stock_24_a_gst_above_the_products_is_a_slip_and_saves_nothing(office, shop, oil):
+    """It would go into what each litre cost: 50,000 on 1,000 of oil."""
+    page, _sent = typed(office, shop, (oil, "10", "1000"), total="1500")
+
+    again = answered(office, page, gst="50000", why="discount")
+
+    card = question_in(again.text)
+    assert "This is more than the products themselves, 1,000. Type only their GST." in card
+    assert 'name="gst" value="50000"' in card
+    assert not Purchase.objects.exists()
+
+
+def test_stock_37_something_typed_wrong_closes_the_card_whatever_the_gst_says(office, shop, oil):
+    """1,000 of oil typed as 100, so its true GST of 180 is above it: just when a person goes back
+    to check, and that answer saves nothing and needs no other."""
+    page, _sent = typed(office, shop, (oil, "10", "100"), total="1180")
+
+    back = answered(office, page, gst="180", why="wrong")
+
+    assert "Nothing is saved yet. Check each amount and the total." in " ".join(notices_of(back))
+    assert not Purchase.objects.exists()
+
+
+def test_stock_24_a_gst_as_big_as_the_products_is_taken(office, shop, oil):
+    page, _sent = typed(office, shop, (oil, "10", "1000"), total="2500")
+
+    # The card asks again about what the new GST leaves, and then it is saved.
+    asked = answered(office, page, gst="1000", why="charge")
+    answered(office, asked, why="charge")
+
+    assert Purchase.objects.get().gst == D("1000")
+
+
+def test_stock_22_the_product_search_reads_no_more_than_the_stock_lists_does(office, shop, oil):
+    longest = StockSearchForm.longest
+    asked = {"do": "find", "find": "castrol " + "x" * 5000}
+
+    found = office.get(new_address(shop), asked, headers=FROM_HTMX).text
+
+    assert "x" * (longest - len("castrol ")) in found
+    assert "x" * longest not in found
 
 
 def test_stock_24_the_gst_box_emptied_says_the_bill_adds_none(office, member, shop, oil):
