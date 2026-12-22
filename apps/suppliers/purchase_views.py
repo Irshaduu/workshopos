@@ -102,7 +102,7 @@ def new_purchase(request, key, new_key):
         raise Http404
     if request.method == "GET":
         if saved is not None:
-            return redirect(_purchase_address(request, saved, opened.asked))
+            return redirect(_purchase_address(request, saved, _that_shows(opened.asked, saved)))
         if not found.is_active:
             return shop_is_off(request, found, Behind(found, opened.asked))
         if was_deleted(request.workshop, request.branch, new_key, Purchase):
@@ -147,7 +147,9 @@ def new_purchase(request, key, new_key):
             said = _("Purchase of %(total)s from %(shop)s saved. The goods came on %(day)s.")
             figures = purchase.figures
             after = {"car_parts": figures.car_parts, "given_back": figures.given_back}
-            return _purchase_saved(request, opened, purchase, said % words, {}, after)
+            # Last year's bill typed in January shows too: the page opens on this year (STOCK-17).
+            shown = replace(opened, asked=_that_shows(opened.asked, purchase))
+            return _purchase_saved(request, shown, purchase, said % words, {}, after)
     if used:
         return _purchase_key_used(request, opened)
     return _refused(request, opened, form)
@@ -242,7 +244,7 @@ def purchase(request, key):
 
 def _that_shows(asked, purchase):
     """The shop's history as it was asked when its period holds this purchase, else for all time, so
-    a page that sends a person to a purchase always shows it (STOCK-13, STOCK-36)."""
+    a page that sends a person to a purchase always shows it (STOCK-13, STOCK-17, STOCK-36)."""
     chosen = asked.chosen
     holds = chosen.first is None or chosen.first <= purchase.came_on <= chosen.last
     return asked if holds else _all_time(asked)
