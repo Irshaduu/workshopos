@@ -545,6 +545,8 @@
   .job-question__answers .btn {
     flex: 1 1 var(--job-answer-min-width);
     max-width: var(--job-answer-max-width);
+    /* So the longest answer stands on one line on the smallest phone too. */
+    padding-inline: var(--space-3);
   }
 
   .job-question__more {

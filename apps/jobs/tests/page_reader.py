@@ -2,6 +2,7 @@
 its menu's rows, and the button Enter presses."""
 
 import re
+from typing import NamedTuple
 
 from apps.core.tests.page_reader import FormReader
 
@@ -11,6 +12,34 @@ def what_the_page_sends(html, **typed):
     reader = FormReader("job-form")
     reader.feed(html)
     return {**reader.sent, **typed}
+
+
+class AskedOnTheCard(NamedTuple):
+    """A question's card as a person reads it (KNOWN-13)."""
+
+    title: str
+    words: str
+    buttons: list
+    more: str
+
+
+def question_of(html):
+    """The question at the top of a job card's form: its title, its words, its buttons, and the
+    small words under them."""
+    card = html[html.index('<div class="card card--warning job-question"') :]
+
+    def read(pattern):
+        return [
+            " ".join(re.sub(r"<[^>]+>", " ", found).split())
+            for found in re.findall(pattern, card, re.S)
+        ]
+
+    return AskedOnTheCard(
+        title=read(r'<h2 class="job-question__title">(.*?)</h2>')[0],
+        words=read(r'<p class="job-question__text">(.*?)</p>')[0],
+        buttons=read(r'<button[^>]*name="answers"[^>]*>(.*?)</button>'),
+        more=read(r'<p class="job-question__more">(.*?)</p>')[0],
+    )
 
 
 def menu_rows(html, card):

@@ -35,7 +35,7 @@ costs.
 | [0028](0028-several-places.md) | Several places: one workshop by default | Accepted |
 | [0029](0029-money.md) | Money: one column and one box for every amount | Accepted |
 | [0030](0030-cars-customers-and-the-job-card.md) | Cars and customers as records, and a job card that keeps its visit | Accepted; a car's customer leaves a cancelled card out (JOB-29) |
-| [0031](0031-known-plate.md) | Known plate: which car a plate names, and a save that asks first | Accepted; a plate of today also asks over another VIN (KNOWN-20) |
+| [0031](0031-known-plate.md) | Known plate: which car a plate names, and a save that asks first | Accepted; a plate of today also asks over another VIN, and a card says what to check (KNOWN-13, KNOWN-20) |
 | [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted; a cancelled bill reads its total from its own rows with 0043 |
 | [0033](0033-browser-tests.md) | Browser tests: Playwright for Python, in Chrome's and Safari's engines | Accepted; its time limit for Browser tests is replaced by 0035 |
 | [0034](0034-sign-in-answers.md) | Sign-in: the email step tells an owner's email from any other | Accepted |

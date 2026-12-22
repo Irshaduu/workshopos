@@ -10,7 +10,12 @@ from django.urls import reverse
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.jobs.models import JobCardStatus
-from apps.jobs.selectors import car_for_plate, known_car, last_customer
+from apps.jobs.selectors import (
+    car_for_plate,
+    cars_before_an_answered_save,
+    known_car,
+    last_customer,
+)
 from apps.jobs.tests.cards import visit
 from apps.jobs.tests.factories import JobCardFactory
 from apps.vehicles.models import Colour
@@ -49,6 +54,18 @@ def test_known_1_an_old_plate_names_the_car_of_its_newest_card():
     visit(workshop, second, plate="KA01AB1234", days_ago=10)
 
     assert car_for_plate(workshop, "KA01AB1234") == second
+
+
+def test_known_21_only_a_buttons_answer_names_a_car_and_only_one_of_this_workshop():
+    car, theirs = CarFactory(plate="KL10AA1000"), CarFactory()
+    made_up = ["", "vin", "vin:same:x", f"vin:same:{theirs.pk}"]
+
+    asked = cars_before_an_answered_save(
+        car.workshop, [*made_up, f"vin:keep:{car.pk}"], plate="kl-10 aa 1000"
+    )
+
+    assert (asked.named, asked.own, asked.card_was_on) == ({car.pk: car}, car, None)
+    assert cars_before_an_answered_save(car.workshop, made_up, plate="KL10AA1000") is None
 
 
 def test_known_1_a_plate_no_card_came_with_names_no_car():

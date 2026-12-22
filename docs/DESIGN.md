@@ -84,6 +84,11 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   never one after another (STOCK-37). The card stands inside the page's own form, so
   its answers go with everything that was typed, and closing it loses nothing. It
   knows what it asked, so an answer never counts for a question nobody saw.
+- A card that asks before a save shows what does not match and says what to check,
+  and it sends a person who typed wrong to the box first, because a slip is the
+  likeliest reason. Its buttons say what is right or what they do, never only Yes
+  or No, so after a slip no button is true. The notice after the save says what
+  the answer did, with what was there before (KNOWN-13, KNOWN-21).
 - A card or a page that comes back refused gives the keyboard to its first wrong
   box, which brings it into view (`point_at_the_problem()`,
   `apps/core/forms.py`).

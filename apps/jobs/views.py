@@ -35,6 +35,7 @@ from apps.jobs.selectors import (
     bill_total,
     board_query,
     cancelled_step,
+    cars_before_an_answered_save,
     completed_list_for,
     completed_step,
     follow_up_list_for,
@@ -50,6 +51,7 @@ from apps.jobs.selectors import (
     own_tab_of,
     saved_job_card,
     settled_step,
+    what_the_answers_did,
 )
 from apps.jobs.services import (
     CarHasOpenCard,
@@ -65,7 +67,6 @@ from apps.jobs.services import (
     not_coming_back,
     not_open_words,
     put_on_hold,
-    still_in_doubt,
     take_off_hold,
     undo_completion,
     undo_no_charge,
@@ -394,13 +395,15 @@ def job_card_create(request, key):
     answers = request.POST.getlist("answers")
     stopped = {}
     if forms.is_valid():
+        typed = forms.main.cleaned_data
+        before = cars_before_an_answered_save(request.workshop, answers, plate=typed["plate"])
         try:
             card = make_job_card(
                 request.workshop,
                 request.branch,
                 key,
                 request.user,
-                typed=forms.main.cleaned_data,
+                typed=typed,
                 concerns=forms.concerns.new_rows(),
                 job_lines=forms.job_lines.new_rows(),
                 answers=answers,
@@ -413,7 +416,7 @@ def job_card_create(request, key):
         except ValidationError as refused:
             forms.refuse(refused)
         else:
-            return _made(request, card)
+            return _made(request, card, what_the_answers_did(request.workshop, before, card))
     return _card_page(request, forms, new_key=key, answers=answers, **stopped)
 
 
@@ -449,6 +452,12 @@ def job_card_edit(request, key):
             "lines_shown": forms.job_lines.shown(),
             "answers": answers,
         }
+        before = cars_before_an_answered_save(
+            request.workshop,
+            answers,
+            card=card,
+            vin_emptied=typed["changes"].get("vin") == "",
+        )
         try:
             if completing:
                 saved, completed_now = mark_completed(
@@ -469,23 +478,23 @@ def job_card_edit(request, key):
             forms.refuse(refused)
         else:
             _name_what_was_left_out(request, forms, saved, saved=True)
+            did = what_the_answers_did(request.workshop, before, saved)
             if completing:
                 if completed_now:
-                    messages.success(
-                        request, _("%(plate)s marked completed.") % {"plate": saved.plate}
-                    )
+                    words = _("%(plate)s marked completed.") % {"plate": saved.plate}
+                    messages.success(request, _with(words, did))
                 else:
-                    messages.warning(
-                        request,
-                        _("%(plate)s updated. It was already completed.") % {"plate": saved.plate},
-                    )
+                    words = _("%(plate)s updated. It was already completed.") % {
+                        "plate": saved.plate
+                    }
+                    messages.warning(request, _with(words, did))
                 return redirect("jobs:live_board")
             words = _("%(plate)s updated.") % {"plate": saved.plate}
             # The card as read just before this save's lock says whether the save ended its
             # hold. A hold changed by someone else in that moment can make the notice miss it.
             if card.is_on_hold and not saved.is_on_hold:
                 words = _("%(plate)s updated. It is off hold now.") % {"plate": saved.plate}
-            messages.success(request, words)
+            messages.success(request, _with(words, did))
             return redirect("billing:bill", key=card.pk) if then == THEN_BILL else _open(card)
     # The page comes back without such a row, so its words would be gone for good.
     something_lost = _name_what_was_left_out(request, forms, card, saved=False)
@@ -686,13 +695,18 @@ def _card_menu(request, card):
     return rows if any(rows.values()) else None
 
 
-def _made(request, card):
+def _with(words, did):
+    """A save's notice, with what its answers did after it (KNOWN-21)."""
+    return " ".join([str(words), *did])
+
+
+def _made(request, card, did):
     """The card stays open, with its notice (JOB-45)."""
-    messages.success(
-        request,
-        _("Job card %(number)s saved for %(plate)s.")
-        % {"number": card.number, "plate": card.plate},
-    )
+    words = _("Job card %(number)s saved for %(plate)s.") % {
+        "number": card.number,
+        "plate": card.plate,
+    }
+    messages.success(request, _with(words, did))
     return _open(card)
 
 
@@ -775,8 +789,8 @@ def _card_page(
         "nothing_lost": not something_lost,
         "question": question,
         # The answers given come back only with the next question. A refused save forgets them,
-        # so each can be given again, differently (KNOWN-13), but not that a VIN was in doubt.
-        "kept_answers": answers if question is not None else still_in_doubt(answers),
+        # so each can be given again, differently (KNOWN-13).
+        "kept_answers": answers if question is not None else (),
         # Mark Completed or Bill comes back with its question too, so the answer goes on as asked.
         # A refused box forgets it: it stopped both (COMPLETED-12, JOB-72).
         "kept_then": then if then in THEN_NEEDS and question is not None else "",
