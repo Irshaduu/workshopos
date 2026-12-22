@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.selectors import earliest_money_date
-from apps.core.forms import WordsField, opened_with, refuse, text_box
+from apps.core.forms import OpensOnToday, WordsField, opened_with, refuse, text_box
 from apps.core.money import MoneyFormField, PaymentMethod
 from apps.core.quantity import QuantityFormField, quantity_words
 from apps.inventory.models import Product, unit_problem
@@ -260,10 +260,14 @@ class ShopChoiceField(forms.ModelChoiceField):
         return shop.shown_name()
 
 
-class AddPartForm(PartForm):
+class AddPartForm(OpensOnToday, PartForm):
     """Add a part's row on Parts in hand (SHOP-37): the shop first, among those turned on
-    (SHOP-14), a quantity of 1, and both days today, as v1's (SHOP-26). Paid by is there for a role
-    that types a price, once the workshop has Cash purchase (SHOP-69)."""
+    (SHOP-14), a quantity of 1, and both days today, as v1's (SHOP-26). At Cash purchase the ordered
+    day is its payment's too, and the page stays open, so neither day is ever an old page's today
+    (SHOP-70, CHANGE-20). Paid by is there for a role that types a price, once the workshop has Cash
+    purchase (SHOP-69)."""
+
+    opens_on_today = ("ordered_on", "received_on")
 
     shop = ShopChoiceField(
         label=_("Shop"),
@@ -426,7 +430,7 @@ class SumForm(forms.Form):
 # ---------------------------------------------------------------------------------------
 
 
-class PayForm(forms.Form):
+class PayForm(OpensOnToday, forms.Form):
     """Record a payment (SHOP-50, SHOP-56): one row, in the order it is filled. Its day opens on
     today, and offers the days this person may date money, though only the server decides
     (CHANGE-13 to CHANGE-16). The rules that need what is to pay are the service's (check_pay)."""

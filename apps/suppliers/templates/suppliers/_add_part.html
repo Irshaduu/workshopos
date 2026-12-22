@@ -1,4 +1,4 @@
-{% load i18n static %}
+{% load date_chip i18n static %}
 {% comment %}
 Add a part (SHOP-37), v1's Add a Purchase: a card closed until it is tapped, then one row in the order
 it is filled, which scrolls sideways on a phone. Floor's has no price box (SHOP-32). Paid by is for a
@@ -21,6 +21,7 @@ address asked for it or its save was refused.
     {% if form.any_shop %}
       <form action="{% url 'suppliers:add_part' new_key %}" method="post" data-box-row>
         {% csrf_token %}
+        {% page_today %}
         <div class="add-row__scroll">
           <div class="add-row">
             {% for field in form %}

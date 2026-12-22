@@ -234,6 +234,8 @@ def test_settle_15_21_the_box_has_the_date_paid_and_a_box_for_each_method(client
         "seen": "43000.00",
         # It knew of no cancelled bill of the card (SETTLE-63).
         "cancels_seen": "0",
+        # The day its page calls Today (CHANGE-20).
+        "page_today": today.isoformat(),
     }
     for word in ("Cash", "UPI", "Card", "Bank transfer", "Date paid", 'data-today="Today"'):
         assert word in html
@@ -496,3 +498,50 @@ def test_settle_37_a_settled_card_is_never_cancelled(client, office):
 
     card.refresh_from_db()
     assert card.status == JobCardStatus.SETTLED
+
+
+def test_change_20_a_settle_box_left_open_past_midnight_saves_nothing_and_opens_at_today(
+    client, office
+):
+    today = timezone.localdate()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    card = office.card(admitted_date=today - timedelta(days=9))
+
+    # No discount, so no check would have shown the day (SETTLE-20).
+    action, response = send(
+        client, card, paid_on=yesterday, page_today=yesterday, cash="43000", upi=""
+    )
+
+    assert not bills_of(office).exists()
+    assert "This page was opened on" in response.text
+    assert 'id="settle-box" aria-labelledby="settle-title" data-open-now' in response.text
+    again = FormReader("settle-form")
+    again.feed(response.text)
+    assert (again.sent["paid_on"], again.sent["page_today"]) == (today.isoformat(),) * 2
+    assert again.sent["cash"] == "43000"
+    client.post(action, {**again.sent, **again.pressed})
+    assert bills_of(office).get().date == today
+
+
+def test_settle_25_a_repeat_sent_the_next_day_gets_the_same_notice(client, office):
+    """The bill was saved in the evening and its answer was lost; in the morning the browser sends
+    the same page again. Its day is saved already, so nobody is asked about it (CHANGE-20)."""
+    yesterday = timezone.localdate() - timedelta(days=1)
+    card = office.card(admitted_date=yesterday - timedelta(days=9))
+    _html, action, sent = settle_box(client, card)
+    sent |= {"paid_on": yesterday.isoformat(), "cash": "43000"}
+    first = seen(client, client.post(action, sent))
+
+    again = client.post(action, sent | {"page_today": yesterday.isoformat()})
+
+    assert notices_of(again) == notices_of(first)
+    assert bills_of(office).count() == 1
+
+
+def test_change_20_yesterday_chosen_on_a_page_of_today_is_saved(client, office):
+    yesterday = timezone.localdate() - timedelta(days=1)
+    card = office.card(admitted_date=yesterday - timedelta(days=9))
+
+    send(client, card, paid_on=yesterday.isoformat(), cash="43000")
+
+    assert bills_of(office).get().date == yesterday

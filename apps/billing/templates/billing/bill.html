@@ -138,6 +138,8 @@ settle box, and a settled bill the change box (SETTLE-38).
       {% csrf_token %}
       {% comment %}How many cancelled bills of the card this box knew of, so a box opened before a cancel settles nothing, whatever its key (SETTLE-63). Not a box of the form: nobody changes it.{% endcomment %}
       <input type="hidden" name="cancels_seen" value="{{ cancelled_bills|length }}">
+      {% comment %}After a cancel the money usually moved on the day of the cancelled bill, and this box opens on today: so it says what that bill said (SETTLE-59).{% endcomment %}
+      {% for row in cancelled_bills|slice:":1" %}<p class="field__hint">{% blocktranslate with number=row.bill.number day=row.bill.date %}The cancelled bill {{ number }} said {{ day }}:{% endblocktranslate %} {% for payment in row.payments %}{% blocktranslate with method=payment.get_method_display amount=payment.amount|floatformat:"-2g" %}{{ method }} {{ amount }}{% endblocktranslate %}{% if forloop.last %}.{% else %}, {% endif %}{% endfor %} {% if form.money_from and row.bill.date < form.money_from %}{% translate "If the customer paid on that day, an owner has to settle it." %}{% elif form.earliest <= row.bill.date and row.bill.date != form.today %}{% translate "If the customer paid on that day, pick that day here." %}{% endif %}</p>{% endfor %}
       {% include "billing/_pay_boxes.html" %}
       {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
       <button class="btn btn--primary" type="submit" name="seen" value="{{ sheet.total|stringformat:'s' }}">{% translate "Settle bill" %}</button>

@@ -948,3 +948,59 @@ def test_the_form_hands_over_what_was_typed(client, office, shop, monkeypatch):
         "typed": TypedPay(ago(1), Decimal("5.00"), Decimal("4.50"), "card", "a b"),
         "seen": Decimal("0.50"),
     }
+
+
+# A page left open past midnight (CHANGE-20).
+
+
+def test_change_20_a_row_left_open_past_midnight_asks_nothing_and_comes_back_at_today(
+    client, office, shop
+):
+    yesterday = ago(1).isoformat()
+
+    response = client.post(
+        pay_address(shop), typed("22000", paid_on=yesterday, page_today=yesterday)
+    )
+
+    assert 'id="pay-question"' not in response.text
+    _action, row = pay_row(content(response))
+    assert "Day: This page was opened on" in words_of(row)
+    assert f'name="paid_on" value="{ago(0).isoformat()}"' in row
+    assert 'name="amount" value="22000"' in row
+    assert records(shop) == ([], [])
+
+
+def test_change_20_a_question_left_open_past_midnight_saves_nothing(client, office, shop):
+    """The question named no day, because it was that day's own. Its Yes sends the day it was asked
+    on, so in the morning it is not that day's money in silence."""
+    action, sent = yes_of(client.post(pay_address(shop), typed("22000")).text)
+    assert sent["page_today"] == ago(0).isoformat()
+    yesterday = ago(1).isoformat()
+
+    response = client.post(action, sent | {"paid_on": yesterday, "page_today": yesterday})
+
+    assert "Day: This page was opened on" in words_of(content(response))
+    assert records(shop) == ([], [])
+
+
+def test_shop_54_a_repeat_sent_the_next_day_gets_the_same_notice(client, office, shop):
+    """Its day is saved already, so nobody is asked about it (CHANGE-20)."""
+    yesterday = ago(1).isoformat()
+    page = client.post(pay_address(shop), typed("22000", paid_on=yesterday)).text
+    action, sent = yes_of(page)
+    first = client.post(action, sent)
+    client.get(first.url)
+
+    again = client.post(action, sent | {"page_today": yesterday})
+
+    assert notices_of(again) == notices_of(first) == ["22,000 paid to Kochi Spares."]
+    assert records(shop) == ([22000], [])
+
+
+def test_change_20_yesterday_picked_on_purpose_is_asked_and_saved(client, office, shop):
+    page = client.post(pay_address(shop), typed("22000", paid_on=ago(1).isoformat())).text
+    assert f"Dated {date_format(ago(1))}" in words_of(question_in(page))
+
+    client.post(*yes_of(page))
+
+    assert ShopPayment.objects.get().paid_on == ago(1)

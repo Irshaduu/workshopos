@@ -784,3 +784,46 @@ def test_shop_78_a_role_that_only_sees_is_never_offered_to_make_it(client, offic
     assert client.post(MAKE).status_code == 403
     add_cash_purchase(office.workshop)
     assert "Cash purchase" in content(client.get(LIST))
+
+
+def test_shop_70_a_row_left_open_past_midnight_pays_nothing_under_the_day_before(client, cash):
+    """At Cash purchase the ordered day is the payment's day, and Parts in hand stays open
+    (CHANGE-20). Both days come back at today, with everything else as it was typed."""
+    old = {"ordered_on": ago(1).isoformat(), "received_on": ago(1).isoformat()}
+
+    page = client.post(
+        add_address(), typed(cash, shop_price="150", **old, page_today=ago(1).isoformat())
+    )
+
+    assert f"Ordered: This page was opened on {day(1)}. Today is {day(0)}." in content(page)
+    today = ago(0).isoformat()
+    for box in ("ordered_on", "received_on"):
+        assert re.search(rf'name="{box}" value="{today}"', page.text)
+    assert f'<input type="hidden" name="page_today" value="{today}">' in page.text
+    assert not ShopPart.objects.exists()
+    assert not ShopPayment.objects.exists()
+
+
+def test_shop_33_a_repeat_sent_the_next_day_gets_the_same_notice(client, cash):
+    """Saved in the evening, its answer lost, and sent again in the morning: its two days are saved
+    already, so nobody is asked about them (CHANGE-20)."""
+    key, yesterday = uuid.uuid7(), ago(1).isoformat()
+    sent = typed(cash, shop_price="150", ordered_on=yesterday, received_on=yesterday)
+    first = client.post(add_address(key), sent)
+    client.get(first.url)
+
+    again = client.post(add_address(key), sent | {"page_today": yesterday})
+
+    assert notices_of(again) == notices_of(first)
+    assert ShopPayment.objects.count() == 1
+
+
+def test_shop_70_yesterday_picked_on_purpose_is_saved(client, cash):
+    yesterday = ago(1).isoformat()
+
+    client.post(
+        add_address(),
+        typed(cash, shop_price="150", ordered_on=yesterday, page_today=ago(0).isoformat()),
+    )
+
+    assert ShopPayment.objects.get().paid_on == ago(1)

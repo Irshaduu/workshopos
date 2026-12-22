@@ -12,7 +12,7 @@ from apps.audit.selectors import earliest_money_date
 from apps.billing.models import CANCEL_REASON_MAX_LENGTH
 from apps.billing.selectors import BOXES, bill_figures
 from apps.billing.services import CANCEL_NEEDS_A_REASON
-from apps.core.forms import opened_with
+from apps.core.forms import OpensOnToday, opened_with
 from apps.core.money import MoneyFormField, PaymentMethod
 from apps.core.periods import financial_year_days, financial_year_of
 from apps.core.text import tidy_name, tidy_spaces
@@ -30,7 +30,7 @@ from apps.workshops.models import (
 from apps.workshops.services import TYPED_BOXES
 
 
-class SettleForm(forms.Form):
+class SettleForm(OpensOnToday, forms.Form):
     """The date paid, and one money box for each payment method, all empty at first
     (SETTLE-15, SETTLE-21). Each box's name is its method, so a box is a payment by that
     method. Only Office and owners ever get it (SETTLE-47)."""
@@ -53,10 +53,12 @@ class SettleForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.today = timezone.localdate()
         self.fields["paid_on"].initial = self.today
-        earliest, latest = self.date_limits(workshop, user, job_card)
+        # The first day this person may date money, None for any day (CHANGE-15, CHANGE-16).
+        self.money_from = earliest_money_date(workshop, user, self.today)
+        self.earliest, self.latest = self.date_limits(job_card)
         self.fields["paid_on"].widget.attrs.update(
-            max=latest.isoformat(),
-            min=min(earliest, latest).isoformat(),
+            max=self.latest.isoformat(),
+            min=min(self.earliest, self.latest).isoformat(),
             # Its words are the chip's label above it (billing/_pay_boxes.html).
             **{"aria-labelledby": self.date_label_id},
         )
@@ -65,14 +67,11 @@ class SettleForm(forms.Form):
                 {"class": "field__input pay__amount num", "autocomplete": "off"}
             )
 
-    def date_limits(self, workshop, user, job_card):
+    def date_limits(self, job_card):
         """The first and the last day the date box offers: the days this person may choose,
         never after today, never before the car came in, and for Office not before the
         back-date limit. Only the server decides (CHANGE-15)."""
-        earliest = job_card.admitted_date
-        if (limit := earliest_money_date(workshop, user, self.today)) is not None:
-            earliest = max(earliest, limit)
-        return earliest, self.today
+        return max(job_card.admitted_date, self.money_from or job_card.admitted_date), self.today
 
     def money_boxes(self):
         """The box for each method, in the box's order."""
@@ -103,6 +102,7 @@ class ChangePaymentsForm(SettleForm):
 
     def __init__(self, *args, workshop, user, job_card, bill, **kwargs):
         self.bill = bill
+        self.saved_days = (bill.date,)
         super().__init__(*args, workshop=workshop, user=user, job_card=job_card, **kwargs)
         saved = bill_figures(workshop, bill)
         for box in BOXES:
@@ -110,12 +110,12 @@ class ChangePaymentsForm(SettleForm):
             self.fields[box].show_hidden_initial = True
         self.fields["reason"].widget.attrs.update({"class": "field__input", "autocomplete": "off"})
 
-    def date_limits(self, workshop, user, job_card):
+    def date_limits(self, job_card):
         """The settle box's days, kept inside the bill's financial year (SETTLE-44), and the
         saved day always offered, even one Office could not type today (SETTLE-54). So for a
         bill dated further back than Office may date, the box also offers the days between,
         and only the server refuses them."""
-        earliest, latest = super().date_limits(workshop, user, job_card)
+        earliest, latest = super().date_limits(job_card)
         first, last = financial_year_days(financial_year_of(self.bill.date))
         return min(max(earliest, first), self.bill.date), min(latest, last)
 

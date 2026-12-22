@@ -1028,6 +1028,10 @@ class SavedPay:
     def shop_id(self):
         return (self.payment or self.discount).shop_id
 
+    @property
+    def day(self):
+        return self.payment.paid_on if self.payment else self.discount.given_on
+
 
 def saved_pay(workshop, branch, key):
     """What was saved under this key; None when nothing was. Pay asks this first, so a double tap

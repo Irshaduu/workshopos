@@ -4,6 +4,7 @@ page is in tests/test_permissions.py."""
 
 import re
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -11,10 +12,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from apps.accounts.models import Role
 from apps.billing import views
 from apps.billing.models import Bill
 from apps.billing.services import BillChanged, cancel_bill
-from apps.billing.tests.conftest import changes, payments, settled, settled_hours_ago
+from apps.billing.tests.conftest import Place, changes, payments, settled, settled_hours_ago
 from apps.core.tests.page_reader import FormReader, notices_of
 from apps.jobs.models import JobCard
 from apps.jobs.services import cancel_job_card, end_as_no_charge
@@ -403,3 +405,68 @@ def test_settle_4_the_bill_page_of_a_card_with_no_bill_leads_to_its_job_card(cli
     html = client.get(address("billing:bill", card) + "?back=paid_bills").text
 
     assert f'<a class="btn" href="{address("jobs:edit", card)}">' in html
+
+
+def said_in_the_settle_box(client, card):
+    """The lines in the settle box about bills cancelled before."""
+    html = client.get(address("billing:bill", card)).text
+    box = html[html.index('id="settle-form"') : html.index("bill-settle__top")]
+    found = re.findall(r'<p class="field__hint">(.*?)</p>', box, re.DOTALL)
+    return [" ".join(words.split()) for words in found]
+
+
+def test_settle_59_the_settle_box_says_what_the_cancelled_bill_said(client, office):
+    """The money usually moved on the cancelled bill's day, and the box opens on today."""
+    yesterday = timezone.localdate() - timedelta(days=1)
+    card = office.card(admitted_date=yesterday - timedelta(days=9))
+    assert said_in_the_settle_box(client, card) == []
+    first = office.settle(card, paid_on=yesterday, cash="25000", upi="15000")
+    office.cancel(card)
+
+    assert said_in_the_settle_box(client, card) == [
+        f"The cancelled bill {first.number} said {date_format(yesterday)}: Cash 25,000, "
+        "UPI 15,000. If the customer paid on that day, pick that day here."
+    ]
+
+    # Of two cancelled bills, the newer one; and today is picked already.
+    second = office.settle(fresh(card), cash="40000")
+    office.cancel(card)
+    assert said_in_the_settle_box(client, card) == [
+        f"The cancelled bill {second.number} said {date_format(timezone.localdate())}: Cash 40,000."
+    ]
+
+
+@pytest.mark.parametrize(
+    ("days_back", "said"),
+    [
+        pytest.param(3, "pick that day here.", id="the last day Office may choose"),
+        pytest.param(4, "an owner has to settle it.", id="a day only an owner may choose"),
+    ],
+)
+def test_settle_59_the_settle_box_never_sends_office_to_a_day_it_may_not_choose(
+    client, office, days_back, said
+):
+    """An owner cancels last week's bill, and Office settles the card again (CHANGE-15)."""
+    day = timezone.localdate() - timedelta(days=days_back)
+    card = office.card(admitted_date=day - timedelta(days=9))
+    owner = Place(Role.OWNER, workshop=office.workshop)
+    owner.settle(card, paid_on=day, cash="40000")
+    owner.cancel(card)
+
+    (line,) = said_in_the_settle_box(client, card)
+
+    assert line.endswith(f"If the customer paid on that day, {said}")
+
+
+def test_settle_59_the_settle_box_offers_no_day_before_the_car_came_in(client, owner):
+    """The admitted date was put right after the cancel, and nobody may settle before it."""
+    client.force_login(owner.by)
+    today = timezone.localdate()
+    card = owner.card(admitted_date=today - timedelta(days=9))
+    owner.settle(card, paid_on=today - timedelta(days=5), cash="40000")
+    owner.cancel(card)
+    JobCard.objects.filter(pk=card.pk).update(admitted_date=today - timedelta(days=2))
+
+    (line,) = said_in_the_settle_box(client, card)
+
+    assert line.endswith(": Cash 40,000.")

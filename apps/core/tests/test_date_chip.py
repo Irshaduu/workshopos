@@ -10,8 +10,10 @@ from django.template import Context, Template
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from apps.core.forms import OpensOnToday
 
-class DayForm(forms.Form):
+
+class DayForm(OpensOnToday, forms.Form):
     paid_on = forms.DateField(
         initial=timezone.localdate,
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -61,3 +63,20 @@ def test_the_script_gets_the_months_as_a_date_shows_them():
     assert len(months) == 12
     # Sep, as Django writes it, never the browser's own Sept.
     assert (months[0], months[8], months[11]) == ("Jan", "Sep", "Dec")
+
+
+def test_change_20_the_chip_sends_the_day_its_page_calls_today():
+    html = chip(DayForm({"paid_on": "2026-06-04"}))
+
+    today = timezone.localdate().isoformat()
+    assert f'<input type="hidden" name="page_today" value="{today}">' in html
+
+
+def test_change_20_a_form_that_would_not_read_it_never_gets_the_chip():
+    """A page with a money day that forgot the rule would file money under the wrong day."""
+
+    class PlainForm(forms.Form):
+        paid_on = forms.DateField()
+
+    with pytest.raises(TypeError, match="PlainForm has a money day, so it needs OpensOnToday"):
+        chip(PlainForm())

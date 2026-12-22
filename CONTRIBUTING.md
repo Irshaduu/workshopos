@@ -202,7 +202,9 @@ reads it first.
 - **A money date goes through `money_date_problem()`** (`apps/audit/selectors.py`), which
   asks that too, and lets Office go no further back than the workshop's back-date limit
   (docs/rules/change-history.md). Its date box shows `earliest_money_date()`, but only
-  the server decides.
+  the server decides. Its form builds on `OpensOnToday` (`apps/core/forms.py`), and its page sends
+  the day it calls today (`{% page_today %}`, which the chip that says Today has in it), so a page
+  left open past midnight never files money under the day before (CHANGE-20).
 - **A change to money after it was recorded asks `money_change_refusal()` first**
   (`apps/audit/selectors.py`), and keeps a Change with `keep_change()`
   (`apps/audit/services.py`) in the same transaction, under the key its box was opened

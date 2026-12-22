@@ -354,3 +354,44 @@ def test_settle_50_a_change_sent_for_another_places_bill_is_not_found_and_change
     assert payments(theirs) == {"cash": Decimal("40000.00")}
     theirs.refresh_from_db()
     assert theirs.discount == Decimal("0")
+
+
+def test_settle_54_a_saved_day_is_not_asked_about_on_a_page_of_that_same_day(client, office):
+    """The bill was settled yesterday, and its change box was opened yesterday too: its day was not
+    touched, so only the payments change (CHANGE-20)."""
+    yesterday = timezone.localdate() - timedelta(days=1)
+    card = office.card(admitted_date=yesterday - timedelta(days=9))
+    office.settle(card, paid_on=yesterday, cash="43000")
+
+    send(client, card, page_today=yesterday.isoformat(), cash="", upi="43000")
+
+    bill = office.bill_of(card)
+    assert bill.date == yesterday
+    assert payments(bill) == {"upi": Decimal("43000.00")}
+
+
+def test_settle_46_an_old_box_sent_past_the_window_says_that_nothing_was_saved(client, office):
+    """Its day is refused before the window is asked, and the page has no box left to say it."""
+    today = timezone.localdate()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    card = office.card(admitted_date=today - timedelta(days=9))
+    office.settle(card, paid_on=today - timedelta(days=2), cash="43000")
+    _html, action, sent = change_box(client, card)
+    settled_hours_ago(card, 30)
+
+    response = client.post(action, {**sent, "paid_on": yesterday, "page_today": yesterday})
+
+    assert notices_of(response) == ["Nothing was saved."]
+    assert response.url == address("billing:bill", card)
+
+
+def test_change_20_a_day_changed_to_an_old_pages_today_is_refused(client, office):
+    today = timezone.localdate()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    card = office.card(admitted_date=today - timedelta(days=9))
+    office.settle(card, paid_on=today - timedelta(days=2), cash="43000")
+
+    response = send(client, card, paid_on=yesterday, page_today=yesterday)
+
+    assert "This page was opened on" in response.text
+    assert office.bill_of(card).date == today - timedelta(days=2)

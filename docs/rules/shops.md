@@ -153,10 +153,11 @@ Built with shop parts.
   plain words, before anything is saved. *v1: `MAX_UNIT_PRICE` and `MAX_QUANTITY`, after an
   oversized figure stopped a shop's page from opening.*
 - **SHOP-26** The ordered day is required, and starts at today. The received day may be empty: the
-  part is On the way. On Add a part both start at today, as in v1, and Received can be emptied.
-  Neither may be in the future or before the year 2000 (CHANGE-14), and Received is never before
-  Ordered; PostgreSQL holds the order of the two. *v1: `_clean_spare_dates`, `blank_is_today`. v1,
-  changed: v1's ordered day could be empty.*
+  part is On the way. On Add a part both start at today, as in v1, and Received can be emptied. A
+  row left open past midnight never saves the day before as today (CHANGE-20). Neither may be in the
+  future or before the year 2000 (CHANGE-14), and Received is never before Ordered; PostgreSQL holds
+  the order of the two. *v1: `_clean_spare_dates`, `blank_is_today`. v1, changed: v1's ordered day
+  could be empty.*
 - **SHOP-27** These are not money days: Office may type any day back, as in v1, because a part
   moves no cash. Cash purchase is the one exception (SHOP-70). *v1.*
 - **SHOP-28** A part's day in the money is its ordered day: the balance, the statement and the paid
@@ -342,7 +343,8 @@ Built with payments.
   `confirmPayment`, the day only when it is not today. v1, changed: v1 checked nothing against what
   was owed.*
 - **SHOP-53** Its day is a money day (CHANGE-13 to CHANGE-16): today at first, never in the
-  future, for Office no further back than the back-date limit, and for an owner any day. *v1:
+  future, for Office no further back than the back-date limit, and for an owner any day. Neither
+  the row nor its question, left open past midnight, saves under the day before (CHANGE-20). *v1:
   `money_dates`.*
 - **SHOP-54** A double tap or a slow network never saves a payment twice. The payment and the
   discount of one send are saved under its one key. An old page sent again, like one brought back by
@@ -434,10 +436,10 @@ Built with payments.
   part, one for each, which PostgreSQL holds. Paid by shows only for a part with a price there. The
   page then says that the payment is saved, with its day. *New.*
 - **SHOP-70** At Cash purchase a part's ordered day is its payment's day too, so it is a money day
-  from the moment it is typed, with a price or without one (CHANGE-13 to CHANGE-17): on a day that
-  Office may not date money, the whole save is refused beside Ordered, naming the earliest day and
-  who can. A price typed later asks nothing more about the day, so Office prices a part with its
-  real day, however late the shop's paper comes. *New.*
+  from the moment it is typed, with a price or without one (CHANGE-13 to CHANGE-17, CHANGE-20): on a
+  day that Office may not date money, the whole save is refused beside Ordered, naming the earliest
+  day and who can. A price typed later asks nothing more about the day, so Office prices a part with
+  its real day, however late the shop's paper comes. *New.*
 - **SHOP-71** The payment follows its part, so nothing is ever to pay at Cash purchase, there is no
   advance, and every priced part there is Paid. A new price or quantity makes it the part's new
   amount, a new name its new note, and Paid by, put right on the part's card, how it was paid. A

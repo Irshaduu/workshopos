@@ -1,10 +1,11 @@
 """Checks what was typed, for tools many apps share (docs/ARCHITECTURE.md).
 
 PeriodForm reads a list's period from its page's address (docs/rules/period.md), and
-ListSearchForm its search. WordsField is a box for words, read as they are kept. old_form_words()
-says what an old form did not save, opened_with() reads what a box held when its page opened,
-refuse() shows why a service refused, beside the box it is about, and point_at_the_problem() gives
-the first wrong box the keyboard.
+ListSearchForm its search. WordsField is a box for words, read as they are kept. OpensOnToday is
+for a form whose money day has the chip that says Today. old_form_words() says what an old form did
+not save, opened_with() reads what a box held when its page opened, refuse() shows why a service
+refused, beside the box it is about, and point_at_the_problem() gives the first wrong box the
+keyboard.
 """
 
 import uuid
@@ -12,8 +13,10 @@ import uuid
 from django import forms
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
+from apps.core.days import is_an_old_today
 from apps.core.pages import SEARCH
 from apps.core.periods import ADDRESS_DATE, FROM, PERIOD, TO, Period, chosen_period
 from apps.core.text import kept_as_typed
@@ -26,6 +29,44 @@ class WordsField(forms.CharField):
 
     def to_python(self, value):
         return kept_as_typed(super().to_python(value))
+
+
+class OpensOnToday:
+    """For a form with a money day that opens on today, on a page that stays open. Left open past
+    midnight, its box still holds the day before, which nobody chose: a send with that day is
+    refused, and the box comes back at today, with everything else as it was typed (CHANGE-20). Its
+    page sends the day it calls today, with {% page_today %} (apps/core/templatetags/date_chip.py).
+    It stands before the form's other bases."""
+
+    #: Its boxes that open on today.
+    opens_on_today = ("paid_on",)
+    #: The days that are saved already, which are never asked about: the one a change opened with
+    #: (SETTLE-54), or those of a send saved the first time and sent again (SETTLE-25, SHOP-33,
+    #: SHOP-54).
+    saved_days = ()
+    #: The last day its boxes take, when that is not today (SETTLE-44).
+    latest = None
+
+    def clean(self):
+        super().clean()
+        typed = {box: self.cleaned_data.get(box) for box in self.opens_on_today}
+        old = [
+            box
+            for box, day in typed.items()
+            if day not in self.saved_days and is_an_old_today(day, self.data)
+        ]
+        if old:
+            today = timezone.localdate()
+            self.data = self.data.copy()
+            for box in old:
+                self.data[self.add_prefix(box)] = min(today, self.latest or today).isoformat()
+            words = _(
+                "This page was opened on %(then)s. Today is %(today)s. Check the day, then go on."
+            )
+            self.add_error(
+                old[0], words % {"then": date_format(typed[old[0]]), "today": date_format(today)}
+            )
+        return self.cleaned_data
 
 
 def text_box(**attrs):

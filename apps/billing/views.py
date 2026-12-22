@@ -355,6 +355,8 @@ def settle(request, key, new_key):
         if saved.is_cancelled:
             return _cancelled_first(request, card, saved)
         form = SettleForm(request.POST, workshop=request.workshop, user=request.user, job_card=card)
+        # Sent again the next day, a repeat is still one: its day is saved already (CHANGE-20).
+        form.saved_days = (saved.date,)
         if _is_repeat(request, form, saved):
             return _settled(request, saved, card)
         return _ended(request, card)
@@ -464,6 +466,10 @@ def change_payments(request, key, change_key):
         request.POST, workshop=request.workshop, user=request.user, job_card=card, bill=settled
     )
     if not form.is_valid():
+        if change_refusal(request.workshop, request.user, settled) is not None:
+            # Past the edit window meanwhile, so the page has no box that could say it (SETTLE-46).
+            messages.warning(request, _("Nothing was saved."))
+            return _to_the_bill(request, card)
         return _bill_page(request, card, change_key=change_key, change_form=form)
     typed = {
         "bill_key": settled.pk,
