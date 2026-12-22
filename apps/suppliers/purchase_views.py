@@ -28,7 +28,7 @@ from apps.core.forms import FORM_USED, PeriodForm, key_sent, point_at_the_proble
 from apps.core.htmx import asks_for_a_part
 from apps.core.periods import PERIOD, Period
 from apps.core.text import kept_as_typed
-from apps.inventory.forms import product_form
+from apps.inventory.forms import StockSearchForm, product_form
 from apps.inventory.selectors import (
     categories_with_products,
     product_of,
@@ -542,7 +542,7 @@ def _as_it_is_typed(request, opened, form, do, lines=()):
         data[row_box(uuid.uuid7())] = str(product)
         form = _purchase_form(request, opened, lines, data)
         return _purchase_page(request, opened, _not_judged_yet(form), lines=lines)
-    search = request.POST.get(FIND, "")
+    search = _search(request.POST)
     found = products_found(request.workshop, search, FOUND_MOST)
     return _purchase_page(
         request, opened, _not_judged_yet(form), lines=lines, search=search, products=found
@@ -580,6 +580,12 @@ def _left_again(request, opened, form, lines):
     return render(request, "suppliers/_left_again.html", context)
 
 
+def _search(data):
+    """What was typed in the product search, no longer than the Stock list's search takes: nothing
+    longer could be found, and looking for it would hold the server (STOCK-22, STOCK-53)."""
+    return data.get(FIND, "")[: StockSearchForm.longest]
+
+
 def _row_or_products(request, opened, do):
     """What the page's script asks for the search: the products it finds, or a new row for one."""
     if do == ADD:
@@ -588,7 +594,7 @@ def _row_or_products(request, opened, do):
         except ValueError:
             raise Http404 from None
         return _row_added(request, product_of(request.workshop, key))
-    search = request.GET.get(FIND, "")
+    search = _search(request.GET)
     context = {
         "opened": opened,
         "shop": opened.shop,

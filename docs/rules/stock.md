@@ -276,7 +276,8 @@ Built with the purchases.
   why. Its question has a box for the GST on these products, filled with the 18% when this shop's
   last bill had GST under its products, or this purchase had it before a change, so it asks only
   about what is left. Emptied, the box says the bill adds none, and the question's words follow it
-  as it is typed. Its answers:
+  as it is typed. A GST above the products themselves is refused as a slip, because it would go into
+  what each one cost (STOCK-25, STOCK-44), unless the answer is one that saves nothing. Its answers:
   - more: a charge besides the GST, like transport, kept as the bill's other charge (STOCK-25); or
     parts for a car on the same bill, which are typed in Spare shops with their GST (SHOP-22), so
     only the rest of the total is owed here;

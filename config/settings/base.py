@@ -100,6 +100,11 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 # see every signed-in device and Remove can end one (ADR-0027).
 SESSION_ENGINE = "apps.accounts.sessions"
 
+# The most a form may send, its files left out: Django refuses more before any page reads it. A
+# job card with 60 long concerns and 60 long jobs sends 73 KB (measured 2026-12-22), and in
+# Malayalam letters up to nine times that, so no real form comes near it.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+
 # Our models get a UUID7 key from apps/core/models.py (ADR-0022). This is
 # only for the tables Django makes itself, like its many-to-many link tables.
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

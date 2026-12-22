@@ -19,8 +19,9 @@ BIGGEST_AMOUNT = 10 ** (MAX_DIGITS - DECIMAL_PLACES) - ONE_PAISA
 
 #: What a person may type: digits, one point, and a minus so a negative gets its own words.
 #: Python reads more than this, like "2_95" as 295 and "1e3" as 1000: the same slip as a comma.
+#: The digits are 0 to 9 only, because Python reads those of other scripts too.
 #: Written so it never has to try again: a very long line of digits is refused at once.
-TYPED_AMOUNT = re.compile(r"-?(\d+(\.\d*)?|\.\d+)")
+TYPED_AMOUNT = re.compile(r"-?([0-9]+(\.[0-9]*)?|\.[0-9]+)")
 
 TYPE_AN_AMOUNT = _("Type an amount.")
 TOO_LONG = _("An amount has at most 10 digits before the point and 2 after.")

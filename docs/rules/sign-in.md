@@ -60,8 +60,9 @@ The code: `apps/accounts/`.
 - **SIGN-12** Someone already signed in who opens the sign-in page goes to
   the home page. *v1.*
 - **SIGN-13** After signing in, a person goes to the page they first asked
-  for, if it is on this site; otherwise to the home page. *v1:
-  `_safe_next`.*
+  for, if it is on this site; otherwise to the home page. Its address waits in
+  the session, which anyone may start, so only a path of this site of up to 500
+  characters is kept. *v1: `_safe_next`. The length is new.*
 - **SIGN-14** A button shows it is busy after the first tap, and a second
   tap sends nothing. So a double tap never spends two tries, and never
   sends two codes. *v1: the guard in `base_auth.html`.*

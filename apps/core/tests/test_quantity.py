@@ -28,6 +28,7 @@ def test_shop_21_a_quantity_is_typed_whole_or_with_a_point(typed, quantity):
         pytest.param("1,5", IN_NUMBERS, id="a comma: 1,5 would become 15"),
         pytest.param("2_95", IN_NUMBERS, id="an underscore: Python reads it as 295"),
         pytest.param("1e3", IN_NUMBERS, id="a power of ten"),
+        pytest.param("\u0d67\u0d68", IN_NUMBERS, id="Malayalam digits"),
         pytest.param("4 nos", IN_NUMBERS, id="a word after it"),
         pytest.param("NaN", IN_NUMBERS, id="NaN"),
         pytest.param("6.555", TOO_LONG, id="a third decimal"),

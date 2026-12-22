@@ -45,6 +45,19 @@ def refusal(data, name="logo.png"):
 # ---------- Only a PNG or a JPEG (PROFILE-8) ----------
 
 
+def test_profile_8_a_phones_photo_with_a_second_picture_is_a_jpeg_and_its_first_is_kept():
+    """Pillow names such a JPEG MPO, and many an iPhone's photo is one."""
+    first = Image.new("RGB", (900, 400), (200, 30, 30))
+    buffer = io.BytesIO()
+    first.save(buffer, "MPO", save_all=True, append_images=[Image.new("RGB", (900, 400), "black")])
+
+    kept = logo_from_file(chosen(buffer.getvalue(), "IMG_2041.jpg"))
+
+    picture_kept = kept_picture(kept)
+    assert (kept.kind, picture_kept.format, picture_kept.size) == ("jpeg", "JPEG", (800, 356))
+    assert picture_kept.getpixel((400, 178))[0] > 150
+
+
 def test_profile_8_a_png_is_kept_as_a_png():
     kept = logo_from_file(chosen(picture("PNG")))
 

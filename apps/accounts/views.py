@@ -42,7 +42,7 @@ from apps.accounts.selectors import (
     devices_signed_in_with,
     logins_with_devices,
     new_code_wait,
-    on_this_site,
+    next_page,
     owner_by_email,
     shown_code,
     shown_until,
@@ -90,7 +90,7 @@ def sign_in(request):
     pending = request.session.get(PENDING, {})
     if request.method == "POST":
         form = WhoForm(request.POST)
-        next_url = request.POST.get("next", "")
+        next_url = next_page(request, request.POST.get("next", ""))
         if form.is_valid():
             if form.is_email():
                 answer = _with_email(request, form, next_url)
@@ -101,7 +101,11 @@ def sign_in(request):
     else:
         # A device code is never kept, so only an owner's email comes back here.
         form = WhoForm(initial={"who": pending.get("who", "")})
-        next_url = request.GET.get("next") or pending.get("next", "")
+        next_url = (
+            next_page(request, request.GET["next"])
+            if "next" in request.GET
+            else pending.get("next", "")
+        )
     return render(request, "accounts/sign_in.html", {"form": form, "next": next_url})
 
 
@@ -526,4 +530,4 @@ def _signed_in(request, account, next_url):
         "system": system.value,
         "browser": browser.value,
     }
-    return redirect(next_url if on_this_site(request, next_url) else "jobs:live_board")
+    return redirect(next_page(request, next_url) or "jobs:live_board")
