@@ -84,9 +84,9 @@ def back_on(member, visit, **values):
 
 
 def note_of(html):
-    """The follow-up note, as the job card's page sends it."""
+    """The follow-up note, as the job card's page sends it, up to the first card over the page."""
     start = html.index('<h2 class="job-follow__title">')
-    return html[html.rindex("<div", 0, start) : html.index('<form id="job-form"', start)]
+    return html[html.rindex("<div", 0, start) : html.index("<dialog", start)]
 
 
 def question_of(html):
@@ -285,16 +285,49 @@ def test_follow_4_the_note_comes_under_the_cards_state_and_outside_its_form(clie
     assert 'name="visit"' not in html[html.index('<form id="job-form"') :]
 
 
-def test_follow_6_the_buttons_send_the_visits_key_as_their_own_value(client, owner):
+def test_follow_6_7_each_send_has_the_visits_key_as_its_own_value(client, owner):
     visit = a_visit(owner)
     back = back_on(owner, visit)
 
-    shown = note_of(client.get(address("jobs:edit", back)).text)
+    html = client.get(address("jobs:edit", back)).text
+    shown = note_of(html)
 
     assert f'<form method="post" action="{address("jobs:add_inspection", back)}">' in shown
-    assert f'<form method="post" action="{address("jobs:close_follow_up", back)}">' in shown
-    assert shown.count(f'name="visit" value="{visit.pk}"') == 2
-    assert shown.index("Add the inspection to this card") < shown.index(">Close<")
+    assert f'<form action="{address("jobs:close_follow_up", back)}" method="post">' in html
+    assert shown.count(f'name="visit" value="{visit.pk}"') == 1
+    assert html.count(f'name="visit" value="{visit.pk}"') == 2
+    assert shown.index("Add the inspection to this card") < shown.index(">Do not show again<")
+
+
+def test_follow_7_do_not_show_again_asks_first_naming_the_card_that_keeps_the_jobs(client, office):
+    visit = a_visit(office)
+    back = back_on(office, visit)
+    question = 'id="job-close-follow-up" aria-labelledby="job-close-follow-up-title"'
+
+    html = client.get(address("jobs:edit", back)).text
+
+    # A link that opens the question over the page, and is its address with no script.
+    asks = f'href="{address("jobs:close_follow_up", back)}" data-dialog-open="job-close-follow-up"'
+    assert asks in note_of(html)
+    assert f"{question}>" in html
+    assert "Do not show this follow-up again?" in html
+    assert "The jobs not done stay on JC-0018." in html
+    asked = client.get(address("jobs:close_follow_up", back)).text
+    assert f"{question} open>" in asked
+    visit.refresh_from_db()
+    assert visit.follow_up_closed == ""
+
+
+def test_follow_7_its_address_asks_nothing_when_the_note_is_gone(client, office):
+    visit = a_visit(office)
+    back = back_on(office, visit)
+    client.post(address("jobs:close_follow_up", back), {"visit": visit.pk})
+
+    response = client.get(address("jobs:close_follow_up", back))
+
+    assert response.status_code == 200
+    assert '<form id="job-form"' in response.text
+    assert "job-close-follow-up" not in response.text
 
 
 def test_follow_6_a_settled_visits_note_has_no_add_the_inspection(client, office):
@@ -305,7 +338,7 @@ def test_follow_6_a_settled_visits_note_has_no_add_the_inspection(client, office
 
     assert "Add the inspection" not in shown
     assert "No charge:" not in shown
-    assert ">Close<" in shown
+    assert ">Do not show again<" in shown
 
 
 def test_follow_4_the_visits_number_has_no_link_when_it_is_in_another_branch(client, office):
@@ -364,7 +397,7 @@ def test_follow_7_close_closes_it_and_says_so(client, office):
     response = client.post(address("jobs:close_follow_up", back), {"visit": visit.pk})
 
     assert response.url == address("jobs:edit", back)
-    assert notices_of(response) == ["The follow-up of JC-0018 is closed."]
+    assert notices_of(response) == ["The follow-up of JC-0018 is closed. It will not show again."]
     visit.refresh_from_db()
     assert visit.follow_up_closed == FollowUpClosed.CLOSED
     response = client.post(address("jobs:close_follow_up", back), {"visit": visit.pk})

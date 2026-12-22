@@ -183,15 +183,10 @@
     --period-menu-min-width: 15rem;
     --period-date-word: 2.75rem;
     /* A table of shop parts (v1's): the column of the row's number, and how wide a part's words
-       grow before they wrap. Add a part's boxes, in one row that scrolls on a phone. */
+       grow before they wrap. */
     --parts-row-width: 2rem;
     --parts-words-min: 9rem;
     --parts-words-max: 18rem;
-    --part-shop-width: 13rem;
-    --part-name-width: 12rem;
-    --part-for-width: 10rem;
-    --part-quantity-width: 5.25rem;
-    --part-day-width: 10rem;
     /* The room a unit takes at the end of a box, like litres (STOCK-4). */
     --unit-room: 3.75rem;
     /* The Stock list: the column of a row's figures, where its fill stops; the box of a count in
@@ -364,6 +359,8 @@
     --bar-height: 3.625rem;
     --bar-height-touch: 3.875rem;
     --bar-height-sidebar: 0px;
+    /* A page's own pinned head, under the bar: most pages have none, and the job card says its own */
+    --pinned-height: 0px;
     --bar-pill-radius: 1.125rem;
     --bar-tab-max-width: 6rem;
     --bar-capsule-width: 3.125rem;

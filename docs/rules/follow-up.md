@@ -23,13 +23,13 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   left after a newer visit is written on that visit's card again, not done. A visit ended on
   the day of its Settled or No charge step (JOB-39). *New.*
 - **FOLLOW-3** A follow-up is open until someone closes it, in one of three ways, and it keeps
-  who closed it, when and how. Close on the note hides it for good (FOLLOW-7). Not coming back
-  on the list takes the car off the list for good (FOLLOW-10), but the car's next card still
-  shows the note, because a customer who said so may come back after all. Add the inspection
-  closes it while its inspection job is on a card that is not cancelled (FOLLOW-6): when that
-  card is cancelled, or the job is taken off it, the follow-up is open again at once, because the
-  check was never charged. *New: a wrong guess, or a wrong tap, never loses a check the owners
-  wanted charged.*
+  who closed it, when and how. Do not show again, on the note, hides it for good (FOLLOW-7).
+  Not coming back on the list takes the car off the list for good (FOLLOW-10), but the car's
+  next card still shows the note, because a customer who said so may come back after all. Add
+  the inspection closes it while its inspection job is on a card that is not cancelled
+  (FOLLOW-6): when that card is cancelled, or the job is taken off it, the follow-up is open
+  again at once, because the check was never charged. *New: a wrong guess, or a wrong tap,
+  never loses a check the owners wanted charged.*
 
 ## On the car's next card
 
@@ -46,9 +46,12 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   it came from, whatever its words become. Office types the labour charge as the
   owners say (JOB-31): no amount is ever added for it. *New: the owners name the amount each
   time, and may decide not to charge.*
-- **FOLLOW-7** Close hides the note for good, keeping who and when (FOLLOW-3). Until then the
-  note shows on every card of the car, after Not coming back too, until a newer visit ends,
-  which then has its own, or none (FOLLOW-2). *New.*
+- **FOLLOW-7** Do not show again hides the note for good, keeping who and when (FOLLOW-3). It
+  asks first, on a card over the page, which says that the note leaves the car's job cards for
+  good and that the jobs not done stay on their card. Its buttons are Keep it and Do not show
+  again. Until then the note shows on every card of the car, after Not coming back too, until a
+  newer visit ends, which then has its own, or none (FOLLOW-2). *New. Until 2026-12-22 the button
+  said Close and asked nothing, so a tap meant to fold the note away for now ended it for good.*
 
 ## The Follow-up list
 
@@ -77,8 +80,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 
 - **FOLLOW-14** Office and owners see the note and the list, and close a follow-up (ROLE-19).
   Floor never sees either, because both name the customer (ROLE-17). The list only shows: it
-  answers a GET (ROLE-5). Close, Add the inspection and Not coming back are pages of their own
-  that save, and a GET on Not coming back's address shows the list with its question open.
+  answers a GET (ROLE-5). Do not show again, Add the inspection and Not coming back are pages of
+  their own that save. A GET on Not coming back's address shows the list with its question open,
+  and on Do not show again's, the job card with its own, so both work with no script.
   *New.*
 - **FOLLOW-15** A follow-up of another workshop or another branch is never found, on the list
   or by its address (ROLE-10). *New (ADR-0023, ADR-0028).*

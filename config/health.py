@@ -1,4 +1,5 @@
-"""The health check: hosts and uptime monitors call it to see if the site works (ADR-0014)."""
+"""The health check: hosts and uptime monitors call it to see if the site works (ADR-0014), and a
+page asks it before it sends a form that saves (static/js/busy.js)."""
 
 import logging
 
@@ -11,7 +12,7 @@ from django.views.decorators.http import require_safe
 logger = logging.getLogger(__name__)
 
 
-# Public: the host and the uptime monitor call it without signing in.
+# Public: the host and the uptime monitor call it without signing in, and so does the sign-in page.
 @login_not_required
 @never_cache
 @require_safe

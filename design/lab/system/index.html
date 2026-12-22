@@ -585,11 +585,11 @@
       </div>
 
       <div>
-        <p class="lab-label">Server error, on a save</p>
+        <p class="lab-label">Server error, on a save: the same notice as offline below, in other words</p>
         <div class="notice notice--danger" role="alert">
-          <svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#triangle-alert"></use></svg>
-          <p class="notice__text">Not saved. Something went wrong on our side.</p>
-          <button class="btn" type="button">Try again</button>
+          <svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>
+          <p class="notice__text">Not saved. Something went wrong on our side. Nothing you typed was lost. Try again in a minute.</p>
+          <button class="notice__close" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#x"></use></svg></button>
         </div>
       </div>
 
@@ -602,10 +602,11 @@
       </div>
 
       <div>
-        <p class="lab-label">Offline, on a save: nothing is sent again later by itself</p>
+        <p class="lab-label">Offline, on a save: at the top of the screen on a page (.notice--over), under the button in a card. Nothing is sent again later by itself</p>
         <div class="notice notice--danger" role="alert">
           <svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-alert"></use></svg>
-          <p class="notice__text">No internet. Not saved. Save again when the internet is back.</p>
+          <p class="notice__text">No internet, or it is too slow. Not&nbsp;saved. Nothing you typed was lost. Try again when the internet is back.</p>
+          <button class="notice__close" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#x"></use></svg></button>
         </div>
       </div>
 

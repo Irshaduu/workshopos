@@ -336,7 +336,7 @@ def test_stock_12_only_the_product_that_moved_comes_back_empty(client, office, o
     page = client.post(many_address(key), sent)
 
     html = content(page)
-    assert "<dialog" not in html
+    assert 'id="count-look"' not in html
     assert f'id="count-counted-{oil.pk}_error">{MOVED}</p>' in html
     again = sent_by(page, "count-form")
     assert (again[box(oil)], again[f"said-{oil.pk}"]) == ("", "8.00")
@@ -379,7 +379,7 @@ def test_stock_5_a_product_turned_off_meanwhile_says_so_in_its_row(client, offic
     html = content(client.post(many_address(), {box(oil): "3", f"said-{oil.pk}": "0.00"}))
 
     assert "It is turned off now, so it cannot be counted." in html
-    assert "<dialog" not in html
+    assert 'id="count-look"' not in html
 
 
 def test_stock_9_a_send_with_nothing_typed_says_so(client, office, oil):

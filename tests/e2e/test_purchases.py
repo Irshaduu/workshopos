@@ -207,16 +207,10 @@ def test_stock_22_a_product_is_found_and_a_new_one_is_added_with_nothing_typed_l
     assert Product.objects.get(name="Shell Rimula").category.name == "Truck oil"
 
     # A card's own send is no leaving: the page still asks before it goes.
-    asked = []
-
-    def stay(dialog):
-        asked.append(dialog.type)
-        dialog.dismiss()
-
-    page.on("dialog", stay)
     page.locator(".back").click()
-    page.wait_for_timeout(500)
-    assert asked == ["beforeunload"]
+    asks = page.get_by_role("dialog", name="Not saved yet")
+    expect(asks).to_be_visible()
+    asks.get_by_role("button", name="Stay here").click()
     expect(quantity_of(page, "Shell Rimula")).to_have_value("2")
 
 
@@ -330,22 +324,15 @@ def test_stock_28_a_purchase_is_deleted_from_its_own_page(
 
 
 def test_stock_55_a_page_that_came_back_with_what_was_typed_asks_before_it_goes(
-    page, sign_in, office, shop, products, bought
+    page, sign_in, office, shop, products, bought, browser_asked
 ):
     sign_in(page.context, office)
-    asked = []
-
-    def stay(dialog):
-        asked.append(dialog.type)
-        dialog.dismiss()
-
-    page.on("dialog", stay)
+    asks = page.get_by_role("dialog", name="Not saved yet")
 
     # As it opened there is nothing to lose.
     new_purchase(page, shop)
     page.locator(".back").click()
     expect(page.get_by_role("heading", name="Malabar Lubes", level=1)).to_be_visible()
-    assert asked == []
 
     new_purchase(page, shop)
     quantity_of(page, "5W-30 Castrol Edge").fill("10")
@@ -355,9 +342,38 @@ def test_stock_55_a_page_that_came_back_with_what_was_typed_asks_before_it_goes(
     card = page.get_by_role("dialog", name="Before it is saved")
     card.get_by_role("button", name="Close").click()
     page.locator(".back").click()
-    page.wait_for_timeout(500)
-    assert asked == ["beforeunload"]
+    asks.get_by_role("button", name="Stay here").click()
     expect(amount_of(page, "5W-30 Castrol Edge")).to_have_value("10000")
+
+    # Asked once: the browser asks nothing more.
+    page.locator(".back").click()
+    asks.get_by_role("button", name="Leave without saving").click()
+    expect(page.get_by_role("heading", name="Malabar Lubes", level=1)).to_be_visible()
+    assert browser_asked == []
+
+
+def test_stock_22_a_new_product_with_no_internet_says_not_saved_on_its_card(
+    page, sign_in, office, shop, products
+):
+    """htmx sends this card, and says nothing by itself when its send fails."""
+    sign_in(page.context, office)
+    new_purchase(page, shop)
+    page.get_by_label("Find a product").press_sequentially("Shell Rimula")
+    page.locator("#products-found").get_by_role("link", name="New product").click()
+    card = page.get_by_role("dialog", name="New product")
+    card.get_by_label("Category").fill("Truck oil")
+    card.get_by_label("Unit", exact=True).select_option("litre")
+    card.get_by_label("Usually kept").fill("20")
+
+    page.context.set_offline(True)
+    card.get_by_role("button", name="Add product").click()
+    expect(card.locator("#not-sent")).to_contain_text("Nothing you typed was lost.")
+    expect(card.get_by_label("Category")).to_have_value("Truck oil")
+
+    page.context.set_offline(False)
+    card.get_by_role("button", name="Add product").click()
+    expect(card).to_have_count(0)
+    assert Product.objects.get(name="Shell Rimula").category.name == "Truck oil"
 
 
 def test_stock_22_with_no_script_a_bill_is_typed_found_and_answered_all_the_same(

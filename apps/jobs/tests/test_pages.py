@@ -1116,7 +1116,8 @@ def test_job_71_a_refused_save_names_it_too(client, office):
 
     assert "was not saved: AC not cooling at idle." in page
     assert "Not saved: 1 thing to fix." in page
-    assert "Nothing you typed was lost." not in page
+    # Every page ends with the hidden notice of a send that did not go, which says it too.
+    assert "Nothing you typed was lost." not in page[: page.index('id="not-sent"')]
 
 
 def test_job_37_a_double_tap_adds_a_new_row_once(client, office):
@@ -1901,6 +1902,137 @@ def test_job_65_a_cancelled_card_and_a_new_card_have_no_menu(client, office):
 
     assert "card-menu" not in client.get(address("jobs:edit", card)).text
     assert "card-menu" not in client.get(NEW).text
+
+
+# Bill, while something typed is not saved (JOB-72).
+
+KEPT_BILL = '<input type="hidden" name="kept_then" value="bill">'
+
+
+def bill_of(card):
+    return reverse("billing:bill", kwargs={"key": card.pk})
+
+
+def bill_from_its_page(client, card, **typed):
+    """The job card's page sent as it came, with these boxes typed, by its menu's Bill."""
+    edit = address("jobs:edit", card)
+    return client.post(edit, what_the_page_sends(client.get(edit).text, then="bill", **typed))
+
+
+@pytest.mark.parametrize("status", [JobCardStatus.OPEN, JobCardStatus.COMPLETED])
+def test_job_72_bill_saves_what_was_typed_then_opens_the_bill(client, office, status):
+    card = card_of(office, status=status, labour=Decimal("3000"))
+
+    response = bill_from_its_page(client, card, labour="43000")
+
+    assert response.status_code == 302
+    assert response.url == bill_of(card)
+    assert notices_of(response) == [f"{card.plate} updated."]
+    card.refresh_from_db()
+    # It only saves: Bill completes nothing.
+    assert (card.labour, card.status) == (Decimal("43000"), status)
+
+
+def test_job_72_a_wrong_box_stops_both_and_forgets_bill(client, office):
+    card = card_of(office, labour=Decimal("3000"))
+
+    response = bill_from_its_page(client, card, labour="43000", mileage="lots")
+
+    assert response.status_code == 200
+    assert "Not saved: 1 thing to fix." in response.text
+    assert KEPT_BILL not in response.text
+    card.refresh_from_db()
+    assert card.labour == Decimal("3000")
+
+
+def test_job_72_a_question_keeps_bill_so_its_answer_opens_it(client, office):
+    other = CarFactory(workshop=office.workshop, plate="KL10AB2000")
+    card = card_of(office, labour=Decimal("3000"))
+
+    asked = bill_from_its_page(client, card, plate=other.plate)
+
+    assert "Move this job card?" in asked.text
+    assert KEPT_BILL in asked.text
+    answer = what_the_page_sends(asked.text, answers=f"move:move:{other.pk}")
+    answered = client.post(address("jobs:edit", card), answer)
+    assert answered.url == bill_of(card)
+    card.refresh_from_db()
+    assert card.car == other
+
+
+@pytest.mark.parametrize(("asked_by", "tapped"), [("completed", "bill"), ("bill", "completed")])
+def test_job_72_the_row_tapped_on_a_question_wins_over_the_one_it_kept(
+    client, office, asked_by, tapped
+):
+    # Mark Completed asked, and the person taps Bill in the menu in place of an answer, or the
+    # other way round: only what was tapped happens.
+    other = CarFactory(workshop=office.workshop, plate="KL10AB2000")
+    card = card_of(office, labour=Decimal("3000"))
+    edit = address("jobs:edit", card)
+    typed = what_the_page_sends(client.get(edit).text, then=asked_by, plate=other.plate)
+    asked = client.post(edit, typed)
+    assert f'name="kept_then" value="{asked_by}"' in asked.text
+
+    sent = what_the_page_sends(asked.text, then=tapped, answers=f"move:move:{other.pk}")
+    response = client.post(edit, sent)
+
+    card.refresh_from_db()
+    assert response.url == (bill_of(card) if tapped == "bill" else HOME)
+    assert card.is_completed is (tapped == "completed")
+
+
+def test_job_72_a_card_settled_meanwhile_says_so_and_saves_nothing(client, office):
+    card = card_of(office, labour=Decimal("3000"))
+    edit = address("jobs:edit", card)
+    html = client.get(edit).text
+    with transaction.atomic():
+        end_as_settled(lock_job_card(office.workshop, card.branch, card.pk), office.user)
+
+    response = client.post(edit, what_the_page_sends(html, then="bill", labour="43000"))
+
+    assert response.url == edit
+    assert notices_of(response) == ["This job card is settled, so nothing was saved."]
+    card.refresh_from_db()
+    assert card.labour == Decimal("3000")
+
+
+@pytest.mark.parametrize(
+    ("status", "saves"),
+    [
+        (JobCardStatus.OPEN, True),
+        (JobCardStatus.COMPLETED, True),
+        (JobCardStatus.SETTLED, False),
+    ],
+)
+def test_job_72_bill_is_a_link_with_a_button_that_saves_beside_it(client, office, status, saves):
+    # The page shows one of the two (job-card.css). A settled card is locked: only the link.
+    card = card_of(office, status=status, labour=Decimal("3000"))
+
+    html = client.get(address("jobs:edit", card)).text
+
+    opens = " job-bill--opens" if saves else ""
+    assert f'<a class="card-menu__item{opens}" href="{bill_of(card)}">' in html
+    button = (
+        '<button class="card-menu__item job-bill--saves" type="submit" form="job-form" '
+        'name="then" value="bill">'
+    )
+    assert (button in html) is saves
+    if saves:
+        # Enter presses a form's first submit button, so a plain one comes before both.
+        assert "name=" not in first_button_of(html)
+
+
+def test_job_72_a_role_that_sees_no_bill_has_no_row_and_its_send_is_refused(client, floor):
+    card = card_of(floor)
+    edit = address("jobs:edit", card)
+    html = client.get(edit).text
+
+    response = client.post(edit, what_the_page_sends(html, then="bill", note="Typed"))
+
+    assert "job-bill" not in html
+    assert response.status_code == 403
+    card.refresh_from_db()
+    assert card.note == ""
 
 
 def test_job_50_a_reason_must_be_typed_and_the_card_opens_again(client, office):

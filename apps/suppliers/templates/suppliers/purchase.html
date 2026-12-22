@@ -28,6 +28,7 @@ with what it found.
 
 {% block content %}
 {% include "suppliers/_asked_card.html" %}
+{% include "components/leave_card.html" %}
 <div class="page-top"><a class="back" href="{{ opened.back_address }}">{{ shop.shown_name }}</a></div>
 <div class="page-head"><div class="page-head__text">
   <h1 class="list-title list-title--sign"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#truck"></use></svg>{% if purchase %}{% translate "Change the purchase" %}{% else %}{% translate "New purchase" %}{% endif %}</h1>

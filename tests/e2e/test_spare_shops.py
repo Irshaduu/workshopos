@@ -145,15 +145,21 @@ def test_shop_31_and_37_a_part_is_added_then_deleted_on_parts_in_hand(
     sign_in(page.context, office)
     page.goto(reverse("suppliers:parts_in_hand"))
 
-    # Closed until it is tapped, then one row, which scrolls sideways to its Save.
+    # Closed until it is tapped. Then every box and Save show with no sideways scroll, on two rows
+    # on a laptop and in two columns on a phone.
     expect(page.get_by_label("Shop", exact=True)).to_be_hidden()
     page.get_by_text("Add a part").click()
+    save = page.get_by_role("button", name="Save")
+    expect(save).to_be_in_viewport(ratio=1)
+    boxes = page.locator(".add-row")
+    assert boxes.evaluate("boxes => boxes.scrollWidth <= boxes.clientWidth")
+    assert save.bounding_box()["y"] > page.get_by_label("Quantity").bounding_box()["y"]
     page.get_by_label("Shop", exact=True).select_option(label="Kochi Spares")
     page.get_by_label("Part", exact=True).fill("Oil filter")
     page.get_by_label("Quantity").fill("4")
     page.get_by_label("Shop price per unit").fill("3400")
     expect(page.get_by_text("4 x 3,400 = ₹ 13,600")).to_be_visible()
-    page.get_by_role("button", name="Save").click()
+    save.click()
     expect(page.get_by_text("Oil filter added to Kochi Spares.")).to_be_visible()
 
     # Keep it only closes the card; Delete needs its reason, and the part is gone.

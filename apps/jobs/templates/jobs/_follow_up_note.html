@@ -4,10 +4,11 @@ The car's follow-up, at the top of a job card that has not ended, for Office and
 (FOLLOW-4 to FOLLOW-7), as the UI lab chose it: the day its last visit ended; that visit's job
 card number, with a link when it is in this branch, and its customer, so a car sold since is seen
 (FOLLOW-5); its reason when it ended No charge; and each job it left not done. Then Add the
-inspection to this card, only after a visit that ended No charge (FOLLOW-6), and Close
-(FOLLOW-7). Each button sends the visit's key as its own value, so a newer visit, or a close made
-in between, is refused (FOLLOW-3). It sits outside the card's form, so Enter in a box never
-presses it; with something typed and not saved, the browser asks before leaving (JOB-47).
+inspection to this card, only after a visit that ended No charge (FOLLOW-6), and Do not show
+again, which asks first, on a card over the page (FOLLOW-7). Each sends the visit's key as its own
+value, so a newer visit, or a close made in between, is refused (FOLLOW-3). It sits outside the
+card's form, so Enter in a box never presses it; with something typed and not saved, the page asks
+before it is left (JOB-47).
 {% endcomment %}
 <div class="card card--info job-state">
   <h2 class="job-follow__title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#list-todo"></use></svg>{% if follow_up.ended_on %}{% blocktranslate with day=follow_up.ended_on|date %}Follow-up from {{ day }}{% endblocktranslate %}{% else %}{% translate "Follow-up" %}{% endif %}</h2>
@@ -23,10 +24,7 @@ presses it; with something typed and not saved, the browser asks before leaving 
           <button class="btn btn--small" type="submit" name="visit" value="{{ follow_up.visit.pk }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% translate "Add the inspection to this card" %}</button>
         </form>
       {% endif %}
-      <form method="post" action="{% url 'jobs:close_follow_up' card.pk %}">
-        {% csrf_token %}
-        <button class="btn btn--small" type="submit" name="visit" value="{{ follow_up.visit.pk }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg>{% translate "Close" %}</button>
-      </form>
+      <a class="btn btn--small" href="{% url 'jobs:close_follow_up' card.pk %}" data-dialog-open="job-close-follow-up"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg>{% translate "Do not show again" %}</a>
     </div>
   {% endif %}
 </div>

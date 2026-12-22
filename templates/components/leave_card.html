@@ -1,0 +1,15 @@
+{% load i18n static %}
+{% comment %}
+What a page asks before it is left with something typed and not saved (static/js/leaving.js): on a job card
+(JOB-47), New purchase and Count stock (STOCK-55). In amber, because what was typed goes. Stay here is first,
+so it has the keyboard.
+{% endcomment %}
+<dialog class="confirm confirm--warning" id="leave-card" aria-labelledby="leave-card-title">
+  <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg></div>
+  <h2 class="confirm__title" id="leave-card-title">{% translate "Not saved yet" %}</h2>
+  <p class="confirm__text">{% translate "If you leave this page, what you typed is lost." %}</p>
+  <div class="confirm__actions">
+    <button class="btn" type="button" data-dialog-close>{% translate "Stay here" %}</button>
+    <button class="btn btn--warning" type="button" data-leave>{% translate "Leave without saving" %}</button>
+  </div>
+</dialog>

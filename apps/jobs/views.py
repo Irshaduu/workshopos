@@ -72,8 +72,12 @@ from apps.jobs.services import (
 )
 from apps.vehicles.models import plate_problem, tidy_plate
 
-#: What Mark Completed in the job card's menu sends with the card's form (COMPLETED-12).
+#: What a row of the job card's menu sends with the card's form, so what was typed is saved first:
+#: Mark Completed (COMPLETED-12), and Bill while something is not saved (JOB-72).
 THEN_COMPLETED = "completed"
+THEN_BILL = "bill"
+#: The permission that each of them needs, beside the save's own.
+THEN_NEEDS = {THEN_COMPLETED: "jobs.mark_completed", THEN_BILL: "billing.see_bill"}
 
 
 @page("live_board", "jobs.see_live_board")
@@ -418,15 +422,18 @@ def job_card_create(request, key):
 def job_card_edit(request, key):
     """A job card: its page, and saving what this person changed (JOB-43, JOB-45). Mark
     Completed in the card's menu sends this form too, so what was typed is saved first, in the
-    same step; then the board, with the notice (COMPLETED-12)."""
+    same step; then the board, with the notice (COMPLETED-12). So does Bill while something is not
+    saved; then the bill (JOB-72)."""
     card = job_card(request.workshop, request.branch, key)
     data = request.POST if request.method == "POST" and not card.has_ended else None
     forms = CardForms.of(request.user, request.workshop, request.branch, card=card, data=data)
     if request.method == "GET":
         return _card_page(request, forms, card=card)
-    completing = request.POST.get("then") == THEN_COMPLETED
-    if completing and not request.user.has_perm("jobs.mark_completed"):
+    # The row tapped now, or else the one a question kept (KNOWN-13).
+    then = request.POST.get("then") or request.POST.get("kept_then")
+    if then in THEN_NEEDS and not request.user.has_perm(THEN_NEEDS[then]):
         raise PermissionDenied
+    completing = then == THEN_COMPLETED
     if card.has_ended:
         messages.error(request, not_open_words(card))
         return _open(card)
@@ -479,7 +486,7 @@ def job_card_edit(request, key):
             if card.is_on_hold and not saved.is_on_hold:
                 words = _("%(plate)s updated. It is off hold now.") % {"plate": saved.plate}
             messages.success(request, words)
-            return _open(card)
+            return redirect("billing:bill", key=card.pk) if then == THEN_BILL else _open(card)
     # The page comes back without such a row, so its words would be gone for good.
     something_lost = _name_what_was_left_out(request, forms, card, saved=False)
     return _card_page(
@@ -487,7 +494,7 @@ def job_card_edit(request, key):
         forms,
         card=card,
         answers=answers,
-        completing=completing,
+        then=then,
         something_lost=something_lost,
         **stopped,
     )
@@ -593,14 +600,16 @@ def job_card_undo_no_charge(request, key):
 @page("follow_up", "jobs.close_follow_up")
 @require_http_methods(["GET", "POST"])
 def job_card_close_follow_up(request, key):
-    """Close, on a job card's follow-up note: hides its car's follow-up for good (FOLLOW-7). A
-    GET shows the job card. Then the card, with a notice."""
+    """Do not show again, on a job card's follow-up note, after asking: hides its car's follow-up
+    for good (FOLLOW-7). A GET shows the job card with that question open, so it works with no
+    script. Then the card, with a notice."""
     return _note_button(
         request,
         key,
         close_follow_up,
-        done=_("The follow-up of %(number)s is closed."),
+        done=_("The follow-up of %(number)s is closed. It will not show again."),
         already=_("The follow-up of %(number)s is closed already."),
+        asks=True,
     )
 
 
@@ -621,15 +630,16 @@ def job_card_add_inspection(request, key):
     )
 
 
-def _note_button(request, key, act, *, done, already):
-    """A button of a job card's follow-up note (FOLLOW-6, FOLLOW-7). A GET shows the job card, so
-    a session that ended in between comes back to a real page (SIGN-38). A send names the visit
-    whose follow-up it closes, and the service refuses one that changed in between, so a send
-    with no visit is refused there too (FOLLOW-3)."""
+def _note_button(request, key, act, *, done, already, asks=False):
+    """A button of a job card's follow-up note (FOLLOW-6, FOLLOW-7). A GET shows the job card, with
+    Do not show again's question open when it is the one that `asks`, so a session that ended in
+    between comes back to a real page (SIGN-38). A send names the visit whose follow-up it closes,
+    and the service refuses one that changed in between, so a send with no visit is refused there
+    too (FOLLOW-3)."""
     card = job_card(request.workshop, request.branch, key)
     if request.method == "GET":
         forms = CardForms.of(request.user, request.workshop, request.branch, card=card)
-        return _card_page(request, forms, card=card)
+        return _card_page(request, forms, card=card, asking_to_close_follow_up=asks)
     form = FollowUpForm(request.POST)
     visit = form.cleaned_data["visit"] if form.is_valid() else None
     try:
@@ -730,13 +740,14 @@ def _card_page(
     open_card_box=None,
     question=None,
     answers=(),
-    completing=False,
+    then=None,
     something_lost=False,
     cancel_form=None,
     asking_to_cancel=False,
     no_charge_form=None,
     asking_no_charge=False,
     asking_to_undo_no_charge=False,
+    asking_to_close_follow_up=False,
 ):
     """The one page of a job card, new, saved, refused, asking, cancelled, No charge or
     settled."""
@@ -766,20 +777,23 @@ def _card_page(
         # The answers given come back only with the next question. A refused save forgets them,
         # so each can be given again, differently (KNOWN-13), but not that a VIN was in doubt.
         "kept_answers": answers if question is not None else still_in_doubt(answers),
-        # Mark Completed comes back with its question too, so the answer completes the card as
-        # asked. A refused box forgets it: it stopped both (COMPLETED-12).
-        "kept_then": THEN_COMPLETED if completing and question is not None else "",
+        # Mark Completed or Bill comes back with its question too, so the answer goes on as asked.
+        # A refused box forgets it: it stopped both (COMPLETED-12, JOB-72).
+        "kept_then": then if then in THEN_NEEDS and question is not None else "",
         "then_completed": THEN_COMPLETED,
+        "then_bill": THEN_BILL,
         # What can be done to the card, each row for a role that may do it (JOB-65).
         "card_menu": menu,
-        # Enter in a box presses the form's first submit button, which a Mark Completed row or a
-        # question's answer would be. A plain one comes first, so Enter only saves (KNOWN-13,
-        # COMPLETED-12).
-        "enter_saves": question is not None or bool(menu and menu["complete"]),
+        # Enter in a box presses the form's first submit button, which a Mark Completed or a Bill
+        # row, or a question's answer, would be. A plain one comes first, so Enter only saves
+        # (KNOWN-13, COMPLETED-12, JOB-72).
+        "enter_saves": question is not None
+        or bool(menu and not card.has_ended and (menu["complete"] or menu["bill"])),
         "asking_to_cancel": asking_to_cancel,
         "no_charge_form": no_charge_form or NoChargeForm(),
         "asking_no_charge": asking_no_charge,
         "asking_to_undo_no_charge": asking_to_undo_no_charge,
+        "asking_to_close_follow_up": asking_to_close_follow_up,
         # No charge's question names the jobs not done that stay, from the card as saved
         # (NOCHARGE-5, NOCHARGE-9): the saved rows' ticks, with no query of their own.
         "jobs_not_done": (

@@ -15,10 +15,15 @@ def what_the_page_sends(html, **typed):
 
 def menu_rows(html, card):
     """The words of a card's menu rows, in order, on the board, the Completed list or the job
-    card's head."""
+    card's head. Bill's button on a job card is left out: it stands in its link's place only while
+    something is not saved (JOB-72)."""
     start = html.index(f'aria-label="Actions for {card.car.name}, {card.plate}"')
     menu = html[start : html.index("</details>", start)]
-    return re.findall(r"</svg>([^<]+)</(?:a|button)>", menu)
+    return re.findall(r"</svg>([^<]+)</(?:a|button)>", BILL_THAT_SAVES.sub("", menu))
+
+
+#: Bill's button on a job card (JOB-72).
+BILL_THAT_SAVES = re.compile(r'<button class="card-menu__item job-bill--saves".*?</button>', re.S)
 
 
 def first_button_of(html, form_id="job-form"):

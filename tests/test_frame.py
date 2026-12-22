@@ -63,3 +63,19 @@ def test_role_28_and_41_every_page_lights_one_tab_and_one_row_of_the_sidebar(cli
     bar = nav(html, '<nav class="tab-bar"')
     assert bar.count('aria-current="page"') + bar.count(" data-lit") == 1
     assert nav(html, '<nav class="sidebar"').count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_a_page_of_the_app_says_not_saved_when_a_send_did_not_go(client):
+    # The words wait on the page, hidden (static/js/busy.js). One layout brings them and the frame
+    # (templates/app.html), so one page is enough.
+    client.force_login(MembershipFactory(role=Role.FLOOR).user)
+
+    html = client.get("/").text
+    notice = html[html.index('id="not-sent"') :]
+
+    assert html.count('id="not-sent"') == 1
+    assert (
+        'data-silent="No internet, or it is too slow. Not&nbsp;saved. Nothing you typed was lost.'
+    ) in notice
+    assert 'data-broken="Not saved. Something went wrong on our side.' in notice

@@ -66,6 +66,18 @@ def test_a_page_on_the_base_layout_loads_the_shared_css_and_the_busy_button(clie
     assert "<title>A page | WorkshopOS</title>" in html
 
 
+def test_every_page_holds_what_it_says_when_a_send_did_not_go(client):
+    # Hidden, and with its words from the start: with no internet nothing more can be asked for
+    # (static/js/busy.js). Outside the app nothing is saved, so it does not say Not saved.
+    html = client.get("/page/").content.decode()
+    notice = html[html.index('<div class="notice notice--danger notice--over" id="not-sent"') :]
+
+    assert notice.index(" hidden ") < notice.index(">")
+    assert 'data-silent="No internet, or it is too slow. Try again when' in notice
+    assert 'data-broken="Something went wrong on our side. Try again' in notice
+    assert "saved" not in notice
+
+
 def test_a_page_asks_early_for_the_heading_font(client):
     # Asked for before the styles, so a heading rarely shows in the device's font first, and
     # the browser keeps the file for the next page (ADR-0037).
