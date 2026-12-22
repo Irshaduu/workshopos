@@ -1,0 +1,13 @@
+{% load i18n static %}
+{% comment %}
+What the page says when a send did not go (static/js/busy.js; docs/DESIGN.md, Screen states): with
+no internet, or when the server answers that it cannot work. It ships hidden, on every page, with its
+words in it, because with no internet nothing more can be asked for. It shows at the top of the screen,
+or in the card that is open, under its button. A page of the app says Not saved, with `saves`; a sign-in
+step or signing out saves nothing.
+{% endcomment %}
+<div class="notice notice--danger notice--over" id="not-sent" role="alert" popover="manual" hidden data-silent="{% if saves %}{% translate 'No internet, or it is too slow. Not&nbsp;saved. Nothing you typed was lost. Try again when the internet is back.' %}{% else %}{% translate 'No internet, or it is too slow. Try again when the internet is back.' %}{% endif %}" data-broken="{% if saves %}{% translate 'Not saved. Something went wrong on our side. Nothing you typed was lost. Try again in a minute.' %}{% else %}{% translate 'Something went wrong on our side. Try again in a minute.' %}{% endif %}">
+  <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-alert"></use></svg>
+  <p class="notice__text"></p>
+  <button class="notice__close" type="button" aria-label="{% translate 'Close' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></button>
+</div>

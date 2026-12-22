@@ -224,12 +224,15 @@ Built with shop parts.
   owners, its line also shows their amounts added up, and how many are not priced. *v1: the
   count. The total is new.*
 - **SHOP-37** Add a part is on Parts in hand, for every role, as v1's Add a Purchase: a card closed
-  until it is tapped, then one row, which scrolls sideways on a phone in the order it is filled:
-  the shop, the part, Ordered for, the quantity, the shop price per unit (Office and owners only),
-  Paid by at Cash purchase (SHOP-69), the two days, and Save. With no shop turned on there is
+  until it is tapped, then its boxes in the order they are filled: the shop, the part, Ordered
+  for, the quantity, the shop price per unit (Office and owners only), Paid by at Cash purchase
+  (SHOP-69), the two days, and Save. They stand on two rows, and in two columns on a phone, so
+  Save always shows with no sideways scroll (decided 2026-12-22). With no shop turned on there is
   nothing to choose, so the card says that instead. A shop's page has no Add a part, as in v1; with
   Parts on the job card, a part is also ordered from its job card. *v1: Add a Purchase on
-  `unassigned_hub.html`, and its words with no active shop.*
+  `unassigned_hub.html`, and its words with no active shop. v1, changed: one row that scrolls
+  sideways, as v1's was, is 1,296 pixels long with these boxes, so its Save was out of sight on a
+  laptop too.*
 - **SHOP-38** For Office and owners, a part is changed from the pencil beside its price on its
   shop's page, and from its pencil on Parts in hand, as in v1. Its card ends with Delete, and Parts
   in hand also has a bin beside each pencil, as v1's had. With no script the card stands at the top

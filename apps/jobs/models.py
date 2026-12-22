@@ -91,10 +91,10 @@ def a_note_only_for_other():
 
 
 class FollowUpClosed(models.TextChoices):
-    """How a visit's follow-up was closed (FOLLOW-3). Close on the note hides it for good. Not
-    coming back takes the car off the Follow-up list for good, and the car's next card still shows
-    the note. Add the inspection closes it while its inspection job is on a card that is not
-    cancelled."""
+    """How a visit's follow-up was closed (FOLLOW-3). Do not show again, on the note, hides it for
+    good. Not coming back takes the car off the Follow-up list for good, and the car's next card
+    still shows the note. Add the inspection closes it while its inspection job is on a card that
+    is not cancelled."""
 
     CLOSED = "closed", _("Closed")
     INSPECTION_ADDED = "inspection_added", _("Inspection added")

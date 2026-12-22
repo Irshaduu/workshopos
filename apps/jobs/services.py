@@ -973,9 +973,9 @@ def _visit_of_the_note(workshop, card, visit_key):
 
 
 def close_follow_up(workshop, branch, key, by, *, visit):
-    """Close, on the follow-up note of the job card with this key: hides its car's follow-up for
-    good, keeping who and when (FOLLOW-3, FOLLOW-7). `visit` is the key of the visit the note
-    showed.
+    """Do not show again, on the follow-up note of the job card with this key: hides its car's
+    follow-up for good, keeping who and when (FOLLOW-3, FOLLOW-7). `visit` is the key of the visit
+    the note showed.
 
     It answers with that visit, and whether it changed: a follow-up already closed so changes
     nothing. A note that changed since the page opened, or a follow-up closed another way, is

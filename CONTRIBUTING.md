@@ -275,6 +275,10 @@ reads it first.
   the part of the page that changed. An error answer stays out of a page by one
   setting in `templates/base.html` (`noSwap`). JS modules hold no business rules
   and work out no money.
+- **Nothing typed is lost with no internet:** `static/js/busy.js` sends every form that
+  saves, after the server answered (`docs/DESIGN.md`, Screen states). A script that sends a
+  form calls `requestSubmit()`, never `submit()`, which goes past that, the busy button and
+  the boxes' own checks.
 - **Delete code; never comment it out.** Git remembers.
 - **No dead files, no experiments on `main`.**
 - **Every new dependency needs an ADR.**

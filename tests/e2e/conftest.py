@@ -151,6 +151,20 @@ def send_twice():
 
 
 @pytest.fixture
+def browser_asked(page):
+    """What the browser itself asks while the page is open, like before a page is left with
+    something typed, each answered with stay."""
+    asked = []
+
+    def stay(dialog):
+        asked.append(dialog.type)
+        dialog.dismiss()
+
+    page.on("dialog", stay)
+    return asked
+
+
+@pytest.fixture
 def workshop():
     return WorkshopFactory()
 

@@ -74,6 +74,12 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   saves, and leaving with something typed asks first (`static/js/box-list.js`). A
   form asks for them with `data-box-list`, its button has `data-after-boxes`, and
   a page that came back with what was typed says so with `data-unsaved`.
+- A page that asks before it is left with something typed, those lists and the job
+  card, asks on our own card, Not saved yet, with Stay here and Leave without saving
+  (`templates/components/leave_card.html`, `static/js/leaving.js`): for a tap on a
+  link, and on a button that saves something else. The browser asks by itself about
+  its own ways out, a reload, a closed tab and Back, where it can. An iPhone's never
+  does, and no page can stop them, so there they still lose what was typed.
 - A save with more than one thing to ask asks them all on one card over the page,
   never one after another (STOCK-37). The card stands inside the page's own form, so
   its answers go with everything that was typed, and closing it loses nothing. It
@@ -107,7 +113,9 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   turned by itself kept the page at work with nobody there. A row of boxes has
   no room for an error, so what is wrong shows under the row, named by its
   box, and `static/js/box-row.js` brings both the box and its words into view:
-  Safari stops at the caret. Add a part is the same kind of row.
+  Safari stops at the caret. Add a part shows its errors so too. It has more
+  boxes than a page has room for in one row, so they stand on two rows, and in
+  two columns on a phone, and its Save always shows (SHOP-37).
 - The day money moved is a chip, not a box, because it is almost always today:
   Today in grey, any other day in amber. The browser's own date box lies on
   it, see-through, so a tap opens the device's picker. The tag `date_chip`
@@ -223,7 +231,7 @@ it. A screen is not done until it handles every state that can happen on it.
 
 | State | What the person sees |
 |---|---|
-| Loading | A loading sign. The save button stays locked until the answer comes. |
+| Loading | A loading sign. The save button stays locked until the answer comes. A send that never leaves the page, like one a person stopped, frees it after 15 seconds. |
 | Slow network | The same as loading. The server never saves the same thing twice (`docs/ARCHITECTURE.md`, Saving once). |
 | Empty | That there is nothing here yet, and the next step (for example, add the first job card). |
 | No search results | That nothing matched the search, with a way to clear it. |
@@ -233,7 +241,7 @@ it. A screen is not done until it handles every state that can happen on it.
 | Not found | That the page or record does not exist. |
 | Permission denied | That this role cannot open the page. None of its data is shown. |
 | Session expired | The full sign-in page, never inside part of a page, saying what was not saved. |
-| Offline | That there is no internet. A save says "Not saved", and nothing is sent again later by itself. |
+| Offline | That there is no internet. A save says "Not saved", and nothing is sent again later by itself. The page stays as it is, with everything typed, and its button is free for the next try. |
 
 The components, in `static/css/components.css`:
 - Loading: the progress bar at the top (`.progress`) and the busy button
@@ -246,6 +254,15 @@ The components, in `static/css/components.css`:
   save: the notice (`.notice`), with the field errors for a form. A page
   shows the server's messages as notices with
   `templates/components/notices.html`.
+- Offline on a save: with no internet the browser would put its own error page
+  in the place of ours, and everything typed would be gone. So before a form that
+  saves is sent, `static/js/busy.js` asks the server whether it answers
+  (`/health/`), for 6 seconds at most. With no answer nothing is sent, and a
+  notice says so (`templates/components/not_sent.html`): at the top of the screen
+  on a page, under the button in a card. It says so in other words when the
+  server answers that it cannot work. A card closed while the server is asked sends
+  nothing. The price is one short trip more for each save. The browser's own `navigator.onLine` cannot tell: with the Wi-Fi on and no
+  internet behind it, it says there is one.
 - Server error, not found, permission denied and offline: a page of its
   own (`.state-page`). The first three are `templates/500.html`,
   `404.html` and `403.html`.

@@ -1,8 +1,9 @@
 """A job card, in a real browser (docs/rules/job-card.md, docs/rules/known-plate.md): the known
 plate's fill, Copy beside the VIN (JOB-66), the form that is sent once, and the card's menu in
-its head (JOB-65): whole on the page, Cancel job card's card over it, Mark Completed sending what
-was typed (COMPLETED-12), Enter, which only saves, a tick on the open row, which opens no new
-row (JOB-35, JOB-68), and No charge asking on its card over the page (NOCHARGE-3, NOCHARGE-5)."""
+its head (JOB-65): whole on the page, Cancel job card's card over it, Mark Completed and Bill
+sending what was typed (COMPLETED-12, JOB-72), the question before something typed is left (JOB-47),
+Enter, which only saves, a tick on the open row, which opens no new row (JOB-35, JOB-68), and No
+charge asking on its card over the page (NOCHARGE-3, NOCHARGE-5)."""
 
 import re
 from urllib.parse import parse_qs
@@ -11,8 +12,8 @@ import pytest
 from django.urls import reverse
 from playwright.sync_api import expect
 
-from apps.jobs.models import JobCard
-from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
+from apps.jobs.models import JobCard, JobCardStatus, StepKind
+from apps.jobs.tests.factories import JobCardFactory, JobCardStepFactory, JobLineFactory
 from apps.vehicles.models import Colour
 from apps.vehicles.tests.factories import (
     CarBrandFactory,
@@ -273,21 +274,12 @@ ROW_HIT = """([x, y]) => document.elementFromPoint(x, y)?.closest(".card-menu__i
 
 
 def test_job_65_completed_12_the_menu_shows_whole_and_mark_completed_sends_what_was_typed(
-    page, sign_in, office, workshop
+    page, sign_in, office, workshop, browser_asked
 ):
     card = JobCardFactory(workshop=workshop)
     sign_in(page.context, office)
     page.goto(reverse("jobs:edit", args=[card.pk]))
     page.locator('[name="job_lines-0-text"]').fill("Brake pads replaced")
-    # The browser asks before leaving a page with something typed (JOB-47). Nothing here may
-    # leave it but Mark Completed, which sends what was typed.
-    asked_to_leave = []
-
-    def stay(dialog):
-        asked_to_leave.append(dialog.type)
-        dialog.dismiss()
-
-    page.on("dialog", stay)
 
     # Each row shows whole, inside the screen, and a tap on it lands on it: the pinned head
     # cuts nothing off, and nothing covers the menu.
@@ -296,7 +288,8 @@ def test_job_65_completed_12_the_menu_shows_whole_and_mark_completed_sends_what_
     width = page.viewport_size["width"]
     for role, name in [
         ("button", "Mark Completed"),
-        ("link", "Bill"),
+        # A button while something is not saved, so it saves that first (JOB-72).
+        ("button", "Bill"),
         # The card comes to 0, so No charge is a row too (NOCHARGE-3).
         ("link", "No charge"),
         ("link", "Cancel job card"),
@@ -324,10 +317,107 @@ def test_job_65_completed_12_the_menu_shows_whole_and_mark_completed_sends_what_
     page.get_by_role("button", name="Mark Completed").click()
     expect(page.get_by_text(f"{card.plate} marked completed.")).to_be_visible()
     assert page.url.endswith(reverse("jobs:live_board"))
-    assert asked_to_leave == []
+    assert browser_asked == []
     card = JobCard.objects.get(pk=card.pk)
     assert card.is_completed
     assert card.job_lines.get().text == "Brake pads replaced"
+
+
+def test_job_72_bill_saves_what_was_typed_first_then_opens_the_bill(
+    page, sign_in, office, workshop, browser_asked
+):
+    card = JobCardFactory(workshop=workshop, labour=3000)
+    sign_in(page.context, office)
+    edit = reverse("jobs:edit", args=[card.pk])
+    page.goto(edit)
+    menu = page.get_by_label(f"Actions for {card.car.name}, {card.plate}")
+
+    # With nothing typed Bill is a plain link: nothing is saved.
+    menu.click()
+    expect(page.get_by_role("button", name="Bill", exact=True)).to_be_hidden()
+    page.get_by_role("link", name="Bill", exact=True).click()
+    expect(page.get_by_role("heading", name="Bill", level=1)).to_be_visible()
+    expect(page.get_by_text(f"{card.plate} updated.")).to_be_hidden()
+
+    page.goto(edit)
+    page.get_by_label("Labour Charge").fill("43000")
+    menu.click()
+    expect(page.get_by_role("link", name="Bill", exact=True)).to_be_hidden()
+    page.get_by_role("button", name="Bill", exact=True).click()
+
+    expect(page.get_by_role("heading", name="Bill", level=1)).to_be_visible()
+    expect(page.get_by_text(f"{card.plate} updated.")).to_be_visible()
+    assert page.url.endswith(reverse("billing:bill", args=[card.pk]))
+    assert browser_asked == []
+    assert JobCard.objects.get(pk=card.pk).labour == 43000
+
+
+# Leaving with something typed and not saved (JOB-47, static/js/leaving.js).
+
+
+def test_job_47_a_tap_on_a_link_asks_on_our_own_card_and_stay_here_keeps_everything(
+    page, sign_in, office, workshop, browser_asked
+):
+    card = JobCardFactory(workshop=workshop)
+    sign_in(page.context, office)
+    edit = reverse("jobs:edit", args=[card.pk])
+    page.goto(edit)
+    asks = page.get_by_role("dialog", name="Not saved yet")
+    note = page.locator('[name="job_lines-0-text"]')
+    # In the sidebar on a laptop, on the bar on a phone.
+    completed = page.locator("a:visible", has_text="Completed").first
+
+    note.fill("Brake pads replaced")
+    completed.click()
+    expect(asks).to_be_visible()
+    expect(asks).to_contain_text("If you leave this page, what you typed is lost.")
+    # The keyboard is on the safe answer.
+    expect(asks.get_by_role("button", name="Stay here")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(asks).to_be_hidden()
+    expect(note).to_have_value("Brake pads replaced")
+    assert page.url.endswith(edit)
+
+    # The browser asks about its own ways out, where it can.
+    page.evaluate("window.location.reload()")
+    page.wait_for_timeout(500)
+    assert browser_asked == ["beforeunload"]
+    expect(note).to_have_value("Brake pads replaced")
+
+    # Asked once: the browser asks nothing more.
+    completed.click()
+    asks.get_by_role("button", name="Leave without saving").click()
+    expect(page.get_by_role("heading", name="Completed", level=1)).to_be_visible()
+    assert browser_asked == ["beforeunload"]
+    assert not JobCard.objects.get(pk=card.pk).job_lines.exists()
+
+
+def test_job_47_a_button_of_another_form_asks_too_and_goes_on_as_it_was_tapped(
+    page, sign_in, office, workshop, browser_asked
+):
+    visit = JobCardFactory(workshop=workshop, status=JobCardStatus.NO_CHARGE)
+    JobCardStepFactory(
+        workshop=workshop, job_card=visit, kind=StepKind.NO_CHARGE, reason="Free check"
+    )
+    JobLineFactory(workshop=workshop, job_card=visit, text="Coolant hose replacement")
+    back = JobCardFactory(workshop=workshop, car=visit.car)
+    sign_in(page.context, office)
+    page.goto(reverse("jobs:edit", args=[back.pk]))
+    asks = page.get_by_role("dialog", name="Not saved yet")
+    note = page.locator('[name="job_lines-0-text"]')
+
+    note.fill("Brake pads replaced")
+    page.get_by_role("button", name="Add the inspection to this card").click()
+    expect(asks).to_be_visible()
+    asks.get_by_role("button", name="Stay here").click()
+    expect(note).to_have_value("Brake pads replaced")
+    page.get_by_role("button", name="Add the inspection to this card").click()
+    asks.get_by_role("button", name="Leave without saving").click()
+
+    # The button still sends the visit it is about (FOLLOW-6).
+    expect(page.get_by_text(f"The inspection of {visit.number} is on this card.")).to_be_visible()
+    assert back.job_lines.get().text.startswith("Inspection on ")
+    assert browser_asked == []
 
 
 def test_nocharge_3_5_no_charge_asks_on_a_card_over_the_page_then_ends_the_card(

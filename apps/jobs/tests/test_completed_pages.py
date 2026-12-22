@@ -126,7 +126,7 @@ def test_completed_11_a_card_that_has_ended_says_why(client, office):
 
 # Mark Completed in the job card's menu (COMPLETED-12).
 
-KEPT_THEN = '<input type="hidden" name="then" value="completed">'
+KEPT_THEN = '<input type="hidden" name="kept_then" value="completed">'
 
 
 def completed_from_its_page(client, card, **typed):

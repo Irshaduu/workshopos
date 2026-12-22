@@ -1,11 +1,13 @@
 // A long list of boxes typed from a paper or from a shelf, like Count stock and New purchase
 // (docs/rules/stock.md, STOCK-55), as v1's Opening Stock was: Enter goes to the next box and never
-// saves, and leaving the page with something typed asks first. It only helps the hands: the server
-// decides everything, and each page works with no script.
+// saves, and leaving the page with something typed asks first (static/js/leaving.js). It only helps
+// the hands: the server decides everything, and each page works with no script.
 //
 // A form asks for it with data-box-list, and says with data-unsaved that it came back with what was
 // typed. Its button has data-after-boxes: Enter goes there from the last box. A card over the page,
 // inside the form, has boxes and a button of its own.
+
+import { askBeforeLeaving } from "./leaving.js";
 
 // The box after this one, or null after the last.
 export function nextBox(boxes, box) {
@@ -42,19 +44,9 @@ function startList(form) {
   });
 
   // Every send of the page goes, also one from a card over it. One that htmx takes leaves no page.
-  let leaving = false;
-  document.addEventListener("submit", (event) => {
-    leaving = !event.defaultPrevented;
-  });
-  window.addEventListener("beforeunload", (event) => {
-    if (!leaving && hasSomethingTyped(boxes(), "unsaved" in form.dataset)) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-  });
-  // A page the browser shows again from its memory, after Back, is open again.
-  window.addEventListener("pageshow", () => {
-    leaving = false;
+  askBeforeLeaving({
+    unsaved: () => hasSomethingTyped(boxes(), "unsaved" in form.dataset),
+    passes: () => true,
   });
 }
 

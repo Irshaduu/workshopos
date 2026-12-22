@@ -27,6 +27,7 @@ things are v1's Opening Stock's: Enter goes to the next box, leaving with someth
   <h1 class="list-title list-title--sign"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clipboard-list"></use></svg>{% translate "Count stock" %}</h1>
 </div></div>
 {% if shelves %}
+  {% include "components/leave_card.html" %}
   {% include "inventory/_count_warning.html" %}
   {% for problem in form.non_field_errors %}<p class="field__error count-problem" role="alert">{{ problem }}</p>{% endfor %}
   <form id="count-form" action="{{ count_address }}" method="post" data-box-list{% if form.is_bound %} data-unsaved{% endif %}>

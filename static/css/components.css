@@ -1127,6 +1127,26 @@
     background: var(--color-surface-sunken);
   }
 
+  /* A row that was tapped and is on its way turns its sign, as a busy button does. */
+  .card-menu__item[aria-busy="true"] {
+    pointer-events: none;
+  }
+
+  .card-menu__item[aria-busy="true"] .icon {
+    display: none;
+  }
+
+  .card-menu__item[aria-busy="true"]::before {
+    content: "";
+    flex: none;
+    width: var(--icon-size);
+    height: var(--icon-size);
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: btn-spin 0.8s linear infinite;
+  }
+
   .card-menu__go {
     color: var(--color-success-text);
   }
@@ -1804,6 +1824,44 @@
 
   .notice .btn {
     flex: none;
+  }
+
+  /* The notice of a send that did not go (components/not_sent.html), which ships hidden. On a page
+     it stands at the top of the screen, because the button that was tapped may be far down the
+     page, and under the page's own pinned head, which says its height in --pinned-height. It is a
+     popover, so the browser puts it above everything on the page. */
+  .notice--over {
+    position: fixed;
+    inset: calc(
+        var(--line-h) + var(--bar-h, var(--bar-height-sidebar)) + var(--pinned-height) +
+          var(--space-2)
+      )
+      0 auto;
+    z-index: 90;
+    width: calc(100% - 2 * var(--space-4));
+    max-width: var(--dialog-wide-max-width);
+    margin: 0 auto;
+    box-shadow: var(--shadow-lg);
+    text-align: left;
+  }
+
+  .notice--over[hidden] {
+    display: none;
+  }
+
+  /* In a card it stands at the card's end, under the button that was tapped. */
+  dialog > .notice--over {
+    position: static;
+    width: auto;
+    margin-top: var(--space-3);
+    box-shadow: none;
+  }
+
+  /* A phone's bar is at the bottom. */
+  @media (max-width: 640px) {
+    .notice--over {
+      top: calc(var(--line-h) + var(--pinned-height) + var(--space-2));
+    }
   }
 
   .notice__close {

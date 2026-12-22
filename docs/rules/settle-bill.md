@@ -46,7 +46,8 @@ the discount, and the bill is final.
 ## The bill page
 
 - **SETTLE-5** A job card's menu has Bill for the roles that see bills (SETTLE-47, JOB-65).
-  It opens the bill page. *v1: the Invoice button, in the job card's head.*
+  It opens the bill page, and first saves what was typed and is not saved yet (JOB-72). *v1: the
+  Invoice button, in the job card's head.*
 - **SETTLE-6** The bill page is v1's: a bar with the back control, the bill's state
   (Preview or Settled), Settle bill, and a menu behind three dots with the job card, Change
   payments (decided 2026-12-12) and Cancel bill (SETTLE-61); under it, the bill as it

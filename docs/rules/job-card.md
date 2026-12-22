@@ -269,7 +269,13 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-47** Once anything is typed and not saved, the pinned head turns from white to
   soft amber with an amber line under it and, from 576 pixels wide, says Unsaved. The
   changed box gets an amber edge, painted inside it so nothing moves. Leaving the page
-  asks first. A submit that really leaves clears it. *v1: `jc-dirty`.*
+  asks first, on a card over it, for a tap on a link, and for a button that saves something
+  else, like Add the inspection (FOLLOW-6): Not saved yet, with Stay here and Leave without
+  saving. About a reload, a closed tab and the browser's own Back, the browser asks by
+  itself where it can. An iPhone's never does, so there they still lose what was typed. Only
+  a save that goes ends the unsaved state: one that did not, with no internet, keeps
+  everything (`docs/DESIGN.md`, Screen states). *v1: `jc-dirty`. v1, changed: v1 had only the
+  browser's question, so an iPhone never asked.*
 - **JOB-48** An empty box is white with a red bar on its left until it is filled, and a
   filled box is soft grey, in colour only, so nothing moves, and it never blocks a save.
   The customer's name and number and the note have none, because they are empty on most
@@ -344,7 +350,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-65** The job card's menu, behind the three dots in its head, holds what can be done to
   the card, each row only for a role that may do it: Mark Completed first, in green, while the
   card is open (COMPLETED-12); Bill, unless the card is cancelled or No charge (SETTLE-4,
-  SETTLE-5); No charge, while the card has not ended and comes to 0 (NOCHARGE-3); Undo No
+  SETTLE-5, JOB-72); No charge, while the card has not ended and comes to 0 (NOCHARGE-3); Undo No
   charge, for owners, on a No charge card (NOCHARGE-11); and Cancel job card last, in red,
   after a thin line, while the card has not ended (JOB-50). So Floor's menu has only Mark
   Completed, and a settled card's only Bill. A role with nothing to do on a card, like Floor
@@ -352,6 +358,12 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   the Completed list (COMPLETED-15). *New: v1 had the Invoice button in the head and Delete
   at the end of the form. In a menu, whoever adds the last job marks the car completed
   there, with no trip back to the board.*
+- **JOB-72** Bill, while something typed is not saved, saves it first, in the same step, then
+  opens the bill, as Mark Completed does (COMPLETED-12). A wrong box stops both: nothing is
+  saved, and the page says what to fix. When the save first asks which car it is (KNOWN-13),
+  the answer saves and opens the bill. With nothing typed, Bill only opens the bill, and saves
+  nothing. *New (decided 2026-12-22): with 43,000 typed as the labour charge, Bill on an iPhone
+  showed the old amount, and the new one was lost with no word.*
 
 ## The live board
 

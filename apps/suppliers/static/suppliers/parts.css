@@ -296,60 +296,60 @@
     rotate: 180deg;
   }
 
+  /* The card's own width lays out its boxes, so the sidebar changes nothing. */
   .add-card__body {
+    container-type: inline-size;
     padding: 0 var(--space-4) var(--space-4);
   }
 
-  /* One row, in the order it is filled, which scrolls sideways where it does not fit (v1). The
-     padding gives a focus ring room inside the scroller; the negative margin takes it back. */
-  .add-row__scroll {
-    overflow-x: auto;
-    margin: calc(var(--space-1) * -1);
-    padding: var(--space-1);
-    scrollbar-width: thin;
-  }
-
+  /* Two columns on a phone, and two rows of four from a tablet, in the order it is filled, so Save
+     always shows with no sideways scroll. */
   .add-row {
-    display: flex;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
     gap: var(--space-3);
   }
 
-  .add-row > * {
-    flex: none;
+  .add-row__shop,
+  .add-row__name,
+  .add-row__shop_price,
+  .add-row > .btn {
+    grid-column: 1 / -1;
+  }
+
+  /* Paid by, while it shows, stands beside the price it is about (SHOP-69), and nothing else moves. */
+  .add-row__shop_price:has(+ .add-row__method:not([hidden])) {
+    grid-column: auto;
+  }
+
+  /* On the narrowest phones half the card cuts a day's year, so each day takes the row. */
+  @container (max-width: 283.98px) {
+    .add-row__ordered_on,
+    .add-row__received_on {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Save keeps the last column, on a row of its own only while Paid by shows. */
+  @container (min-width: 600px) {
+    .add-row {
+      grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+    }
+
+    .add-row__shop,
+    .add-row__name,
+    .add-row__shop_price {
+      grid-column: auto;
+    }
+
+    .add-row > .btn {
+      grid-column: -2 / -1;
+    }
   }
 
   .add-row .field__label {
     white-space: nowrap;
-  }
-
-  .add-row__shop {
-    width: var(--part-shop-width);
-  }
-
-  .add-row__name {
-    width: var(--part-name-width);
-  }
-
-  .add-row__ordered_for {
-    width: var(--part-for-width);
-  }
-
-  .add-row__quantity {
-    width: var(--part-quantity-width);
-  }
-
-  .add-row__shop_price {
-    width: var(--pay-amount-width);
-  }
-
-  .add-row__method {
-    width: var(--pay-method-width);
-  }
-
-  .add-row__ordered_on,
-  .add-row__received_on {
-    width: var(--part-day-width);
   }
 
   /* The example in Ordered for, in the list search's hint colour. */

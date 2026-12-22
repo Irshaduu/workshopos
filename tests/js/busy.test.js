@@ -3,32 +3,37 @@
 //     node --test "tests/js/*.test.js"
 //
 // They test the plain functions on stand-in forms and buttons. The real
-// taps are checked in a browser.
+// taps are checked in a browser (tests/e2e/test_sending.py).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { claim, release } from "../../static/js/busy.js";
+import {
+  ANSWER_LIMIT,
+  SEND_LIMIT,
+  askServer,
+  claim,
+  free,
+  goes,
+  release,
+  saves,
+} from "../../static/js/busy.js";
 
-function fakeButton() {
-  const attributes = new Map();
+function withAttributes(attributes = {}) {
+  const held = new Map(Object.entries(attributes));
   return {
-    getAttribute: (name) => attributes.get(name) ?? null,
-    setAttribute: (name, value) => attributes.set(name, String(value)),
-    removeAttribute: (name) => attributes.delete(name),
+    getAttribute: (name) => held.get(name) ?? null,
+    setAttribute: (name, value) => held.set(name, String(value)),
+    removeAttribute: (name) => held.delete(name),
   };
 }
 
+const fakeButton = withAttributes;
 const isBusy = (button) => button.getAttribute("aria-busy") === "true";
 
-function fakeForm(...buttons) {
-  return {
-    dataset: {},
-    querySelectorAll(selector) {
-      assert.equal(selector, '[aria-busy="true"]');
-      return buttons.filter(isBusy);
-    },
-  };
+// A form's elements hold every box and button that belongs to it, also one that stands outside it.
+function fakeForm(...elements) {
+  return { ...withAttributes(), dataset: {}, elements };
 }
 
 function fakePage(...forms) {
@@ -91,4 +96,94 @@ test("after Back, the page's forms send again and no button looks busy", () => {
 
   assert.equal(isBusy(button), false);
   assert.equal(claim(form, button), true);
+});
+
+test("a send that never leaves the page frees its form after a while", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const button = fakeButton();
+  const form = fakeForm(button);
+  claim(form, button);
+  goes(form);
+
+  assert.equal(form.dataset.sending, "sent");
+  t.mock.timers.tick(SEND_LIMIT - 1);
+  assert.equal(claim(form, button), false);
+  t.mock.timers.tick(1);
+  assert.equal(isBusy(button), false);
+  assert.equal(claim(form, button), true);
+});
+
+test("a form freed and sent again keeps its guard past the first send's time", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const button = fakeButton();
+  const form = fakeForm(button);
+  claim(form, button);
+  goes(form);
+  t.mock.timers.tick(SEND_LIMIT - 1);
+  free(form);
+  claim(form, button);
+
+  t.mock.timers.tick(SEND_LIMIT);
+
+  assert.equal(isBusy(button), true);
+  assert.equal(claim(form, button), false);
+});
+
+test("a form that posts saves, and a search does not", () => {
+  const posts = { ...fakeForm(), ...withAttributes({ method: "post" }) };
+
+  assert.equal(saves(posts, null), true);
+  assert.equal(saves(posts, fakeButton()), true);
+  assert.equal(saves(fakeForm(), fakeButton()), false);
+  assert.equal(saves({ ...fakeForm(), ...withAttributes({ method: "GET" }) }, null), false);
+});
+
+test("a button's own method wins, and a box named method changes nothing", () => {
+  // The browser puts a box named method, like Paid by's, in the place of form.method.
+  const posts = { ...fakeForm(), ...withAttributes({ method: "POST" }), method: fakeButton() };
+
+  assert.equal(saves(posts, null), true);
+  assert.equal(saves(posts, fakeButton({ formmethod: "get" })), false);
+});
+
+test("the server works, or answers that it cannot", async () => {
+  const asked = [];
+  const answers = (ok) => async (address, options) => {
+    asked.push([address, options.cache]);
+    return { ok };
+  };
+
+  assert.equal(await askServer(answers(true)), "works");
+  assert.equal(await askServer(answers(false)), "broken");
+  assert.deepEqual(asked, [
+    ["/health/", "no-store"],
+    ["/health/", "no-store"],
+  ]);
+});
+
+test("no internet is a server that says nothing", async () => {
+  const fails = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+
+  assert.equal(await askServer(fails), "silent");
+});
+
+test("a server that says nothing in time is given up", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let answer = "waiting";
+  const never = (address, { signal }) =>
+    new Promise((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason));
+    });
+  const asked = askServer(never).then((said) => {
+    answer = said;
+  });
+
+  t.mock.timers.tick(ANSWER_LIMIT - 1);
+  await Promise.resolve();
+  assert.equal(answer, "waiting");
+  t.mock.timers.tick(1);
+  await asked;
+  assert.equal(answer, "silent");
 });

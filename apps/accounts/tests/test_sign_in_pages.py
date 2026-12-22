@@ -69,6 +69,11 @@ def page(response):
     return response.content.decode()
 
 
+def without_the_hidden_notice(html):
+    """The page without the notice that waits, hidden, at its end (components/not_sent.html)."""
+    return html[: html.index('<div class="notice notice--danger notice--over" id="not-sent"')]
+
+
 def wrong_codes(client, times):
     for _ in range(times):
         client.post(STEP_1, {"who": "BCDF-BCDF"})
@@ -442,7 +447,7 @@ def test_sign_15_an_owners_email_goes_on_to_the_code_step_which_names_it(client,
     assert response.redirect_chain[-1][0] == CODE_STEP
     assert f"We sent a code to <strong>{OWNER_EMAIL}</strong>" in html
     # Nothing went wrong, so the page has no coloured box (docs/DESIGN.md).
-    assert 'class="notice' not in html
+    assert 'class="notice' not in without_the_hidden_notice(html)
     assert len(mail.outbox) == 1
 
 
@@ -482,7 +487,7 @@ def test_sign_15_send_a_new_code_says_a_new_code_was_sent(client, owner):
     html = page(client.post(STEP_1, {"who": OWNER_EMAIL}, follow=True))
 
     assert f"We sent a new code to <strong>{OWNER_EMAIL}</strong>" in html
-    assert 'class="notice' not in html
+    assert 'class="notice' not in without_the_hidden_notice(html)
     assert len(mail.outbox) == 2
 
 

@@ -9,6 +9,8 @@
   /* A box that gets the keyboard focus is never left under the pinned head (WCAG 2.4.11). */
   :root {
     scroll-padding-top: calc(var(--line-h) + var(--bar-h) + var(--job-head-clear));
+    /* So the notice of a send that did not go stands under the head, never over it. */
+    --pinned-height: var(--tap-min);
   }
 
   /* ---------- The pinned head ---------- */
@@ -128,6 +130,13 @@
     box-shadow:
       inset 0 calc(-1 * var(--mark-width)) 0 var(--color-warning),
       var(--shadow-card);
+  }
+
+  /* Bill opens the bill, and while something is not saved it saves that first (JOB-72): one row of
+     the menu, a link or a button. */
+  .job-head.is-dirty .job-bill--opens,
+  .job-head:not(.is-dirty) .job-bill--saves {
+    display: none;
   }
 
   /* Sand does not show on the amber, so the plate turns white with a thin line, painted

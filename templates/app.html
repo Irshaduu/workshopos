@@ -26,3 +26,5 @@ block; its own CSS and JS go in page_css and page_js.
 </main>
 {% menu %}
 {% endblock %}
+
+{% block not_sent %}{% include "components/not_sent.html" with saves=True %}{% endblock %}

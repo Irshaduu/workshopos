@@ -377,10 +377,10 @@ Built with the purchases.
   typed. A number or a date of the bill is saved all the same, because it undoes nothing, also when
   someone else took a line off meanwhile. *New.*
 - **STOCK-55** On New purchase and on Count stock, Enter goes to the next box and never saves, and
-  leaving the page with something typed asks first. On a purchase, Enter in the search goes to the
-  first product found, and the row it adds has the keyboard. The card that counts one product has
-  one box, so there Enter sends it, and a count that differs still asks why (STOCK-9). *v1: its
-  Opening Stock did both. Its New Bill did neither.*
+  leaving the page with something typed asks first, on the card a job card has (JOB-47). On a
+  purchase, Enter in the search goes to the first product found, and the row it adds has the
+  keyboard. The card that counts one product has one box, so there Enter sends it, and a count that
+  differs still asks why (STOCK-9). *v1: its Opening Stock did both. Its New Bill did neither.*
 
 ## A purchase that may be here already
 

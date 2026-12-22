@@ -246,29 +246,29 @@ def test_stock_9_and_55_many_are_counted_from_box_to_box(page, sign_in, office, 
 
 
 def test_stock_55_leaving_a_count_with_something_typed_asks_first(
-    page, sign_in, office, workshop, shelf
+    page, sign_in, office, workshop, shelf, browser_asked
 ):
     sign_in(page.context, office)
     page.goto(count_address())
-    asked = []
-
-    def stay(dialog):
-        asked.append(dialog.type)
-        dialog.dismiss()
-
-    page.on("dialog", stay)
+    asks = page.get_by_role("dialog", name="Not saved yet")
 
     page.get_by_label("Bosch 1").press_sequentially("4")
     page.locator(".back").click()
+    expect(asks).to_be_visible()
+    asks.get_by_role("button", name="Stay here").click()
+    expect(page.get_by_label("Bosch 1")).to_have_value("4")
+
+    # The browser's own ways out are asked about by the browser.
+    page.evaluate("window.location.reload()")
     page.wait_for_timeout(500)
-    assert asked == ["beforeunload"]
+    assert browser_asked == ["beforeunload"]
     expect(page.get_by_label("Bosch 1")).to_have_value("4")
 
     # An emptied box is nothing to lose.
     page.get_by_label("Bosch 1").fill("")
     page.locator(".back").click()
     expect(page).to_have_url(STOCK)
-    assert asked == ["beforeunload"]
+    assert browser_asked == ["beforeunload"]
 
 
 def test_stock_9_with_no_script_many_are_counted_all_the_same(

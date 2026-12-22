@@ -145,11 +145,11 @@ function openTheNextRow(list, row) {
 
 function startPage(form) {
   const head = document.getElementById("job-head");
-  // A refused page comes back with what was typed, so it is unsaved from the start.
-  let dirty = head.classList.contains("is-dirty");
 
+  // Unsaved, until a save (JOB-47): the head says so, and static/js/leaving.js asks before the page is
+  // left. A refused page comes back with what was typed, so the server sends it so.
   function markDirty(box) {
-    dirty = true;
+    form.dataset.unsaved = "";
     head.classList.add("is-dirty");
     if (box?.classList.contains("job-input")) {
       box.classList.add("is-changed");
@@ -158,17 +158,6 @@ function startPage(form) {
 
   form.addEventListener("input", (event) => markDirty(event.target));
   form.addEventListener("change", (event) => markDirty(event.target));
-
-  // Leaving with something typed and not saved asks first (JOB-47).
-  window.addEventListener("beforeunload", (event) => {
-    if (dirty) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-  });
-  form.addEventListener("submit", () => {
-    dirty = false;
-  });
 
   // Each list keeps one open row at its end, and typing into it opens the next (JOB-35).
   for (const list of form.querySelectorAll("[data-rows]")) {
