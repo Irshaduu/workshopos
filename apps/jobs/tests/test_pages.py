@@ -40,7 +40,8 @@ from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFac
 from apps.jobs.tests.page_reader import first_button_of, menu_rows, what_the_page_sends
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.vehicles.models import Colour
-from apps.vehicles.tests.factories import CarFactory, CarModelFactory, CustomerFactory
+from apps.vehicles.services import empty_vin
+from apps.vehicles.tests.factories import CarFactory, CustomerFactory
 from apps.workshops.tests.factories import BranchFactory, first_branch
 
 pytestmark = pytest.mark.django_db
@@ -1461,35 +1462,15 @@ def test_known_20_a_saved_card_asks_again_too_and_the_first_car_keeps_its_vin(cl
     assert known.vin == VIN
 
 
-def test_known_20_a_vin_on_another_car_of_ours_names_both_cars(client, office):
-    known = a_bmw(office, "KL10AA1000")
-    x5 = CarModelFactory(workshop=office.workshop, brand=known.car_model.brand, name="X5")
-    CarFactory(workshop=office.workshop, plate="TMP4521", car_model=x5, vin=VIN)
-
-    asked = send_new_card(client, plate=known.plate, vin=VIN).text
-
-    assert (
-        "The VIN you typed is on another car of ours, BMW X5, TMP4521. Is BMW 520d the car in "
-        "front of you?"
-    ) in asked
-    assert (
-        "If it is another car, BMW 520d keeps its visits, and the next question is about BMW X5."
-    ) in asked
-    assert "takes the place of the saved one" not in asked
-
-
-def test_known_20_a_car_with_no_vin_is_asked_about_again_with_no_vin_in_the_words(client, office):
-    """The VIN was on a car on the floor, so the save was refused, and the VIN was taken out."""
-    on_the_floor = a_bmw(office, "KL10AB2000", vin=VIN)
-    card_of(office, car=on_the_floor)
-    known = CarFactory(
-        workshop=office.workshop, plate="KL10AA1000", car_model=on_the_floor.car_model
+def test_known_20_a_car_that_lost_its_vin_since_is_asked_about_with_no_vin_in_the_words(
+    client, office
+):
+    """The save was refused, and before the next one another save took this car's VIN (KNOWN-11)."""
+    known = a_bmw(office, "KL10AA1000", vin=VIN)
+    action, refused = with_a_vin_of_a_car_on_the_floor(
+        client, office, lambda **boxes: send_new_card(client, plate=known.plate, **boxes)
     )
-    asked = send_new_card(client, plate=known.plate, vin=VIN).text
-    action = re.search(ACTION, asked)[1]
-    another = re.findall(ANSWERS, asked)[1]
-    refused = client.post(action, {**what_the_page_sends(asked), "answers": another}).text
-    assert "which has an open job card" in refused
+    empty_vin(office.workshop, known)
 
     again = client.post(action, what_the_page_sends(refused, vin="")).text
 
