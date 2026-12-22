@@ -132,7 +132,7 @@ The Go-live marks are a draft until the client confirms them (`docs/PLAN.md`,
 
 | Module | What it does | App | When |
 |---|---|---|---|
-| Car profiles | Visits, billed, paid, still owed; every bill in one PDF; the owners' figures (cost and gross profit) in a closed part that opens with a tap, so the page can be shown to a customer; a Copy button for the VIN; Change plate, with Known plate's rules (`docs/rules/known-plate.md`) | `vehicles` | After |
+| Car profiles | Visits, billed, paid, still owed; every bill in one PDF; the owners' figures (cost and gross profit) in a closed part that opens with a tap, so the page can be shown to a customer; a Copy button for the VIN; Change plate, with Known plate's rules (`docs/rules/known-plate.md`), which can also take the plate off a car whose number went to another one | `vehicles` | After |
 | **Customer profile** (new in v2) | For owners: one customer's cars, visits, billed and discounts, and the first and last visit; the top customers for a period. A customer is a name and a number together (ADR-0030). An owner can join two records of one person, so the page shows them as one person with both numbers; a join changes no visit and no bill, can be undone, and never happens by itself | `vehicles`, `reports` | After |
 | Service history sheet | Every visit, and how long each part lasted | `vehicles` | After |
 | Service rules and reminders | The workshop's own rules (a service every so many km or days, per model if needed); shows when a service is due | `vehicles` | After |

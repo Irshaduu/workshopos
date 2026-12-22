@@ -88,11 +88,10 @@ class Question(Exception):
     an answer about any other car is no answer, and if the records changed in between, the save
     asks again. `plate` is the plate typed, `old` says it is only an old plate of the car, `same`
     says whether "same car" is offered, `last_in` is the day the car was last in, and `vin` is the
-    VIN typed over the car's own, or, when it has none, one that is on `vin_on`, another car of ours
-    (KNOWN-20).
+    VIN typed over the car's own (KNOWN-20).
     """
 
-    def __init__(self, kind, car, *, plate, old, same, last_in, vin="", vin_on=None):
+    def __init__(self, kind, car, *, plate, old, same, last_in, vin=""):
         super().__init__(kind)
         self.kind = kind
         self.car = car
@@ -101,7 +100,6 @@ class Question(Exception):
         self.same = same
         self.last_in = last_in
         self.vin = vin
-        self.vin_on = vin_on
 
 
 def _answered(answers, question, answer, car):
@@ -121,22 +119,9 @@ def _another_brand(workshop, car, typed):
     return car_brand_named(workshop, typed) != car.car_model.brand
 
 
-def _another_vin(workshop, car, vin):
-    """Whether the VIN typed says that this may be another car (KNOWN-20): it is not the car's own,
-    or the car has none and it is on another car of ours of the same brand, which the plate may
-    have moved to."""
-    if not vin or vin == car.vin:
-        return False
-    if car.vin:
-        return True
-    holder = car_with_vin(workshop, vin, besides=car)
-    return holder is not None and holder.car_model.brand == car.car_model.brand
-
-
 def _ask(workshop, kind, car, plate, *, card=None, same=False, vin=""):
     """The question about this car, with the day it was last in, besides this card."""
     newest = newest_visit(workshop, car, besides=card)
-    speaks_of_another = kind == "own_vin" and vin and not car.vin
     return Question(
         kind,
         car,
@@ -145,21 +130,21 @@ def _ask(workshop, kind, car, plate, *, card=None, same=False, vin=""):
         same=same,
         last_in=newest.admitted_date if newest is not None else None,
         vin=vin,
-        vin_on=car_with_vin(workshop, vin, besides=car) if speaks_of_another else None,
     )
 
 
 def _doubt(workshop, car, brand, vin, answers, *, old=False):
     """The question that says whether this is the car in front of you, None when nothing asks it:
-    "brand", for an old plate or another brand (KNOWN-10), or "own_vin", for a VIN that is not
-    the car's (KNOWN-20). One question is enough, so the brand's comes alone. The VIN's stands
+    "brand", for an old plate or another brand (KNOWN-10), or "own_vin", for a VIN typed over the
+    car's own (KNOWN-20). One question is enough, so the brand's comes alone. The VIN's stands
     when the VIN is emptied after it: a person who said that it is another car still said so, and
     one whose save was refused since is asked again (KNOWN-13). A box this save does not change is
     None."""
     if old or (brand is not None and _another_brand(workshop, car, brand)):
         return "brand"
+    typed_over = vin and car.vin and vin != car.vin
     said = any(_answered(answers, "own_vin", answer, car) for answer in ("another", "asked"))
-    return "own_vin" if _another_vin(workshop, car, vin) or (vin == "" and said) else None
+    return "own_vin" if typed_over or (vin == "" and said) else None
 
 
 def _is_another_car(workshop, car, plate, answers, doubt, *, vin="", card=None):
