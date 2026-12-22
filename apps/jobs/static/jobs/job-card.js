@@ -399,7 +399,7 @@ function startKnownPlate(form, holder, page) {
   });
 
   // htmx 4 sends htmx:before:request to the box that asked, and htmx:after:settle to the part
-  // of the page that changed: this holder (measured in the browser, htmx 4.0.1). An answer is
+  // of the page that changed: this holder (measured in the browser, htmx 4.0.2). An answer is
   // dropped when the plate changed while it was on its way (KNOWN-5).
   let asked = null;
   plate.addEventListener("htmx:before:request", () => {

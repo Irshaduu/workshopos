@@ -26,10 +26,10 @@ ADMIN_MODELS = {
     "workshops.Branch": "rename a branch",
 }
 
-#: The htmx file kept in the repo (ADR-0016): `dist/htmx.min.js` of htmx.org 4.0.1, from the
-#: npm registry, whose own checksums matched it on 2026-11-06. A new version changes this line
+#: The htmx file kept in the repo (ADR-0016): `dist/htmx.min.js` of htmx.org 4.0.2, from the
+#: npm registry, whose own checksums matched it on 2026-12-22. A new version changes this line
 #: in the same commit, so a file changed by anything else fails here.
-HTMX_SHA256 = "a0abb04f2f45a1f89d1d4844023245537e5e6014c87b144553e0607b4cc32130"
+HTMX_SHA256 = "fd25ba3fe5e44768756f23862a6daa4f928192199a121e825e882e719bc8aabd"
 
 #: The heading font kept in the repo (ADR-0037): Google Fonts' file of Anek Malayalam's English
 #: letters, weights 500 to 700. A new file changes this line in the same commit, so a file
