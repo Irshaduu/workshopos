@@ -1,4 +1,4 @@
-{% load i18n static %}
+{% load date_chip i18n static %}
 {% comment %}
 What Pay asks before anything is saved (SHOP-52): who and how much; the day in amber when it is not
 today; the discount; and, for more than what is to pay, the advance the shop would then hold, in amber
@@ -26,6 +26,7 @@ own, never what was typed behind it since, and the advance it spoke of.
   <form action="{% url pages.pay shop.pk pay.key %}{{ page_query }}" method="post">
     {% csrf_token %}
     {% for box in pay.form %}<input type="hidden" name="{{ box.html_name }}" value="{{ box.data|default_if_none:'' }}">{% endfor %}
+    {% page_today pay.today %}
     <div class="confirm__actions">
       <a class="btn" href="{{ page_address }}{{ page_query }}" data-dialog-close>{% translate "Cancel" %}</a>
       <button class="btn btn--primary" type="submit" name="seen" value="{{ check.advance|stringformat:'s' }}">{% if typed.amount %}{% translate "Pay" %}{% else %}{% translate "Save" %}{% endif %}</button>

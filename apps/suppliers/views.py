@@ -13,8 +13,9 @@ names that page, so every answer goes back to it (SHOP-38). With a script, htmx 
 alone and the page stays as it is.
 """
 
+import datetime
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
@@ -442,11 +443,14 @@ class PayRow:
     typed: TypedPay | None = None
     check: PayCheck | None = None
     moved: bool = False
+    #: The day its question calls today, read once: its Pay sends it too, so a question left open
+    #: past midnight saves nothing under the day before (CHANGE-20).
+    today: datetime.date = field(default_factory=lambda: timezone.localdate())
 
     @property
     def is_today(self):
         """Whether it is paid today, India time: another day shows in the question, in amber."""
-        return self.typed.paid_on == timezone.localdate()
+        return self.typed.paid_on == self.today
 
     @property
     def method_words(self):
@@ -485,6 +489,8 @@ def _pay_shop(request, kind, key, new_key):
             raise Http404
         if request.method == "GET":
             return _to(found, asked)
+        # Sent again the next day, a repeat is still one: its day is saved already (CHANGE-20).
+        form.saved_days = (saved.day,)
         # Only the question's Yes can be sent twice by a double tap. The row's own send was
         # answered with the question before anything was saved, so here it is an old page's.
         if "seen" in request.POST and form.is_valid() and form.typed().is_saved_as(saved):
@@ -760,6 +766,8 @@ def _part_repeat(request, saved):
     """A send whose key is already saved (SHOP-33). The same boxes are a double tap, and get the
     same answer. Anything else came from an old form, and was not saved, so the notice says so."""
     form = _add_form(request, request.POST)
+    # Sent again the next day, a repeat is still one: its days are saved already (CHANGE-20).
+    form.saved_days = (saved.ordered_on, saved.received_on)
     form.is_valid()
     read = form.cleaned_data
     # A box nobody can read holds nothing that was saved. The shop is compared by its key, because

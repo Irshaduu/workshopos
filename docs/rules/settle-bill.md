@@ -129,8 +129,9 @@ the discount, and the bill is final.
   was typed, and asked again only for a discount above 3,500. Here a script never works out
   money (`CONTRIBUTING.md`).*
 - **SETTLE-21** The settle box has the date paid, starting at today, India time. The money
-  date rules hold (CHANGE-13 to CHANGE-16): never in the future, and Office no further back
-  than the back-date limit. It is also never before the job card's admitted date. *v1,
+  date rules hold (CHANGE-13 to CHANGE-16, CHANGE-20): never in the future, Office no further back
+  than the back-date limit, and never the day before from a box left open past midnight. It is
+  also never before the job card's admitted date. *v1,
   changed: v1 took the moment of the tap, so a payment from Saturday typed on Monday was
   filed under Monday.*
 - **SETTLE-22** The bill is dated the date paid. It also keeps the moment it was settled,
@@ -280,10 +281,13 @@ the discount, and the bill is final.
   no report and no money total (SETTLE-69). *New (ADR-0043).*
 - **SETTLE-59** A cancel sends its job card back to the Completed list, open to changes, with
   a Bill cancelled step (JOB-39). A close of its follow-up stays: Cancel bill puts right the
-  bill, not the work left, so a follow-up already closed stays closed when the card is
-  settled again (FOLLOW-3). Settled again, the card gets a new bill with the next number
-  (SETTLE-28). So a job card may have several bills, and at most one that is not cancelled,
-  by PostgreSQL. *New (ADR-0043). An undone No charge forgets the close (NOCHARGE-11),
+  bill, not the work left, so a follow-up already closed stays closed when the card is settled
+  again (FOLLOW-3). Settled again, the card gets a new bill with the next number (SETTLE-28).
+  Its settle box opens on today, so it says what the cancelled bill said, its day and each
+  payment: "If the customer paid on that day, pick that day here." On a day too far back for
+  this person (CHANGE-15), it says that an owner has to settle it. So a job card may have
+  several bills, and at most one that is not cancelled, by PostgreSQL. *New (ADR-0043); the
+  line in the box: decided 2026-12-22. An undone No charge forgets the close (NOCHARGE-11),
   because the undo changes what the visit was.*
 - **SETTLE-60** Office may cancel a bill within the edit window, which starts when the bill
   was settled; after that only an owner may (CHANGE-9 to CHANGE-12). Office past it sees why,

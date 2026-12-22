@@ -1,10 +1,16 @@
 """What the forms of many apps share (apps/core/forms.py)."""
 
+from datetime import timedelta
+
 import pytest
 from django import forms
 from django.core.exceptions import ValidationError
+from django.http import QueryDict
+from django.utils import timezone
+from django.utils.formats import date_format
 
-from apps.core.forms import WordsField, point_at_the_problem, refuse, text_box
+from apps.core.days import page_today
+from apps.core.forms import OpensOnToday, WordsField, point_at_the_problem, refuse, text_box
 
 
 class Boxes(forms.Form):
@@ -72,3 +78,74 @@ def test_the_first_box_with_an_error_takes_the_keyboard(typed, box):
     point_at_the_problem(form)
 
     assert box_with_the_keyboard(form) == [box]
+
+
+class PaidForm(OpensOnToday, forms.Form):
+    paid_on = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    amount = forms.CharField()
+
+
+def paid_form(paid_on, page_today, amount="500"):
+    """The form as a page sends it, each day given as how many days ago it was."""
+    today = timezone.localdate()
+    data = QueryDict(mutable=True)
+    data["paid_on"] = (today - timedelta(days=paid_on)).isoformat()
+    data["amount"] = amount
+    if page_today is not None:
+        data["page_today"] = (today - timedelta(days=page_today)).isoformat()
+    return PaidForm(data)
+
+
+def test_change_20_what_a_page_of_yesterday_called_today_is_refused_and_the_box_is_at_today():
+    form = paid_form(paid_on=1, page_today=1)
+
+    assert not form.is_valid()
+    today = timezone.localdate()
+    assert form.errors == {
+        "paid_on": [
+            f"This page was opened on {date_format(today - timedelta(days=1))}. Today is "
+            f"{date_format(today)}. Check the day, then go on."
+        ]
+    }
+    # Everything else stays as it was typed.
+    assert form["paid_on"].value() == today.isoformat()
+    assert form["amount"].value() == "500"
+
+
+@pytest.mark.parametrize(
+    ("paid_on", "page_today"),
+    [
+        pytest.param(0, 0, id="today, on a page of today"),
+        pytest.param(1, 0, id="yesterday, chosen on a page of today"),
+        pytest.param(2, 1, id="another day, chosen on a page of yesterday"),
+        pytest.param(0, 1, id="today, chosen on a page of yesterday"),
+        pytest.param(1, None, id="a send that does not say its page's day"),
+    ],
+)
+def test_change_20_a_day_somebody_chose_is_never_asked_about(paid_on, page_today):
+    form = paid_form(paid_on, page_today)
+
+    assert form.is_valid()
+    assert form.cleaned_data["paid_on"] == timezone.localdate() - timedelta(days=paid_on)
+
+
+def test_change_20_a_day_that_is_saved_already_is_never_asked_about():
+    """A change's own day, or a repeat's, sent again the next day."""
+    form = paid_form(paid_on=1, page_today=1)
+    form.saved_days = (timezone.localdate() - timedelta(days=1),)
+
+    assert form.is_valid()
+
+
+def test_change_20_the_box_never_comes_back_at_a_day_it_does_not_take():
+    """A change keeps its bill's financial year, so on 1 April its last day is 31 March."""
+    form = paid_form(paid_on=1, page_today=1)
+    form.latest = timezone.localdate() - timedelta(days=1)
+
+    assert not form.is_valid()
+    assert form["paid_on"].value() == form.latest.isoformat()
+
+
+@pytest.mark.parametrize("sent", ["", "yesterday", "2026-06-31"])
+def test_change_20_a_page_day_that_is_no_day_says_nothing(sent):
+    assert page_today({"page_today": sent}) is None

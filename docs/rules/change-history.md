@@ -97,6 +97,15 @@ keep that for every money record, in one place.
   the limit is judged on the day it was typed, so money never becomes past the limit as
   time goes by. *v1: the Back-dated tab, "NOTHING IS STORED FOR IT", and
   `filed_past_limit`.*
+- **CHANGE-20** A money day opens on the day its page was made. Left open past midnight, the page
+  still holds the day before, and may call it Today, though nobody chose it. So the settle box,
+  Change payments, Record a payment with its question, and Add a part also send the day their page
+  calls today, and a send with that day in it, after that day is over, saves nothing: the box comes
+  back at today, with a line that says why and everything else as it was typed. The day before can
+  then be picked. A day that is saved already is never asked about: the one a change opened with
+  (SETTLE-54), or that of a send that was saved and is sent again (SETTLE-25, SHOP-33, SHOP-54).
+  *New (decided 2026-12-22): 40,000 paid on the morning of the 22nd was filed under the 21st, and on
+  1 April the bill would have taken a number of the year that ended.*
 
 ## The settings
 

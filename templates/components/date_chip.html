@@ -1,13 +1,14 @@
-{% load i18n static %}
+{% load date_chip i18n static %}
 {% comment %}
 The day money moved, as a chip (v1's): almost always today, so it costs little room, and any other day
 shows in amber, so a back-dated payment is never missed. The browser's own date box lies on top,
 see-through, so a tap opens the device's date picker. The date_chip tag fills it
 (apps/core/templatetags/date_chip.py), and the page loads static/js/date-chip.js, which keeps the
-words with the box.
+words with the box. The day this page calls Today goes with it (CHANGE-20).
 {% endcomment %}
 <label class="pay__date{% if day and day != today %} pay__date--back-dated{% endif %}" data-date-chip data-today-iso="{{ today|date:'Y-m-d' }}">
   <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg>
   <span data-date-words data-today="{% translate 'Today' %}" data-empty="{% translate 'Pick the day' %}" data-months="{{ months }}">{% if not day %}{% translate "Pick the day" %}{% elif day == today %}{% translate "Today" %}{% else %}{{ day }}{% endif %}</span>
   {{ box }}
+  {% page_today today %}
 </label>
