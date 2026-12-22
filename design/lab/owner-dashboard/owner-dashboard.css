@@ -211,7 +211,7 @@
     color: var(--color-cash-title);
   }
 
-  /* Money in and money out (design 2's card, his pick): a green and a red
+  /* Money in and money out (design 2's card): a green and a red
      panel, so the two sides never blur. Totals first; the lines open with
      "See each line", and stay open on a laptop, where there is room and
      the owners read cash often (v1). */
@@ -865,7 +865,7 @@
   .od1-card > .od1-note:only-child { margin-top: 0; }
   .od1-note > .icon { margin-top: 1px; color: var(--color-primary); }
 
-  /* Profit each month (design 2's chart, his pick): one bar per month, red
+  /* Profit each month (design 2's chart): one bar per month, red
      below zero, drawn as SVG. The axis words sit beside the drawing in
      HTML, so they never stretch. The numbers are in a fold, as a table. */
   .od1-trend__sum {

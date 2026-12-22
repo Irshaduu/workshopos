@@ -20,6 +20,13 @@ repos:
         entry: "—|→|←|·|×|⚠|…"
         files: \.(md|py|html|css|js|yml|yaml|toml)$
         exclude: ^\.pre-commit-config\.yaml$
+      # The repository is public, so a decision has a date, never a person.
+      - id: no-he-or-his
+        name: no he, his or him (a decision is "decided 2026-12-15", a person is "they")
+        language: pygrep
+        entry: '\b([Hh]e|[Hh]is|[Hh]im)\b'
+        files: \.(md|py|html|css|js|yml|yaml|toml)$
+        exclude: ^(\.pre-commit-config\.yaml$|static/vendor/)
       # v1 lessons: colours spread over many files, and CSS and JS inside
       # templates. Both are stopped here (ADR-0017).
       - id: colours-in-tokens
@@ -51,7 +58,7 @@ repos:
         entry: '\stype\s*=\s*["'']?number'
         files: \.html$
       - id: plain-commit-message
-        name: plain writing in the commit message
+        name: plain writing in the commit message (no symbols, no he or his)
         language: pygrep
-        entry: "—|→|←|·|×|⚠|…"
+        entry: '—|→|←|·|×|⚠|…|\b([Hh]e|[Hh]is|[Hh]im)\b'
         stages: [commit-msg]

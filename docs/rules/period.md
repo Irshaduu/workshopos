@@ -33,7 +33,7 @@ date tool with no business rule, and pages on many floors use it.
   one before it. *v1.*
 - **PERIOD-5** A month and a year follow the calendar. This month runs from its 1st to its last
   day, and This year from 1 January to 31 December; Last month and Last year are the ones before
-  them. *v1: whole calendar periods, as owners count (he expects January to December,
+  them. *v1: whole calendar periods, as owners count (January to December, decided
   2026-12-12). v1, changed: on 5 of v1's pages This Month and This Year had no last day; the rows
   are the same, because money is never dated in the future (CHANGE-14).*
 - **PERIOD-6** The financial year, 1 April to 31 March, is not a period yet. It comes with the

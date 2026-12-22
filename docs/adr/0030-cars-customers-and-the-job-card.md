@@ -57,8 +57,8 @@
   row someone else removed is simply not there to save, and a new row needs no key of its
   own: the same words twice on one card are one row, by PostgreSQL, so a slow network can
   never add lines twice.
-- **A job card and its bill have two numbers, and each code means one thing for good** (his
-  choice, 2026-11-05, replacing one number per visit):
+- **A job card and its bill have two numbers, and each code means one thing for good** (decided
+  2026-11-05, replacing one number per visit):
   - JC, the job card: JC-0027, given when the card is made. It never restarts, and no tax rule
     touches it.
   - INV, the bill: INV-26-27-0045, given when the bill is final, restarting each financial

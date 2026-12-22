@@ -449,7 +449,7 @@
 
   /* The rows of the menu, and of the sidebar, scroll on their own under who is signed in
      (ROLE-42, ROLE-43), and a soft shade under the head, or at the bottom, says rows are
-     hidden there (his word of 2026-12-10). CSS only: the white covers move with the rows and
+     hidden there (decided 2026-12-10). CSS only: the white covers move with the rows and
      the shades stay, so a shade shows only where a row is hidden. The end clears the iPhone's
      home strip. */
   .menu__body,
@@ -666,7 +666,7 @@
   }
 
   /* The rows' scroll bar shows only while the pointer or the keyboard is in them, thin and
-     quiet (his word of 2026-12-10). The wheel, a touchpad and the keyboard scroll as ever. */
+     quiet (decided 2026-12-10). The wheel, a touchpad and the keyboard scroll as ever. */
   .sidebar__body {
     scrollbar-color: transparent transparent;
     scrollbar-width: thin;

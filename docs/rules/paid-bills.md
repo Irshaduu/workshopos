@@ -51,7 +51,7 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
   of its bills, each added up from the bills of the period that are not cancelled (SETTLE-58),
   each time the page is read, whatever the search. Office sees no figures. *v1, changed: v1 showed no money total, removed because
   Fleet accounts made it wrong. Here every bill is paid in full at once, so the figures are exact,
-  and until Overview (After) they are the owners' one place for a period's takings (his yes,
+  and until Overview (After) they are the owners' one place for a period's takings (decided
   2026-12-12).*
 - **PAID-9** The search finds a bill by its number, its job card's number (ADR-0030), the plate,
   the customer's name, the car's brand or model as the bill keeps them (SETTLE-34), or the car's
@@ -88,8 +88,8 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
 ## The discount audit
 
 - **PAID-13** The discount audit lists the bills of this branch settled with a large discount. It
-  is how owners learn of a large discount given by mistake, so the loss can be stopped (his
-  reason, 2026-12-12). *v1: `audit_high_discounts`.*
+  is how owners learn of a large discount given by mistake, so the loss can be stopped (decided
+  2026-12-12). *v1: `audit_high_discounts`.*
 - **PAID-14** A discount is large when it is above the workshop's large discount line, which is
   3,500 rupees unless a workshop chose its own. A discount of exactly the line is not large. One
   function answers it, for the audit now and for the large discount alert with the bell. *v1:
@@ -119,7 +119,7 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
   the bill. A tap opens its bill page, whose back control returns to the audit as it was left
   (PAID-11). *v1: the car, the plate, Billed on, Total Bill, Received, the discount, and a View
   Invoice button. v1, changed: the share of the bill, so a mistake stands out at once, and who
-  settled it, so the owner knows whom to ask (his yes, 2026-12-12); the bill number; the whole row
+  settled it, so the owner knows whom to ask (decided 2026-12-12); the bill number; the whole row
   opens the bill.*
 - **PAID-21** An empty audit says so, with the line and the period, like No discount above 3,500
   this year. *v1: "All Clear!" and "No high discount bills found for this time period."*

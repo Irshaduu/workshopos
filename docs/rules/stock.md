@@ -135,7 +135,7 @@ rupees, comes with the cost.
   stock's page, and the card that counts one product, open with a warning before anyone types: "A
   count changes the numbers. Is a purchase or a part not typed yet? Type that first. Do not count to
   put a number right while a bill is missing. Then type only what you really counted on the shelf.
-  The owners see every difference." *New (his idea, 2026-12-17): a new person who finds a wrong
+  The owners see every difference." *New (decided 2026-12-17): a new person who finds a wrong
   number would otherwise count it, where the missing purchase is the answer: the count holds
   (STOCK-10), and the bill typed after it would add the same goods again. Red stays for a row that
   ends or cancels something.*
@@ -246,7 +246,7 @@ Built with the purchases.
   number says less than the shelf until then (STOCK-8), which sends someone to get the bill. So the
   shelf and what is to pay always move together, as on the shop's own paper. A bill whose goods come
   on two days is typed when the last of them have come, for the same reason. *v1: its page asked for
-  the price with the quantity. His word (2026-12-17): with no paper nobody knows what came, so the
+  the price with the quantity. Decided 2026-12-17: with no paper nobody knows what came, so the
   quantities alone would mean counting the delivery by hand; and a number that is too low is seen by
   the next mechanic, where one that is too high is seen by nobody. Goods typed before their bill:
   Left out for now.*
@@ -334,7 +334,7 @@ Built with the purchases.
   at 93%; the rest had a payment or another bill on that same day.*
 - **STOCK-26** Two small boxes hold the bill's number and its date, as it prints them. Both may stay
   empty, because each shop's bill is different, and the date is never in the future, nor before the
-  year 2000 (CHANGE-14). *New (his idea, 2026-12-15): they keep a bill from being typed twice
+  year 2000 (CHANGE-14). *New (decided 2026-12-15): they keep a bill from being typed twice
   (STOCK-36), they stand on the statement, and GST will need them.*
 - **STOCK-27** Came on is the day the goods came: today at first, any day back, never in the future,
   nor before the year 2000 (CHANGE-14). On a new purchase it follows the bill's date when that is
@@ -404,7 +404,7 @@ Built with the purchases.
   its place, which saves nothing here and opens the older purchase to be changed (STOCK-28). A
   change that brings in a number, a date or a total asks the same way, but for a number it had
   already, because two bills may share one. There both purchases are saved already, so either answer
-  opens the older one and says that one of the two has to be deleted. *New (his idea, 2026-12-15). A
+  opens the older one and says that one of the two has to be deleted. *New (decided 2026-12-15). A
   shop that brings the same refill each week is the trap: with a number or a date typed, it never
   asks (tried on made-up shops; the real number is watched in the staging trial). The changed bill
   came with the real bills (2026-12-18): a shop added a product and printed one number again. Saved
@@ -550,7 +550,7 @@ Built with the cost.
   price again. A changed price takes the mark away, and so does Keep. Keep is about the
   figures the person saw: when another purchase came meanwhile, nothing is saved and the page shows
   the new ones. One dearer purchase marks nothing, like oil bought in a hurry, and a cheaper one
-  never does. *New (his idea, 2026-12-17): a price worked out from the cost followed a rise by
+  never does. *New (decided 2026-12-17): a price worked out from the cost followed a rise by
   itself, and a typed one does not.*
 
 ## Who may do what
