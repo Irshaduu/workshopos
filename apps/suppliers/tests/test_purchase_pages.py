@@ -151,17 +151,17 @@ def test_stock_19_a_purchase_is_saved_and_the_shops_page_opens_at_it(office, mem
         key=key,
         bill_number="4521",
         bill_date=ago(2).isoformat(),
-        came_on=ago(1).isoformat(),
+        came_on=ago(0).isoformat(),
     )
 
     purchase = Purchase.objects.get(pk=key)
     assert answer.url == f"{page_of(shop)}#purchase-{key}"
-    day = date_format(ago(1))
+    day = date_format(ago(0))
     assert notices_of(answer) == [
         f"Purchase of 11,800 from Malabar Lubes saved. The goods came on {day}."
     ]
     assert (purchase.total, purchase.gst, purchase.bill_number) == (D("11800"), D("1800"), "4521")
-    assert (purchase.came_on, purchase.bill_date) == (ago(1), ago(2))
+    assert (purchase.came_on, purchase.bill_date) == (ago(0), ago(2))
     assert purchase.typed_by == member.user
     assert [(line.product, line.quantity) for line in saved_lines(purchase)] == [(oil, 10)]
     assert number_of(oil) == 10
@@ -194,6 +194,20 @@ def test_shop_38_every_answer_keeps_the_period_the_shops_page_was_left_on(office
     answer = office.post(address, fill(sent, oil, "1", "900") | {"total": "900"})
 
     assert answer.url.startswith(f"{page_of(shop)}?period=all_time#purchase-")
+
+
+def test_stock_17_a_new_purchase_of_another_year_is_shown_for_all_time(office, shop, oil):
+    """December's bill typed in January: a page of this year alone would not show it."""
+    key = uuid.uuid7()
+    last_year = {"came_on": ago(800).isoformat()}
+
+    first, sent = typed(office, shop, (oil, "10", "10000"), total="11800", key=key, **last_year)
+    a_double_tap = office.post(new_address(shop, key), sent)
+    after_back = office.get(new_address(shop, key))
+
+    for answer in (first, a_double_tap, after_back):
+        assert answer.url == f"{page_of(shop)}?period=all_time#purchase-{key}"
+    assert f'id="purchase-{key}"' in content(office.get(first.url))
 
 
 # What is refused, in plain words beside its box.

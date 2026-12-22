@@ -219,10 +219,11 @@ Built with the purchases, then the paid marks and STOCK-16 with the statement.
   opens. Closed, it shows its day, the number on its bill, how many products, its paid mark and its
   total. Open, it shows its lines, each with its quantity, its price per unit and its amount, then
   what the bill has under them, its GST, its other charge, its discount and its round-off, who typed
-  it, and Change. After a save the page comes back at that purchase, open and lit (SHOP-38). A
-  purchase has an address of its own too, which opens its shop's page there, in a period that holds
-  it (STOCK-13). *v1: its Restock Bills panel, one row each, the lines one tap below. v1, changed:
-  v1 hid the bills behind a button and showed the shop's catalogue on the page.*
+  it, and Change. After a save the page comes back at that purchase, open and lit (SHOP-38). A new
+  one that came on a day outside the page's period, like December's bill typed in January, shows for
+  all time. A purchase has an address of its own too, which opens its shop's page there, in a period
+  that holds it (STOCK-13). *v1: its Restock Bills panel, one row each, the lines one tap below. v1,
+  changed: v1 hid the bills behind a button and showed the shop's catalogue on the page.*
 - **STOCK-62** Payments and discounts cover a stock shop's purchases as they cover a spare shop's
   parts, the oldest first (SHOP-63 to SHOP-65): by the day the goods came, then by when they were
   typed, so a bill typed late stands in its own place. Each purchase is Paid, Part paid with what is
