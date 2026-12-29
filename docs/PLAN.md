@@ -26,9 +26,9 @@ shop's bill, and puts its goods on the shelf and its total in what is to pay. Ea
 paid mark, and a stock shop has the same plain statement. Each product has its cost per unit, the
 average of what was really paid, and its selling price, with what is left on each one and a mark when
 its cost went up. The screens of the stock and the shops were then looked at again one by one, and are
-made clearer in small steps: one look for every form is built, the stock's own pages, and paying a
-shop. Parts on the job card comes after them. The read-only Job card view comes after go-live, with
-Car profiles, and the Live report with Overview.
+made clearer in small steps: one look for every form is built, the stock's own pages, paying a
+shop, and the rows of New purchase. Parts on the job card comes after them. The read-only Job card
+view comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -262,6 +262,9 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built: paying a shop: what is left is said while a payment is typed, and again in its
     question; a payment and its discount are one entry, with one delete; and a like payment that
     is saved already is named, so one payment typed by two people is seen before it is saved again
+  - built: New purchase's rows: every number is typed as the bill prints it (ADR-0047); one price
+    for one, with GST, beside the last bill's; the last bill's amount offered on a button; and one
+    way for a row with many boxes to swipe on a phone, with a bar that always shows
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received

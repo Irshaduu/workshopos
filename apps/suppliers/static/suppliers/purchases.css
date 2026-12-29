@@ -258,153 +258,193 @@
   }
 
   /* ---------- The products, each a row of two boxes (STOCK-22, STOCK-23) ---------- */
-  .lines {
-    container-type: inline-size;
-  }
-
-  .lines__words {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--stock-box-width);
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    border-bottom: 2px solid var(--color-border);
+  /* How a row swipes sideways on a phone is every such row's (long-row.css); here are its columns, and
+     what stands beside its boxes. */
+  .lines__note {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
     color: var(--color-text-muted);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
+    font-size: var(--text-sm);
+    text-wrap: pretty;
   }
 
-  /* The columns have no words while there is no row. */
-  .lines__wide,
-  .lines:not(:has(.line)) .lines__words {
-    display: none;
+  /* With no row yet, no head stands under the note, so it needs no line. */
+  .lines:not(:has(.line)) .lines__note {
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 
-  .lines__rows {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  /* The way to the search is a word in a sentence, with a finger's room round it that nobody sees. */
+  .lines__note a {
+    position: relative;
+    display: inline-block;
   }
 
-  /* On a phone: the product and its quantity; then, once a quantity is typed, the amount under it. */
-  .line {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--stock-box-width);
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    min-height: var(--menu-row-height);
-    padding: var(--space-2) var(--space-4);
-    border-bottom: 1px solid var(--color-line-faint);
+  .lines__note a::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--tap-min)) / 2) 0;
   }
 
-  .line__who {
-    min-width: 0;
-    overflow-wrap: anywhere;
+  .lines__good {
+    min-width: var(--line-good-width);
+  }
+
+  .lines__many {
+    min-width: var(--line-many-width);
+  }
+
+  .lines__amount {
+    min-width: var(--line-amount-width);
+  }
+
+  .lines__per {
+    min-width: var(--line-price-width);
+  }
+
+  /* On a phone each box gives its figure all the room there is, so 1,47,500.00 shows whole. */
+  .line .figure-box {
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
   }
 
   .line__name {
     display: block;
+    overflow-wrap: anywhere;
     font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
   }
 
-  .line__under,
-  .line__per {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .line__amount-word {
-    grid-row: 2;
-    grid-column: 1;
-    align-self: end;
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-  }
-
-  .line__amount {
-    grid-row: 2 / 4;
-    grid-column: 2;
-  }
-
-  .line__per {
-    grid-row: 3;
-    grid-column: 1;
-    align-self: start;
-  }
-
-  .line__per .num {
+  /* A name breaks between its words alone, never at the hyphen of 5W-30. A word that has no room in
+     the column, like a long part number, breaks where it must, or it would push every row's boxes off
+     a phone's screen (_purchase_row.html says which). */
+  .line__word {
     white-space: nowrap;
   }
 
-  /* Far from the last price: amber, with a sign, so colour is never alone. */
-  .line__far {
-    color: var(--color-warning-text);
-    font-weight: var(--weight-bold);
+  .line__under {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-tight);
   }
 
-  .line__far .icon {
+  /* One line each, whatever the price, so a row never grows while someone types in it. */
+  .line__price {
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  .line__last {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
+  /* Far from the last price: amber, with a sign and a question mark, so colour is never alone. The
+     icon keeps its width, or the column would not count it. */
+  .line__price--far {
+    color: var(--color-warning-text);
+    font-weight: var(--weight-semibold);
+  }
+
+  .line__price--far .icon {
     display: inline-block;
+    max-width: none;
     margin-right: var(--space-1);
     vertical-align: text-bottom;
   }
 
-  .line__error {
-    grid-column: 1 / -1;
+  /* An empty row says its last price only while it is in use, so the column holds just what is being
+     checked. */
+  .line:not(:focus-within, :has(.field__input:not(:placeholder-shown))) .line__last {
+    visibility: hidden;
   }
 
-  .line:not(:has(.field__error)):has(.line__quantity input:placeholder-shown)
-    :is(.line__amount-word, .line__amount, .line__per) {
+  /* The last bill's amount, offered beside the empty box (STOCK-63). With the line under it, it reaches a
+     little into the row's room above and below, so the row keeps its height, and it stands over that line,
+     so a finger gets the whole of its tap. */
+  .line__offer {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    width: fit-content;
+    margin-top: calc(var(--line-offer-reach) * -1);
+  }
+
+  .line__offer + .line__last {
+    margin-bottom: calc(var(--line-offer-reach) * -1);
+  }
+
+  /* With an amount typed there is nothing to fill in, and Tab never stops at a button that is about to
+     go. */
+  .line:has(.line__amount .field__input:not(:placeholder-shown)) .line__offer {
+    visibility: hidden;
+  }
+
+  /* Only the page's script fills an amount in, so with none nothing is offered. */
+  .lines:not(.is-ready) .line__offer {
     display: none;
   }
 
-  @container (min-width: 700px) {
-    .lines__words,
-    .line {
-      grid-template-columns:
-        minmax(0, 1fr) var(--stock-box-width) var(--pay-amount-width)
-        var(--pay-amount-width);
+  /* Worked out from other figures than the row holds now: its answer is on its way, or there is no
+     internet (suppliers/purchase.js). It goes out of sight, for a screen reader too, and its place stays.
+     Half a second after the first new key, so one quick change shows nothing. */
+  .line.is-old .line__per > div {
+    visibility: hidden;
+    transition: visibility 0s 0.5s;
+  }
+
+  /* What is wrong with a row waits until the person has left it (.is-in-use, suppliers/purchase.js), so
+     nobody is told off while typing, and goes with the figures it was about; the box it names is then
+     marked as every wrong box is (STOCK-22). */
+  .line:is(:focus-within, .is-in-use) .long__say:has(.line__waits),
+  .line.is-old .long__say {
+    display: none;
+  }
+
+  .line:not(:focus-within, .is-in-use, .is-old):has([data-wrong="many"]) .line__many .figure-box,
+  .line:not(:focus-within, .is-in-use, .is-old):has([data-wrong="amount"]) .line__amount .figure-box {
+    border-color: var(--color-danger);
+    box-shadow: inset 0 0 0 1px var(--color-danger);
+  }
+
+  /* With room for all of it the row stands still: no number, and the boxes at the right. In rem, because
+     the columns grow with the text a person made bigger. */
+  @container (min-width: 43.75rem) {
+    .lines .long__index {
+      display: none;
     }
 
-    .lines__wide {
-      display: inline;
+    .lines__table .lines__good,
+    .line > tr > .long__index + td {
+      padding-left: var(--space-4);
     }
 
-    .line__amount,
-    .line__per {
-      grid-row: 1;
+    .line > tr:first-child > td {
+      padding-top: var(--long-row-lower);
+      padding-bottom: var(--long-row-lower);
     }
 
-    .line__amount {
-      grid-column: 3;
+    .line .long__words {
+      left: var(--space-4);
     }
 
-    .line__per {
-      grid-column: 4;
-      align-self: center;
+    .line .figure-box {
+      gap: var(--space-2);
+      padding: 0 var(--space-3);
     }
 
-    .line:not(:has(.field__error)):has(.line__quantity input:placeholder-shown)
-      :is(.line__amount, .line__per) {
-      display: block;
+    .lines__many {
+      width: var(--line-many-wide);
     }
 
-    /* The column's heading says per unit, and the columns say the amount, so the rows need not; a
-       screen reader still hears both. */
-    .line .line__per-word,
-    .line .line__amount-word,
-    .line:not(:has(.field__error)):has(.line__quantity input:placeholder-shown) .line__amount-word {
-      position: absolute;
-      display: block;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
+    .lines__amount {
+      width: var(--line-amount-wide);
     }
 
-    .line {
-      position: relative;
+    .lines__per {
+      width: var(--line-price-wide);
     }
   }
 

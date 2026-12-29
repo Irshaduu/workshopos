@@ -127,7 +127,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 - **JOB-22** Mileage is kept on the job card, one reading for each visit: a whole number
   of kilometres, from 1 to 20,00,000. Commas are fine only where they truly group a
-  number, like 50,000 or 1,02,340, and km may follow. Anything else is refused in plain
+  number, like 50,000 or 1,02,340 (ADR-0047), and km may follow. Anything else is refused in plain
   words, never guessed: miles, a decimal, 50k, or 0. Empty means the odometer does not
   work or was not read, and settling warns about that (SETTLE-10). *v1, changed: v1 read
   the same shapes, but it also took 50k, rounded a decimal, and saved as text whatever
@@ -180,8 +180,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   (Phase 6, `docs/MODULES.md`) replace it: an amount on each job, and the labour charge
   worked out from them.*
 - **JOB-32** The labour charge is a money column that may be zero, and its box follows
-  ADR-0029: an empty box means 0, a negative amount or a comma is refused in plain
-  words, and a saved amount shows ready to type over. *v1, changed: ADR-0029.*
+  ADR-0029 and ADR-0047: an empty box means 0, a comma is taken only where a bill prints
+  one, a negative amount is refused in plain words, and a saved amount shows ready to type
+  over. *v1, changed: ADR-0029.*
 
 ## Concerns and jobs
 

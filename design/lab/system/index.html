@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../../../static/css/base.css">
   <link rel="stylesheet" href="../../../static/css/components.css">
   <link rel="stylesheet" href="../../../static/css/page-parts.css">
+  <link rel="stylesheet" href="../../../static/css/long-row.css">
   <link rel="stylesheet" href="lab.css">
 </head>
 <body>
@@ -281,28 +282,31 @@
           <span class="pay__name">Spare shop 1</span>
         </div>
         <form>
-          <div class="pay__scroll">
-            <div class="pay__row">
-              <label class="pay__date"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>Today</span><input type="date" aria-label="The day it was paid" value="2026-12-15"></label>
-              <div class="pay__amount-field">
-                <label class="pay__label" for="pay1-amount">Amount</label>
-                <label class="figure-box" for="pay1-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay1-amount" inputmode="decimal" autocomplete="off" value="10000"></label>
+          <div class="long" data-long>
+            <div class="pay__scroll long__scroll">
+              <div class="pay__row">
+                <label class="pay__date"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>Today</span><input type="date" aria-label="The day it was paid" value="2026-12-15"></label>
+                <div class="pay__amount-field">
+                  <label class="pay__label" for="pay1-amount">Amount</label>
+                  <label class="figure-box" for="pay1-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay1-amount" inputmode="decimal" autocomplete="off" value="10000"></label>
+                </div>
+                <div class="pay__method-field">
+                  <label class="pay__label" for="pay1-method">Method</label>
+                  <select class="field__input" id="pay1-method">
+                    <option>Cash</option>
+                    <option>UPI</option>
+                    <option>Card</option>
+                    <option>Bank transfer</option>
+                  </select>
+                </div>
+                <div class="pay__note-field">
+                  <label class="pay__label" for="pay1-note">Note (optional)</label>
+                  <input class="field__input" id="pay1-note" maxlength="255" autocomplete="off" value="">
+                </div>
+                <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Pay</button>
               </div>
-              <div class="pay__method-field">
-                <label class="pay__label" for="pay1-method">Method</label>
-                <select class="field__input" id="pay1-method">
-                  <option>Cash</option>
-                  <option>UPI</option>
-                  <option>Card</option>
-                  <option>Bank transfer</option>
-                </select>
-              </div>
-              <div class="pay__note-field">
-                <label class="pay__label" for="pay1-note">Note (optional)</label>
-                <input class="field__input" id="pay1-note" maxlength="255" autocomplete="off" value="">
-              </div>
-              <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Pay</button>
             </div>
+            <div class="long__bar" aria-hidden="true" data-long-bar hidden><span class="long__track"><span class="long__thumb"></span></span></div>
           </div>
           <div class="pay__left">
             <p class="pay__left-words">45,000 to pay. <span class="pay__after">After this, <strong>35,000</strong> is left.</span></p>
@@ -320,32 +324,35 @@
           <span class="pay__name">Spare shop 2 with a very long name that is cut, because it is said above it already</span>
         </div>
         <form>
-          <div class="pay__scroll">
-            <div class="pay__row">
-              <label class="pay__date pay__date--back-dated"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>13 Dec 2026</span><input type="date" aria-label="The day it was paid" value="2026-12-13"></label>
-              <div class="pay__amount-field">
-                <label class="pay__label" for="pay2-amount">Amount</label>
-                <label class="figure-box" for="pay2-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay2-amount" inputmode="decimal" autocomplete="off" value=""></label>
+          <div class="long" data-long>
+            <div class="pay__scroll long__scroll">
+              <div class="pay__row">
+                <label class="pay__date pay__date--back-dated"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>13 Dec 2026</span><input type="date" aria-label="The day it was paid" value="2026-12-13"></label>
+                <div class="pay__amount-field">
+                  <label class="pay__label" for="pay2-amount">Amount</label>
+                  <label class="figure-box" for="pay2-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay2-amount" inputmode="decimal" autocomplete="off" value=""></label>
+                </div>
+                <div class="pay__amount-field">
+                  <label class="pay__label" for="pay2-discount">Discount</label>
+                  <label class="figure-box" for="pay2-discount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay2-discount" inputmode="decimal" autocomplete="off" value="150"></label>
+                </div>
+                <div class="pay__method-field">
+                  <label class="pay__label" for="pay2-method">Method</label>
+                  <select class="field__input" id="pay2-method">
+                    <option>Cash</option>
+                    <option>UPI</option>
+                    <option>Card</option>
+                    <option>Bank transfer</option>
+                  </select>
+                </div>
+                <div class="pay__note-field">
+                  <label class="pay__label" for="pay2-note">Note (optional)</label>
+                  <input class="field__input" id="pay2-note" maxlength="255" autocomplete="off" value="Weekly collection">
+                </div>
+                <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Save discount</button>
               </div>
-              <div class="pay__amount-field">
-                <label class="pay__label" for="pay2-discount">Discount</label>
-                <label class="figure-box" for="pay2-discount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay2-discount" inputmode="decimal" autocomplete="off" value="150"></label>
-              </div>
-              <div class="pay__method-field">
-                <label class="pay__label" for="pay2-method">Method</label>
-                <select class="field__input" id="pay2-method">
-                  <option>Cash</option>
-                  <option>UPI</option>
-                  <option>Card</option>
-                  <option>Bank transfer</option>
-                </select>
-              </div>
-              <div class="pay__note-field">
-                <label class="pay__label" for="pay2-note">Note (optional)</label>
-                <input class="field__input" id="pay2-note" maxlength="255" autocomplete="off" value="Weekly collection">
-              </div>
-              <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Save discount</button>
             </div>
+            <div class="long__bar" aria-hidden="true" data-long-bar hidden><span class="long__track"><span class="long__thumb"></span></span></div>
           </div>
           <div class="pay__left">
             <p class="pay__left-words">8,400 to pay. <span class="pay__after">After this, <strong>8,250</strong> is left, and 2 parts not priced yet.</span></p>
@@ -361,28 +368,31 @@
           <span class="pay__name">Spare shop 3</span>
         </div>
         <form>
-          <div class="pay__scroll">
-            <div class="pay__row">
-              <label class="pay__date"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>Today</span><input type="date" aria-label="The day it was paid" value="2026-12-15"></label>
-              <div class="pay__amount-field">
-                <label class="pay__label" for="pay3-amount">Amount</label>
-                <label class="figure-box" for="pay3-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay3-amount" inputmode="decimal" autocomplete="off" value="2500"></label>
+          <div class="long" data-long>
+            <div class="pay__scroll long__scroll">
+              <div class="pay__row">
+                <label class="pay__date"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>Today</span><input type="date" aria-label="The day it was paid" value="2026-12-15"></label>
+                <div class="pay__amount-field">
+                  <label class="pay__label" for="pay3-amount">Amount</label>
+                  <label class="figure-box" for="pay3-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay3-amount" inputmode="decimal" autocomplete="off" value="2500"></label>
+                </div>
+                <div class="pay__method-field">
+                  <label class="pay__label" for="pay3-method">Method</label>
+                  <select class="field__input" id="pay3-method">
+                    <option>Cash</option>
+                    <option>UPI</option>
+                    <option>Card</option>
+                    <option>Bank transfer</option>
+                  </select>
+                </div>
+                <div class="pay__note-field">
+                  <label class="pay__label" for="pay3-note">Note (optional)</label>
+                  <input class="field__input" id="pay3-note" maxlength="255" autocomplete="off" value="">
+                </div>
+                <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Pay</button>
               </div>
-              <div class="pay__method-field">
-                <label class="pay__label" for="pay3-method">Method</label>
-                <select class="field__input" id="pay3-method">
-                  <option>Cash</option>
-                  <option>UPI</option>
-                  <option>Card</option>
-                  <option>Bank transfer</option>
-                </select>
-              </div>
-              <div class="pay__note-field">
-                <label class="pay__label" for="pay3-note">Note (optional)</label>
-                <input class="field__input" id="pay3-note" maxlength="255" autocomplete="off" value="">
-              </div>
-              <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Pay</button>
             </div>
+            <div class="long__bar" aria-hidden="true" data-long-bar hidden><span class="long__track"><span class="long__thumb"></span></span></div>
           </div>
           <div class="pay__left">
             <p class="pay__left-words">Nothing to pay. <span class="pay__after pay__warn">After this, the shop holds an advance of <strong>2,500</strong>.</span></p>
@@ -399,30 +409,33 @@
           <span class="pay__name">Spare shop 4</span>
         </div>
         <form>
-          <div class="pay__scroll">
-            <div class="pay__row">
-              <label class="pay__date"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>Today</span><input type="date" aria-label="The day it was paid" value="2026-12-15"></label>
-              <div class="pay__amount-field">
-                <label class="pay__label" for="pay4-amount">Amount</label>
-                <label class="figure-box" for="pay4-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay4-amount" inputmode="decimal" autocomplete="off" value="2,95" aria-invalid="true" aria-describedby="pay4-amount_error"></label>
+          <div class="long" data-long>
+            <div class="pay__scroll long__scroll">
+              <div class="pay__row">
+                <label class="pay__date"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>Today</span><input type="date" aria-label="The day it was paid" value="2026-12-15"></label>
+                <div class="pay__amount-field">
+                  <label class="pay__label" for="pay4-amount">Amount</label>
+                  <label class="figure-box" for="pay4-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay4-amount" inputmode="decimal" autocomplete="off" value="2,95" aria-invalid="true" aria-describedby="pay4-amount_error"></label>
+                </div>
+                <div class="pay__method-field">
+                  <label class="pay__label" for="pay4-method">Method</label>
+                  <select class="field__input" id="pay4-method">
+                    <option>Cash</option>
+                    <option>UPI</option>
+                    <option>Card</option>
+                    <option>Bank transfer</option>
+                  </select>
+                </div>
+                <div class="pay__note-field">
+                  <label class="pay__label" for="pay4-note">Note (optional)</label>
+                  <input class="field__input" id="pay4-note" maxlength="255" autocomplete="off" value="">
+                </div>
+                <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Pay</button>
               </div>
-              <div class="pay__method-field">
-                <label class="pay__label" for="pay4-method">Method</label>
-                <select class="field__input" id="pay4-method">
-                  <option>Cash</option>
-                  <option>UPI</option>
-                  <option>Card</option>
-                  <option>Bank transfer</option>
-                </select>
-              </div>
-              <div class="pay__note-field">
-                <label class="pay__label" for="pay4-note">Note (optional)</label>
-                <input class="field__input" id="pay4-note" maxlength="255" autocomplete="off" value="">
-              </div>
-              <button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#circle-arrow-up"></use></svg>Pay</button>
             </div>
+            <div class="long__bar" aria-hidden="true" data-long-bar hidden><span class="long__track"><span class="long__thumb"></span></span></div>
           </div>
-          <p class="field__error" id="pay4-amount_error">Amount: Type the amount in numbers, like 2950.50, with no commas.</p>
+          <p class="field__error" id="pay4-amount_error">Amount: Type it in numbers, like 10600 or 10,600.50.</p>
           <div class="pay__left">
             <p class="pay__left-words">8,400 to pay.</p>
             <button class="btn btn--small" type="button">Add a discount</button>
@@ -439,6 +452,57 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <section class="lab-section" aria-labelledby="h-long">
+    <h2 id="h-long">A row that swipes</h2>
+    <p class="lab-intro">A row with more boxes than a phone has room for. Its number stays pinned at the left; once a swipe has taken the name away, it stands on a chip at the top of its own row; the box in use comes into view whole, with the cell that belongs to it; and on a touch screen a bar under the rows says how much more there is. A row with something typed is sand, and the one in use soft gold. What is wrong with a row stands under it and never swipes away. With room for all of it, the row stands still.</p>
+    <section class="panel lab-long" aria-label="Products">
+      <div class="long" data-long>
+        <div class="long__scroll">
+          <table class="long__table">
+            <thead><tr>
+              <th class="long__index" scope="col"><span aria-hidden="true">#</span><span class="sr-only">Row</span></th>
+              <th scope="col">Product</th>
+              <th scope="col">Total quantity <small>2 cans of 5 litres is 10</small></th>
+              <th scope="col">Total before GST <small>Taxable value or Amount</small></th>
+              <th scope="col">Price for one <small>with GST</small></th>
+            </tr></thead>
+            <tbody class="long__row" data-long-name="5W-30 Castrol Edge">
+              <tr>
+                <td class="long__index"></td>
+                <td class="lab-long-good"><strong>5W-30 Castrol Edge</strong><span class="lab-long-last">Engine oil</span></td>
+                <td class="lab-long-many" data-long-with="before"><label class="figure-box" for="long-many-1"><input class="field__input num" id="long-many-1" inputmode="decimal" autocomplete="off" placeholder=" " aria-label="Total quantity of 5W-30 Castrol Edge, in litres" value="20"><span class="figure-box__unit" aria-hidden="true">litre</span></label></td>
+                <td class="lab-long-amount" data-long-with="after"><label class="figure-box" for="long-amount-1"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input num" id="long-amount-1" inputmode="decimal" autocomplete="off" placeholder=" " aria-label="Total before GST for 5W-30 Castrol Edge" value="19,800.00"></label></td>
+                <td class="lab-long-price-cell"><p class="lab-long-price"><strong class="num">1,168.20</strong> per litre</p><p class="lab-long-last">last bill was <span class="num">1,098.50</span></p></td>
+              </tr>
+              <tr class="long__say"><td class="long__index"></td><td colspan="4"><div class="long__words"></div></td></tr>
+            </tbody>
+            <tbody class="long__row" data-long-name="Air Suspension Compressor Bracket LH">
+              <tr>
+                <td class="long__index"></td>
+                <td class="lab-long-good"><strong>Air Suspension Compressor Bracket LH</strong><span class="lab-long-last">Suspension</span></td>
+                <td class="lab-long-many" data-long-with="before"><label class="figure-box" for="long-many-2"><input class="field__input num" id="long-many-2" inputmode="decimal" autocomplete="off" placeholder=" " aria-label="Total quantity of Air Suspension Compressor Bracket LH, in pieces" value="2"><span class="figure-box__unit" aria-hidden="true">piece</span></label></td>
+                <td class="lab-long-amount" data-long-with="after"><label class="figure-box" for="long-amount-2"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input num" id="long-amount-2" inputmode="decimal" autocomplete="off" placeholder=" " aria-label="Total before GST for Air Suspension Compressor Bracket LH" value="" aria-invalid="true"></label></td>
+                <td class="lab-long-price-cell"></td>
+              </tr>
+              <tr class="long__say"><td class="long__index"></td><td colspan="4"><div class="long__words"><p class="field__error" id="long-says-2">Type its amount. 0 is free goods.</p></div></td></tr>
+            </tbody>
+            <tbody class="long__row" data-long-name="DOT 4 LV Bosch">
+              <tr>
+                <td class="long__index"></td>
+                <td class="lab-long-good"><strong>DOT 4 LV Bosch</strong><span class="lab-long-last">Brake fluid</span></td>
+                <td class="lab-long-many" data-long-with="before"><label class="figure-box" for="long-many-3"><input class="field__input num" id="long-many-3" inputmode="decimal" autocomplete="off" placeholder=" " aria-label="Total quantity of DOT 4 LV Bosch, in litres" value=""><span class="figure-box__unit" aria-hidden="true">litre</span></label></td>
+                <td class="lab-long-amount" data-long-with="after"><label class="figure-box" for="long-amount-3"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input num" id="long-amount-3" inputmode="decimal" autocomplete="off" placeholder=" " aria-label="Total before GST for DOT 4 LV Bosch" value=""></label></td>
+                <td class="lab-long-price-cell"></td>
+              </tr>
+              <tr class="long__say"><td class="long__index"></td><td colspan="4"><div class="long__words"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="long__bar" aria-hidden="true" data-long-bar hidden><span class="long__track"><span class="long__thumb"></span></span></div>
+      </div>
+    </section>
   </section>
 
   <section class="lab-section" aria-labelledby="h-confirm">
@@ -857,6 +921,7 @@
 
 </main>
 <script type="module" src="../../../static/js/info.js"></script>
+<script type="module" src="../../../static/js/long-row.js"></script>
 <script type="module" src="lab.js"></script>
 </body>
 </html>

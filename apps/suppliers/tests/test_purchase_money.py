@@ -20,8 +20,11 @@ from apps.suppliers.purchase_money import (
     costs_of,
     explained_by,
     is_far_from,
+    is_news,
     left_to_explain,
+    likely_figures,
     price_per_unit,
+    prices_for_one,
     read_gst,
     usual_gst,
 )
@@ -200,30 +203,83 @@ def test_stock_25_no_cost_goes_below_zero_even_where_every_line_is_a_paisa():
     assert sum(costs) == Decimal("0.51")
 
 
-# The price per unit beside an amount (STOCK-23).
-
-
-def test_stock_23_the_price_per_unit_is_the_amount_over_the_quantity():
-    assert price_per_unit(*money("12400", "20")) == 620
-    assert price_per_unit(*money("100", "3")) == Decimal("33.33")
-    assert price_per_unit(*money("0", "3")) == 0
+# The price for one beside an amount (STOCK-23).
 
 
 @pytest.mark.parametrize(
-    ("price", "last", "far"),
+    ("quantities", "amounts", "total", "gst", "prices"),
     [
-        pytest.param("71", "710", True, id="a slip of ten"),
-        # A rate of 600 typed as the amount of 2 makes exactly half.
-        pytest.param("300", "600", True, id="exactly half"),
-        pytest.param("300.02", "600", False, id="a little over half"),
-        pytest.param("1200", "600", True, id="exactly double"),
-        pytest.param("1199.98", "600", False, id="a little under double"),
-        pytest.param("620", "600", False, id="a usual rise"),
-        pytest.param("33.34", "66.67", True, id="a rounded rate as the amount of 2"),
+        # Made-up bills of the kinds the real papers are: the paper's own price with GST comes out.
+        pytest.param(["16"], ["11186.44"], "13200", "2013.56", ["825"], id="oil in a carton"),
+        pytest.param(
+            ["10", "3"], ["8983.05", "661.02"], "11380", "1735.94", ["1060", "260"], id="two kinds"
+        ),
+        pytest.param(["10"], ["10600"], "10600", "0", ["1060"], id="amounts with GST already"),
+        pytest.param(["10"], ["1200"], "1260", "60", ["126"], id="another rate"),
+        # Its share of the round-off too: 1,000 and 180 of GST, asked as 1,180.40.
+        pytest.param(["1"], ["1000"], "1180.40", "180", ["1180.40"], id="a round-off"),
+        pytest.param(["3"], ["100"], "118", "18", ["39.33"], id="rounded to the paisa"),
+        pytest.param(["4", "1"], ["4000", "0"], "4720", "720", ["1180", "0"], id="one is free"),
     ],
 )
-def test_stock_23_a_price_far_from_the_last_one_is_marked(price, last, far):
+def test_stock_23_the_price_for_one_is_the_lines_cost_over_how_many_came(
+    quantities, amounts, total, gst, prices
+):
+    figures = BillFigures(Decimal(total), Decimal(gst))
+
+    assert prices_for_one(money(*quantities), money(*amounts), figures) == money(*prices)
+
+
+@pytest.mark.parametrize(
+    ("total", "has_gst", "gst"),
+    [
+        pytest.param(None, True, "1800", id="this shop's bills have it"),
+        pytest.param(None, False, "0", id="they do not"),
+        pytest.param(None, None, "1800", id="a shop's first bill counts with it"),
+        # The total leaves something to explain, so it does not say the GST by itself.
+        pytest.param("12050", True, "1800", id="with transport"),
+        pytest.param("12050", False, "0", id="with transport and no GST"),
+        pytest.param("12050", None, "1800", id="a first bill that says more"),
+        pytest.param("9500", None, "0", id="a first bill that says less: a discount, and no GST"),
+        pytest.param("10000", None, "0", id="a first bill that says just the lines"),
+    ],
+)
+def test_stock_23_until_the_total_says_it_the_gst_is_the_likely_one(total, has_gst, gst):
+    total = None if total is None else Decimal(total)
+
+    figures = likely_figures(Decimal("10000"), total, has_gst)
+
+    assert figures == BillFigures(Decimal("10000") + Decimal(gst), Decimal(gst))
+    # Nothing but the GST is counted: no round-off stands between the lines and their total.
+    assert figures.round_off(Decimal("10000")) == 0
+
+
+@pytest.mark.parametrize(
+    ("price", "last", "news", "far"),
+    [
+        pytest.param("825", "825", False, False, id="the same"),
+        pytest.param("0", "0", False, False, id="both so cheap that they round to 0"),
+        pytest.param("759.86", "759.75", False, False, id="the paper rounds its rate"),
+        pytest.param("841.49", "825", False, False, id="a little under 2% more"),
+        pytest.param("841.50", "825", True, False, id="2% more"),
+        pytest.param("808.50", "825", True, False, id="2% less"),
+        pytest.param("1072.49", "825", True, False, id="a little under 30% more"),
+        pytest.param("1072.50", "825", True, True, id="30% more"),
+        pytest.param("577.50", "825", True, True, id="30% less"),
+        pytest.param("82.50", "825", True, True, id="the price of one typed as the amount of 10"),
+        pytest.param("3300", "825", True, True, id="4 cans typed for 16 litres"),
+    ],
+)
+def test_stock_23_the_last_price_is_said_from_2_percent_and_asked_about_from_30(
+    price, last, news, far
+):
+    assert is_news(*money(price, last)) is news
     assert is_far_from(*money(price, last)) is far
+
+
+def test_stock_17_the_price_per_unit_is_the_amount_over_the_quantity():
+    assert price_per_unit(*money("12400", "20")) == 620
+    assert price_per_unit(*money("100", "3")) == Decimal("33.33")
 
 
 # Every kind of bill, at random from a fixed seed.

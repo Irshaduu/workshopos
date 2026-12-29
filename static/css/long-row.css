@@ -1,0 +1,253 @@
+/*
+ * A row with more boxes than a phone has room for swipes sideways, the same for every section like it
+ * (docs/DESIGN.md), as the job card's lab chose it (docs/design/job-card.jpg): first New purchase's products.
+ * Its bar alone stands under Record a payment and under a wide table of parts. In a file of its own, because
+ * the lightest pages, like a new job card's, need none of it (tests/e2e/test_speed.py). static/js/long-row.js
+ * keeps the bar, the chips and the box in use. Needs tokens.css and components.css first.
+ */
+
+@layer components {
+  .long {
+    container-type: inline-size;
+  }
+
+  /* Placed, so a word for a screen reader in a far column stays inside it and never widens the page. */
+  .long__scroll {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  /* The card cuts its corners with clip and not with hidden, or the bar in it could not hold on to the
+     screen's foot. */
+  .panel:has(> .long) {
+    overflow: clip;
+  }
+
+  /* No head stands bare: a table with no row yet does not show. */
+  .long:has(.long__table):not(:has(.long__row)) {
+    display: none;
+  }
+
+  /* ---------- The rows ---------- */
+  .long__table {
+    width: 100%;
+    border-bottom: 1px solid var(--color-border);
+    border-spacing: 0;
+    counter-reset: long-row;
+  }
+
+  .long__table th {
+    padding: var(--space-2) var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+    text-align: left;
+    text-transform: uppercase;
+    vertical-align: top;
+  }
+
+  /* What a column wants, right under its name, so nobody has to remember it. */
+  .long__table th small {
+    display: block;
+    color: var(--color-text-hint);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-normal);
+    text-transform: none;
+    text-wrap: balance;
+  }
+
+  .long__row > tr > td {
+    padding: var(--long-row-room) var(--space-2);
+  }
+
+  .long__row + .long__row > tr:first-child > td {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .long__index {
+    background: var(--color-surface);
+  }
+
+  /* A row with something typed is sand, and the one in use the soft gold that marks where you are. */
+  .long__row:has(:where(.field__input:not(:placeholder-shown))) > tr > td {
+    background: var(--color-neutral-soft);
+  }
+
+  .long__row:focus-within > tr > td {
+    background: var(--color-primary-soft);
+  }
+
+  /* A box's usual edge is under the 3 to 1 it needs on sand and on the soft gold, so there it is
+     darker. Said as lightly as it can be, so a wrong box's red edge still wins. */
+  :where(.long__row:has(.field__input:not(:placeholder-shown))) .figure-box {
+    border-color: var(--color-border-control-on-sand);
+  }
+
+  :where(.long__row:focus-within) .figure-box {
+    border-color: var(--color-text-muted);
+  }
+
+  /* The ring of the box in use keeps close to it, so it never meets the chip above it. */
+  .long__row .figure-box:has(:focus-visible) {
+    outline-offset: -1px;
+  }
+
+  /* The row's number, pinned at the left while the rest is swiped (v1's). The page counts it, so a row
+     that comes between two others takes its place. */
+  .long__table .long__index {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: var(--parts-row-width);
+    min-width: var(--parts-row-width);
+    padding-right: 0;
+    padding-left: 0;
+    box-shadow: 1px 0 0 var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+    text-align: center;
+  }
+
+  .long__row {
+    counter-increment: long-row;
+  }
+
+  .long__row > tr:first-child > .long__index::before {
+    content: counter(long-row);
+  }
+
+  /* ---------- A row's name, on a chip ---------- */
+  /* It comes once a swipe has taken the name out of its place, at the top of its own row beside the pinned
+     number. The boxes go down a little to give it room, and the lines between the rows never move. A name
+     too long for the screen loses its middle, never its end. White with a thin line, so it shows on a white
+     row and on sand; ink on the row in use. */
+  .long__row > tr:first-child > td:not(.long__index) > * {
+    transition: translate 140ms ease-out;
+  }
+
+  .long.is-moved .long__row > tr:first-child > td:not(.long__index) > * {
+    translate: 0 var(--long-row-lower);
+  }
+
+  .long__chip {
+    position: absolute;
+    top: var(--long-chip-top);
+    left: calc(100% + var(--space-2));
+    z-index: 3;
+    display: flex;
+    max-width: calc(100cqw - var(--parts-row-width) - var(--space-4));
+    height: var(--long-chip-height);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    box-shadow: var(--line-quiet);
+    color: var(--color-text);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+    line-height: var(--long-chip-height);
+    text-align: left;
+    white-space: pre;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 140ms ease-out;
+  }
+
+  .long.is-moved .long__chip {
+    opacity: 1;
+  }
+
+  .long__row:focus-within .long__chip {
+    background: var(--color-primary);
+    box-shadow: none;
+    color: var(--color-text-on-strong);
+  }
+
+  .long__chip-start {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .long__chip-end {
+    flex: none;
+  }
+
+  /* ---------- What is wrong with a row ---------- */
+  /* Under it, and held at the left, so a swipe never takes it away. */
+  .long__say:not(:has(.field__error)) {
+    display: none;
+  }
+
+  .long__row > .long__say > td {
+    padding-top: 0;
+    padding-bottom: var(--long-row-lower);
+  }
+
+  .long__words {
+    position: sticky;
+    left: calc(var(--parts-row-width) + var(--space-2));
+    width: max-content;
+    max-width: calc(100cqw - var(--parts-row-width) - var(--space-4));
+  }
+
+  /* ---------- The bar: how much more there is, and where you are ---------- */
+  .long__bar {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .long[data-followed] > .long__scroll {
+      scrollbar-width: none;
+    }
+
+    .long[data-followed] > .long__scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* It holds on to the screen's foot while its row is in view, above the bar that floats there on a
+       phone (app.css). */
+    .long__bar:not([hidden]) {
+      position: sticky;
+      bottom: var(--bar-clear, 0);
+      z-index: 4;
+      display: block;
+      padding: var(--space-3) var(--space-4);
+      background: var(--color-surface);
+      box-shadow: 0 -1px 0 var(--color-border);
+    }
+
+    /* Under a row of boxes that stands alone it is a part of the card, which has room of its own. */
+    .pay .long__bar:not([hidden]) {
+      position: static;
+      padding: var(--space-2) 0 0;
+      box-shadow: none;
+    }
+
+    /* A row in use near the screen's foot stays clear of the bar, with what is wrong with it under it. */
+    .long__row,
+    .long__row .field__input {
+      scroll-margin-block: var(--space-6) var(--space-12);
+    }
+  }
+
+  .long__track {
+    display: block;
+    height: var(--long-bar-height);
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--color-border);
+  }
+
+  .long__thumb {
+    display: block;
+    width: 25%;
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--color-text-muted);
+  }
+}

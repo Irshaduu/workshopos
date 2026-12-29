@@ -1,6 +1,6 @@
-"""The money of a purchase: what its page reads from a shop's bill, what is left to ask about, and
-what each line of goods cost (docs/rules/stock.md, STOCK-23 to STOCK-25, STOCK-44, STOCK-49 and
-STOCK-59).
+"""The money of a purchase: what its page reads from a shop's bill, what is left to ask about, what
+each line of goods cost, and what one of them costs beside the last bill (docs/rules/stock.md,
+STOCK-23 to STOCK-25, STOCK-44, STOCK-49 and STOCK-59).
 
 Plain sums, with no query and no page behind them, so each rule is one small function with a table
 of tests. Every amount is in rupees and paise, as it was typed or rounded.
@@ -12,12 +12,16 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.money import ONE_PAISA, rounded
+from apps.core.money import rounded
 
 ZERO = Decimal("0")
 ONE_RUPEE = Decimal("1")
 #: CGST and SGST, the two halves of the usual 18%, as a shop's bill prints them (STOCK-59).
 HALF_OF_THE_GST = Decimal("0.09")
+#: How far from the last bill's a price for one has to be before that one is said beside it, and
+#: before it turns amber and asks: a share of the last one, up or down (STOCK-23).
+NEWS_FROM = Decimal("0.02")
+FAR_FROM = Decimal("0.3")
 
 
 def usual_gst(lines):
@@ -138,14 +142,36 @@ def costs_of(amounts, figures):
     return costs
 
 
-def price_per_unit(amount, quantity):
-    """What one costs on the bill: the line's amount over its quantity, before any tax at the
-    bill's bottom, because it is compared with the paper (STOCK-23)."""
-    return rounded(amount / quantity)
+def likely_figures(lines, total, has_gst):
+    """The figures a price for one counts with while the total does not say them: it is not typed
+    yet, or it leaves something to explain (STOCK-23). They have the usual GST when this shop's
+    bills have it under their products (`has_gst`), and none when they do not. At a shop's first
+    bill, None, nothing says it but a total that is no more than the lines."""
+    if has_gst is None:
+        has_gst = total is None or total > lines
+    gst = usual_gst(lines) if has_gst else ZERO
+    return BillFigures(lines + gst, gst)
+
+
+def prices_for_one(quantities, amounts, figures):
+    """What one of each line's goods costs on a bill, with GST: its line's cost over how many came
+    (STOCK-23), the very figure its product's page then says was paid (STOCK-13)."""
+    costs = costs_of(amounts, figures)
+    return [rounded(cost / quantity) for cost, quantity in zip(costs, quantities, strict=True)]
+
+
+def is_news(price, last):
+    """Whether a price for one differs enough from the last bill's for both to be said."""
+    return price != last and abs(price - last) >= last * NEWS_FROM
 
 
 def is_far_from(price, last):
-    """Whether a price per unit is half the last one or less, or double or more, as when a rate is
-    typed as the line's amount (STOCK-23). A paisa of room, because the paper rounds its rate: 66.67
-    typed as the amount of 2 at 200 for 3 makes 33.34, and half of 66.67 is 33.335."""
-    return price <= last / 2 + ONE_PAISA or price >= last * 2 - ONE_PAISA
+    """Whether it is so far from the last bill's that a slip is likely, as when the price of one is
+    typed as the line's amount, or cans as litres."""
+    return price != last and abs(price - last) >= last * FAR_FROM
+
+
+def price_per_unit(amount, quantity):
+    """What one costs on the bill as its shop's page shows it: the line's amount over its quantity,
+    before any tax at the bill's bottom (STOCK-17)."""
+    return rounded(amount / quantity)

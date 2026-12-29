@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
+from apps.core.money import rounded
 from apps.inventory.selectors import right_after, start_of
 from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers.purchase_check import (
@@ -237,6 +238,22 @@ def test_stock_59_the_last_bill_is_the_newest_by_the_day_its_goods_came(shop, oi
     assert had_it()
     older(shop, total="300", came_on=ago(9))
     assert not had_it()
+
+
+def test_stock_59_a_last_bill_that_a_credit_paid_whole_still_says_its_gst(shop, oil):
+    """Free goods alone say nothing; this one says what its paper printed."""
+    plain = {"total": D("10000"), "gst": D("0")}
+    PurchaseFactory(workshop=shop.workshop, shop=shop, came_on=ago(9), **plain)
+    paid = {"total": D("0"), "gst": D("1800"), "discount": D("11800")}
+    PurchaseFactory(workshop=shop.workshop, shop=shop, came_on=ago(2), **paid)
+    place = (shop.workshop, branch_of(shop.workshop), shop)
+
+    assert last_bill_had_gst(*place) is True
+    free = {"total": D("0"), "gst": D("0"), "discount": D("0")}
+    PurchaseFactory(workshop=shop.workshop, shop=shop, came_on=ago(1), **free)
+    assert last_bill_had_gst(*place) is True
+    PurchaseFactory(workshop=shop.workshop, shop=shop, **free | {"discount": D("9000")})
+    assert last_bill_had_gst(*place) is False
 
 
 def test_stock_24_the_gst_typed_in_the_box_moves_what_is_left(shop, oil):
@@ -639,6 +656,75 @@ def test_stock_24_why_alone_is_half_an_answer_because_the_card_sends_its_gst_too
     why = {"asked": questions.token, "why": WhyLeft.CHARGE}
     assert not questions.answered_by(Answers(**why))
     assert questions.answered_by(Answers(**why, gst=D("1800")))
+
+
+def test_stock_23_the_price_for_one_counts_with_what_this_shops_bills_have_until_the_total_says_it(
+    member, shop, oil
+):
+    """10 for 10,000: 1,180 each with the usual GST, and 1,000 with none."""
+    place = (oil.workshop, branch_of(oil.workshop), shop)
+    typed = [a_line(oil)]
+
+    def prices(total=None, **more):
+        return read_bill(*place, typed, None if total is None else D(total), **more).prices
+
+    # A shop's first bill counts with it, so its two guards come with the amount.
+    assert prices() == [1180]
+    # The total says none, or a rate that is typed on the card.
+    assert (prices("10000"), prices("9500")) == ([1000], [1000])
+    assert prices("12050") == [1180]
+
+    save(member, shop, a_bill(a_line(oil), total="10000", came_on=ago(9)))
+    assert (prices(), prices("11800"), prices("12050")) == ([1000], [1180], [1000])
+
+    save(member, shop, a_bill(a_line(oil), total="11800", came_on=ago(2)))
+    assert (prices(), prices("10000"), prices("12050")) == ([1180], [1000], [1180])
+
+
+def test_stock_23_a_change_counts_with_its_own_gst_before_the_shops_last_bill(member, shop, oil):
+    place = (oil.workshop, branch_of(oil.workshop), shop)
+    purchase = save(member, shop, a_bill(a_line(oil), total="11800", came_on=ago(9)))
+    save(member, shop, a_bill(a_line(oil), total="10000", came_on=ago(2)))
+    lines = saved_lines(purchase)
+    typed = [a_line(oil, "20", "20000", lines[0].pk)]
+
+    # Its total is emptied, to be typed again.
+    assert read_bill(*place, typed, None, purchase=purchase, saved=lines).prices == [1180]
+    assert read_bill(*place, typed, None).prices == [1000]
+
+
+def test_stock_23_a_change_with_no_gst_of_its_own_counts_as_its_question_asks(member, shop, oil):
+    """The row and the foot of one page never say two things: both go by the shop's other last
+    bill, because this one may have been saved without its GST by mistake."""
+    place = (oil.workshop, branch_of(oil.workshop), shop)
+    save(member, shop, a_bill(a_line(oil), total="11800", came_on=ago(9)))
+    purchase = save(member, shop, a_bill(a_line(oil), total="10000", came_on=ago(2)))
+    lines = saved_lines(purchase)
+    typed = [a_line(oil, "10", "10100", lines[0].pk)]
+
+    reading = read_bill(*place, typed, D("10000"), purchase=purchase, saved=lines)
+    assert (reading.question.gst, reading.prices) == (D("1818"), [D("1191.80")])
+
+
+def test_stock_23_the_prices_are_what_the_save_then_keeps(member, shop, oil):
+    """The figure said while a bill is typed is the one its product's page says was paid."""
+    place = (oil.workshop, branch_of(oil.workshop), shop)
+    bill = a_bill(a_line(oil, "7", "4507.64"), a_line(oil, "3", "1931.85"), total="7599")
+
+    prices = read_bill(*place, list(bill.lines), bill.total).prices
+
+    kept = saved_lines(save(member, shop, bill))
+    assert prices == [rounded(line.movement.cost / line.quantity) for line in kept]
+    # 7,599 over amounts of 6,439.49: 5,319.30 for the 7, and 2,279.70 for the 3.
+    assert prices == [D("759.90"), D("759.90")]
+
+
+def test_stock_23_free_goods_cost_nothing_and_no_line_says_nothing(shop, oil):
+    place = (oil.workshop, branch_of(oil.workshop), shop)
+
+    assert read_bill(*place, [a_line(oil, "4", "0")], None).prices == [0]
+    assert read_bill(*place, [a_line(oil, "4", "0")], D("500")).prices == [0]
+    assert read_bill(*place, [], D("500")).prices == []
 
 
 def test_stock_59_the_mark_says_which_bill_had_a_gst_before(member, shop, oil):

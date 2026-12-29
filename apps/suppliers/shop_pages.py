@@ -201,7 +201,3 @@ def shop_is_off(request, shop, behind):
             % {"name": shop.name},
         )
     return whole_page_to(request, behind.address)
-
-
-def product_is_off_words(product):
-    return _("%(name)s is turned off. Turn it on first, on its own page.") % {"name": product.name}

@@ -158,6 +158,11 @@ def as_sent(response):
     return action.replace("&amp;", "&"), reader.sent
 
 
+def a_row_in(html):
+    """The first row of a purchase's page, or of an answer that brings one."""
+    return part_of(html, '<tbody class="long__row line"', "</tbody>")
+
+
 def fill(sent, product, quantity, amount):
     """Types a product's two boxes in what a page sends: in its first row with no quantity yet, or
     in a new one, as the search gives it."""

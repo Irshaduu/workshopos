@@ -15,7 +15,7 @@ from apps.core.money import BIGGEST_AMOUNT, MoneyField, MoneyFormField, rounded,
 
 ABOVE_ZERO = "Type an amount above zero."
 NOT_NEGATIVE = "An amount cannot be negative."
-IN_NUMBERS = "Type the amount in numbers, like 2950.50, with no commas."
+IN_NUMBERS = "Type it in numbers, like 10600 or 10,600.50."
 TOO_LONG = "An amount has at most 10 digits before the point and 2 after."
 TYPE_AN_AMOUNT = "Type an amount."
 
@@ -132,6 +132,15 @@ def test_an_amount_reads_back_with_its_two_decimals(planted):
     assert str(record.paid) == "10.50"
 
 
+def test_the_column_reads_text_as_the_box_does(planted):
+    # So an import that hands over a bill's own text gets the same answer as a person (ADR-0047).
+    record = planted.objects.create(paid="20,603.39")
+
+    record.refresh_from_db()
+
+    assert record.paid == Decimal("20603.39")
+
+
 def test_the_biggest_amount_is_saved(planted):
     record = planted.objects.create(paid=Decimal("9999999999.99"))
 
@@ -177,6 +186,7 @@ EVERY_WAY_TO_SAVE = [by_save, by_bulk_create, by_update, by_bulk_update]
         pytest.param("2950.555", id="a third decimal, as text"),
         pytest.param("abc", id="not a number"),
         pytest.param("2_95", id="text Python reads as 295"),
+        pytest.param("2,95", id="a comma that groups nothing"),
         pytest.param("0e99999999999", id="a zero PostgreSQL cannot read"),
     ],
 )
@@ -298,6 +308,9 @@ def test_totals_stay_decimal_and_add_up_from_their_rows(planted):
         ("  2950  ", "2950.00"),
         ("0.01", "0.01"),
         ("9999999999.99", "9999999999.99"),
+        # As a shop's bill prints it (ADR-0047).
+        ("20,603.39", "20603.39"),
+        ("1,47,500", "147500.00"),
     ],
 )
 def test_the_box_takes_an_amount_with_two_decimals_like_a_saved_one(typed, amount):
@@ -307,8 +320,8 @@ def test_the_box_takes_an_amount_with_two_decimals_like_a_saved_one(typed, amoun
 @pytest.mark.parametrize(
     ("typed", "words"),
     [
-        pytest.param("2,950", IN_NUMBERS, id="a comma: 2,95 would become 295 on a bill"),
-        pytest.param("1,50,000", IN_NUMBERS, id="Indian commas"),
+        pytest.param("2,95", IN_NUMBERS, id="a comma: 2,95 would become 295 on a bill"),
+        pytest.param("1,50,00", IN_NUMBERS, id="a comma that groups nothing"),
         pytest.param("2_95", IN_NUMBERS, id="an underscore: Python reads it as 295"),
         pytest.param("1_50_000", IN_NUMBERS, id="underscores"),
         pytest.param("1e3", IN_NUMBERS, id="a power of ten: Python reads it as 1000"),
@@ -327,6 +340,10 @@ def test_the_box_takes_an_amount_with_two_decimals_like_a_saved_one(typed, amoun
         pytest.param("sNaN", IN_NUMBERS, id="the NaN that crashes a comparison"),
         pytest.param("Infinity", IN_NUMBERS, id="Infinity"),
         pytest.param("2950.555", TOO_LONG, id="a third decimal is refused, never rounded"),
+        # A quantity's third zero is taken, because bills print one. No bill prints a tenth of a
+        # paisa (ADR-0047).
+        pytest.param("2950.500", TOO_LONG, id="a third decimal of 0 is a slip too"),
+        pytest.param("99,99,99,99,999", TOO_LONG, id="too big, with its commas"),
         pytest.param("2950.3333333333", TOO_LONG, id="from a calculator"),
         pytest.param("10000000000", TOO_LONG, id="too big, before the point"),
         pytest.param("99999999999.99", TOO_LONG, id="too big, in all"),
@@ -581,7 +598,7 @@ def test_a_disabled_box_is_not_sent_and_keeps_its_saved_amount(planted, planted_
     [
         ("paid", "0", ABOVE_ZERO),
         ("paid", "", TYPE_AN_AMOUNT),
-        ("paid", "2,950", IN_NUMBERS),
+        ("paid", "2,95", IN_NUMBERS),
         ("paid", "2_95", IN_NUMBERS),
         ("charge", "-1", NOT_NEGATIVE),
         ("price", "-1", NOT_NEGATIVE),

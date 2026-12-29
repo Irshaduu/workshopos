@@ -144,6 +144,27 @@ def test_shop_24_30_and_38_a_price_is_changed_from_its_pencil_and_the_page_comes
     assert Change.objects.get().reason == "The shop's bill says so"
 
 
+def test_shop_30_the_same_price_as_its_bill_prints_it_is_saved_with_no_reason(
+    page, sign_in, office, workshop
+):
+    shop = ShopFactory(workshop=workshop)
+    price = Decimal("1240")
+    part = ShopPartFactory(workshop=workshop, shop=shop, name="Horn", shop_price=price)
+    sign_in(page.context, office)
+    page.goto(reverse("suppliers:shop", kwargs={"key": shop.pk}))
+    card = page.get_by_role("dialog", name="Change the part")
+    page.get_by_label("Change Horn").click()
+
+    # The box that asks why shows, because only the server reads a figure. It is never needed.
+    card.get_by_label("Shop price per unit").fill("1,240")
+    expect(card.get_by_label("Why does the amount change?")).to_be_visible()
+    card.get_by_label("Ordered for").fill("Audi A4")
+    card.get_by_role("button", name="Save").click()
+
+    expect(page.locator(f"#part-{part.pk}")).to_contain_text("Audi A4")
+    assert not Change.objects.exists()
+
+
 def test_shop_31_and_37_a_part_is_added_then_deleted_on_parts_in_hand(
     page, sign_in, office, workshop
 ):
@@ -289,13 +310,14 @@ def test_shop_69_and_71_a_part_floor_added_there_is_paid_when_its_first_price_is
     page.get_by_label("Change Wiper relay").click()
     expect(card).to_be_visible()
     expect(card.get_by_label("Paid by")).to_be_hidden()
-    card.get_by_label("Shop price per unit").fill("240")
+    # Typed as the bill prints it: a price the page did not count would be saved as cash unseen.
+    card.get_by_label("Shop price per unit").fill("1,240")
     expect(card.get_by_label("Paid by")).to_be_visible()
     expect(card.get_by_text("Saved as paid on the day it was ordered.")).to_be_visible()
     card.get_by_role("button", name="Save").click()
 
-    expect(page.get_by_text("Wiper relay updated, and its payment of 240 saved")).to_be_visible()
-    assert ShopPayment.objects.get().amount == 240
+    expect(page.get_by_text("Wiper relay updated, and its payment of 1,240 saved")).to_be_visible()
+    assert ShopPayment.objects.get().amount == 1240
 
     # It was UPI after all: Paid by is put right on the card, which then asks why (SHOP-71).
     page.get_by_label("Change Wiper relay").click()
@@ -306,7 +328,7 @@ def test_shop_69_and_71_a_part_floor_added_there_is_paid_when_its_first_price_is
     expect(why).to_be_visible()
     why.fill("It was UPI")
     card.get_by_role("button", name="Save").click()
-    expect(page.get_by_text("and its payment is now 240 by UPI.")).to_be_visible()
+    expect(page.get_by_text("and its payment is now 1,240 by UPI.")).to_be_visible()
     assert ShopPayment.objects.get().method == "upi"
 
 
@@ -409,6 +431,25 @@ def test_shop_56_and_89_the_line_follows_the_typing_and_add_a_discount_opens_its
     expect(discount).to_have_value("500")
     expect(pay).to_have_accessible_name("Save discount")
     assert not ShopDiscount.objects.exists()
+
+
+def test_shop_50_on_a_tablet_the_bar_comes_with_the_discounts_box(
+    browser, browser_context_args, playwright, sign_in, office, workshop
+):
+    """Held upright the row fits whole, until that box opens in it and Pay goes out of view."""
+    context = browser.new_context(**browser_context_args | playwright.devices["iPad Pro 11"])
+    try:
+        sign_in(context, office)
+        _shop, row = owed_page(context.new_page(), workshop, "47000")
+        bar, pay = row.locator(".long__bar"), row.get_by_role("button", name="Pay")
+        expect(pay).to_be_in_viewport(ratio=1)
+        expect(bar).to_be_hidden()
+
+        row.get_by_role("button", name="Add a discount").click()
+
+        expect(bar).to_be_visible()
+    finally:
+        context.close()
 
 
 def test_shop_89_a_figure_typed_before_the_page_is_ready_is_asked_about_then(

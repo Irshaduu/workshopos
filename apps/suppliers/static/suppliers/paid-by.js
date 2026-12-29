@@ -3,10 +3,11 @@
 // shows: the server saves the payment, and at any other shop it never reads the box. With no script
 // the box is always there.
 
-// Whether a part is paid as it is saved: bought on the spot, with a price above zero. A price the
-// server would refuse, like one with a comma, shows nothing yet.
+// Whether a part is paid as it is saved: bought on the spot, with a price above zero, so any digit but
+// 0. Only the server reads the price, as a bill prints it, 1,200 too (ADR-0047): a price this counted as
+// none would be saved as cash with Paid by out of sight.
 export function isPaidNow(onTheSpot, price) {
-  return onTheSpot && Number(price) > 0;
+  return onTheSpot && /[1-9]/.test(price);
 }
 
 function startPaidBy(paidBy) {

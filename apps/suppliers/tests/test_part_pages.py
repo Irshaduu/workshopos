@@ -228,6 +228,8 @@ def test_shop_46_the_history_shows_each_part_with_its_price_and_its_amount(clien
         "Not paid",
     ]
     assert 'title-count--card num">2</span>' in html
+    # On a phone the row of Record a payment and this table swipe sideways, each with its bar.
+    assert html.count("data-long-bar") == 2
 
 
 def test_shop_28_the_switch_and_the_period_live_in_the_address_and_keep_each_other(client, office):
@@ -361,6 +363,8 @@ def test_shop_35_and_36_parts_in_hand_shows_each_shops_parts_and_the_total(clien
     assert f'<a href="{page_of(shop)}">Bosch Kochi</a>' in html
     cells = row_of(html, priced)
     assert cells[:5] == ["Oil filter", "For BMW 520d", "3", "690", "&#8377; 2,070"]
+    # On a phone the table swipes sideways, with a bar.
+    assert html.count("data-long-bar") == 1
 
 
 def test_shop_36_the_line_says_only_what_there_is(client, office):
@@ -700,12 +704,12 @@ def test_shop_22_the_price_says_per_unit_and_with_gst_wherever_it_is_typed(clien
 
 
 def test_shop_22_a_refused_price_names_its_box_by_its_short_name(client, office):
-    sent = typed(a_shop(office), shop_price="2,950")
+    sent = typed(a_shop(office), shop_price="2,95")
 
     html = content(client.post(add_address(), sent))
 
     words = part_of(html, 'id="add-shop_price_error">', "</p>")
-    assert words.endswith("Shop price: Type the amount in numbers, like 2950.50, with no commas.")
+    assert words.endswith("Shop price: Type it in numbers, like 10600 or 10,600.50.")
 
 
 def test_change_7_a_part_not_priced_yet_is_asked_no_reason(client, office):
@@ -1097,7 +1101,9 @@ def test_shop_12_a_card_of_a_turned_off_shop_saves_nothing_and_says_so(client, o
         ("4", "", "Not priced"),
         ("999999", "99999999", "This quantity and price come to too much. Check both."),
         ("four", "3400", ""),
-        ("4", "3,400", ""),
+        # As a bill prints them, and a comma that groups nothing (ADR-0047).
+        ("4.000", "3,400", "4 x 3,400 = &#8377; 13,600"),
+        ("4", "34,00", ""),
         ("", "3400", ""),
     ],
 )

@@ -1,6 +1,5 @@
 """Money: one column, one box for typing an amount, and the ways it is paid (ADR-0029)."""
 
-import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from django import forms
@@ -11,24 +10,20 @@ from django.template.defaultfilters import floatformat
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.numbers import typed_number
+
 #: Every money column holds up to 9,99,99,99,999.99: v1's numeric(12, 2).
 MAX_DIGITS = 12
 DECIMAL_PLACES = 2
 ONE_PAISA = Decimal("0.01")
 BIGGEST_AMOUNT = 10 ** (MAX_DIGITS - DECIMAL_PLACES) - ONE_PAISA
 
-#: What a person may type: digits, one point, and a minus so a negative gets its own words.
-#: Python reads more than this, like "2_95" as 295 and "1e3" as 1000: the same slip as a comma.
-#: The digits are 0 to 9 only, because Python reads those of other scripts too.
-#: Written so it never has to try again: a very long line of digits is refused at once.
-TYPED_AMOUNT = re.compile(r"-?([0-9]+(\.[0-9]*)?|\.[0-9]+)")
-
 TYPE_AN_AMOUNT = _("Type an amount.")
 TOO_LONG = _("An amount has at most 10 digits before the point and 2 after.")
 
 #: The column and the box say the same, so a service's full_clean() speaks like a form.
 WORDS = {
-    "invalid": _("Type the amount in numbers, like 2950.50, with no commas."),
+    "invalid": _("Type it in numbers, like 10600 or 10,600.50."),
     "max_digits": TOO_LONG,
     "max_whole_digits": TOO_LONG,
     "max_decimal_places": TOO_LONG,
@@ -50,12 +45,6 @@ def lowest_amount(*, allow_zero):
     if allow_zero:
         return MinValueValidator(Decimal("0"), _("An amount cannot be negative."))
     return MinValueValidator(ONE_PAISA, _("Type an amount above zero."))
-
-
-def check_typed(text, field):
-    """Refuses text that Python would read as a number and a person would not."""
-    if not TYPED_AMOUNT.fullmatch(text):
-        raise ValidationError(field.error_messages["invalid"], code="invalid")
 
 
 class MoneyField(models.DecimalField):
@@ -91,7 +80,7 @@ class MoneyField(models.DecimalField):
         if isinstance(value, float | bool):
             raise TypeError(f"Money is a Decimal, never a {type(value).__name__}: {value!r}")
         if isinstance(value, str):
-            check_typed(value.strip(), self)
+            value = typed_number(value.strip(), self)
         return super().to_python(value)
 
     def get_db_prep_save(self, value, connection):
@@ -132,11 +121,11 @@ class MoneyField(models.DecimalField):
 
 
 class MoneyFormField(forms.DecimalField):
-    """The box for typing an amount: Django's decimal field, with no parser of our own.
+    """The box for typing an amount: Django's decimal field, once the number is read as a bill
+    prints it, with a comma only where it groups the digits (ADR-0047).
 
     It is a text box, because a number box can change with the mouse wheel and hands the
-    server an empty value for "2,950". A comma is refused, not removed, because a slip
-    like "2,95" would become 295 on a bill.
+    server an empty value for "2,950".
 
     zero_is_empty is for a column that cannot be empty. If its box may be left empty, like
     labour's, empty means 0. Anywhere else, empty means not filled yet and 0 means free, so
@@ -172,8 +161,7 @@ class MoneyFormField(forms.DecimalField):
         typed = value.strip()
         if not typed:
             return Decimal("0") if self._empty_means_zero else None
-        check_typed(typed, self)
-        return super().to_python(typed)
+        return super().to_python(typed_number(typed, self))
 
     def clean(self, value):
         """The amount, always with two decimals, like a saved one.

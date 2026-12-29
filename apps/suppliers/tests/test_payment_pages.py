@@ -394,7 +394,7 @@ def test_shop_52_and_90_the_same_payment_someone_else_saved_meanwhile_is_named(
     [
         (typed(), "Type the amount paid, or a discount."),
         (typed("0"), "Amount: Type an amount above zero."),
-        (typed("2,950"), "Amount: Type the amount in numbers, like 2950.50, with no commas."),
+        (typed("2,95"), "Amount: Type it in numbers, like 10600 or 10,600.50."),
         (
             typed("22000", "151"),
             "Discount: The amount and the discount come to 22,151, more than the 22,150 to pay. "

@@ -7,6 +7,7 @@ card over it, and everything that was typed (STOCK-37). The page works with no s
 search has a button of its own, and the page comes back whole with what it found.
 """
 
+import json
 import uuid
 from dataclasses import dataclass, replace
 from urllib.parse import urlencode
@@ -42,7 +43,15 @@ from apps.inventory.selectors import (
 )
 from apps.inventory.services import ProductTurnedOff, SameName, add_product
 from apps.suppliers import services
-from apps.suppliers.forms import CARD_BOXES, GoodsRow, PurchaseForm, row_box, rows_sent
+from apps.suppliers.forms import (
+    CARD_BOXES,
+    PURCHASE_IDS,
+    GoodsRow,
+    PurchaseForm,
+    quantity_box,
+    rows_sent,
+    rows_with,
+)
 from apps.suppliers.models import Purchase, Shop, ShopKind
 from apps.suppliers.purchase_check import (
     NO_ANSWERS,
@@ -50,16 +59,18 @@ from apps.suppliers.purchase_check import (
     IsTwin,
     check_purchase,
     read_bill,
-    typed_as,
 )
 from apps.suppliers.purchase_money import WhyLeft
 from apps.suppliers.selectors import (
     FOUND_MOST,
     HistoryAsk,
     asked_with_purchase,
-    last_prices,
+    brought_nothing_lately,
+    has_usual_products,
+    last_bills,
     lines_of,
     money_up_to,
+    product_is_off_words,
     products_by_key,
     purchase_stamp,
     saved_record,
@@ -78,16 +89,20 @@ from apps.suppliers.shop_pages import (
     history_asked,
     nothing_changed,
     page_of,
-    product_is_off_words,
     shop_is_off,
     that_shows,
 )
 from apps.workshops.services import KeyUsed
 
 #: What an ask from inside a purchase's page is for, in its address. None of them saves: the figures
-#: as they are typed, the question's as its GST is, the products a search finds, and one more row.
+#: as they are typed, the question's as its GST is, the products a search finds, and the row of one.
 DO = "do"
 READ, READ_LEFT, FIND, ADD = "read", "left", "find", "add"
+#: The key of the purchase that a change's page is about, in the address of New product's card.
+CHANGED = "changed"
+#: What the page's script hears when the product that was found has its row: the quantity's box of
+#: that row, which then has the keyboard (suppliers/purchase.js, STOCK-22).
+ROW_READY = "row-ready"
 
 
 @page("stock_purchases", "suppliers.save_purchase", also="inventory.save_goods")
@@ -100,8 +115,8 @@ def new_purchase(request, key, new_key):
     found = shop_of(request.workshop, key, kind=ShopKind.STOCK)
     opened = PurchasePage(found, history_asked(request, found), new_key)
     do = request.GET.get(DO)
-    if request.method == "GET" and do in (FIND, ADD) and asks_for_a_part(request):
-        return _row_or_products(request, opened, do)
+    if request.method == "GET" and do == FIND and asks_for_a_part(request):
+        return _products(request, opened)
     saved = saved_record(request.workshop, request.branch, Purchase, new_key)
     if saved is not None and saved.shop_id != found.pk:
         raise Http404
@@ -115,7 +130,7 @@ def new_purchase(request, key, new_key):
             # new one, and nothing typed there is lost.
             opened = replace(opened, key=uuid.uuid7())
         products = usual_products(request.workshop, request.branch, found)
-        rows = _goods_rows(request, [(uuid.uuid7(), product.pk) for product in products])
+        rows = _goods_rows(request, found, [(uuid.uuid7(), product.pk) for product in products])
         return _purchase_page(request, opened, PurchaseForm(rows=rows))
     form = _purchase_form(request, opened)
     if do is not None:
@@ -174,8 +189,8 @@ def change_purchase(request, key, change_key):
     if not shop.is_active:
         return shop_is_off(request, shop, Behind(shop, opened.asked))
     do = request.GET.get(DO)
-    if request.method == "GET" and do in (FIND, ADD) and asks_for_a_part(request):
-        return _row_or_products(request, opened, do)
+    if request.method == "GET" and do == FIND and asks_for_a_part(request):
+        return _products(request, opened)
     if request.method == "GET":
         if kept_change(request.workshop, request.branch, change_key) is not None:
             # Back to a page that was saved: its key is used, so it opens under a new one.
@@ -252,9 +267,10 @@ def purchase(request, key):
 def new_product_of_purchase(request, key, new_key):
     """Adds a product that the search on a purchase's page did not find, on a card over that page,
     with the Stock list's own rules, and gives it a row there (STOCK-6, STOCK-22). Nothing typed on
-    the purchase is lost. The card is asked for by the page's script; with none, the Stock list is
-    where a product is added."""
-    shop_of(request.workshop, key, kind=ShopKind.STOCK)
+    the purchase is lost. Its send brings the page's rows with it, because its product may be there
+    already. The card is asked for by the page's script; with none, the Stock list is where a
+    product is added. On a purchase's change its address names that purchase."""
+    shop = shop_of(request.workshop, key, kind=ShopKind.STOCK)
     if not asks_for_a_part(request):
         return redirect("inventory:stock_list")
     saved = saved_product(request.workshop, new_key)
@@ -265,13 +281,14 @@ def new_product_of_purchase(request, key, new_key):
         return _product_card(request, key, uuid.uuid7() if saved else new_key, form)
     # Yes, it is the same product as the one the card named: that one gets the row.
     if (use := key_sent(request.POST, "use")) is not None:
-        return _row_added(request, product_of(request.workshop, use))
+        changed = key_sent(request.GET, CHANGED)
+        return _its_row(request, shop, product_of(request.workshop, use), changed)
     form = product_form(request.user, request.POST)
     if saved is not None:
         # First, as on the Stock list: a double tap gets the answer of the first send. Anything else
         # was not saved, and the card says so, under a new key.
         if form.holds(saved):
-            return _row_added(request, saved)
+            return _its_row(request, shop, saved)
         form.add_error(None, FORM_USED)
         return _product_card(request, key, uuid.uuid7(), form)
     same_name = None
@@ -290,7 +307,7 @@ def new_product_of_purchase(request, key, new_key):
         except ValidationError as refused:
             refuse(form, refused)
         else:
-            return _row_added(request, product)
+            return _its_row(request, shop, product)
     point_at_the_problem(form)
     return _product_card(request, key, new_key, form, same_name)
 
@@ -298,11 +315,14 @@ def new_product_of_purchase(request, key, new_key):
 def _product_card(request, shop_key, new_key, form, same_name=None):
     """New product's card, whose next send saves under `new_key`."""
     keys = {"key": shop_key, "new_key": new_key}
+    address = reverse("suppliers:new_product_of_purchase", kwargs=keys)
+    if changed := key_sent(request.GET, CHANGED):
+        address += f"?{urlencode({CHANGED: changed})}"
     context = {
         "form": form,
         "same_name": same_name,
         "categories": categories_with_products(request.workshop),
-        "card_address": reverse("suppliers:new_product_of_purchase", kwargs=keys),
+        "card_address": address,
     }
     return render(request, "suppliers/_new_product.html", context)
 
@@ -367,16 +387,18 @@ class PurchasePage:
         return address + Behind(self.shop, self.asked).card_query
 
 
-def _purchase_form(request, opened, lines=(), data=None):
-    """The form of what a purchase's page sent. The boxes of the card count only when the card
-    itself sent them, or asks about them: closed, it stays in the page and says nothing
-    (STOCK-37)."""
-    data = request.POST if data is None else data
+def _purchase_form(request, opened, lines=(), pairs=None):
+    """The form of what a purchase's page sent, on the rows it sent, or on `pairs` with one more.
+    The boxes of the card count only when the card itself sent them, or asks about them: closed, it
+    stays in the page and says nothing (STOCK-37)."""
+    data, do = request.POST, request.GET.get(DO)
+    pairs = rows_sent(data) if pairs is None else pairs
     return PurchaseForm(
         data,
-        rows=_goods_rows(request, rows_sent(data), lines, opened.purchase),
+        rows=_goods_rows(request, opened.shop, pairs, lines, but=opened.purchase),
         purchase=opened.purchase,
-        answers_card="answered" in data or request.GET.get(DO) == READ_LEFT,
+        answers_card="answered" in data or do == READ_LEFT,
+        is_typed=do is not None,
     )
 
 
@@ -405,15 +427,18 @@ def _questions(request, opened, typed, answers, lines=()):
     ).questions
 
 
-def _goods_rows(request, pairs, lines=(), purchase=None):
+def _goods_rows(request, shop, pairs, lines=(), *, but=None):
     """The rows of a purchase's page from their ids and their products' keys (STOCK-22): a saved
-    line's row has that line, and each has the price on the last other bill that had its product."""
+    line's row has that line, and each has the last bill that had its product, of any shop
+    (STOCK-23) and of this one (STOCK-63), but never the purchase that is being changed, or its
+    key."""
     saved = {line.pk: line for line in lines}
     keys = [saved[row].product.pk if row in saved else product for row, product in pairs]
     products = {one.pk: one for one in products_by_key(request.workshop, list(dict.fromkeys(keys)))}
-    last = last_prices(request.workshop, request.branch, products, but=purchase)
+    here = last_bills(request.workshop, request.branch, products, shop=shop, but=but)
+    last = last_bills(request.workshop, request.branch, products, but=but)
     return [
-        GoodsRow(row, products[key], saved.get(row), last.get(key))
+        GoodsRow(row, products[key], saved.get(row), last.get(key), here.get(key))
         for (row, _product), key in zip(pairs, keys, strict=True)
         if key in products
     ]
@@ -431,9 +456,8 @@ def _change_page(request, opened, *, reason=None):
             return gone(request, Purchase, key, Behind(opened.shop, opened.asked))
         opened = replace(opened, key=uuid.uuid7(), purchase=purchase)
     lines = lines_of(request.workshop, request.branch, opened.purchase)
-    rows = _goods_rows(
-        request, [(line.pk, line.product.pk) for line in lines], lines, opened.purchase
-    )
+    pairs = [(line.pk, line.product.pk) for line in lines]
+    rows = _goods_rows(request, opened.shop, pairs, lines, but=opened.purchase)
     form = PurchaseForm(rows=rows, purchase=opened.purchase, initial={"reason": reason or ""})
     return _purchase_page(request, opened, form, lines=lines, changed_first=changed_first)
 
@@ -465,9 +489,14 @@ def _purchase_page(
     why_on_card = questions is not None and answers.reopened
     if why_on_card:
         form.open_on_card("card_reason", form.data.get("reason", ""))
+    # A purchase's change lists its own lines, so only a new one says where its rows come from.
+    is_new, place = opened.purchase is None, (request.workshop, request.branch, opened.shop)
+    is_listed = is_new and has_usual_products(*place)
     context = {
         "opened": opened,
         "shop": opened.shop,
+        "is_listed": is_listed,
+        "brought_nothing": is_new and not is_listed and brought_nothing_lately(*place),
         "stamp": purchase_stamp(opened.purchase, lines) if opened.purchase else "",
         "form": form,
         "questions": questions,
@@ -495,22 +524,22 @@ def _as_typed(request, opened, form, lines):
     purchase = opened.purchase
     if form.is_bound:
         form.is_valid()
-        typed, total = form.lines(), form.cleaned_data.get("total")
-        came_on = form.cleaned_data.get("came_on")
+        total, came_on = form.cleaned_data.get("total"), form.cleaned_data.get("came_on")
     elif purchase is not None:
-        saved = typed_as(purchase, lines)
-        typed, total, came_on = saved.lines, saved.total, None
+        total, came_on = purchase.bill_total, None
     else:
-        typed, total, came_on = [], None, timezone.localdate()
+        total, came_on = None, timezone.localdate()
+    typed = form.typed_rows()
     reading = read_bill(
         request.workshop,
         request.branch,
         opened.shop,
-        typed,
+        [line for _row, line in typed],
         total,
         purchase=purchase,
         saved=lines,
     )
+    prices = {row.id: price for (row, _line), price in zip(typed, reading.prices, strict=True)}
     before = None
     if purchase is None and came_on is not None:
         before = money_up_to(request.workshop, request.branch, opened.shop, came_on)
@@ -519,7 +548,7 @@ def _as_typed(request, opened, form, lines):
         asks_why = bool(form.changed() & MONEY_OF_A_PURCHASE)
     return {
         "purchase": purchase,
-        "goods": form.goods(),
+        "goods": form.goods(prices),
         "reading": reading,
         "before": before,
         "asks_why": asks_why,
@@ -528,17 +557,22 @@ def _as_typed(request, opened, form, lines):
 
 def _as_it_is_typed(request, opened, form, do, lines=()):
     """An ask from inside the page with all that is typed, which saves nothing. The script asks for
-    the figures; with no script the page comes back whole, with what was found or with a row
-    more."""
+    the figures, and for the row of a product that was found; with no script the page comes back
+    whole, with what was found, or with the keyboard in that row."""
     if do == READ and asks_for_a_part(request):
         context = _as_typed(request, opened, form, lines)
         return render(request, "suppliers/_purchase_read.html", context)
     if do == READ_LEFT and asks_for_a_part(request):
         return _left_again(request, opened, form, lines)
-    if do == ADD and (product := key_sent(request.POST, ADD)) is not None:
-        data = form.data.copy()
-        data[row_box(uuid.uuid7())] = str(product)
-        form = _purchase_form(request, opened, lines, data)
+    if do == ADD:
+        product = product_of(request.workshop, key_sent(request.POST, ADD))
+        if asks_for_a_part(request):
+            changed = opened.purchase.pk if opened.purchase else None
+            return _its_row(request, opened.shop, product, changed)
+        pairs, place = rows_with(request.POST, product.pk)
+        form = _purchase_form(request, opened, lines, pairs)
+        box = quantity_box(pairs[place][0])
+        form.fields[box].widget.attrs["autofocus"] = True
         return _purchase_page(request, opened, _not_judged_yet(form), lines=lines)
     search = _search(request.POST)
     found = products_found(request.workshop, search, FOUND_MOST)
@@ -584,14 +618,8 @@ def _search(data):
     return data.get(FIND, "")[: StockSearchForm.longest]
 
 
-def _row_or_products(request, opened, do):
-    """What the page's script asks for the search: the products it finds, or a new row for one."""
-    if do == ADD:
-        try:
-            key = uuid.UUID(request.GET.get(ADD, ""))
-        except ValueError:
-            raise Http404 from None
-        return _row_added(request, product_of(request.workshop, key))
+def _products(request, opened):
+    """What the page's script asks as a person types in the search: the products it finds."""
     search = _search(request.GET)
     context = {
         "opened": opened,
@@ -603,10 +631,23 @@ def _row_or_products(request, opened, do):
     return render(request, "suppliers/_products_found.html", context)
 
 
-def _row_added(request, product):
-    """One more row, for the end of the page's rows, with its price on the last bill."""
-    form = PurchaseForm(rows=_goods_rows(request, [(uuid.uuid7(), product.pk)]))
-    return render(request, "suppliers/_row_added.html", {"goods": form.goods()})
+def _its_row(request, shop, product, changed=None):
+    """The row a product that was found, or just added, gets among those the page sent (STOCK-22).
+    One that is there and still empty is not drawn again, because someone may type in it meanwhile;
+    a new one comes right after the row before it. Either way its quantity then has the keyboard.
+    `changed` is the key of the purchase that a change's page is about: it is not its own last bill
+    (STOCK-23)."""
+    sent = rows_sent(request.POST)
+    pairs, place = rows_with(request.POST, product.pk)
+    context = {}
+    if len(pairs) > len(sent):
+        rows = _goods_rows(request, shop, [pairs[place]], but=changed)
+        form = PurchaseForm(rows=rows)
+        context = {"goods": form.goods(), "after": pairs[place - 1][0] if place else None}
+    answer = render(request, "suppliers/_row_added.html", context)
+    box = PURCHASE_IDS % quantity_box(pairs[place][0])
+    answer.headers["HX-Trigger"] = json.dumps({ROW_READY: {"target": f"#{box}"}})
+    return answer
 
 
 def _nothing_to_save(request, opened, form, typed, answers, lines=()):

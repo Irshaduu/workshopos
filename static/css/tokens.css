@@ -22,6 +22,8 @@
     --color-surface-sunken: #f4f4f1;
     --color-border: #e1e0da;
     --color-border-control: #8d8b84;
+    /* The same edge on sand, one step darker: 3.22 to 1 there, where the usual one is 2.97 */
+    --color-border-control-on-sand: #87857e;
     /* A filled box on the job card: a cool soft grey, easy on the eyes; an
        empty box stays white, with its red bar (JOB-48) */
     --color-field: #f2f4f7;
@@ -198,12 +200,33 @@
        list end at one line beside kg and beside litre, and the room at each side of its word. */
     --unit-chip-width: 2.5rem;
     --unit-chip-pad: 0.375rem;
+    /* A row that swipes sideways (long-row.css): the room over and under its boxes; how far they go
+       down when its name's chip comes; the chip's height, and its place under the row's line; and how
+       thick the bar under the rows is. */
+    --long-row-room: 0.875rem;
+    --long-row-lower: 0.625rem;
+    --long-chip-height: 1.125rem;
+    --long-chip-top: 3px;
+    --long-bar-height: 6px;
     /* The Stock list: the column of a row's figures, where its fill stops, as narrow as "usually"
-       over a quantity, so a long name stays on one line on a phone; a purchase's box of a
-       quantity; and the day's column of a product's history. */
+       over a quantity, so a long name stays on one line on a phone; the least room for the words
+       beside a purchase's total; and the day's column of a product's history. */
     --stock-figures-width: 6.5rem;
     --stock-box-width: 8.5rem;
     --stock-day-width: 7.5rem;
+    /* New purchase's columns. On a phone a product and its quantity fill one screen, and its amount
+       and the price it makes the next, so nothing is cut as a row is typed: the two boxes hold
+       208.000 with its unit, and 1,47,500.00. With room for all of them the three at the right are
+       wider. */
+    --line-good-width: 9.25rem;
+    --line-many-width: 9rem;
+    --line-amount-width: 9rem;
+    --line-price-width: 9.25rem;
+    --line-many-wide: 10.5rem;
+    --line-amount-wide: 11.5rem;
+    --line-price-wide: 12rem;
+    /* How far a row's offer and the line under it reach into its room, so the row keeps its height. */
+    --line-offer-reach: 5px;
     /* A purchase of stock: how narrow a box of its bill's top gets before it takes its own line, and
        the columns of a line's quantity with its price, and of its amount. */
     --bill-box-width: 9.25rem;

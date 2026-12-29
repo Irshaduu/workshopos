@@ -2,6 +2,7 @@
 size every quantity's column has, the one strict box a quantity is typed in, and how it is written
 on a screen (SHOP-21, STOCK-4). A tool with no business rule, for apps on every floor."""
 
+import re
 from decimal import Decimal
 
 from django import forms
@@ -9,12 +10,14 @@ from django.core.validators import MinValueValidator
 from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.money import check_typed
+from apps.core.numbers import typed_number
 
 #: A quantity holds up to 999999.99, v1's most, so 6.5 litres can be typed (SHOP-21).
 QUANTITY_DIGITS = 8
 QUANTITY_PLACES = 2
 SMALLEST_QUANTITY = Decimal("0.01")
+#: The zeros some bills print after a quantity's second decimal, as in 16.000 Ltr.
+PRINTED_ZEROS = re.compile(r"(?<=\.[0-9]{2})0+$")
 
 QUANTITY_ABOVE_ZERO = _("Type a quantity above zero.")
 QUANTITY_BELOW_ZERO = _("A quantity cannot be below zero.")
@@ -22,9 +25,10 @@ QUANTITY_TOO_LONG = _("A quantity has at most 6 digits before the point and 2 af
 
 
 class QuantityFormField(forms.DecimalField):
-    """The box for a quantity (SHOP-21): a text box with a number keypad, read as strictly as a
-    money box, so a comma is refused and never guessed (ADR-0029). With `allow_zero` it takes 0 too,
-    as a count of an empty shelf does (STOCK-9)."""
+    """The box for a quantity (SHOP-21): a text box with a number keypad, read as a money box is,
+    and with the zeros a bill prints after its second decimal: 16.000 is 16. A true third decimal is
+    refused, never rounded (ADR-0047). With `allow_zero` it takes 0 too, as a count of an empty
+    shelf does (STOCK-9)."""
 
     widget = forms.TextInput(attrs={"inputmode": "decimal"})
     default_error_messages = {
@@ -43,9 +47,8 @@ class QuantityFormField(forms.DecimalField):
         self.validators.append(MinValueValidator(lowest, words))
 
     def to_python(self, value):
-        if isinstance(value, str) and (typed := value.strip()):
-            check_typed(typed, self)
-            value = typed
+        if isinstance(value, str) and (value := value.strip()):
+            value = PRINTED_ZEROS.sub("", typed_number(value, self))
         return super().to_python(value)
 
     def prepare_value(self, value):

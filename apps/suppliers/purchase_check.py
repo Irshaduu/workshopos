@@ -38,6 +38,8 @@ from apps.suppliers.purchase_money import (
     WhyLeft,
     explained_by,
     left_to_explain,
+    likely_figures,
+    prices_for_one,
     read_gst,
     usual_gst,
 )
@@ -283,18 +285,20 @@ def _shows_another(typed, purchase):
 
 def last_bill_had_gst(workshop, branch, shop, but=None):
     """Whether this shop's last bill had GST under its products: its newest purchase, by the day the
-    goods came and then by when it was typed (STOCK-59). One of free goods alone says nothing about
-    GST, and `but`, the purchase being changed, is not its own last one."""
+    goods came and then by when it was typed (STOCK-59). None when it has no bill yet, so nothing
+    says it either way. One of free goods alone says nothing about GST, but one that a credit paid
+    whole does, and `but`, the purchase being changed, is not its own last one."""
     last = (
         Purchase.objects.for_workshop(workshop)
         .for_branch(branch)
-        .filter(shop=shop, total__gt=0)
+        .filter(shop=shop)
+        .exclude(total=0, gst=0, discount=0)
         .exclude(pk=but.pk if but is not None else None)
         .order_by(*PURCHASES_NEWEST_FIRST)
         .values_list("gst", flat=True)
         .first()
     )
-    return bool(last)
+    return None if last is None else last > 0
 
 
 class HadGst(models.TextChoices):
@@ -604,13 +608,15 @@ def _held(typed, saved, shelves, moments, day_stays, counts):
 
 @dataclass(frozen=True)
 class BillReading:
-    """What stands under a purchase's lines as its bill is typed: how many lines have both their
-    boxes, what they come to, and what the total then says, worked out by the server, because a
-    script never works out money (ADR-0016). `figures` is None, and `question` says what is left,
-    while the page would ask; both are None until there is a total."""
+    """What a purchase's page says as its bill is typed: how many lines have both their boxes, what
+    they come to, what one of each line's goods costs, and what the total then says, worked out by
+    the server, because a script never works out money (ADR-0016). `figures` is None, and `question`
+    says what is left, while the page would ask; both are None until there is a total."""
 
     count: int
     lines: Decimal
+    #: What one of each line's goods costs on this bill, with GST, in the lines' order (STOCK-23).
+    prices: list = field(default_factory=list)
     figures: BillFigures | None = None
     question: LeftQuestion | None = None
     #: Where GST was before, when this bill adds none, so the total before GST may have been typed:
@@ -649,15 +655,33 @@ def _has_more_than_gst(figures):
 
 
 def read_bill(workshop, branch, shop, lines, total, *, purchase=None, saved=()):
-    """What the page says under these lines, with this total, None while it cannot be read. For a
+    """What the page says of these lines, with this total, None while it cannot be read. For a
     change, `purchase` and `saved` are the purchase and its lines as they are saved now."""
-    reading = BillReading(len(lines), sum((line.amount for line in lines), ZERO))
-    if total is None or not lines or (not reading.lines and total):
+    amounts = [line.amount for line in lines]
+    reading = BillReading(len(lines), sum(amounts, ZERO))
+    if not lines:
         return reading
-    typed = TypedPurchase(came_on=datetime.date.min, total=total, lines=tuple(lines))
-    figures, question = _figures_to_keep(workshop, branch, shop, typed, NO_ANSWERS, purchase, saved)
-    plain = figures is not None and not (figures.gst or _has_more_than_gst(figures))
-    missing = None
-    if plain and reading.lines > 0:
-        missing = had_gst_before(workshop, branch, shop, purchase)
-    return replace(reading, figures=figures, question=question, missing_gst=missing)
+    figures = question = missing = None
+    if total is not None and (reading.lines or not total):
+        typed = TypedPurchase(came_on=datetime.date.min, total=total, lines=tuple(lines))
+        figures, question = _figures_to_keep(
+            workshop, branch, shop, typed, NO_ANSWERS, purchase, saved
+        )
+        plain = figures is not None and not (figures.gst or _has_more_than_gst(figures))
+        if plain and reading.lines > 0:
+            missing = had_gst_before(workshop, branch, shop, purchase)
+    counted = figures
+    if counted is None:
+        has_gst = _has_gst(workshop, branch, shop, purchase)
+        counted = likely_figures(reading.lines, total, has_gst)
+    prices = prices_for_one([line.quantity for line in lines], amounts, counted)
+    return replace(reading, prices=prices, figures=figures, question=question, missing_gst=missing)
+
+
+def _has_gst(workshop, branch, shop, purchase):
+    """Whether this bill has GST under its products, as far as anything says, as the question about
+    its total asks it (STOCK-24): this very one had some before its change, or else the shop's last
+    one. None at a shop's first bill (STOCK-23)."""
+    if purchase is not None and purchase.gst > 0:
+        return True
+    return last_bill_had_gst(workshop, branch, shop, but=purchase)

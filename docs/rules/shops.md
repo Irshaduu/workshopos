@@ -129,9 +129,10 @@ Built with shop parts.
   It also keeps who typed it, and when. *v1: `JobCardSpareItem`, with its Ordered For note. Who
   typed it is new.*
 - **SHOP-21** The quantity is required: it starts at 1, is above zero and at most 999999.99, and has
-  at most 2 decimals, so 6.5 litres can be typed. Its box reads what a money box reads: digits and
-  one point, never a comma (ADR-0029). *v1: `MAX_QUANTITY`. v1, changed: v1's quantity could be
-  empty, read as 1.*
+  at most 2 decimals, so 6.5 litres can be typed. Its box reads a number as a bill prints it
+  (ADR-0047): a comma only where it groups the digits, like 1,000, and the zeros after the second
+  decimal, so 16.000 is 16. 16.005 is refused, never rounded. *v1: `MAX_QUANTITY`. v1, changed: v1's
+  quantity could be empty, read as 1.*
 - **SHOP-22** The shop price per unit is what the shop asks for one, with GST, as the workshop pays
   it. A line of help says so wherever it is typed: "With GST, as you pay it." It may stay empty, as
   Not priced, which adds nothing to what is to pay, while 0 typed is a free part. It is typed in a
@@ -219,7 +220,8 @@ Built with shop parts.
   shop, the shops by name, each card with its shop's name, Turned off when it is, and its count,
   then a table, the newest ordered first: the part, with Ordered for under it; its quantity; for
   Office and owners its price per unit and amount, or Not priced; Ordered; and Received or On the
-  way. *v1: `unassigned_hub.html`. v1, changed: the price per unit and the amount (SHOP-23).*
+  way. Where the table is wider than a phone it swipes sideways, with a bar under it as in SHOP-46.
+  *v1: `unassigned_hub.html`. v1, changed: the price per unit and the amount (SHOP-23).*
 - **SHOP-36** The page's head shows how many parts are in hand, as v1's count. For Office and
   owners, its line also shows their amounts added up, and how many are not priced. *v1: the
   count. The total is new.*
@@ -297,7 +299,8 @@ advance and the paid marks with payments.
   This Year first on the shop ledgers.*
 - **SHOP-46** Its purchase history, as v1's table, shows each part of the period under the day it
   was ordered, a flat sand band, the newest first: its row number, which stays in view while a wide
-  table scrolls on a phone; the car, as its name, colour and plate, which opens its job card, open
+  table swipes sideways on a phone, with a bar under the table that shows how much more there is
+  (docs/DESIGN.md); the car, as its name, colour and plate, which opens its job card, open
   or settled, once a part can be on a car (Parts on the job card), or for a part in hand what it was
   ordered for; the part; its quantity, price per unit and amount; Received or On the way; and its
   paid mark (SHOP-63). It shows 45 parts to a page, as v1, and its count is the period's. The Statement
@@ -330,7 +333,8 @@ Built with payments.
   shop's running balance: its day, as a chip that says Today; its amount, above zero; its method,
   Cash, UPI, Card or Bank transfer, in words, with Cash first; and a note, up to 255 characters. It
   is one row, as v1's: on a phone it opens on the day and the amount, and Pay is its last box, one
-  swipe away, after the method and the note (decided 2026-12-15). A line under the row says what is
+  swipe away, after the method and the note (decided 2026-12-15), with a bar under the row that shows
+  there is more (docs/DESIGN.md). A line under the row says what is
   left after it (SHOP-89), with the way to a discount at its end (SHOP-56). Its edge is one thin
   gold line all round, and v1's travelling light goes round on it in the full gold while something
   is to pay, faster while someone types in it, and still when nothing is to pay or the device asks

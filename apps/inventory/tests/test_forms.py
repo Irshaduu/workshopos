@@ -110,18 +110,14 @@ def test_stock_1_what_is_typed_is_read_as_it_is_kept():
         ("name", "", "Type a name."),
         ("usually_kept", "", "Type a quantity."),
         ("usually_kept", "0", "Type a quantity above zero."),
-        ("usually_kept", "1,000", "Type the quantity in numbers, like 4 or 6.5."),
+        ("usually_kept", "10,00", "Type the quantity in numbers, like 4 or 6.5."),
         ("unit", "", "Choose its unit."),
         ("unit", "gallon", "Select a valid choice. gallon is not one of the available choices."),
         ("name", "x" * 101, "Ensure this value has at most 100 characters (it has 101)."),
         # A thing given free stays empty: a 0 is typed on the job card, on purpose (SETTLE-55).
         ("selling_price", "0", "Type an amount above zero, or leave it empty."),
         ("selling_price", "-5", "Type an amount above zero, or leave it empty."),
-        (
-            "selling_price",
-            "1,500",
-            "Type the amount in numbers, like 2950.50, with no commas.",
-        ),
+        ("selling_price", "15,00", "Type it in numbers, like 10600 or 10,600.50."),
     ],
 )
 def test_stock_1_and_50_each_box_says_what_is_wrong_beside_it(box, typed, words):
