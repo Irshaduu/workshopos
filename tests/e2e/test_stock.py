@@ -84,6 +84,34 @@ def test_stock_3_and_6_a_product_is_added_on_a_card_and_its_row_is_lit(
     expect(page.get_by_role("heading", name="Category 8")).to_be_in_viewport()
 
 
+def test_stock_3_the_question_is_in_view_when_the_card_script_comes_late(
+    page, sign_in, office, workshop, shelf
+):
+    """On a slow network the browser gives the question the keyboard before dialog.js opens its card
+    over the page: the card still opens with the question and both its answers in view."""
+    sign_in(page.context, office)
+    page.goto(reverse("inventory:stock_list"))
+    page.get_by_label("More for the stock").click()
+    page.get_by_role("link", name="New product").click()
+    card = page.get_by_role("dialog", name="New product")
+    card.get_by_label("Category").fill("category 8")
+    card.get_by_label("Name").fill("BOSCH-1")
+    card.get_by_label("Unit", exact=True).select_option("litre")
+    card.get_by_label("Usually kept").fill("20")
+
+    held = []
+    page.route("**/js/dialog.js", lambda route: held.append(route))
+    card.get_by_role("button", name="Add product").click(no_wait_after=True)
+    page.wait_for_function("() => document.activeElement.matches('.notice')")
+    assert not card.evaluate("dialog => dialog.matches(':modal')")
+    held.pop().continue_()
+
+    asks = card.get_by_text("Bosch 1 is already there, in Category 1.")
+    page.wait_for_function("() => document.querySelector('.form-dialog:modal')")
+    expect(asks).to_be_in_viewport(ratio=1)
+    expect(card.get_by_role("button", name="No, it is another product")).to_be_in_viewport(ratio=1)
+
+
 def test_stock_1_and_50_the_boxes_follow_the_unit_as_it_is_chosen(
     page, sign_in, office, workshop, shelf
 ):
