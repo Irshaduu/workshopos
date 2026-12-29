@@ -35,11 +35,12 @@ from apps.audit.selectors import (
     money_day_refusal,
 )
 from apps.core.days import wrong_day
-from apps.core.money import PaymentMethod
+from apps.core.money import PaymentMethod, rounded
 from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Chosen, Period
+from apps.core.quantity import quantity_words
 from apps.core.text import named_file
-from apps.inventory.models import Product
+from apps.inventory.models import Product, Unit
 from apps.inventory.selectors import (
     Placed,
     ShelfThen,
@@ -56,7 +57,7 @@ from apps.suppliers.models import (
     ShopPart,
     ShopPayment,
 )
-from apps.suppliers.purchase_money import is_far_from, price_per_unit
+from apps.suppliers.purchase_money import is_far_from, is_news
 
 ZERO = Decimal("0")
 
@@ -1084,23 +1085,39 @@ def purchases_behind(workshop, branch, user, keys):
 
 
 # ---------------------------------------------------------------------------------------
-# What New purchase starts from (STOCK-22, STOCK-23)
+# What New purchase starts from (STOCK-22, STOCK-23, STOCK-63)
 # ---------------------------------------------------------------------------------------
+
+
+def _bought_lately(workshop, branch, shop):
+    """The lines of this shop's last 12 months (STOCK-22)."""
+    since = timezone.localdate() - datetime.timedelta(days=USUAL_PRODUCTS_DAYS)
+    return (
+        PurchaseLine.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(purchase__shop=shop, purchase__came_on__gte=since)
+    )
+
+
+def has_usual_products(workshop, branch, shop):
+    """Whether New purchase lists any product by itself (STOCK-22)."""
+    lines = _bought_lately(workshop, branch, shop)
+    return lines.filter(movement__product__is_active=True).exists()
+
+
+def brought_nothing_lately(workshop, branch, shop):
+    """Whether nothing was bought from this shop in the last 12 months, also nothing that is turned
+    off since, so New purchase may say so (STOCK-22)."""
+    return not _bought_lately(workshop, branch, shop).exists()
 
 
 def usual_products(workshop, branch, shop):
     """The products New purchase lists by itself: those turned on that were bought from this shop in
     the last 12 months, the most often bought first, then the last bought, then by name, and at most
     100 (STOCK-22). Two queries."""
-    since = timezone.localdate() - datetime.timedelta(days=USUAL_PRODUCTS_DAYS)
     times = (
-        PurchaseLine.objects.for_workshop(workshop)
-        .for_branch(branch)
-        .filter(
-            purchase__shop=shop,
-            purchase__came_on__gte=since,
-            movement__product__is_active=True,
-        )
+        _bought_lately(workshop, branch, shop)
+        .filter(movement__product__is_active=True)
         .order_by()
         .values("movement__product")
         .annotate(times=Count("purchase", distinct=True), last=Max("purchase__came_on"))
@@ -1117,36 +1134,119 @@ def products_by_key(workshop, keys):
     return [found[key] for key in keys if key in found]
 
 
-def last_prices(workshop, branch, products, but=None):
-    """What one of each of these products cost on the last bill that had it, from any shop, by the
-    product's key: the price beside the one a line makes (STOCK-23). Free goods are no price. `but`
-    is the purchase being changed, which is never its own last bill. One query."""
+def product_is_off_words(product):
+    """Why the goods of a turned-off product do not move (STOCK-5)."""
+    return _("%(name)s is turned off. Turn it on first, on its own page.") % {"name": product.name}
+
+
+@dataclass(frozen=True)
+class LastBill:
+    """What the last bill that had a product says of it: how many came, the amount the paper prints
+    for them before GST, and what they cost with their share of its GST. One product on two of its
+    lines, as in two can sizes, counts together, and its free goods are no price (STOCK-23)."""
+
+    quantity: Decimal
+    amount: Decimal
+    cost: Decimal
+
+    @property
+    def price_for_one(self):
+        """What one cost, with GST, to the paisa."""
+        return rounded(self.cost / self.quantity)
+
+    def amount_for(self, quantity):
+        """The amount before GST that this bill makes for so many (STOCK-63)."""
+        return rounded(self.amount * quantity / self.quantity)
+
+
+def last_bills(workshop, branch, products, *, shop=None, but=None):
+    """What the last bill that had each of these products says of it, by the product's key: the last
+    bill of any shop, whose price stands beside the one a line makes (STOCK-23), or with a `shop`
+    that shop's own, whose amount is offered (STOCK-63). A bill where it was free is passed over.
+    `but` is the purchase being changed, or its key, because it is never its own last bill. One
+    query."""
     lines = (
         PurchaseLine.objects.for_workshop(workshop)
         .for_branch(branch)
-        .filter(movement__product__in=products, amount__gt=0)
+        .filter(movement__product__in=products, amount__gt=0, movement__cost__gt=0)
         .exclude(purchase=but)
-        .order_by(
-            "movement__product", "-purchase__came_on", "-purchase__typed_at", "-purchase", "-pk"
-        )
-        .distinct("movement__product")
-        .values_list("movement__product", "amount", "movement__quantity")
     )
-    return {product: price_per_unit(amount, quantity) for product, amount, quantity in lines}
+    if shop is not None:
+        lines = lines.filter(purchase__shop=shop)
+
+    def on_one_bill(column):
+        return Window(Sum(column), partition_by=[F("movement__product"), F("purchase")])
+
+    found = (
+        lines.annotate(
+            many=on_one_bill("movement__quantity"),
+            paper=on_one_bill("amount"),
+            paid=on_one_bill("movement__cost"),
+        )
+        .order_by("movement__product", "-purchase__came_on", "-purchase__typed_at", "-purchase")
+        .distinct("movement__product")
+        .values_list("movement__product", "many", "paper", "paid")
+    )
+    return {product: LastBill(*figures) for product, *figures in found}
 
 
 @dataclass(frozen=True)
 class LinePrice:
-    """The price per unit a line makes, beside the last one (STOCK-23): None for one that is not
-    there."""
+    """What a row of a purchase's page says beside its two boxes: what one of its goods costs on
+    this bill, with what one cost on the last (STOCK-23), or, while its amount is empty, the amount
+    this shop's own last bill makes (STOCK-63)."""
 
-    price: Decimal | None
-    last: Decimal | None
+    product: Product
+    #: How many are typed, None until they can be read.
+    quantity: Decimal | None = None
+    #: What one costs on this bill, with GST; None until both boxes hold a figure.
+    price: Decimal | None = None
+    #: The last bill that had the product, of any shop, and this shop's own; None for no bill.
+    last: LastBill | None = None
+    here: LastBill | None = None
+    amount_is_empty: bool = False
+    #: Goods the bill gives for nothing, with 0 as their amount. They are no price. One that only
+    #: rounds to 0 is, as when a line's two figures were typed in each other's box.
+    is_free: bool = False
+
+    @property
+    def offer(self):
+        """The amount that this shop's own last bill makes for the quantity typed; None when there
+        is nothing to offer."""
+        if self.quantity is None or self.here is None or not self.amount_is_empty:
+            return None
+        return self.here.amount_for(self.quantity)
+
+    @property
+    def shown_last(self):
+        """What one cost on the last bill, where the row says it: under an offer, on the bill the
+        offer is from; and beside a price, only when the two differ. Free goods are compared with
+        nothing. None when it is not said."""
+        if self.offer is not None:
+            return self.here.price_for_one
+        if self.last is None or self.is_free:
+            return None
+        last = self.last.price_for_one
+        return last if self.price is None or is_news(self.price, last) else None
 
     @property
     def is_far(self):
-        """Whether it is far from the last price, so it turns amber. Free goods are no slip."""
-        return bool(self.price and self.last) and is_far_from(self.price, self.last)
+        """Whether the price is so far from the last bill's that it turns amber and asks."""
+        if self.price is None or self.is_free or self.last is None:
+            return False
+        return is_far_from(self.price, self.last.price_for_one)
+
+    @property
+    def asks_about_cans(self):
+        """Whether cans may have been typed for litres with no older price to show it: at the first
+        bill of a product kept in litres."""
+        is_first = self.price is not None and not self.is_free and self.last is None
+        return is_first and self.product.unit == Unit.LITRE
+
+    @property
+    def shown_quantity(self):
+        """How many, as people write it: 2, 24.5."""
+        return quantity_words(self.quantity)
 
 
 # ---------------------------------------------------------------------------------------

@@ -225,6 +225,11 @@ reads it first.
 - **A box for a number is a text box with `inputmode`, never `type="number"`:** the
   mouse wheel can change a number box, and it sends an empty value for `2,950`
   (ADR-0029). pre-commit reads every template, and a test reads every form.
+- **A number a person types is read in one place,** `apps/core/numbers.py` (ADR-0047):
+  as a bill prints it, with a comma only where it groups the digits, so 2,95 is refused and
+  never guessed. A new box for a number is a money box or a quantity's. No script works
+  with the figure typed in one: it may only see whether something is typed, whether it is the
+  same text, and whether it is more than 0.
 - **Every amount and date on a screen takes a style from `docs/DESIGN.md`**
   (Numbers and dates). No formatting code of our own.
 - **A service that changes money or stock runs in one transaction** and

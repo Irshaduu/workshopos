@@ -629,5 +629,5 @@ class PurchaseLine(BranchModel):
 
     @property
     def price_per_unit(self):
-        """What one cost on the bill, before any tax at its bottom (STOCK-23)."""
+        """What one cost on the bill, before any tax at its bottom (STOCK-17)."""
         return price_per_unit(self.amount, self.quantity)

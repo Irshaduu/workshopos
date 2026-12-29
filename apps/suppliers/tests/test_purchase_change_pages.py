@@ -36,6 +36,7 @@ from apps.suppliers.tests.factories import (
 from apps.suppliers.tests.purchases import (
     a_bill,
     a_line,
+    a_row_in,
     ago,
     as_sent,
     branch_of,
@@ -216,7 +217,7 @@ def test_stock_5_goods_of_a_turned_off_product_do_not_move(office, purchase, oil
 
     page = retyped(office, purchase, quantity="9", reason="One less came")
 
-    row = part_of(content(page), '<li class="line">', "</li>")
+    row = a_row_in(content(page))
     assert "5W-30 Castrol Edge is turned off. Turn it on first, on its own page." in words_of(row)
 
 
@@ -308,6 +309,65 @@ def test_stock_29_a_change_sent_twice_is_kept_once_and_answers_the_same(office, 
 
     assert answers[0].url == answers[1].url
     assert Change.objects.count() == 1
+
+
+def test_stock_29_a_change_with_a_row_put_in_the_middle_is_answered_the_same_when_sent_again(
+    office, member, shop, oil, grease
+):
+    """One oil in a second can size: the search puts its row right under the first (STOCK-22), and
+    the purchase keeps it after its other lines."""
+    bill = a_bill(a_line(oil, "16", "10000"), a_line(grease, "2", "900"), total="12862")
+    purchase = save(member, shop, bill)
+    address, sent = as_sent(office.get(change_address(purchase)))
+    first, new = saved_lines(purchase)[0].pk, uuid.uuid7()
+    row = {f"row-{new}": str(oil.pk), f"quantity-{new}": "8", f"amount-{new}": "5000"}
+    place = list(sent).index(f"row-{first}") + 1
+    boxes = [*sent.items()]
+    sent = dict([*boxes[:place], *row.items(), *boxes[place:]])
+    sent |= {"total": "18762", "reason": "A second can"}
+
+    answers = [office.post(address, sent) for _tap in range(2)]
+
+    assert answers[0].status_code == answers[1].status_code == 302
+    assert answers[0].url == answers[1].url
+    assert [line.quantity for line in saved_lines(purchase)] == [16, 2, 8]
+    assert Change.objects.count() == 1
+
+
+def test_stock_29_a_change_sent_again_after_its_product_was_turned_off_is_answered_the_same(
+    office, purchase, oil
+):
+    address, sent = as_sent(office.get(change_address(purchase)))
+    sent |= {line_box(purchase, "quantity"): "9", "reason": "One less came"}
+    first = office.post(address, sent)
+    Product.objects.filter(pk=oil.pk).update(is_active=False)
+
+    again = office.post(address, sent)
+
+    assert (first.status_code, again.status_code) == (302, 302)
+    assert first.url == again.url
+
+
+def test_stock_5_a_line_that_cannot_move_still_counts_in_what_the_page_says(
+    office, member, shop, oil, grease
+):
+    """Its product is turned off, and the day is changed: its words stand under it, and the sum
+    under the lines is still that of the paper."""
+    bill = a_bill(a_line(oil), a_line(grease, "2", "900"), total="12862")
+    purchase = save(member, shop, bill)
+    Product.objects.filter(pk=oil.pk).update(is_active=False)
+    page = office.get(change_address(purchase))
+    address, sent = as_sent(page)
+    sent |= {"came_on": ago(2).isoformat(), "reason": "Another day"}
+    ask = re.search(r'id="purchase-rows"[^>]* hx-post="([^"]+)"', page.text)[1]
+
+    typed = office.post(ask.replace("&amp;", "&"), sent, headers=FROM_HTMX)
+    refused = office.post(address, sent)
+
+    for answer in (typed, refused):
+        assert "5W-30 Castrol Edge is turned off." in words_of(answer.text)
+        assert "2 lines Rs 10,900" in words_of(answer.text)
+        assert "GST 18%: 1,962." in words_of(answer.text)
 
 
 def test_stock_29_back_to_a_change_that_was_saved_opens_under_a_new_key(office, purchase):
@@ -709,7 +769,7 @@ def test_stock_34_the_purchase_card_of_goods_has_its_line_once(office, member, o
     page = office.get(change_address(line.purchase))
 
     assert page.status_code == 200
-    assert content(page).count('<li class="line">') == 1
+    assert content(page).count('<tbody class="long__row line"') == 1
 
 
 # What the review of 2026-12-18 found.
@@ -751,13 +811,69 @@ def test_stock_29_a_number_is_saved_though_someone_else_took_a_line_off(
     assert len(saved_lines(purchase)) == 1
 
 
+def test_stock_23_a_change_opens_on_its_lines_with_what_one_of_each_cost(
+    office, member, shop, oil, grease
+):
+    """As its bill has them, with GST, beside the last other bill's."""
+    save(member, shop, a_bill(a_line(oil, "10", "9000"), total="10620", came_on=ago(9)))
+    bill = a_bill(a_line(oil, "10", "10000"), a_line(grease, "2", "0"), total="11800")
+    purchase = save(member, shop, bill)
+
+    page = content(office.get(change_address(purchase)))
+
+    said = words_of(part_of(page, 'id="purchase-rows"', "</table>"))
+    assert "1,180 per litre last bill was 1,062" in said
+    assert "Free goods" in said
+    # Its rows are its own lines, so nothing says that they were bought here lately.
+    assert "in the last 12 months" not in words_of(page)
+    assert "Another product" in words_of(page)
+
+
+def test_stock_63_a_product_put_on_a_change_is_offered_what_its_last_bill_makes(
+    office, member, shop, oil, grease
+):
+    save(member, shop, a_bill(a_line(grease, "2", "900"), total="1062", came_on=ago(9)))
+    purchase = save(member, shop, a_bill(a_line(oil, "10", "10000"), total="11800"))
+    page = office.get(change_address(purchase))
+    _address, sent = as_sent(page)
+    ask = re.search(r'id="purchase-rows"[^>]* hx-post="([^"]+)"', page.text)[1]
+
+    answer = office.post(ask.replace("&amp;", "&"), fill(sent, grease, "4", ""), headers=FROM_HTMX)
+
+    assert 'data-fill="1,800.00"' in answer.text
+
+
+def test_stock_23_a_row_put_on_a_change_never_calls_that_purchase_the_last_bill(
+    office, member, shop, oil
+):
+    save(member, shop, a_bill(a_line(oil, "10", "9000"), total="10620", came_on=ago(9)))
+    purchase = save(member, shop, a_bill(a_line(oil, "10", "20000"), total="23600"))
+    page = office.get(change_address(purchase))
+    _address, sent = as_sent(page)
+    ask = change_address(purchase, do="add")
+
+    answer = office.post(ask, sent | {"add": oil.pk}, headers=FROM_HTMX)
+
+    assert "last bill was 1,062" in words_of(a_row_in(answer.text))
+
+    # New product's card finds the same oil under another spelling, and its yes gives the same row.
+    found = office.get(change_address(purchase, do="find", find="nothing"), headers=FROM_HTMX)
+    card = re.search(r'hx-get="([^"]+/new-product/[^"]+)"', found.text)[1].replace("&amp;", "&")
+    boxes = {"category": "Engine oil", "name": oil.name, "unit": "litre", "usually_kept": "20"}
+    asked = office.post(card, boxes, headers=FROM_HTMX)
+    address = re.search(r'<form[^>]* hx-post="([^"]+)"', asked.text)[1].replace("&amp;", "&")
+    use = office.post(address, sent | boxes | {"use": oil.pk}, headers=FROM_HTMX)
+    assert "last bill was 1,062" in words_of(a_row_in(use.text))
+
+
 def test_shop_82_a_figure_typed_on_a_deleted_purchase_goes_back_to_its_own_shop(
     office, shop, purchase
 ):
     """The page's script asks for the figures, and is told that the purchase is gone."""
     page = office.get(change_address(purchase, period="all_time"))
     _address, sent = as_sent(page)
-    ask = re.search(r'id="purchase-rows" hx-post="([^"]+)"', page.text)[1].replace("&amp;", "&")
+    ask = re.search(r'id="purchase-rows"[^>]* hx-post="([^"]+)"', page.text)[1]
+    ask = ask.replace("&amp;", "&")
     office.post(delete_address(purchase), {"reason": "Typed at the wrong shop"})
 
     answer = office.post(ask, sent | {"total": "1"}, headers=FROM_HTMX)

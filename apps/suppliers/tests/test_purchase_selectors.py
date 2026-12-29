@@ -1,6 +1,6 @@
 """What the pages of a stock shop read (apps/suppliers/selectors.py, docs/rules/stock.md): the
-products New purchase starts from with their last prices, the purchase history with its paid marks,
-and what a page remembers of a purchase it opened."""
+products New purchase starts from, the last bill that had each and what a row says of it, the
+purchase history with its paid marks, and what a page remembers of a purchase it opened."""
 
 import random
 from datetime import timedelta
@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.core.periods import Period, chosen_period
-from apps.inventory.models import Product
+from apps.inventory.models import Product, Unit
 from apps.inventory.selectors import cost_went_up_of, costs_per_unit
 from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers import selectors
@@ -22,10 +22,13 @@ from apps.suppliers.selectors import (
     SHOP_FIRST_PERIOD,
     SHOP_PERIODS,
     HistoryAsk,
+    LastBill,
     LinePrice,
     PaidMark,
     asked_with_purchase,
-    last_prices,
+    brought_nothing_lately,
+    has_usual_products,
+    last_bills,
     money_of,
     money_up_to,
     products_bought,
@@ -124,10 +127,15 @@ def test_stock_22_only_what_this_shop_brought_in_the_last_12_months_is_listed(
 ):
     last_year, this_year, elsewhere = products
     bought(member, shop, last_year, days=366, amount="900")
+    assert not has_usual_products(workshop, branch, shop)
+    assert brought_nothing_lately(workshop, branch, shop)
+
     bought(member, shop, this_year, days=365, amount="901")
     bought(member, ShopFactory(workshop=workshop, stock=True), elsewhere)
 
     assert usual_products(workshop, branch, shop) == [this_year]
+    assert has_usual_products(workshop, branch, shop)
+    assert not brought_nothing_lately(workshop, branch, shop)
 
 
 def test_stock_5_a_turned_off_product_is_in_no_new_purchase(
@@ -139,6 +147,11 @@ def test_stock_5_a_turned_off_product_is_in_no_new_purchase(
 
     assert usual_products(workshop, branch, shop) == [products[0], products[2]]
 
+    # All of them off: none is listed, and still something was bought here.
+    Product.objects.for_workshop(workshop).update(is_active=False)
+    assert not has_usual_products(workshop, branch, shop)
+    assert not brought_nothing_lately(workshop, branch, shop)
+
 
 def test_stock_22_a_very_long_list_stops_at_its_most(
     member, workshop, branch, shop, products, monkeypatch
@@ -149,7 +162,7 @@ def test_stock_22_a_very_long_list_stops_at_its_most(
     assert len(usual_products(workshop, branch, shop)) == 2
 
 
-# The last price of one (STOCK-23).
+# The last bill that had a product (STOCK-23, STOCK-63).
 
 
 def test_stock_23_the_last_price_is_that_of_the_last_bill_from_any_shop(
@@ -157,13 +170,56 @@ def test_stock_23_the_last_price_is_that_of_the_last_bill_from_any_shop(
 ):
     oil = products[0]
     other = ShopFactory(workshop=workshop, stock=True)
-    bought(member, shop, oil, days=9, amount="5000", quantity="5")
+    save(member, shop, a_bill(a_line(oil, "5", "5000"), total="5900", came_on=ago(9)))
     # Typed after it, for goods that came long before: not the last bill.
-    bought(member, other, oil, days=40, amount="2700", quantity="3")
-    assert last_prices(workshop, branch, [oil.pk]) == {oil.pk: D("1000.00")}
+    save(member, other, a_bill(a_line(oil, "3", "2700"), total="3186", came_on=ago(40)))
+    assert last_bills(workshop, branch, [oil.pk])[oil.pk].price_for_one == D("1180.00")
 
-    bought(member, other, oil, days=2, amount="3100", quantity="3")
-    assert last_prices(workshop, branch, [oil.pk]) == {oil.pk: D("1033.33")}
+    save(member, other, a_bill(a_line(oil, "3", "3100"), total="3658", came_on=ago(2)))
+    last = last_bills(workshop, branch, [oil.pk])[oil.pk]
+    # With its share of the GST: the figure the product's own page says was paid (STOCK-13).
+    assert (last.quantity, last.amount, last.cost) == (3, 3100, 3658)
+    assert last.price_for_one == D("1219.33")
+
+    # Of one day, the last one typed.
+    save(member, shop, a_bill(a_line(oil, "4", "4400"), total="5192", came_on=ago(2)))
+    assert last_bills(workshop, branch, [oil.pk])[oil.pk].quantity == 4
+
+
+def test_stock_63_a_shops_own_last_bill_is_the_one_its_amount_is_offered_from(
+    member, workshop, branch, shop, products
+):
+    oil, filters, _mann = products
+    other = ShopFactory(workshop=workshop, stock=True)
+    save(member, shop, a_bill(a_line(oil, "32", "20603.39"), total="24312", came_on=ago(9)))
+    save(member, other, a_bill(a_line(oil, "3", "3100"), a_line(filters), came_on=ago(2)))
+
+    here = last_bills(workshop, branch, [oil.pk, filters.pk], shop=shop)
+
+    # What the other shop brought says nothing of this one's bills.
+    assert here == {oil.pk: LastBill(D("32"), D("20603.39"), D("24312"))}
+    assert here[oil.pk].amount_for(D("32")) == D("20603.39")
+    # Half up to the paisa: 10,301.695.
+    assert here[oil.pk].amount_for(D("16")) == D("10301.70")
+
+
+def test_stock_23_one_product_on_two_lines_of_a_bill_counts_together(
+    member, workshop, branch, shop, products
+):
+    """A bill lists one oil in two can sizes, and some of it free. What else is on it is no part
+    of that."""
+    oil, filters, _mann = products
+    lines = a_line(oil, "16", "10301.69"), a_line(oil, "8", "5150.85"), a_line(oil, "1", "0")
+    bill = a_bill(*lines, a_line(filters, "2", "1000"), total="19414", came_on=ago(3))
+    save(member, shop, bill)
+
+    found = last_bills(workshop, branch, [oil.pk, filters.pk], shop=shop)
+
+    last = found[oil.pk]
+    assert (last.quantity, last.amount, last.cost) == (24, D("15452.54"), 18234)
+    assert found[filters.pk] == LastBill(2, 1000, 1180)
+    assert last.price_for_one == D("759.75")
+    assert last.amount_for(D("24")) == D("15452.54")
 
 
 def test_stock_23_free_goods_are_no_price(member, workshop, branch, shop, products):
@@ -171,7 +227,8 @@ def test_stock_23_free_goods_are_no_price(member, workshop, branch, shop, produc
     bought(member, shop, oil, days=9, amount="900")
     bought(member, shop, oil, days=2, amount="0")
 
-    assert last_prices(workshop, branch, [oil.pk]) == {oil.pk: D("900.00")}
+    assert last_bills(workshop, branch, [oil.pk]) == {oil.pk: LastBill(1, 900, 900)}
+    assert last_bills(workshop, branch, [oil.pk], shop=shop) == {oil.pk: LastBill(1, 900, 900)}
 
 
 def test_stock_23_a_purchase_that_is_changed_is_never_its_own_last_bill(
@@ -181,29 +238,90 @@ def test_stock_23_a_purchase_that_is_changed_is_never_its_own_last_bill(
     bought(member, shop, oil, days=9, amount="900")
     newest = bought(member, shop, oil, days=2, amount="950")
 
-    assert last_prices(workshop, branch, [oil.pk], but=newest) == {oil.pk: D("900.00")}
+    assert last_bills(workshop, branch, [oil.pk], but=newest) == {oil.pk: LastBill(1, 900, 900)}
 
 
-def test_stock_23_a_price_of_another_branch_is_not_read(workshop, branch, products):
+def test_stock_23_a_bill_of_another_branch_is_not_read(workshop, branch, products):
     there = BranchFactory(workshop=workshop)
     PurchaseLineFactory(workshop=workshop, branch=there, movement__product=products[0])
 
-    assert last_prices(workshop, branch, [products[0].pk]) == {}
+    assert last_bills(workshop, branch, [products[0].pk]) == {}
+
+
+# What a row says beside its two boxes (STOCK-23, STOCK-63).
+
+#: 10 for 8,474.58 before GST, and 10,000 with it.
+AT_1000 = LastBill(D("10"), D("8474.58"), D("10000"))
+AT_900 = LastBill(D("10"), D("7627.12"), D("9000"))
+
+
+def said(price=None, quantity="4", unit=Unit.LITRE, **more):
+    """What a row of a product in this unit says, with this price for one, None for none."""
+    price = None if price is None else D(price)
+    quantity = None if quantity is None else D(quantity)
+    return LinePrice(ProductFactory.build(unit=unit), quantity, price, **more)
 
 
 @pytest.mark.parametrize(
-    ("price", "last", "far"),
+    ("price", "last", "shown_last", "is_far", "more"),
     [
-        (D("500"), D("1000"), True),
-        (D("990"), D("1000"), False),
+        pytest.param("1000", AT_1000, None, False, {}, id="the same: only its own price"),
+        pytest.param("1019.99", AT_1000, None, False, {}, id="under 2% away"),
+        pytest.param("1020", AT_1000, 1000, False, {}, id="from 2% both are said"),
+        pytest.param("700", AT_1000, 1000, True, {}, id="from 30% it asks"),
         # Free goods are no slip, and neither is the first bill of a product.
-        (D("0"), D("1000"), False),
-        (D("500"), None, False),
-        (None, D("1000"), False),
+        pytest.param("0", AT_1000, None, False, {"is_free": True}, id="free goods"),
+        pytest.param("700", None, None, False, {}, id="nothing to compare with"),
+        # 10,000 litres for 10: the two figures typed in each other's box.
+        pytest.param("0.00", AT_1000, 1000, True, {}, id="a price that rounds to 0"),
+        # Nothing worked out yet: the last price is there to be read beside the paper.
+        pytest.param(None, AT_1000, 1000, False, {}, id="not both boxes typed"),
     ],
 )
-def test_stock_23_only_a_price_far_from_the_last_one_is_marked(price, last, far):
-    assert LinePrice(price, last).is_far is far
+def test_stock_23_a_row_says_the_last_price_only_where_it_tells_something(
+    price, last, shown_last, is_far, more
+):
+    row = said(price, last=last, **more)
+
+    assert (row.shown_last, row.is_far) == (shown_last, is_far)
+
+
+@pytest.mark.parametrize(
+    ("price", "asks", "more"),
+    [
+        ("5300", True, {}),
+        ("5300", False, {"unit": Unit.PIECE}),
+        ("5300", False, {"unit": Unit.KILOGRAM}),
+        ("5300", False, {"last": AT_1000}),
+        ("0", False, {"is_free": True}),
+        # So cheap that it rounds to 0: the number typed is the slip.
+        ("0.00", True, {}),
+        (None, False, {}),
+    ],
+)
+def test_stock_23_the_first_bill_of_a_product_in_litres_asks_about_the_cans(price, asks, more):
+    assert said(price, **more).asks_about_cans is asks
+
+
+def test_stock_63_an_empty_amount_is_offered_what_this_shops_last_bill_makes():
+    """The line under it speaks of the same bill, though another shop's came later."""
+    row = said(quantity="4", last=AT_900, here=AT_1000, amount_is_empty=True)
+
+    assert (row.offer, row.shown_last) == (D("3389.83"), 1000)
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        pytest.param({"quantity": None}, id="no quantity yet, or one nobody can read"),
+        pytest.param({"here": None}, id="this shop never brought it"),
+        pytest.param({"amount_is_empty": False}, id="something is typed, even a word"),
+    ],
+)
+def test_stock_63_nothing_is_offered_where_there_is_nothing_to_offer(more):
+    row = said(**{"last": AT_900, "here": AT_1000, "amount_is_empty": True} | more)
+
+    assert (row.offer, row.shown_last) == (None, 900)
 
 
 # A stock shop's figures and its history (STOCK-15, STOCK-17, STOCK-60).

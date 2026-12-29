@@ -13,11 +13,13 @@ the bin only to one that types a shop price: Floor's page has none of them, not 
 
 {% block page_css %}
   <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
+  <link rel="stylesheet" href="{% static 'css/long-row.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/shops.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/parts.css' %}">
 {% endblock %}
 {% block page_js %}
   <script src="{% static 'js/box-row.js' %}" type="module"></script>
+  <script src="{% static 'js/long-row.js' %}" type="module"></script>
   {% if perms.suppliers.save_shop_price %}
     <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
     <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>

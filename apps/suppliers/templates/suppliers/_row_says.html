@@ -1,0 +1,5 @@
+{% comment %}
+What is wrong with a row's two boxes, under it (STOCK-22): one of them is empty while the other is not, or holds
+no number. It says which box it is about, and that one is marked. As the row is typed it waits, out of sight,
+until the person has left it; on a page that came back refused it shows at once (purchases.css).
+{% endcomment %}{% if quantity.errors %}<p class="field__error{% if not refused %} line__waits{% endif %}" data-wrong="many">{{ quantity.errors.0 }}</p>{% endif %}{% if amount.errors %}<p class="field__error{% if not refused %} line__waits{% endif %}" data-wrong="amount">{{ amount.errors.0 }}</p>{% endif %}

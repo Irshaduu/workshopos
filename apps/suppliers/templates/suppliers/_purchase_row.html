@@ -1,19 +1,21 @@
 {% load i18n %}
 {% comment %}
-One product on a purchase's page (STOCK-22, STOCK-23), v1's New Bill row: its quantity, the amount its bill
-prints, and the price per unit they make beside the last one. On a phone the amount comes only once a
-quantity is typed, so a long list stays short (purchases.css). A row says its product in a box of its own,
-because one product may stand on two rows.
+One product on a purchase's page (STOCK-22, STOCK-23), v1's New Bill row, in a row that swipes sideways on a
+phone (static/css/long-row.css): its number, its name, its total quantity, the amount its bill prints before
+GST, and what stands beside them (suppliers/_line_price.html). What is wrong with it stands under it
+(suppliers/_row_says.html). A row says its product in a box of its own, because one product may stand on two
+rows. A box says what comes into view with it: a quantity its product, and an amount the price it makes
+(static/js/long-row.js).
 {% endcomment %}
 {% with product=row.product %}
-<li class="line">
-  <input type="hidden" name="row-{{ row.id }}" value="{{ product.pk }}">
-  <p class="line__who"><span class="line__name">{{ product.name }}</span><span class="line__under">{{ product.category }}</span></p>
-  <div class="line__quantity"><label class="sr-only" for="{{ quantity.auto_id }}">{{ quantity.label }}</label>{% include "components/figure_box.html" with field=quantity unit=product.get_unit_display only %}</div>
-  <label class="line__amount-word" for="{{ amount.auto_id }}">{% translate "Amount on the bill" %}<span class="sr-only"> {{ product.name }}</span></label>
-  <div class="line__amount">{% include "components/figure_box.html" with field=amount only %}</div>
-  <p class="line__per" id="per-{{ row.id }}">{% include "suppliers/_line_price.html" %}</p>
-  {% if quantity.errors %}<p class="field__error line__error" id="{{ quantity.auto_id }}_error">{{ quantity.errors.0 }}</p>{% endif %}
-  {% if amount.errors %}<p class="field__error line__error" id="{{ amount.auto_id }}_error">{{ amount.errors.0 }}</p>{% endif %}
-</li>
+<tbody class="long__row line" id="row-{{ row.id }}" data-long-name="{{ product.name }}">
+  <tr>
+    <td class="long__index"></td>
+    <td class="line__who"><input type="hidden" name="row-{{ row.id }}" value="{{ product.pk }}"><span class="line__name">{% for word in product.name.split %}<span{% if word|length < 13 %} class="line__word"{% endif %}>{{ word }}</span> {% endfor %}</span><span class="line__under">{{ product.category }}</span></td>
+    <td class="line__many" data-long-with="before"><label class="sr-only" for="{{ quantity.auto_id }}">{{ quantity.label }}</label>{% include "components/figure_box.html" with field=quantity unit=product.get_unit_display only %}</td>
+    <td class="line__amount" data-long-with="after"><label class="sr-only" for="{{ amount.auto_id }}">{{ amount.label }}</label>{% include "components/figure_box.html" with field=amount only %}</td>
+    <td class="line__per"><div id="per-{{ row.id }}">{% include "suppliers/_line_price.html" %}</div></td>
+  </tr>
+  <tr class="long__say"><td class="long__index"></td><td colspan="4"><div class="long__words" id="says-{{ row.id }}">{% include "suppliers/_row_says.html" with refused=form.errors %}</div></td></tr>
+</tbody>
 {% endwith %}

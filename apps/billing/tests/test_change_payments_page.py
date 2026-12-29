@@ -340,7 +340,7 @@ def test_change_5_a_change_with_no_reason_asks_why_in_plain_words(client, office
     ("typed", "box"),
     [
         ({"reason": "  ", "cash": "39000"}, "reason"),
-        ({"cash": "39,000"}, "cash"),
+        ({"cash": "39,00"}, "cash"),
         ({"cash": "50000"}, "cash"),
         # Too much together: the box this person typed in, not the one that was right before.
         ({"upi": "50000"}, "upi"),

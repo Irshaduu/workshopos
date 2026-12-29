@@ -33,7 +33,7 @@ costs.
 | [0026](0026-roles.md) | Roles: each app lists its permissions, and every page asks has_perm | Accepted |
 | [0027](0027-linked-devices.md) | Linked devices: no passwords for workshop people | Accepted; how a code is made is changed by 0041 |
 | [0028](0028-several-places.md) | Several places: one workshop by default | Accepted |
-| [0029](0029-money.md) | Money: one column and one box for every amount | Accepted |
+| [0029](0029-money.md) | Money: one column and one box for every amount | Accepted; its line on commas is replaced by 0047 |
 | [0030](0030-cars-customers-and-the-job-card.md) | Cars and customers as records, and a job card that keeps its visit | Accepted; a car's customer leaves a cancelled card out (JOB-29) |
 | [0031](0031-known-plate.md) | Known plate: which car a plate names, and a save that asks first | Accepted; a plate of today also asks over another VIN, and a card says what to check (KNOWN-13, KNOWN-20) |
 | [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted; a cancelled bill reads its total from its own rows with 0043 |
@@ -51,6 +51,7 @@ costs.
 | [0044](0044-one-set-of-shop-records.md) | One set of shop records, and one record for a shop part | Accepted |
 | [0045](0045-each-lab-starts-from-v1s-layout.md) | Each lab starts from v1's layout, in our look | Accepted |
 | [0046](0046-the-purchase-and-the-shelf.md) | Stock: the purchase in suppliers, the shelf in inventory, and a cost worked out from the shelf's own movements | Accepted; goods before their bill wait until a workshop asks (STOCK-20) |
+| [0047](0047-a-number-is-typed-as-the-bill-prints-it.md) | A number is typed as the bill prints it: a comma where it groups, and a quantity's zeros | Accepted |
 
 ## Rules
 

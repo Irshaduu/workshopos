@@ -44,11 +44,12 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   script too.
 - The price or the cost of one says what one is. Where one product is in view, it says the
   product's own unit after the figure: per litre, on a chip in a box and under the figure
-  in a tile. Where no single product is in view, like a spare part's price or a heading
-  over many products, it says "per unit" after its name, small and grey, inside the same
-  label or heading (`templates/components/per_unit.html`): the eye reads Shop price, and a
-  screen reader says all of it. A money box says that by itself when its field has
-  `is_per_unit` (`apps/core/money.py`).
+  in a tile. A list of products, like New purchase's, says it on each row, under a heading
+  that says Price for one. Where no single product is in view, like a spare part's price,
+  it says "per unit" after its name, small and grey, inside the same label or heading
+  (`templates/components/per_unit.html`): the eye reads Shop price, and a screen reader
+  says all of it. A money box says that by itself when its field has `is_per_unit`
+  (`apps/core/money.py`).
 - A box to type in is the same on every form, and the one in use is a little warm inside
   its ring. There is more air between two fields than inside one, so a name, its box and
   its hint read as one group. A figure a person types stands firmer than words. The job
@@ -96,7 +97,30 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   the hands: Enter goes to the next box and never saves, and leaving with
   something typed asks first (`static/js/box-list.js`). A
   form asks for them with `data-box-list`, its button has `data-after-boxes`, and
-  a page that came back with what was typed says so with `data-unsaved`.
+  a page that came back with what was typed says so with `data-unsaved`. The row in
+  use is soft gold, and a row with something typed is sand, so a person keeps their
+  place against the paper.
+- A row with more boxes than a phone has room for swipes sideways, the same for every
+  section like it (`static/css/long-row.css`, `static/js/long-row.js`): New purchase's
+  products, and later a job card's parts. Its number stays pinned at the left. Once a
+  swipe has taken the name away, it stands on a chip at the top of its own row, the boxes
+  go down a little to give it room, and the lines between the rows never move; a name too
+  long for the screen loses its middle, never its end. The box in use comes into view
+  whole, with the cell that belongs to it, and a row that a person swipes by hand stays
+  where they put it. What is wrong with a row stands under it, held at the left. On a
+  touch screen a bar under the rows says how much more there is and where you are, because
+  a phone hides its own and an iPhone lets no page show it
+  (`templates/components/long_bar.html`); it holds on to the screen's foot while the rows
+  are in view, and it is a sign, never a handle. A row or a table that only needs the bar,
+  like Record a payment, a shop's purchase history and Parts in hand, has just that. With
+  room for all of it the row stands still and no bar shows, and on a wide card the number
+  goes too. A card that holds such a bar cuts its corners with `overflow: clip`, never
+  `hidden`.
+- A row that is typed with only one of the two figures it needs says so in its own place,
+  under it, with the empty box marked, once the person has left it: never while they type,
+  and again when the page is sent. After a press the words come only when it is over,
+  because they move what stands under them, and a button that moves away is never pressed.
+  Once the row holds something else, they go.
 - A page that asks before it is left with something typed, those lists and the job
   card, asks on our own card, Not saved yet, with Stay here and Leave without saving
   (`templates/components/leave_card.html`, `static/js/leaving.js`): for a tap on a
@@ -137,8 +161,8 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   After a save the page comes back to that row, lit in soft gold, so a shop's
   paper is checked line by line (SHOP-38).
 - The payment row, Record a payment on a shop's page, is one row in the order
-  it is filled, which scrolls sideways on a phone and never wraps, with Pay as
-  its last box (SHOP-50). A box that is seldom needed, the discount, is not in
+  it is filled, which swipes sideways on a phone, with the bar under it, and never
+  wraps, with Pay as its last box (SHOP-50). A box that is seldom needed, the discount, is not in
   the row until a small button under it opens the box in its place
   (`suppliers/pay.js`), so the row stays short and nobody has to think about it.
   One thin gold line goes all round its card, and v1's light travels on that line
@@ -332,9 +356,11 @@ sign is written in the template, before the number.
   as if it were free.
 - A number with no filter stays plain, so a year or a phone number is never
   split. Money always takes one of the styles above.
-- A money box holds a plain number with no commas, like 147500 or 1250.50, ready
-  to type over. It is a text box with a number keypad (`inputmode="decimal"`),
-  never `type="number"` (ADR-0029).
+- A money box opens with a plain number with no commas, like 147500 or 1250.50, ready
+  to type over. A person may type the number as a bill prints it, 1,47,500 or 20,603.39,
+  and a quantity with its zeros, 16.000; a comma that groups nothing, like 2,95, is refused
+  (ADR-0047). It is a text box with a number keypad (`inputmode="decimal"`), never
+  `type="number"` (ADR-0029).
 - The short figure for a big number on a phone (45.2L, 4.57Cr) comes with
   Profit. The exact number always stays beside it.
 

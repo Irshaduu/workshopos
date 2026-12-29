@@ -21,6 +21,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.days import wrong_day
 from apps.core.forms import ListSearchForm, opened_with
 from apps.core.money import MoneyFormField
+from apps.core.numbers import DIGITS
 from apps.core.text import tidy_name, tidy_spaces
 from apps.jobs.models import HOLD_NOTE_MAX_LENGTH, MILEAGE_MAX, ConcernStatus, HoldReason
 from apps.staff.models import StaffMember
@@ -46,13 +47,10 @@ from apps.vehicles.models import (
 #: Other with nothing chosen from a real pick (JOB-21).
 OTHER_STARTS_AT = "#808080"
 
-#: A mileage as people write it: digits, with commas only where they truly group a number,
-#: so the last group has three digits, and km after it (JOB-22). The digits are 0 to 9 only:
-#: Python reads more.
+#: A mileage as people write it: digits, with commas only where they truly group a number, as in
+#: every box (ADR-0047), and km after it (JOB-22).
 READING = re.compile(
-    r"(?P<digits>[0-9]{1,3}(?:,[0-9]{2,3})*,[0-9]{3}|[0-9]+)"
-    r"\s*(?:k\s*\.?\s*m\s*\.?\s*s?|kilomet(?:er|re)s?)?",
-    re.IGNORECASE,
+    rf"(?P<digits>{DIGITS})\s*(?:k\s*\.?\s*m\s*\.?\s*s?|kilomet(?:er|re)s?)?", re.IGNORECASE
 )
 #: Longer than any odometer, and Python refuses to read a very long line of digits.
 READING_MAX_LENGTH = 20

@@ -1,6 +1,6 @@
 # 0029: Money: one column and one box for every amount
 
-**Status:** Accepted (2026-11-04)
+**Status:** Accepted (2026-11-04). Its line that refuses every comma is replaced by ADR-0047.
 
 ## Context
 

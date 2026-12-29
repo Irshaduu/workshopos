@@ -62,7 +62,8 @@ Built with the products. The selling price on a product's card comes with the co
   its unit. In a box to type in, the unit is the very word chosen on the product's card, the same
   beside every number: litre, piece, metre or kg. Where one product is in view its price says the
   unit too: per litre. A can or a bottle is a piece, or its litres are typed: 2 cans of 5 litres is
-  10. A quantity follows SHOP-21, and a piece is a whole number. The unit is fixed once the product
+  10. A quantity follows SHOP-21, so 16.000 on a bill is typed as it stands, and a piece is a whole
+  number. The unit is fixed once the product
   has moved, because its old numbers would change their meaning. The customer's bill prints the
   quantity as a plain number. *New: in v1 nobody could tell whether 5 was cans or litres.*
 - **STOCK-5** A product no longer kept is turned off, never deleted, and only when its number is 0
@@ -269,25 +270,62 @@ Built with the purchases.
   the next mechanic, where one that is too high is seen by nobody. Goods typed before their bill:
   Left out for now.*
 - **STOCK-22** New purchase is one page. It lists the products bought from this shop in the last 12
-  months, the most often bought first, then the last bought, then by name, and at most 100, each
-  with an empty quantity and an empty amount. A turned-off product is not among them (STOCK-5). An
-  empty row is not saved, and a row with only one of the two asks for the other. Any other product
-  is found by its name or its category, as on the Stock list (STOCK-53), and gets a row. The search
-  shows the first 8, and says when more match: "More match. Type more of the name." One product may
-  stand on two rows, as when a bill lists one oil in two can sizes. With nothing typed nothing is
-  saved, and the page says so. On a phone a product takes one line until its quantity is typed, and
-  then its amount shows under it, so a long list stays short. *v1, changed: v1 ticked the products
-  on one page and typed them on the next, and saved an empty bill.*
-- **STOCK-23** The amount is the line's, as the bill prints it, never the price of one. Beside it
-  the page shows the price per unit it makes, and the one on the last bill that had this product,
-  from any shop, so a rate typed as an amount is seen. Both are the bill's own, before any tax at
-  its bottom, because they are compared with the paper, and free goods are no price. The price per
-  unit turns amber at half the last one or less, and at double or more, give or take a paisa,
-  because the paper rounds its rate. It is a mark, never a question, so a true offer is saved as it
-  is. The server works them out, because a script never works out money (ADR-0016). *v1: its price
-  for one, beside the line's. The last price and the mark are new: 11,800 typed as 1,180 harms the
-  cost more than an offer does. Half and double count too, because a rate typed as the amount of 2
-  makes exactly half.*
+  months, the most often bought first, then the last bought, then by name, and at most 100. A
+  turned-off product is not among them (STOCK-5). Each has a row with two empty boxes, Total quantity
+  and Total before GST, whose heads say what to copy: "2 cans of 5 litres is 10", and "Taxable value
+  or Amount", the paper's own words. A line over the rows says why these products stand there, and
+  that an empty row is not saved. At a shop where nothing was bought in those 12 months it says so,
+  and to find each product of the bill, and no bare table stands there before the first row. A row
+  with only one of its two figures asks for the other: its empty box is marked and the words stand
+  under the row, once the person has left it, never while they type in it, and again when the page is
+  sent. A figure that cannot be read says so in the same place, and so does a product that was turned
+  off meanwhile (STOCK-5). Words worked out from other figures than the row holds now go out of sight
+  until the next answer, as a price does (STOCK-23). Any other product is found by its name or its
+  category, as on the Stock list (STOCK-53). The search shows the first 8, and says when more match:
+  "More match. Type more of the name." A product that is found has the keyboard in its row: the one it
+  has, while that is empty; one more, right under it, once that is typed, because a bill may list one
+  oil in two can sizes; or a new one at the end. With nothing typed nothing is saved, and the page
+  says so. On a phone the rows swipe sideways (docs/DESIGN.md), and the box in use comes into view
+  whole: a quantity with its product's name, and an amount with the price it makes. *v1, changed: v1
+  ticked the products on one page and typed them on the next, and saved an empty bill. The heads, the
+  line over the rows and the words under one were decided from 21 to 24 December 2026, on 24 real
+  bills: each prints its taxable value, and only 8 print an amount with GST. So Total Amount, which
+  some papers print with the GST in it, is no head here.*
+- **STOCK-23** The amount is the line's, as the bill prints it before GST, never the price of one.
+  Beside it stands the price for one that it makes, with GST: what one of the goods costs on this
+  bill, its line's cost (STOCK-44) over its quantity, like "1,060 per litre". So a product has one
+  price here and on its own page (STOCK-13), whatever its bill prints. Under it stands "last bill was
+  1,007.81", what one cost on the last bill that had this product, from any shop, its lines there
+  together, and only where the two differ by 2% or more. A purchase that is being changed is never its
+  own last bill. From 30% away the price turns amber and asks, "105 per litre?", because the price of
+  one may have been typed as the amount, or cans as litres. It stops no save, so a true offer is saved
+  as it is. Free goods, with 0 as their amount, are no price: they say "Free goods", and a last bill
+  of them is passed over. Where no bill had a product kept in litres before, there is nothing to
+  compare with, so the line asks once more with the number typed: "2 litres, not 2 cans?" Until the
+  total is typed, the price counts with the usual GST, at a shop's first bill too, unless this shop's
+  last bill had none under its products; on a change, the GST this purchase had itself comes first, as
+  in the question about its total (STOCK-24). Then it follows the total (STOCK-59), its round-off too;
+  and while the total still leaves something to explain (STOCK-24), it counts as before it, but with
+  no GST at a first bill whose total is no higher than its amounts. A row that is empty and not in use
+  says no last price, so the column holds only what is being checked. The server works all of it out,
+  because a script never works out money (ADR-0016), and a price worked out from other figures than
+  its row holds now goes out of sight until the next answer; an error is none. *v1: its price for one,
+  beside the line's. The last price and the mark are new. Decided 2026-12-22 to 24: the price was the
+  bill's own, before GST, so one oil said 699.15 here and 825 on its own page. Amber stood at half the
+  last price and at double; on the second bills of the real papers it then saw 21 of 37 slips in a
+  quantity, and from 30% it sees 34, with no false mark on the 24. The price of it: at a shop's first
+  bill with no GST the price is too high until the total is typed, and at 5% GST until that GST is
+  typed.*
+- **STOCK-63** With a quantity typed and its amount still empty, the row offers the amount before GST
+  that this shop's own last bill of the product makes for that quantity, rounded half up to the paisa:
+  a button, "Fill 20,603.39", with what one cost on that bill under it. Pressed when the paper says
+  the same, it puts the figure in the box, ready to be typed over, with the keyboard there. A product
+  this shop has not brought gets no offer, a last bill of free goods is passed over, and half a piece
+  is offered nothing. Nothing is ever filled by itself, and the bill's total is never offered: it is
+  typed from the paper, so it finds an amount that was filled in without reading. It comes with the
+  page's script alone; with none, each amount is typed. *New (decided 2026-12-28). On the 24 real
+  bills it was offered 15 times: 11 were the paper's own figure, one was a paisa away, and 3 had
+  another price, which the total found each time.*
 - **STOCK-24** Total on the bill, one box under the lines, is always typed. It is the last line of
   the paper in the person's hand, it says what is to pay, and it finds a line typed wrong. A line of
   help says what it is: "This bill only, without an old balance or a payment." The page reads the
@@ -316,22 +354,22 @@ Built with the purchases.
   came. A discount on the bill is not the one of Record a payment (SHOP-58): that is money with a
   day of its own, which Office may not date far back, nor delete a week later (CHANGE-15, SHOP-61),
   while a bill is typed late and put right at any time. The reports add the two together (SHOP-59).*
-- **STOCK-59** The page reads the GST by itself, from the figures a person types anyway. An amount
-  is typed as the paper prints it, with its GST or without. When the total is 18% above the lines,
-  give or take less than a rupee, the GST stands under them: the page says so under the total, and
-  asks nothing, like "GST 18%: 1,372.88. Round off: 0.02." When the two are the same, give or take
-  as little, the GST is inside the amounts, or the bill has none, and the page names only a
-  round-off. But when this shop's last bill had GST under its products, the page says so in amber,
-  because the total before GST may have been typed: "No GST is added here. The last bill had it." On
-  a change the purchase's own GST from before counts first: "This bill had it before." It is a mark,
-  never a question. The last bill is the newest by the day its goods came, and one of free goods
-  alone says nothing about GST. When both fit, as on a bill of a few rupees, the nearer one is
-  taken. The GST is twice 9% of the lines, each half rounded half up, as CGST and SGST are printed;
-  a shop that rounds it line by line may be some paise away, and the round-off takes them. Another
-  rate is typed in the question's box. *New. Tried on 24 real bills of five shops (2026-12-18): when
-  every total that is not the lines' sum asked, 17 asked; now 3 do, each for a credit on the bill.
-  The amber mark found the total before GST, typed by mistake, at 13 of 17, all but each shop's
-  first bill.*
+- **STOCK-59** The page reads the GST by itself, from the figures a person types anyway. An amount is
+  typed as the paper prints it, with its GST or without. When the total is 18% above the lines, give
+  or take less than a rupee, the GST stands under them: the page says so under the total, and asks
+  nothing, like "GST 18%: 1,372.88. Round off: 0.02." When the two are the same, give or take as
+  little, the GST is inside the amounts, or the bill has none, and the page names only a round-off.
+  But when this shop's last bill had GST under its products, the page says so in amber, because the
+  total before GST may have been typed: "No GST is added here. The last bill had it." On a change the
+  purchase's own GST from before counts first: "This bill had it before." It is a mark, never a
+  question. The last bill is the newest by the day its goods came. One of free goods alone says
+  nothing about GST, but one that a credit paid whole does. When both fit, as on a bill of a few
+  rupees, the nearer one is taken. The GST is twice 9% of the lines, each half rounded half up, as
+  CGST and SGST are printed; a shop that rounds it line by line may be some paise away, and the
+  round-off takes them. Another rate is typed in the question's box. *New. Tried on 24 real bills of
+  five shops (2026-12-18): when every total that is not the lines' sum asked, 17 asked; now 3 do, each
+  for a credit on the bill. The amber mark found the total before GST, typed by mistake, at 13 of 17,
+  all but each shop's first bill.*
 - **STOCK-25** The GST under the products and the other charge are kept as two figures of their own,
   and both are owed. Each line's cost takes its share of them by its amount, rounded half up to the
   paisa; the paise left over go to the largest line, and a free line takes none. Neither is saved
@@ -397,7 +435,8 @@ Built with the purchases.
   someone else took a line off meanwhile. *New.*
 - **STOCK-55** On New purchase, Enter goes to the next box and never saves, and leaving the page with
   something typed asks first, on the card a job card has (JOB-47). Enter in its search goes to the
-  first product found, and the row it adds has the keyboard. The card that counts a product has one
+  first product found, and Enter there gives that product's row the keyboard (STOCK-22). Fill, once
+  pressed, gives it to the amount it filled (STOCK-63). The card that counts a product has one
   box, so there Enter sends it, and a count that differs still asks why (STOCK-9). *v1: its Opening
   Stock did both. Its New Bill did neither.*
 

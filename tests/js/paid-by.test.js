@@ -7,13 +7,13 @@ import { isPaidNow } from "../../apps/suppliers/static/suppliers/paid-by.js";
 // at Cash purchase (SHOP-69). The server decides; these words only show or hide a box.
 
 test("a part with a price at Cash purchase is paid as it is saved", () => {
-  for (const price of ["180", "40.50", "0.01", " 180 "]) {
+  for (const price of ["180", "40.50", "0.01", " 180 ", "1,200", "20,603.39"]) {
     assert.equal(isPaidNow(true, price), true, price);
   }
 });
 
-test("a part not priced, free, or with a price nobody can read yet is not", () => {
-  for (const price of ["", "0", "0.00", "1,200", "abc", "-5"]) {
+test("a part not priced, free, or with no figure yet is not", () => {
+  for (const price of ["", "0", "0.00", "abc", "."]) {
     assert.equal(isPaidNow(true, price), false, price);
   }
 });

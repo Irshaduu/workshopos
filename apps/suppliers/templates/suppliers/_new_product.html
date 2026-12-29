@@ -1,16 +1,16 @@
 {% load i18n static %}
 {% comment %}
 New product, on a card over a purchase's page (STOCK-6, STOCK-22): the Stock list's own boxes
-(inventory/_product_boxes.html), sent alone, so nothing typed on the purchase is lost. Saved, the product
-gets a row there. One whose name looks like another product's asks first, and a yes gives that product the
-row; one that is turned off opens on its own page first, in a new tab (STOCK-5).
+(inventory/_product_boxes.html), sent with the purchase's own, which stay as they are, so the product gets its
+row there. One whose name looks like another product's asks first, and a yes gives that product the row, the
+one it has while that is empty; one that is turned off opens on its own page first, in a new tab (STOCK-5).
 {% endcomment %}
 <dialog class="form-dialog" id="asked-dialog" aria-labelledby="asked-dialog-title">
   <div class="form-dialog__head">
     <h2 class="form-dialog__title" id="asked-dialog-title">{% translate "New product" %}</h2>
     <button class="form-dialog__close" type="button" aria-label="{% translate 'Close' %}" data-dialog-close><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#x"></use></svg></button>
   </div>
-  <form class="form-dialog__form" hx-post="{{ card_address }}" hx-target="#asked-card" hx-swap="innerHTML" hx-indicator="#card-progress" hx-sync="this:drop">
+  <form class="form-dialog__form" hx-post="{{ card_address }}" hx-include="#purchase-rows input" hx-target="#asked-card" hx-swap="innerHTML" hx-indicator="#card-progress" hx-sync="this:drop">
     {% csrf_token %}
     {% include "inventory/_product_boxes.html" with product=None %}
     {% if same_name %}

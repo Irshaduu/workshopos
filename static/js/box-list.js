@@ -30,7 +30,7 @@ function startList(form) {
     }
     event.preventDefault();
     const beside = (part) => card(part) === card(event.target);
-    // Only those that show: a phone shows an amount's box only once its quantity is typed (STOCK-55).
+    // Only those that show: why a purchase changes is asked only once its money does (STOCK-28).
     const all = boxes().filter((box) => beside(box) && box.getClientRects().length > 0);
     const next = nextBox(all, event.target);
     if (next) {

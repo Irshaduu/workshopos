@@ -88,7 +88,7 @@ def test_shop_26_a_part_on_the_way_has_its_received_emptied(shop):
         ({"name": "  "}, "name", "Type the part."),
         ({"ordered_on": ""}, "ordered_on", "Type the day it was ordered."),
         ({"ordered_on": "soon"}, "ordered_on", "Type a date, day first."),
-        ({"shop_price": "3,400"}, "shop_price", "with no commas"),
+        ({"shop_price": "3,40"}, "shop_price", "Type it in numbers"),
         ({"shop_price": "-1"}, "shop_price", "An amount cannot be negative."),
         # Days ago: worked out as the test runs, which may be after midnight.
         ({"ordered_on": -1}, "ordered_on", "This day is in the future."),

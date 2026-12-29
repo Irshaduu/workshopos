@@ -64,6 +64,31 @@
     margin-bottom: var(--space-2);
   }
 
+  /* A long row's columns: each page gives its own */
+  .lab-long-good { min-width: var(--line-good-width); }
+  .lab-long-many { min-width: var(--line-many-width); }
+  .lab-long-amount { min-width: var(--line-amount-width); }
+  .lab-long-price-cell { min-width: var(--line-price-width); }
+
+  /* With room for all of it a row has no number */
+  @container (min-width: 700px) {
+    .lab-long .long__index { display: none; }
+    .lab-long .long__index + * { padding-left: var(--space-4); }
+    .lab-long .long__words { left: var(--space-4); }
+  }
+
+  .lab-long-price {
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  .lab-long-last {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
   /* Confirmation card samples, side by side */
   .lab-confirms {
     display: grid;

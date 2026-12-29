@@ -1,0 +1,7 @@
+{% comment %}
+The bar under a row that swipes sideways (static/css/long-row.css): its size says how much of the row shows, and
+its place where you are. A phone hides its own bar, and an iPhone lets no page show it, so we draw one. Only a
+touch screen has it, only while something is out of view, and it is a sign, never a handle: the finger swipes the
+row. static/js/long-row.js keeps it.
+{% endcomment %}
+<div class="long__bar" aria-hidden="true" data-long-bar hidden><span class="long__track"><span class="long__thumb"></span></span></div>

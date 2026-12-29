@@ -4,8 +4,9 @@
 New purchase, and a purchase's change (docs/rules/stock.md, STOCK-19 to STOCK-28, STOCK-55, STOCK-57): one
 page, from v1's New Bill and its edit, as the Stock lab chose it. What the shop's bill prints at its top;
 a row for each product (suppliers/_purchase_row.html), with the search for another one under them; and the
-foot, with Total on the bill. The server works out every figure as it is typed (suppliers/_purchase_read.html),
-because a script never works out money (ADR-0016). A save that has something to ask comes back with one
+foot, with Total on the bill. On a phone the rows swipe sideways (css/long-row.css, js/long-row.js). The server
+works out every figure as it is typed (suppliers/_purchase_read.html), because a script never works out money
+(ADR-0016). A save that has something to ask comes back with one
 card over the page, inside the page's own form, so its answers go with all that was typed
 (suppliers/_purchase_question.html, STOCK-37).
 Enter goes from box to box and never saves, and leaving with something typed asks first
@@ -16,12 +17,14 @@ with what it found.
 
 {% block page_css %}
   <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
+  <link rel="stylesheet" href="{% static 'css/long-row.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/parts.css' %}">
   <link rel="stylesheet" href="{% static 'suppliers/purchases.css' %}">
 {% endblock %}
 {% block page_js %}
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/box-list.js' %}" type="module"></script>
+  <script src="{% static 'js/long-row.js' %}" type="module"></script>
   <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>
   <script src="{% static 'suppliers/purchase.js' %}" type="module"></script>
   {% if perms.inventory.save_product %}<script src="{% static 'inventory/unit.js' %}" type="module"></script>{% endif %}
@@ -58,15 +61,32 @@ with what it found.
 
   <section class="panel lines" aria-labelledby="lines-title">
     <div class="panel__head"><h2 class="panel__title" id="lines-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#boxes"></use></svg>{% translate "Products" %}</h2><span class="title-count title-count--card num" id="lines-typed">{% include "suppliers/_lines_typed.html" %}</span></div>
-    <p class="lines__words" aria-hidden="true"><span>{% translate "Product" %}</span><span>{% translate "Quantity" %}</span><span class="lines__wide">{% translate "Amount on the bill" %}</span><span class="lines__wide">{% translate "Price" %} {% include "components/per_unit.html" %}</span></p>
-    {% comment %}Any figure typed here, or in the foot, asks the server for them all again; a newer ask stops an older one.{% endcomment %}
-    <ul class="lines__rows" id="purchase-rows" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
-      {% for row, quantity, amount, price in goods %}{% include "suppliers/_purchase_row.html" %}{% endfor %}
-    </ul>
+    {% if is_listed %}
+      <p class="lines__note">{% blocktranslate %}Bought here in the last 12 months. Fill only what is on the bill: an empty row is not saved. Not in the list? <a href="#find-product">Find it under the list</a>.{% endblocktranslate %}</p>
+    {% elif not purchase %}
+      {% comment %}What was bought here may be turned off since, and then the list is empty too.{% endcomment %}
+      <p class="lines__note">{% if brought_nothing %}{% translate "Nothing was bought here in the last 12 months." %} {% endif %}{% translate "Find each product of the bill below: it gets a row here, and next time it is in the list." %}</p>
+    {% endif %}
+    <div class="long" data-long>
+      <div class="long__scroll">
+        {% comment %}Any figure typed here, or in the foot, asks the server for them all again; a newer ask stops an older one.{% endcomment %}
+        <table class="long__table lines__table" id="purchase-rows" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
+          <thead><tr>
+            <th class="long__index" scope="col"><span aria-hidden="true">#</span><span class="sr-only">{% translate "Row" %}</span></th>
+            <th class="lines__good" scope="col">{% translate "Product" %}</th>
+            <th class="lines__many" scope="col">{% translate "Total quantity" %} <small>{% translate "2 cans of 5 litres is 10" %}</small></th>
+            <th class="lines__amount" scope="col">{% translate "Total before GST" %} <small>{% translate "Taxable value or Amount" %}</small></th>
+            <th class="lines__per" scope="col">{% translate "Price for one" %} <small>{% translate "with GST" %}</small></th>
+          </tr></thead>
+          {% for row, quantity, amount, said in goods %}{% include "suppliers/_purchase_row.html" %}{% endfor %}
+        </table>
+      </div>
+      {% include "components/long_bar.html" %}
+    </div>
     <div class="finder">
       <div class="field">
-        <label class="field__label" for="find-product">{% if goods %}{% translate "Another product" %}{% else %}{% translate "Find a product" %}{% endif %}</label>
-        <div class="search"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg><input class="search__input" id="find-product" name="find" type="search" maxlength="201" value="{{ search }}" placeholder="{% translate 'Type its name or category' %}" autocomplete="off" spellcheck="false" hx-get="{{ opened.find_address }}" hx-trigger="input delay:300ms" hx-target="#products-found" hx-swap="innerHTML" hx-sync="this:replace"></div>
+        <label class="field__label" for="find-product">{% if is_listed or purchase %}{% translate "Another product" %}{% else %}{% translate "Find a product" %}{% endif %}</label>
+        <div class="search"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg><input class="search__input" id="find-product" name="find" type="search" maxlength="201" value="{{ search }}" placeholder="{% translate 'Name or category' %}" autocomplete="off" spellcheck="false" hx-get="{{ opened.find_address }}" hx-trigger="input delay:300ms" hx-target="#products-found" hx-swap="innerHTML" hx-sync="this:replace"></div>
         <noscript><button class="btn" type="submit" formaction="{{ opened.find_address }}" formnovalidate>{% translate "Find" %}</button></noscript>
       </div>
       <div id="products-found">{% if found %}{% include "suppliers/_products_found.html" %}{% endif %}</div>

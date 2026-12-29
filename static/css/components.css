@@ -337,6 +337,12 @@
     white-space: nowrap;
   }
 
+  /* A sign in it keeps its width: the base style lets it shrink to nothing, and in a table Safari's
+     engine then leaves it out of the badge's width, and the word runs past the edge. */
+  .badge > .icon {
+    max-width: none;
+  }
+
   .badge::before {
     content: "";
     width: 0.45em;

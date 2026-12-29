@@ -52,7 +52,7 @@ workshopos/
 
 | App | Holds |
 |---|---|
-| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, money with its one rule for rounding and the ways it is paid, a quantity's box and its words, a typed day, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
+| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, how a typed number is read (ADR-0047), money with its one rule for rounding and the ways it is paid, a quantity's box and its words, a typed day, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
 | `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, each branch's letterhead with its logo (ADR-0040), status, the module list and switches (ADR-0011) |
 | `accounts` | users, memberships, roles, platform staff, login security, devices (each browser's session, ADR-0027) |
 | `audit` | change history: deleted, edited, back-dated |
@@ -212,7 +212,8 @@ How each workshop's data stays its own: ADR-0023.
   even with no `full_clean()`, so PostgreSQL never rounds it silently; and a check
   in the model's `Meta` makes PostgreSQL refuse it too. An amount is typed into its
   column's box, `MoneyFormField`: Django's decimal form field in a text box, which
-  takes only digits, one point and a minus, and refuses extra decimals. A form that
+  takes digits, one point, a minus, and a comma only where a bill prints one (ADR-0047),
+  and refuses extra decimals. A form that
   never sent a box is refused, so a saved amount is never wiped. What a person types is
   never rounded, only refused; an amount the system works out, like a quantity times a
   price, is rounded half up to the paisa, by `rounded()` in Python and `Round` in a column

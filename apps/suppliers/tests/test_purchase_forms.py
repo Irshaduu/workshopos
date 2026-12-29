@@ -13,7 +13,7 @@ from apps.accounts.tests.factories import MembershipFactory
 from apps.core.days import DAY_IN_THE_FUTURE, DAY_LONG_PAST
 from apps.inventory.models import Unit
 from apps.inventory.tests.factories import ProductFactory
-from apps.suppliers.forms import GoodsRow, PurchaseForm, rows_sent
+from apps.suppliers.forms import GoodsRow, PurchaseForm, rows_sent, rows_with
 from apps.suppliers.purchase_check import NO_ANSWERS, Answers, TypedLine
 from apps.suppliers.tests.factories import PurchaseFactory, PurchaseLineFactory
 from apps.suppliers.tests.purchases import ago
@@ -40,7 +40,7 @@ def a_row(product, quantity="1", amount="900", line=None, last=None):
     return row, {f"quantity-{row.id}": quantity, f"amount-{row.id}": amount}
 
 
-def form_of(*rows, purchase=None, answers_card=False, **boxes):
+def form_of(*rows, purchase=None, answers_card=False, is_typed=False, **boxes):
     """The form of a page with these rows. A change's page sends what its boxes opened with too."""
     data = sent(**boxes)
     for row, typed in rows:
@@ -58,8 +58,9 @@ def form_of(*rows, purchase=None, answers_card=False, **boxes):
             "initial-total": str(purchase.total),
             "reason": data.get("reason", ""),
         }
+    lists = [row for row, _typed in rows]
     return PurchaseForm(
-        data, rows=[row for row, _typed in rows], purchase=purchase, answers_card=answers_card
+        data, rows=lists, purchase=purchase, answers_card=answers_card, is_typed=is_typed
     )
 
 
@@ -84,6 +85,50 @@ def test_stock_22_the_rows_come_in_the_pages_own_order_and_anything_else_is_none
     assert found == [(first, grease), (second, grease)]
 
 
+def sent_rows(*rows):
+    """What a page sends of its rows: each one's product, quantity and amount, as they are typed."""
+    data = {}
+    for product, quantity, amount in rows:
+        row = uuid.uuid7()
+        data |= {f"row-{row}": str(product), f"quantity-{row}": quantity, f"amount-{row}": amount}
+    return data
+
+
+def test_stock_22_a_product_found_again_gets_its_empty_row():
+    oil, grease = uuid.uuid7(), uuid.uuid7()
+    # A row with only a space in it is empty. The first of two is the one.
+    data = sent_rows((grease, "", ""), (oil, "16", "900"), (oil, " ", ""), (oil, "", ""))
+
+    rows, place = rows_with(data, oil)
+
+    assert (rows, place) == (rows_sent(data), 2)
+
+
+@pytest.mark.parametrize("half", [("16", ""), ("", "900"), ("16", "900")])
+def test_stock_22_a_product_whose_row_is_typed_gets_one_more_right_under_its_last(half):
+    """A bill may list one oil in two can sizes. A row with only one figure is typed too."""
+    oil, grease = uuid.uuid7(), uuid.uuid7()
+    data = sent_rows((oil, *half), (oil, "8", "450"), (grease, "", ""))
+
+    rows, place = rows_with(data, oil)
+
+    assert place == 2
+    assert [product for _row, product in rows] == [oil, oil, oil, grease]
+    new = rows.pop(place)
+    assert new[0] not in dict(rows)
+    assert rows == rows_sent(data)
+
+
+def test_stock_22_a_product_with_no_row_gets_a_new_one_at_the_end():
+    oil, grease = uuid.uuid7(), uuid.uuid7()
+    data = sent_rows((grease, "", ""))
+
+    rows, place = rows_with(data, oil)
+
+    assert (place, [product for _row, product in rows]) == (1, [grease, oil])
+    assert rows_with({}, oil)[1] == 0
+
+
 def test_stock_22_only_the_rows_with_both_boxes_are_lines(oil):
     row, typed = a_row(oil, "4.5", "4500.50")
     empty = a_row(oil, "", "")
@@ -101,6 +146,30 @@ def test_stock_23_while_it_is_typed_the_lines_are_those_that_can_be_read_already
 
     assert not form.is_valid()
     assert [line.amount for line in form.lines()] == [4000]
+
+
+def test_stock_4_the_figures_are_typed_as_the_bill_prints_them(oil):
+    form = form_of(a_row(oil, "16.000", "11,186.44"), total="13,200.00")
+
+    assert form.is_valid(), form.errors
+    assert form.lines() == [TypedLine(oil.pk, D("16"), D("11186.44"))]
+    assert form.typed().total == 13200
+
+
+def test_a_refused_page_points_at_its_first_wrong_box_in_the_pages_own_order(oil):
+    """The total stands under the rows."""
+    row = a_row(oil, "4", "")
+    form = form_of(row, total="", came_on="")
+    form.is_valid()
+
+    assert list(form.fields)[:5] == [
+        "bill_number",
+        "bill_date",
+        "came_on",
+        f"quantity-{row[0].id}",
+        f"amount-{row[0].id}",
+    ]
+    assert list(form.errors) == ["came_on", "total", f"amount-{row[0].id}"]
 
 
 @pytest.mark.parametrize("amount", ["0", "0.00", "00"])
@@ -121,6 +190,15 @@ def test_stock_22_a_row_has_both_its_boxes_or_neither(oil, quantity, amount, wro
     form = form_of(row)
 
     assert list(form.errors) == [f"{wrong}-{row[0].id}"]
+
+
+def test_stock_22_a_space_in_a_row_that_is_not_on_the_bill_is_no_figure(oil):
+    empty, typed = a_row(oil, " ", " "), a_row(oil, " 4 ", " 900 ")
+
+    form = form_of(empty, typed)
+
+    assert form.is_valid(), form.errors
+    assert [(line.quantity, line.amount) for line in form.lines()] == [(4, 900)]
 
 
 def test_stock_4_a_piece_is_a_whole_number():
@@ -177,6 +255,46 @@ def test_stock_29_it_names_just_the_boxes_this_person_changed(line, boxes, chang
     form.is_valid()
 
     assert form.changed() == changed
+
+
+def test_stock_5_a_row_of_a_turned_off_product_says_so_while_its_goods_would_move(line):
+    line.product.is_active = False
+    line.product.save()
+
+    # Another amount leaves the goods where they are.
+    assert change_of(line, amount="9000", total="10620", is_typed=True).is_valid()
+    moves = (
+        change_of(line, quantity="9", is_typed=True),
+        change_of(line, quantity="", is_typed=True),
+        change_of(line, came_on=ago(3).isoformat(), is_typed=True),
+    )
+    assert [list(form.errors) for form in moves] == [[f"quantity-{line.pk}"]] * 3
+    # What someone else changed since the page opened is not this person's.
+    opened = {f"initial-quantity-{line.pk}": "12", f"quantity-{line.pk}": "12"}
+    same = PurchaseForm(
+        change_of(line, total="11800").data | opened,
+        rows=[GoodsRow(line.pk, line.product, line)],
+        purchase=line.purchase,
+        is_typed=True,
+    )
+    assert same.is_valid(), same.errors
+    more, boxes = a_row(line.product, "1", "900")
+    typed = change_of(line, rows=[(more, boxes)], is_typed=True)
+    assert list(typed.errors) == [f"quantity-{more.id}"]
+    # The save itself is refused by its service, which first looks whether it is a repeat.
+    assert change_of(line, quantity="9").is_valid()
+
+
+def test_stock_29_the_saved_lines_come_first_wherever_a_new_row_stands(line):
+    """As the purchase keeps them, so a change that is sent twice reads the same."""
+    new, boxes = a_row(line.product, "4", "4000")
+    saved = GoodsRow(line.pk, line.product, line)
+    boxes |= {f"quantity-{line.pk}": "10", f"amount-{line.pk}": "10000"}
+
+    form = PurchaseForm(sent() | boxes, rows=[new, saved], purchase=line.purchase)
+    form.is_valid()
+
+    assert [one.quantity for one in form.lines()] == [10, 4]
 
 
 def test_stock_57_a_new_row_is_a_change_of_the_lines(line):

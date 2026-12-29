@@ -271,6 +271,8 @@ def test_job_22_an_empty_box_means_no_reading(typed):
         "13,20",
         "123,45",
         "1,32,02",
+        "0,500",
+        "123,45,678",
         "9" * 5000,
         "85000 2",
         "1_000",
@@ -406,10 +408,14 @@ def test_job_32_an_empty_labour_box_means_zero(place):
 
 @pytest.mark.parametrize(
     ("typed", "words"),
-    [("-1", "cannot be negative"), ("2,950", "no commas"), ("2950.555", "at most")],
+    [("-1", "cannot be negative"), ("2,95", "in numbers"), ("2950.555", "at most")],
 )
 def test_job_32_a_wrong_amount_is_refused_in_plain_words(place, typed, words):
     assert words in office(place, labour=typed).errors["labour"][0]
+
+
+def test_job_32_a_labour_typed_as_a_bill_prints_it_is_taken(place):
+    assert office(place, labour="1,47,500.50").cleaned_data["labour"] == Decimal("147500.50")
 
 
 def test_adr_29_a_labour_box_never_sent_refuses_the_form(place):

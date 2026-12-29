@@ -337,7 +337,7 @@ def test_settle_17_a_boxs_own_problem_is_named_for_a_screen_reader(client, offic
     ("typed", "box"),
     [
         ({"cash": "1.005"}, "cash"),
-        ({"upi": "2,950"}, "upi"),
+        ({"upi": "2,95"}, "upi"),
         ({"cash": "100", "paid_on": "2999-01-01"}, "paid_on"),
         # Wrong together, so no box has an error of its own: the one typed in, else the first.
         ({}, "cash"),

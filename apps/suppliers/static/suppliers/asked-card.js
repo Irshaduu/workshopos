@@ -5,8 +5,8 @@
 // Payments button is a link to the card's own address, which sends the page with the card open.
 
 // Whether a card's quantity, price or Paid by differs from what the card opened with. Text is
-// enough, because this only shows a box: 4200 typed as 4200.00 shows it for nothing, and the
-// server asks for no reason then.
+// enough, because this only shows a box: 4200 typed as 4,200 shows it for nothing, and the server
+// asks for no reason then. So the browser never asks for one either.
 export function differs(boxes) {
   return boxes.some(({ typed, opened }) => typed.trim() !== opened.trim());
 }
@@ -23,9 +23,7 @@ function startWhy(form) {
     .filter((name) => form.elements[name])
     .map((name) => ({ box: form.elements[name], opened: form.elements[`initial-${name}`].value }));
   const show = () => {
-    const asks = refused || differs(boxes.map(({ box, opened }) => ({ typed: box.value, opened })));
-    why.hidden = !asks;
-    why.querySelector("input").required = asks;
+    why.hidden = !(refused || differs(boxes.map(({ box, opened }) => ({ typed: box.value, opened }))));
   };
   form.addEventListener("input", show);
   show();
