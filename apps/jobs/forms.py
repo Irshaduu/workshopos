@@ -277,7 +277,7 @@ class OfficeJobCardForm(JobCardForm):
         widget=forms.TextInput(attrs=box(inputmode="tel", autocomplete="off")),
     )
     labour = MoneyFormField(
-        label=_("Labour Charge (₹)"),
+        label=_("Labour Charge"),
         allow_zero=True,
         zero_is_empty=True,
         required=False,

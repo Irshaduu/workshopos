@@ -246,11 +246,10 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(var(--bill-box-width), 100%), 1fr));
     align-items: start;
-    gap: var(--space-3);
+    gap: var(--space-4) var(--space-3);
   }
 
   .bill-top__boxes .field {
-    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
   }
 
@@ -326,13 +325,6 @@
   .line__amount {
     grid-row: 2 / 4;
     grid-column: 2;
-  }
-
-  /* The rupee sign stands at the box's left, so a long amount never runs under it. */
-  .line__amount .field__input,
-  .bill-foot__box .field__input,
-  .ask__gst .field__input {
-    padding-left: var(--space-8);
   }
 
   .line__per {
@@ -508,6 +500,11 @@
 
   .bill-foot__row > div:first-child {
     flex: 1 1 var(--stock-box-width);
+  }
+
+  /* Beside its box and not under it, so in a narrow column: its lines are made as long as each other. */
+  .bill-foot__row .field__hint {
+    text-wrap: balance;
   }
 
   .bill-foot__box {

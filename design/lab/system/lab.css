@@ -177,6 +177,8 @@
   .s-control { background: var(--color-border-control); }
   .s-text { background: var(--color-text); }
   .s-muted { background: var(--color-text-muted); }
+  .s-hint { background: var(--color-text-hint); }
+  .s-in-use { background: var(--color-field-in-use); }
   .s-primary { background: var(--color-primary); }
   .s-primary-soft { background: var(--color-primary-soft); }
   .s-success { background: var(--color-success); }

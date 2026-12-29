@@ -128,6 +128,13 @@ def test_stock_4_a_quantity_stands_with_its_unit(quantity, unit, said):
 
 
 def test_stock_4_every_unit_has_its_words():
+    names = {unit: Product(unit=unit).unit_name for unit in Unit}
+    assert names == {
+        Unit.PIECE: "piece",
+        Unit.LITRE: "litre",
+        Unit.KILOGRAM: "kg",
+        Unit.METRE: "metre",
+    }
     for unit in Unit:
         product = Product(unit=unit, usually_kept=Decimal("2"))
         assert product.units

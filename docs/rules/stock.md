@@ -50,7 +50,8 @@ Built with the products. The selling price on a product's card comes with the co
   in every category and offered the one it found. v1, changed: v1's database rule looked at exact
   capitals.*
 - **STOCK-4** The units are piece, litre, kilogram and metre, and every quantity on a screen stands
-  with its unit. A can or a bottle is a piece, or its litres are typed: 2 cans of 5 litres is 10. A
+  with its unit. In a box to type in, the unit is one word beside every number: litre, piece, metre
+  or kg. A can or a bottle is a piece, or its litres are typed: 2 cans of 5 litres is 10. A
   quantity follows SHOP-21, and a piece is a whole number. The unit is fixed once the product has
   moved, because its old numbers would change their meaning. The customer's bill prints the quantity
   as a plain number. *New: in v1 nobody could tell whether 5 was cans or litres.*

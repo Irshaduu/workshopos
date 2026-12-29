@@ -94,7 +94,6 @@
   .signin .field__input {
     min-height: var(--signin-control-height);
     padding: 0 var(--space-4);
-    border-radius: var(--radius-lg);
   }
 
   /* The code is read back digit by digit (v1). */

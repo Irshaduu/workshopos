@@ -18,7 +18,7 @@ line under the box says what the number typed would change, worked out by the se
     <input type="hidden" name="said-{{ product.pk }}" value="{{ shelf.number|stringformat:'s' }}">
     <div class="field">
       <label class="field__label" for="{{ box.auto_id }}">{% translate "How many are really there?" %}</label>
-      <div class="unit-box">{{ box }}<span class="unit-box__unit" aria-hidden="true">{{ product.units }}</span></div>
+      {% include "components/figure_box.html" with field=box unit=product.unit_name only %}
       {% if box.errors %}<p class="field__error" id="{{ box.auto_id }}_error">{{ box.errors.0 }}</p>{% endif %}
     </div>
     <p class="sum-line" id="count-difference" aria-live="polite">{% include "inventory/_difference.html" with look=card.look %}</p>

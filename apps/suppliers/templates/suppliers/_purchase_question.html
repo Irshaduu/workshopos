@@ -42,9 +42,9 @@ behind asks again.
     {% with left=questions.left %}{% if left %}
       <fieldset class="ask">
         <legend class="ask__title" id="left-words">{% include "suppliers/_left_words.html" %}</legend>
-        <div class="field ask__gst">
+        <div class="field ask__gst" hx-post="{{ opened.left_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
           <label class="field__label" for="{{ form.gst.auto_id }}">{{ form.gst.label }}</label>
-          <div class="pay__money" hx-post="{{ opened.left_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">{{ form.gst }}</div>
+          {% include "components/figure_box.html" with field=form.gst only %}
           {% if form.gst.errors %}<p class="field__error" id="{{ form.gst.auto_id }}_error">{{ form.gst.errors.0 }}</p>{% endif %}
           <p class="field__hint" id="{{ form.gst.auto_id }}_helptext">{% blocktranslate with usual=left.usual|floatformat:"-2g" %}18% of them is {{ usual }}.{% endblocktranslate %} {{ form.gst.help_text }}</p>
         </div>

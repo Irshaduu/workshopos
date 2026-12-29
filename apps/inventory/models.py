@@ -214,8 +214,13 @@ class Product(WorkshopModel):
                 raise ValidationError({"usually_kept": problem})
 
     @property
+    def unit_name(self):
+        """Its unit's one word, which a box says beside every number typed in it: litre, kg."""
+        return unit_word(1, self.unit)
+
+    @property
     def units(self):
-        """Its unit's word beside an empty box: litres."""
+        """Its unit's word for many, where a line of words names it: litres."""
         return unit_word(2, self.unit)
 
     @property

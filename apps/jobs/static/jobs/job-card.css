@@ -556,14 +556,21 @@
   }
 
   .job-input {
+    --job-fill: var(--color-field);
+
     width: 100%;
     min-height: var(--tap-min);
     padding: 0 var(--space-3);
     border: 1px solid var(--color-border-control);
-    border-radius: var(--radius-md);
-    background: var(--color-field);
+    border-radius: var(--radius-lg);
+    background: var(--job-fill);
     color: var(--color-text);
     font-size: var(--text-base);
+  }
+
+  /* The box in use is a little warm, as on every form, an empty one too. */
+  .job-input:focus-visible {
+    background: var(--color-field-in-use);
   }
 
   /* A plate, a chassis code and a VIN show in capitals as they are typed (v1). The server
@@ -579,7 +586,8 @@
      edges. */
   .job-input:enabled:placeholder-shown:not(.is-offered, .is-changed, [aria-invalid="true"]),
   select.job-input:enabled:has(option[value=""]:checked):not(.is-changed, [aria-invalid="true"]) {
-    background: var(--color-surface);
+    --job-fill: var(--color-surface);
+
     box-shadow: inset var(--mark-width) 0 0 var(--color-danger);
   }
 
@@ -709,7 +717,7 @@
     width: var(--job-swatch-width);
     height: var(--tap-min);
     border: 1px solid var(--color-swatch-edge);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-lg);
     background: var(--paint);
     cursor: pointer;
   }
@@ -831,7 +839,7 @@
     min-height: var(--tap-min);
     padding: 0 var(--space-3);
     border: 1px solid transparent;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     font-weight: var(--weight-semibold);
     cursor: pointer;
   }
@@ -876,7 +884,7 @@
     min-height: var(--tap-min);
     padding: 0 var(--space-3);
     border: 1px solid var(--color-border-control);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--color-surface);
     color: var(--color-text-muted);
     font-weight: var(--weight-semibold);
@@ -968,8 +976,25 @@
     text-transform: uppercase;
   }
 
+  /* Its rupee sign lies on the box, at its start, as in every money box. The box itself stays the
+     job card's own, with its marks for empty and changed (JOB-47, JOB-48). */
+  .job-labour__money {
+    position: relative;
+  }
+
+  .job-labour__sign {
+    position: absolute;
+    inset: 0 auto 0 var(--space-3);
+    display: flex;
+    align-items: center;
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold);
+    pointer-events: none;
+  }
+
   .job-labour .job-input {
     width: var(--job-labour-width);
+    padding-left: var(--space-8);
     font-weight: var(--weight-bold);
     text-align: right;
   }

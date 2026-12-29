@@ -18,7 +18,7 @@ paid on top, then one money box for each method (SETTLE-15, SETTLE-21, SETTLE-39
   {% for box in form.money_boxes %}
     <div class="field">
       <label class="field__label" for="{{ box.id_for_label }}">{{ box.label }}</label>
-      <div class="pay__money">{{ box }}</div>
+      {% include "components/figure_box.html" with field=box only %}
       {% if box.errors %}<p class="field__error" id="{{ box.auto_id }}_error">{{ box.errors.0 }}</p>{% endif %}
     </div>
   {% endfor %}

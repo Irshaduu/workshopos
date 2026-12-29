@@ -178,15 +178,18 @@ function contrastFindings() {
     if (seen < NORMAL_TEXT) findings.push(`placeholder contrast: ${named(field)} ${seen.toFixed(2)}`);
   }
   // A box drawn by the browser itself, like a radio button or a colour box, is the
-  // browser's own look, which WCAG leaves out.
+  // browser's own look, which WCAG leaves out. A figure's box draws the edge of the input in it
+  // (components.css, .figure-box). A line of no width is no edge, whatever colour it has.
   const boxes = "input:not([type=hidden], [type=checkbox], [type=radio], [type=color], [type=range]), select, textarea";
   for (const field of document.querySelectorAll(boxes)) {
     if (!shown(field) || isDisabled(field) || Number(getComputedStyle(field).opacity) === 0) continue;
-    const style = getComputedStyle(field);
-    const around = backdrops(field.parentElement)[0];
+    const box = field.closest(".figure-box") ?? field;
+    const style = getComputedStyle(box);
+    const around = backdrops(box.parentElement)[0];
     const own = colourOf(style.backgroundColor);
     const fill = own ? over(own, around) : around;
-    const edge = over(colourOf(style.borderTopColor) ?? fill, fill);
+    const line = parseFloat(style.borderTopWidth) > 0 ? colourOf(style.borderTopColor) : null;
+    const edge = line ? over(line, fill) : fill;
     const best = Math.max(ratio(edge, around), ratio(fill, around));
     if (best < FIELD_EDGE) findings.push(`field edge: ${named(field)} ${best.toFixed(2)}, needs ${FIELD_EDGE}`);
   }
@@ -285,19 +288,30 @@ function lineFindings() {
   return findings;
 }
 
-/** Ids that more than one element has. A label names the first element with its id, so a
- * second form with a box of the same name would leave its box with no name for a screen
- * reader; a link by id, like aria-describedby, finds the first one too. A card over the page
- * counts while it is closed: its boxes are on the page, only hidden. Ids do not change with
- * the width, so this is measured once for each page. */
+/** Ids that more than one element has, and words an element names by an id that nothing has. A
+ * label names the first element with its id, so a second form with a box of the same name would
+ * leave its box with no name for a screen reader; a link by id, like aria-describedby, finds the
+ * first one too, and one that finds nothing, like a hint its page left out, says nothing. A card
+ * over the page counts while it is closed: its boxes are on the page, only hidden. Ids do not
+ * change with the width, so this is measured once for each page. */
 export function idFindings() {
   const found = new Map();
   for (const element of document.querySelectorAll("[id]")) {
     if (element.id) found.set(element.id, [...(found.get(element.id) ?? []), element]);
   }
-  return [...found.values()]
+  const twice = [...found.values()]
     .filter((elements) => elements.length > 1)
     .map((elements) => `id used ${elements.length} times: ${elements.map(named).join("; ")}`);
+  const lost = ["aria-describedby", "aria-labelledby"].flatMap((link) =>
+    [...document.querySelectorAll(`[${link}]`)].flatMap((element) =>
+      element
+        .getAttribute(link)
+        .split(/\s+/)
+        .filter((id) => id && !found.has(id))
+        .map((id) => `${link} finds nothing: ${named(element)} names ${id}`),
+    ),
+  );
+  return [...twice, ...lost];
 }
 
 /** Whether two solid colours are the same. */
@@ -326,6 +340,14 @@ export function sandFindings() {
   return findings;
 }
 
+/** Hints that stand under one of two boxes side by side, where they break into short lines. A hint
+ * stands under the whole row (docs/DESIGN.md, Components). */
+function hintFindings() {
+  return [...document.querySelectorAll(".form-row .field__hint")]
+    .filter(shown)
+    .map((hint) => `hint under half a row: ${named(hint)}`);
+}
+
 /** The longest wait for the page to settle, in milliseconds: a change held paused would
  * otherwise keep the test waiting until the step's time limit. */
 const SETTLE_LIMIT = 2000;
@@ -344,5 +366,11 @@ async function settled() {
 /** Every finding on the page open now, at the width it is shown at. */
 export async function findings() {
   await settled();
-  return [...contrastFindings(), ...tapFindings(), ...reflowFindings(), ...lineFindings()];
+  return [
+    ...contrastFindings(),
+    ...tapFindings(),
+    ...reflowFindings(),
+    ...lineFindings(),
+    ...hintFindings(),
+  ];
 }

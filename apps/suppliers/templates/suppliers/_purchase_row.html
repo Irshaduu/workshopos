@@ -9,9 +9,9 @@ because one product may stand on two rows.
 <li class="line">
   <input type="hidden" name="row-{{ row.id }}" value="{{ product.pk }}">
   <p class="line__who"><span class="line__name">{{ product.name }}</span><span class="line__under">{{ product.category }}</span></p>
-  <div class="unit-box line__quantity"><label class="sr-only" for="{{ quantity.auto_id }}">{{ quantity.label }}</label>{{ quantity }}<span class="unit-box__unit" aria-hidden="true">{{ product.units }}</span></div>
+  <div class="line__quantity"><label class="sr-only" for="{{ quantity.auto_id }}">{{ quantity.label }}</label>{% include "components/figure_box.html" with field=quantity unit=product.unit_name only %}</div>
   <label class="line__amount-word" for="{{ amount.auto_id }}">{% translate "Amount on the bill" %}<span class="sr-only"> {{ product.name }}</span></label>
-  <div class="pay__money line__amount">{{ amount }}</div>
+  <div class="line__amount">{% include "components/figure_box.html" with field=amount only %}</div>
   <p class="line__per" id="per-{{ row.id }}">{% include "suppliers/_line_price.html" %}</p>
   {% if quantity.errors %}<p class="field__error line__error" id="{{ quantity.auto_id }}_error">{{ quantity.errors.0 }}</p>{% endif %}
   {% if amount.errors %}<p class="field__error line__error" id="{{ amount.auto_id }}_error">{{ amount.errors.0 }}</p>{% endif %}

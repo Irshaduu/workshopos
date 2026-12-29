@@ -133,6 +133,20 @@ def test_stock_22_it_lists_what_this_shop_brings_with_every_box_empty(
     assert sent["came_on"] == timezone.localdate().isoformat()
 
 
+def test_stock_4_a_rows_box_says_the_units_own_word_beside_every_number(
+    office, member, shop, oil, grease
+):
+    """Decided 2026-12-23: one word for each unit in a box, as on a count."""
+    save(member, shop, a_bill(a_line(oil, "10", "10000"), a_line(grease, "2", "900")))
+    Product.objects.filter(pk=grease.pk).update(unit=Unit.KILOGRAM)
+
+    page, _sent = typed(office, shop, (oil, "20", ""), (grease, "1", ""), total="")
+
+    rows = part_of(content(page), 'id="purchase-rows"', "</ul>")
+    said = re.findall(r'class="figure-box__unit" aria-hidden="true">([^<]*)<', rows)
+    assert sorted(said) == ["kg", "litre"]
+
+
 def test_stock_20_it_tells_office_to_get_the_bill_first(office, shop):
     page = words_of(content(office.get(new_address(shop))))
 
@@ -750,7 +764,7 @@ def test_stock_23_a_row_half_typed_says_no_price_yet(office, shop, oil):
 def test_stock_24_the_cards_words_follow_the_gst_as_it_is_typed(office, shop, oil):
     page, _sent = typed(office, shop, (oil, "10", "10000"), total="13000")
     _address, sent = as_sent(page)
-    ask = ask_of(page, 'class="pay__money"')
+    ask = ask_of(page, 'class="field ask__gst"')
 
     answer = office.post(ask, sent | {"gst": "2800"}, headers=FROM_HTMX)
 
@@ -987,7 +1001,7 @@ def test_stock_37_typing_the_gst_never_takes_an_answer_for_a_count_the_card_did_
     counted(oil, "12", days_ago=0, hour=0)
 
     drawn = office.post(
-        ask_of(page, 'class="pay__money"'), sent | {"gst": "2800"}, headers=FROM_HTMX
+        ask_of(page, 'class="field ask__gst"'), sent | {"gst": "2800"}, headers=FROM_HTMX
     )
     token = re.search(r'name="asked" value="([^"]+)"', drawn.text)[1]
     card = {"answered": "1", "asked": token, "gst": "2800", "why": "charge"}
