@@ -15,16 +15,26 @@ from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.db import models
-from django.db.models import Count, F, Max, Q, Sum, Value, Window
+from django.db.models import Count, Exists, F, Max, OuterRef, Q, Sum, Value, Window
 from django.db.models.functions import Lower
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from apps.audit.models import MONEY, QUANTITY, Change, RowFigure
-from apps.audit.selectors import kept_change, kept_delete, limits, money_change_refusal
+from apps.audit.selectors import (
+    kept_change,
+    kept_delete,
+    limits,
+    money_change_refusal,
+    money_day_refusal,
+)
+from apps.core.days import wrong_day
 from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Chosen, Period
@@ -80,6 +90,9 @@ TYPED_AGO = _("Typed %(ago)s.")
 PRICE_TYPED_AGO = _("Its price was typed %(ago)s.")
 #: What such a part's payment says in place of its Delete (SHOP-71).
 PAID_WITH_ITS_PART = _("Paid with its part. Change or delete the part instead.")
+#: How many days apart two payments of one sum still look like one payment typed twice (SHOP-90).
+#: Weekly payments made from Friday to Sunday stand at least 5 days apart, so 3 names none of them.
+LIKE_PAYMENT_DAYS = 3
 
 
 class SeenBy(models.TextChoices):
@@ -339,12 +352,14 @@ def _counted(record):
     return figure, getattr(record, column) or ZERO
 
 
-def money_without(workshop, branch, record):
-    """A shop's figures as they would be without this part, purchase, payment or discount, for the
-    question before it is deleted (SHOP-31, SHOP-62, STOCK-28)."""
-    money = money_of(workshop, branch, record.shop)
-    figure, amount = _counted(record)
-    return replace(money, **{figure: getattr(money, figure) - amount})
+def money_without(workshop, branch, *records):
+    """A shop's figures as they would be without these records of it, for the question before they
+    are deleted: a part, a purchase, or a payment with its discount (SHOP-31, SHOP-62, STOCK-28)."""
+    money = money_of(workshop, branch, records[0].shop)
+    for record in records:
+        figure, amount = _counted(record)
+        money = replace(money, **{figure: getattr(money, figure) - amount})
+    return money
 
 
 def money_with(money, record):
@@ -382,6 +397,8 @@ def to_pay_everywhere(workshop, shop):
 
 #: The list beside each one: a shop that sells both has an account on each (SHOP-2).
 OTHER_LIST = {ShopKind.SPARE: ShopKind.STOCK, ShopKind.STOCK: ShopKind.SPARE}
+#: Each list's name, as its page and its row in the menu say it (docs/GLOSSARY.md).
+LIST_NAMES = {ShopKind.SPARE: _("Spare shops"), ShopKind.STOCK: _("Stock shops")}
 
 
 @dataclass(frozen=True)
@@ -393,6 +410,11 @@ class OtherAccount:
     shop: Shop
     money: ShopMoney
     together: ShopMoney
+
+    @property
+    def list_name(self):
+        """The list it is on, in the words of that list's page."""
+        return LIST_NAMES[self.shop.kind]
 
     @property
     def adds_up(self):
@@ -424,6 +446,190 @@ def other_account_of(workshop, branch, shop, money):
         return None
     its_own = money_of(workshop, branch, there)
     return OtherAccount(there, its_own, money + its_own)
+
+
+@dataclass(frozen=True)
+class WhatIsLeft:
+    """What is left to pay to a shop after a payment, a discount or both (SHOP-89), worked out
+    before anything is saved. The line under Record a payment, its question and the save all ask
+    this, so they say one figure. With neither typed, it is the account as it stands.
+
+    `now` has the shop's figures, and `other` the same shop's account on the other list (STOCK-16):
+    the collector's book holds both. `like` is the like payment that is saved already (SHOP-90).
+    """
+
+    now: ShopMoney
+    other: OtherAccount | None = None
+    amount: Decimal | None = None
+    discount: Decimal | None = None
+    like: ShopPayment | None = None
+
+    @property
+    def taken_off(self):
+        """What the two take off what is to pay, 0 with neither typed."""
+        return (self.amount or ZERO) + (self.discount or ZERO)
+
+    @property
+    def problem(self):
+        """Why its discount is refused, and what to do, in plain words; None when it is not. With
+        one, the two together are never more than what is to pay (SHOP-57).
+
+        It says to lower one of them only when nothing else explains it. A like payment that is
+        saved already may be this one, and may have taken what was to pay (SHOP-90). A part of this
+        one may belong on the other list, and parts with no price yet may be why (SHOP-89). Both
+        figures can be right too, like a payment typed again once later ones have paid the shop:
+        then the discount goes first, and the amount may leave an advance."""
+        to_pay = self.now.to_pay
+        if self.discount is None or self.taken_off <= to_pay:
+            return None
+        then = ""
+        if not to_pay:
+            why = _("Nothing is to pay to this shop, so there is no discount to save.")
+        elif self.amount is None:
+            why = _("This discount is more than the %(to_pay)s to pay.")
+        else:
+            why = _(
+                "The amount and the discount come to %(together)s, more than the %(to_pay)s to pay."
+            )
+            then = _("Lower one of them.")
+            if self.discount <= to_pay:
+                then = _(
+                    "Lower one of them. If both are right, save the discount first, then the "
+                    "amount."
+                )
+        why %= {
+            "together": floatformat(self.taken_off, "-2g"),
+            "to_pay": floatformat(to_pay, "-2g"),
+        }
+        if self.like is not None and not self.like_is_there:
+            return f"{self.like_words} {why}"
+        explained = (self.belongs_there_words, self.not_priced_words)
+        if self.like is None and not any(explained):
+            explained = (then,)
+        return " ".join(str(words) for words in (self.like_words, why, *explained) if words)
+
+    @property
+    def after(self):
+        """The shop's figures once it is saved."""
+        return replace(
+            self.now,
+            paid=self.now.paid + (self.amount or ZERO),
+            discount=self.now.discount + (self.discount or ZERO),
+        )
+
+    @property
+    def belongs_there(self):
+        """How much of the amount belongs on the other list: what goes above what is to pay on this
+        one, as far as something is to pay there. It would else be an advance here, or refused. 0
+        for none, and for a discount alone."""
+        if self.other is None:
+            return ZERO
+        above = self.taken_off - self.now.to_pay
+        return max(min(above, self.other.money.to_pay, self.amount or ZERO), ZERO)
+
+    @property
+    def belongs_there_words(self):
+        """Where that part belongs, in plain words; "" for none. It names the part by its figure
+        when it is not all that is to pay there, so nobody types more there than was paid. With a
+        discount, and nothing to pay here, all of it was typed on the wrong list."""
+        to_pay = self.other.money.to_pay if self.other else ZERO
+        part = self.belongs_there
+        if to_pay and self.discount is not None and not self.now.to_pay:
+            said = (
+                _("%(to_pay)s is to pay in %(there)s. Type this discount there.")
+                if self.amount is None
+                else _(
+                    "%(to_pay)s is to pay in %(there)s. Type this payment there, with its discount."
+                )
+            )
+        elif not part:
+            return ""
+        elif part == to_pay:
+            said = _("%(to_pay)s is to pay in %(there)s. Type that part there.")
+        else:
+            said = _("%(to_pay)s is to pay in %(there)s. Type %(part)s of it there.")
+        return said % {
+            "to_pay": floatformat(to_pay, "-2g"),
+            "there": self.other.list_name,
+            "part": floatformat(part, "-2g"),
+        }
+
+    @property
+    def on_both(self):
+        """The two accounts together once it is saved; None when the other one has nothing to pay
+        and no advance, or when the rest is said to belong there."""
+        if self.other is None or not self.other.money.balance or self.belongs_there:
+            return None
+        return self.after + self.other.money
+
+    @property
+    def to_read_out(self):
+        """The last figures it says, the ones to compare with the shop's own book."""
+        return self.after if self.on_both is None else self.on_both
+
+    @property
+    def not_priced(self):
+        """How many parts are not priced yet, on both lists: the shop's book has them, and no figure
+        here does."""
+        return self.now.not_priced + (self.other.money.not_priced if self.other else 0)
+
+    @property
+    def not_priced_words(self):
+        """That more may be to pay than any figure here says, in plain words; "" with every part
+        priced."""
+        if not self.not_priced:
+            return ""
+        return ngettext(
+            "%(parts)d part is not priced yet, so more may be to pay.",
+            "%(parts)d parts are not priced yet, so more may be to pay.",
+            self.not_priced,
+        ) % {"parts": self.not_priced}
+
+    @property
+    def like_is_there(self):
+        """Whether the like payment is on the other list. It may then be the other half of this one,
+        split over the two as the page says to, so the question names the sum, not the payment."""
+        there = self.other.shop.pk if self.other else None
+        return self.like is not None and self.like.shop_id == there
+
+    @property
+    def like_words(self):
+        """Who saved the like payment, on which list and for which day (SHOP-90); "" for none."""
+        if self.like is None:
+            return ""
+        is_there = self.like_is_there
+        if self.like.paid_on == timezone.localdate():
+            said = (
+                _("%(who)s already saved %(amount)s for this shop in %(there)s today.")
+                if is_there
+                else _("%(who)s already saved %(amount)s for this shop today.")
+            )
+        else:
+            said = (
+                _("%(who)s already saved %(amount)s for this shop in %(there)s, dated %(day)s.")
+                if is_there
+                else _("%(who)s already saved %(amount)s for this shop, dated %(day)s.")
+            )
+        return said % {
+            "who": self.like.typed_by.shown_name(),
+            "amount": floatformat(self.like.amount, "-2g"),
+            "there": self.other.list_name if is_there else "",
+            "day": date_format(self.like.paid_on),
+        }
+
+    @property
+    def warns(self):
+        """Whether it says something a person must not miss: an advance, or a like payment."""
+        return bool(self.after.advance or self.like)
+
+    @property
+    def seen(self):
+        """All that Pay's question says of the account, in a few figures, which its Yes sends back,
+        so a yes is about what the person saw (SHOP-52): what is left on this list and on the other
+        one, the parts not priced, and the like payment."""
+        there = self.other.money.balance if self.other else ZERO
+        like = self.like.pk if self.like else "none"
+        return f"{self.after.balance:.2f} {there:.2f} {self.not_priced} {like}"
 
 
 @dataclass(frozen=True)
@@ -1018,19 +1224,42 @@ MONEY_RECORDS = (ShopPayment, ShopDiscount)
 
 @dataclass(frozen=True)
 class SavedPay:
-    """What one send of Record a payment saved, under its one key: a payment, a discount, or both
-    (SHOP-54, SHOP-56)."""
+    """One entry of a shop's payments: what one send of Record a payment saved, under its one key, a
+    payment, a discount, or both (SHOP-54, SHOP-56). The two are one row, one in the count, and one
+    delete (SHOP-47, SHOP-60)."""
 
     payment: ShopPayment | None
     discount: ShopDiscount | None
 
     @property
+    def record(self):
+        """The record that stands for the entry: its payment, or a discount saved alone."""
+        return self.payment or self.discount
+
+    @property
+    def discount_with_it(self):
+        """The discount that goes with its payment; None for one saved alone."""
+        return self.discount if self.payment else None
+
+    @property
+    def records(self):
+        return [record for record in (self.payment, self.discount) if record is not None]
+
+    @property
     def shop_id(self):
-        return (self.payment or self.discount).shop_id
+        return self.record.shop_id
 
     @property
     def day(self):
-        return self.payment.paid_on if self.payment else self.discount.given_on
+        return self.record.day
+
+    def kept_figures(self):
+        """What its delete keeps, as one change: the day and the amount of its record, and of a
+        payment also the discount that goes with it (SHOP-62)."""
+        figures = self.record.kept_figures()
+        if self.discount_with_it:
+            figures["discount"] = self.discount.amount
+        return figures
 
 
 def saved_pay(workshop, branch, key):
@@ -1040,39 +1269,86 @@ def saved_pay(workshop, branch, key):
     return SavedPay(payment, discount) if payment or discount else None
 
 
-def window_refusal(workshop, branch, user, record, own_limits=None):
-    """Why this person may not delete this part, payment or discount now, or change the amount of
-    this part, in plain words; None when they may (CHANGE-12).
-
-    A payment and a discount keep the edit window, counted from the moment they were typed, never
-    from their day (SHOP-61). A part is a purchase, so it has none (CHANGE-19), and so is a purchase
-    of stock, which is checked against the shop's paper days later (STOCK-28); but a part paid on
-    the spot is money that moved: its payment's window holds for both, and that payment is never
-    deleted alone (SHOP-71). A list reads the workshop's limits once and hands them over as
-    `own_limits`.
-    """
-    money, happened = record, TYPED_AGO
-    if isinstance(record, Purchase):
-        # It is checked against the shop's paper days later (STOCK-28).
+def like_payment(workshop, branch, shops, amount, day):
+    """The payment saved already that looks like this one, typed again by another person (SHOP-90);
+    None when there is none. It has the same amount and a day at most 3 days away, whoever typed it
+    and however it was paid, at one of these `shops`: the shop to pay, then its account on the other
+    list. Of two, the one of the nearest day, then the one on this list, because the other one may
+    be the other half of one payment, then the last typed. A day that is refused, like one in the
+    year 1, has none."""
+    if wrong_day(day) is not None:
         return None
-    if isinstance(record, ShopPart):
-        money, happened = paid_on_the_spot(workshop, branch, record), PRICE_TYPED_AGO
-        if money is None:
-            return None
-    elif isinstance(record, ShopPayment) and record.part_id:
+    near = datetime.timedelta(days=LIKE_PAYMENT_DAYS)
+    found = (
+        ShopPayment.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(shop__in=shops, amount=amount, paid_on__range=(day - near, day + near))
+        .select_related("shop", "typed_by")
+        .order_by("-typed_at", "-pk")
+    )
+    here = shops[0].pk
+    return min(
+        found,
+        key=lambda payment: (abs(payment.paid_on - day), payment.shop_id != here),
+        default=None,
+    )
+
+
+def left_after(workshop, branch, shop, *, amount=None, discount=None, day=None):
+    """What this amount, this discount, or both would leave to pay to the shop, for the line that
+    says it while they are typed and for the save (SHOP-89). For an amount it also looks for the
+    like payment near its `day` that is saved already (SHOP-90)."""
+    now = money_of(workshop, branch, shop)
+    other = other_account_of(workshop, branch, shop, now)
+    like = None
+    if amount is not None:
+        accounts = [shop] if other is None else [shop, other.shop]
+        like = like_payment(workshop, branch, accounts, amount, day)
+    return WhatIsLeft(now, other, amount, discount, like)
+
+
+def window_refusal(workshop, branch, user, part):
+    """Why this person may not change the amount of this part now, in plain words; None when they
+    may (CHANGE-12). A part is a purchase, so no edit window holds it (CHANGE-19); but one paid on
+    the spot is money that moved, and its payment's window holds for its price too (SHOP-71)."""
+    payment = paid_on_the_spot(workshop, branch, part)
+    if payment is None:
+        return None
+    return money_change_refusal(workshop, user, payment.typed_at, happened=PRICE_TYPED_AGO)
+
+
+def delete_refusal(workshop, branch, user, record, own_limits=None):
+    """Why this person may not delete this part, payment, discount or purchase now, in plain words;
+    None when they may (CHANGE-12).
+
+    A payment and a discount keep the edit window, counted from the moment they were typed
+    (SHOP-61), and their day must be one this person may date money on, because what was wrong is
+    typed again (CHANGE-21). A part at Cash purchase goes with its payment, so both hold for it, and
+    that payment is never deleted alone (SHOP-71); with no price yet it has none, but its day is a
+    money day already (SHOP-70). Any other part is a purchase, and so is a purchase of stock: each
+    is checked against the shop's paper days later, so neither holds (CHANGE-19, STOCK-28). A list
+    reads the workshop's limits once and hands them over as `own_limits`.
+    """
+    if isinstance(record, ShopPayment) and record.part_id:
         return PAID_WITH_ITS_PART
-    return money_change_refusal(
+    money, happened = record, TYPED_AGO
+    if isinstance(record, ShopPart | Purchase):
+        if not record.shop.is_cash_purchase:
+            return None
+        money, happened = paid_on_the_spot(workshop, branch, record), PRICE_TYPED_AGO
+    late = money and money_change_refusal(
         workshop, user, money.typed_at, happened=happened, own_limits=own_limits
     )
+    return late or money_day_refusal(workshop, user, record.day, own_limits=own_limits)
 
 
 @dataclass(frozen=True)
 class MoneyRow:
-    """A payment or a discount, as its card lists it (SHOP-47): the record; why this person may not
+    """One entry of a shop's payments, as its card lists it (SHOP-47): why this person may not
     delete it now, in words, which the card shows in place of Delete (CHANGE-12); and the key its
     delete is kept under."""
 
-    record: ShopPayment | ShopDiscount
+    entry: SavedPay
     refusal: str | None
     delete_key: uuid.UUID = field(default_factory=uuid.uuid7)
 
@@ -1097,12 +1373,16 @@ class ShopPayments:
 
 
 def _places_of_payments(workshop, branch, shop, chosen):
-    """Which payments and discounts the period holds, each as its kind and its key, the newest day
-    first, and of one day the last typed first (SHOP-47). One query of both tables, and only keys,
-    so a page reads only its own records."""
+    """Which entries the period holds, each as its key, the newest day first, and of one day the
+    last typed first (SHOP-47): the payments, and the discounts saved alone. One query of both
+    tables, and only keys, so a page reads only its own records."""
     asked = []
+    its_payment = ShopPayment.objects.for_workshop(workshop).for_branch(branch).filter(shop=shop)
     for kind, model in enumerate(MONEY_RECORDS):
         rows = model.objects.for_workshop(workshop).for_branch(branch).filter(shop=shop)
+        if model is ShopDiscount:
+            # One saved with a payment has that payment's key, and stands in its row.
+            rows = rows.exclude(Exists(its_payment.filter(pk=OuterRef("pk"))))
         if chosen.first is not None:
             rows = rows.filter(**{f"{model.DAY}__range": (chosen.first, chosen.last)})
         asked.append(
@@ -1115,37 +1395,38 @@ def _places_of_payments(workshop, branch, shop, chosen):
 
 
 def payments_count(workshop, branch, shop, chosen):
-    """How many payments and discounts the period holds, for the button that opens them
-    (SHOP-47)."""
+    """How many entries the period holds, a payment with its discount as one, for the button that
+    opens them (SHOP-47)."""
     return _places_of_payments(workshop, branch, shop, chosen).count()
 
 
 def payments_of(workshop, branch, user, shop, chosen, page):
-    """A shop's payments and discounts of the period, the newest first, 15 to a page as v1, each
-    with whether this person may delete it now (SHOP-45, SHOP-47, SHOP-61). The same number of
-    queries, however many."""
+    """A shop's payments and discounts of the period, the newest first, 15 to a page as v1, a
+    payment with the discount saved with it as one entry, each with whether this person may delete
+    it now (SHOP-45, SHOP-47, SHOP-61). The same number of queries, however many."""
     found = one_page(_places_of_payments(workshop, branch, shop, chosen), page, PAYMENTS_PAGE_SIZE)
-    places = [(kind, key) for kind, key, *_rest in found.object_list]
-    records = {}
-    for kind, model in enumerate(MONEY_RECORDS):
-        for record in (
-            model.objects.for_workshop(workshop)
-            .for_branch(branch)
-            .filter(pk__in=[key for of_kind, key in places if of_kind == kind])
-            .select_related("typed_by")
-        ):
-            records[kind, record.pk] = record
+    keys = [key for _kind, key, *_rest in found.object_list]
+    # An entry's key finds its payment, its discount, or both.
+    payments, discounts = (
+        model.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(shop=shop)
+        .select_related("typed_by")
+        .in_bulk(keys)
+        for model in MONEY_RECORDS
+    )
     own_limits = limits(workshop)
+    entries = [SavedPay(payments.get(key), discounts.get(key)) for key in keys]
     return ShopPayments(
         chosen=chosen,
         count=found.paginator.count,
         page=found.number,
         pages=found.paginator.num_pages,
         rows=[
-            MoneyRow(record, window_refusal(workshop, branch, user, record, own_limits))
+            MoneyRow(entry, delete_refusal(workshop, branch, user, entry.record, own_limits))
             # One that someone deleted since its place was read is left out.
-            for record in map(records.get, places)
-            if record is not None
+            for entry in entries
+            if entry.record is not None
         ],
     )
 

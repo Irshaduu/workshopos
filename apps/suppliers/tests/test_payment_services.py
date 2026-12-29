@@ -36,6 +36,7 @@ from apps.suppliers.services import (
     turn_off,
 )
 from apps.suppliers.tests.factories import (
+    PurchaseFactory,
     ShopDiscountFactory,
     ShopFactory,
     ShopPartFactory,
@@ -85,8 +86,20 @@ def typed(amount=None, discount=None, **more):
     )
 
 
-def pays(member, shop, *what, key=None, seen="0", **more):
-    """Pays a shop as its page does, after its question spoke of this advance."""
+def asked(member, shop, *what, **more):
+    """What Pay's question says to this person now."""
+    return check_pay(member.workshop, here(member), member.user, shop, typed(*what, **more))
+
+
+def pays(member, shop, *what, key=None, seen=None, **more):
+    """Pays a shop as its page does: its Yes sends back all that the question said, or `seen` when
+    the question was asked before something else happened."""
+    if seen is None:
+        try:
+            seen = asked(member, shop, *what, **more).seen
+        except ValidationError:
+            # A refused payment has no question. The save itself refuses it, in the same words.
+            seen = ""
     return pay_shop(
         member.workshop,
         here(member),
@@ -94,7 +107,7 @@ def pays(member, shop, *what, key=None, seen="0", **more):
         key or uuid.uuid7(),
         member.user,
         typed(*what, **more),
-        advance_seen=None if seen is None else Decimal(seen),
+        seen=seen,
     )
 
 
@@ -104,6 +117,13 @@ def refused(send):
         send()
     error = caught.value
     return error.message_dict if hasattr(error, "error_dict") else error.messages
+
+
+def all_done(threads):
+    """Waits for each send, 20 seconds at most, so a broken lock fails and never waits for ever."""
+    for thread in threads:
+        thread.join(timeout=20)
+    assert not any(thread.is_alive() for thread in threads), "A send still waits for a lock."
 
 
 def payments(shop):
@@ -169,9 +189,10 @@ def test_change_7_paying_a_shop_keeps_no_change(office, shop):
 
 
 def test_shop_52_a_payment_up_to_what_is_to_pay_leaves_no_advance(office, shop):
-    for amount in ("0.01", "22150"):
-        check = check_pay(office.workshop, here(office), office.user, shop, typed(amount))
-        assert (check.advance, check.money.to_pay) == (0, 22150)
+    for amount, rest in (("0.01", Decimal("22149.99")), ("22150", 0)):
+        left = asked(office, shop, amount)
+        assert (left.now.to_pay, left.after.to_pay) == (22150, rest)
+        assert (left.after.advance, left.warns) == (0, False)
 
 
 @pytest.mark.parametrize(
@@ -188,40 +209,105 @@ def test_shop_52_a_payment_above_what_is_to_pay_says_the_advance_it_leaves(
     if already:
         ShopPaymentFactory(workshop=shop.workshop, shop=shop, amount=Decimal(already))
 
-    check = check_pay(office.workshop, here(office), office.user, shop, typed(amount))
+    left = asked(office, shop, amount)
 
-    assert check.advance == Decimal(advance)
-    pays(office, shop, amount, seen=advance)
+    assert (left.after.advance, left.warns) == (Decimal(advance), True)
+    pays(office, shop, amount)
     assert money(office, shop).advance == Decimal(advance)
 
 
-@pytest.mark.parametrize("seen", [None, "0", "2849.99"])
-def test_shop_52_an_advance_the_question_did_not_speak_of_is_asked_again(office, shop, seen):
+@pytest.mark.parametrize("seen", ["", "0", "2849.99", "-2850.00"])
+def test_shop_52_a_yes_that_does_not_say_all_the_question_said_is_asked_again(office, shop, seen):
     with pytest.raises(PayMoved):
         pays(office, shop, "25000", seen=seen)
 
     assert payments(shop) == []
 
 
-def test_shop_52_two_people_paying_one_shop_never_make_an_advance_nobody_saw(office, owner, shop):
-    # Both saw 22,150 to pay, and no advance.
-    pays(owner, shop, "22000")
+def test_shop_52_and_90_the_same_payment_from_two_people_is_asked_again_with_the_first_named(
+    office, owner, shop
+):
+    """Both read "12,150 is left" before either was saved. Without this the second was saved in
+    silence, and 2,150 was to pay where 12,150 is right."""
+    seen = asked(office, shop, "10000").seen
+    first = pays(owner, shop, "10000").payment
 
     with pytest.raises(PayMoved):
-        pays(office, shop, "22000")
+        pays(office, shop, "10000", seen=seen)
 
-    assert [payment.typed_by for payment in payments(shop)] == [owner.user]
+    assert payments(shop) == [first]
+    again = asked(office, shop, "10000")
+    assert (again.like, again.after.to_pay) == (first, 2150)
 
 
-def test_shop_52_a_balance_that_moved_and_leaves_the_question_the_same_is_not_asked_again(
-    office, shop
+def on_the_other_list(shop):
+    """The same shop's account on the Stock shops list (SHOP-2)."""
+    return ShopFactory(workshop=shop.workshop, name=shop.name, stock=True)
+
+
+MOVES = {
+    "another payment": lambda shop: ShopPaymentFactory(
+        workshop=shop.workshop, shop=shop, amount=Decimal("500")
+    ),
+    "a discount": lambda shop: ShopDiscountFactory(workshop=shop.workshop, shop=shop),
+    "a part priced": lambda shop: owed(shop, "5000"),
+    "a part with no price yet": lambda shop: ShopPartFactory(
+        workshop=shop.workshop, shop=shop, shop_price=None
+    ),
+    "the other account": lambda shop: PurchaseFactory(
+        workshop=shop.workshop, shop=on_the_other_list(shop)
+    ),
+    "a like payment on the other list": lambda shop: ShopPaymentFactory(
+        workshop=shop.workshop, shop=on_the_other_list(shop), amount=Decimal("22000")
+    ),
+}
+
+
+@pytest.mark.parametrize("what", MOVES)
+def test_shop_52_whatever_the_question_said_that_is_no_longer_true_is_asked_again(
+    office, shop, what
 ):
-    # Someone priced another part while the question was open: 22,000 is still less than is to pay.
-    owed(shop, "5000")
+    seen = asked(office, shop, "22000").seen
+    MOVES[what](shop)
 
-    pays(office, shop, "22000")
+    with pytest.raises(PayMoved):
+        pays(office, shop, "22000", seen=seen)
 
-    assert money(office, shop).to_pay == 5150
+    assert not any(payment.typed_by == office.user for payment in payments(shop))
+
+
+def test_shop_52_a_like_payment_deleted_meanwhile_is_asked_again(office, shop):
+    """The question named it, so its Yes was about two payments. One is gone."""
+    like = pays(office, shop, "100").payment
+    seen = asked(office, shop, "100").seen
+    # What is left stays the same, so only the payment it named says that something moved.
+    deletes(office, delete_payment, like.pk)
+    ShopPaymentFactory(workshop=shop.workshop, shop=shop, amount=Decimal("60"))
+    ShopPaymentFactory(workshop=shop.workshop, shop=shop, amount=Decimal("40"))
+
+    with pytest.raises(PayMoved):
+        pays(office, shop, "100", seen=seen)
+
+
+def test_shop_52_what_happens_at_another_shop_asks_nothing_again(office, shop):
+    seen = asked(office, shop, "22000").seen
+    other = owed(ShopFactory(workshop=office.workshop), "5000")
+    pays(office, other, "22000")
+    ShopPaymentFactory(
+        workshop=shop.workshop, shop=shop, branch=BranchFactory(workshop=shop.workshop)
+    )
+
+    pays(office, shop, "22000", seen=seen)
+
+    assert money(office, shop).to_pay == 150
+
+
+def test_shop_89_the_save_leaves_what_the_question_said_was_left(office, shop):
+    left = asked(office, shop, "22000", "150")
+
+    pays(office, shop, "22000", "150")
+
+    assert money(office, shop) == left.after
 
 
 # The discount.
@@ -234,7 +320,7 @@ def test_shop_52_a_balance_that_moved_and_leaves_the_question_the_same_is_not_as
             "22000",
             "150.50",
             "The amount and the discount come to 22,150.50, more than the 22,150 to pay. Lower one "
-            "of them.",
+            "of them. If both are right, save the discount first, then the amount.",
             id="with a payment",
         ),
         pytest.param(
@@ -264,6 +350,37 @@ def test_shop_57_with_nothing_to_pay_there_is_no_discount_to_save(office, shop, 
     }
 
 
+@pytest.mark.parametrize(
+    ("first", "why"),
+    [
+        pytest.param(
+            ("12000", "150"),
+            "The amount and the discount come to 12,150, more than the 10,000 to pay.",
+            id="a part of it is left",
+        ),
+        pytest.param(
+            ("22000", "150"),
+            "Nothing is to pay to this shop, so there is no discount to save.",
+            id="nothing is left",
+        ),
+    ],
+)
+def test_shop_57_and_90_the_same_payment_with_its_discount_says_who_saved_it_first(
+    office, owner, shop, first, why
+):
+    """The first one took what was to pay, so the second is refused before any question can name it.
+    "Lower one of them" would then have a second payment saved, with another sum."""
+    seen = asked(office, shop, *first).seen
+    pays(owner, shop, *first)
+
+    who, amount = owner.user.shown_name(), f"{int(first[0]):,}"
+    words = {"discount": [f"{who} already saved {amount} for this shop today. {why}"]}
+    # From the row, and from a question that was open already.
+    assert refused(lambda: asked(office, shop, *first)) == words
+    assert refused(lambda: pays(office, shop, *first, seen=seen)) == words
+    assert len(payments(shop)) == 1
+
+
 @pytest.mark.django_db(transaction=True)
 def test_shop_43_and_57_two_discounts_at_one_moment_never_both_pass_on_one_balance():
     office = MembershipFactory(role=Role.OFFICE)
@@ -286,11 +403,45 @@ def test_shop_43_and_57_two_discounts_at_one_moment_never_both_pass_on_one_balan
         for thread in threads:
             thread.start()
         wait_for_a_lock(2)
-    for thread in threads:
-        thread.join()
+    all_done(threads)
 
     assert sorted(answers) == ["refused", "saved"]
     assert [record.amount for record in discounts(shop)] == [60]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("lists", ["one list", "both lists"])
+def test_shop_90_one_payment_typed_by_two_people_at_one_moment_is_saved_once(lists):
+    """An owner on the phone and Office at the desk, each with a page of their own, so two keys, on
+    one list of the shop or one on each. Both questions were asked before either was saved, and both
+    Yes come at one moment."""
+    office = MembershipFactory(role=Role.OFFICE)
+    owner = MembershipFactory(owner=True, workshop=office.workshop)
+    shop = owed(ShopFactory(workshop=office.workshop), "47000")
+    there = on_the_other_list(shop) if lists == "both lists" else shop
+    pages = {office: shop, owner: there}
+    seen = {member: asked(member, one, "10000").seen for member, one in pages.items()}
+    answers = []
+
+    def send(member):
+        try:
+            pays(member, pages[member], "10000", seen=seen[member])
+            answers.append("saved")
+        except PayMoved:
+            answers.append("asked again")
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=send, args=[member]) for member in seen]
+    with transaction.atomic():
+        Shop.objects.select_for_update().get(pk=shop.pk)
+        for thread in threads:
+            thread.start()
+        wait_for_a_lock(2)
+    all_done(threads)
+
+    assert sorted(answers) == ["asked again", "saved"]
+    assert [payment.amount for payment in ShopPayment.objects.all()] == [10000]
 
 
 # Its day.
@@ -364,21 +515,25 @@ def test_shop_54_a_used_key_with_something_else_is_never_answered_as_saved(offic
     if "paid_on" in other:
         other = {"paid_on": first.paid_on - timedelta(days=1)}
     common = (office.workshop, here(office), shop.pk, key, office.user)
-    pay_shop(*common, first, advance_seen=Decimal("0"))
+    seen = asked(office, shop, "22000", "150").seen
+    pay_shop(*common, first, seen=seen)
 
     with pytest.raises(KeyUsed):
-        pay_shop(*common, replace(first, **other), advance_seen=Decimal("0"))
+        pay_shop(*common, replace(first, **other), seen=seen)
 
     assert (len(payments(shop)), len(discounts(shop))) == (1, 1)
 
 
-def test_shop_54_a_used_key_whose_discount_was_deleted_since_is_no_repeat(office, shop):
+@pytest.mark.parametrize(
+    ("what", "delete"), [(("22000", "150"), delete_payment), ((None, "150"), delete_discount)]
+)
+def test_shop_54_a_used_key_whose_entry_was_deleted_since_is_no_repeat(office, shop, what, delete):
     key = uuid.uuid7()
-    pays(office, shop, "22000", "150", key=key)
-    deletes(office, delete_discount, key)
+    pays(office, shop, *what, key=key)
+    deletes(office, delete, key)
 
     with pytest.raises(KeyUsed):
-        pays(office, shop, "22000", "150", key=key)
+        pays(office, shop, *what, key=key)
 
 
 def test_shop_54_a_key_saved_for_another_shop_is_not_found(office, shop):
@@ -420,8 +575,7 @@ def test_shop_54_one_send_twice_at_one_moment_is_saved_once():
         for thread in threads:
             thread.start()
         wait_for_a_lock(2)
-    for thread in threads:
-        thread.join()
+    all_done(threads)
 
     assert answers[0] == answers[1]
     assert (len(payments(shop)), len(discounts(shop))) == (1, 1)
@@ -436,7 +590,7 @@ def test_shop_12_a_turned_off_shop_is_not_paid_and_nothing_of_it_is_deleted(owne
     payment, discount = ShopPaymentFactory(**common), ShopDiscountFactory(**common)
 
     for save in (
-        lambda: pays(owner, shop, "100", seen="1200"),
+        lambda: pays(owner, shop, "100"),
         lambda: deletes(owner, delete_payment, payment.pk),
         lambda: deletes(owner, delete_discount, discount.pk),
     ):
@@ -449,7 +603,7 @@ def test_shop_12_a_turned_off_shop_is_not_paid_and_nothing_of_it_is_deleted(owne
 def test_shop_10_a_shop_is_turned_off_once_it_is_paid_and_with_an_advance(office, shop):
     with pytest.raises(StillToPay):
         turn_off(office.workshop, shop.pk)
-    pays(office, shop, "25000", seen="2850")
+    pays(office, shop, "25000")
 
     turn_off(office.workshop, shop.pk)
 
@@ -493,17 +647,90 @@ def test_shop_60_and_62_a_deleted_payment_is_gone_and_kept_in_the_change_history
     assert (kept.reason, kept.by) == ("Typed twice", office.user)
 
 
-def test_shop_60_a_discount_is_deleted_alone_and_its_payment_stays(office, shop):
-    saved = pays(office, shop, "22000", "150")
+def test_shop_60_and_62_a_payment_goes_with_its_discount_and_is_kept_once(office, shop):
+    saved = pays(office, shop, "22000", "150", note="Weekly")
 
-    kept = deletes(office, delete_discount, saved.discount.pk)
+    kept = deletes(office, delete_payment, saved.payment.pk)
 
-    assert (payments(shop), discounts(shop)) == ([saved.payment], [])
-    assert (kept.what, kept.label) == (ChangedRecord.SHOP_DISCOUNT, "Kochi Spares, Discount 150")
+    assert (payments(shop), discounts(shop)) == ([], [])
+    assert money(office, shop).to_pay == 22150
+    assert Change.objects.get() == kept
+    assert (kept.what, kept.label) == (
+        ChangedRecord.SHOP_PAYMENT,
+        "Kochi Spares, Cash 22,000, Weekly",
+    )
+    assert figures(kept) == [
+        ("paid_on", timezone.localdate().isoformat(), None),
+        ("amount", "22000.00", None),
+        ("discount", "150.00", None),
+    ]
+
+
+def test_shop_60_a_payment_typed_wrong_with_a_discount_is_put_right_to_the_rupee(office):
+    """The walk of 28 December: 25,000 typed for 20,000, with 500 off. It said 26,000."""
+    shop = owed(ShopFactory(workshop=office.workshop), "47000")
+    wrong = pays(office, shop, "25000", "500")
+
+    deletes(office, delete_payment, wrong.payment.pk, reason="20,000 was paid")
+    pays(office, shop, "20000", "500")
+
+    found = money(office, shop)
+    assert (found.paid, found.discount, found.to_pay) == (20000, 500, 26500)
+
+
+@pytest.mark.parametrize(
+    ("right", "advance"),
+    [
+        pytest.param({"amount": "41000"}, 1000, id="the amount was wrong"),
+        pytest.param({"method": PaymentMethod.UPI}, 0, id="only the method was wrong"),
+    ],
+)
+def test_shop_57_and_60_a_repair_after_the_shop_was_paid_up_goes_the_discount_first(
+    office, right, advance
+):
+    """Bought for 45,000: 40,000 with 500 off, then the last 4,500. Then the first was wrong. Typed
+    again together, 41,000 and 500 are more than the 40,500 to pay, though both are right."""
+    shop = owed(ShopFactory(workshop=office.workshop), "45000")
+    wrong = pays(office, shop, "40000", "500")
+    pays(office, shop, "4500")
+    deletes(office, delete_payment, wrong.payment.pk, reason="Typed wrong")
+    right = {"amount": "40000"} | right
+
+    if advance:
+        [why] = refused(lambda: pays(office, shop, discount="500", **right))["discount"]
+        assert why.endswith("If both are right, save the discount first, then the amount.")
+        pays(office, shop, None, "500")
+        pays(office, shop, **right)
+    else:
+        pays(office, shop, discount="500", **right)
+
+    found = money(office, shop)
+    assert (found.discount, found.advance, found.to_pay) == (500, advance, 0)
+
+
+def test_shop_60_a_discount_saved_alone_is_deleted_alone(office, shop):
+    with_payment = pays(office, shop, "22000", "100")
+    alone = pays(office, shop, None, "50").discount
+
+    kept = deletes(office, delete_discount, alone.pk)
+
+    assert (payments(shop), discounts(shop)) == ([with_payment.payment], [with_payment.discount])
+    assert (kept.what, kept.label) == (ChangedRecord.SHOP_DISCOUNT, "Kochi Spares, Discount 50")
     assert figures(kept) == [
         ("given_on", timezone.localdate().isoformat(), None),
-        ("amount", "150.00", None),
+        ("amount", "50.00", None),
     ]
+
+
+def test_shop_60_the_discount_of_a_payment_is_never_deleted_by_itself(owner, shop):
+    """No page offers it, and an address typed by hand is not found, for an owner too."""
+    saved = pays(owner, shop, "22000", "150")
+
+    with pytest.raises(Http404):
+        deletes(owner, delete_discount, saved.discount.pk)
+
+    assert (payments(shop), discounts(shop)) == ([saved.payment], [saved.discount])
+    assert not Change.objects.exists()
 
 
 @pytest.mark.parametrize(
@@ -528,9 +755,9 @@ def test_shop_62_a_delete_says_why(office, shop, factory, delete, words):
 def test_shop_61_office_deletes_within_the_window_counted_from_when_it_was_typed(office, shop):
     now = timezone.now()
     common = {"workshop": shop.workshop, "shop": shop}
-    # Dated long ago, and typed an hour ago (CHANGE-10).
+    # Dated three days ago, and typed an hour ago (CHANGE-10).
     fresh = ShopPaymentFactory(
-        paid_on=timezone.localdate() - timedelta(days=90),
+        paid_on=timezone.localdate() - timedelta(days=3),
         typed_at=now - timedelta(hours=1),
         **common,
     )
@@ -544,6 +771,33 @@ def test_shop_61_office_deletes_within_the_window_counted_from_when_it_was_typed
         "Typed 30 hours ago. Office can change money only within 24 hours. Ask an owner."
     )
     assert (payments(shop), discounts(shop)) == ([], [late])
+
+
+@pytest.mark.parametrize(
+    ("factory", "delete", "day"),
+    [
+        (ShopPaymentFactory, delete_payment, "paid_on"),
+        (ShopDiscountFactory, delete_discount, "given_on"),
+    ],
+)
+def test_change_21_office_never_deletes_what_office_could_not_type_again(
+    office, owner, shop, factory, delete, day
+):
+    """An owner typed it this morning for a day 10 days back. Deleted by Office it could not be
+    typed again, and the shop's figure would stay wrong until an owner came."""
+    dated = timezone.localdate() - timedelta(days=10)
+    record = factory(workshop=shop.workshop, shop=shop, typed_by=owner.user, **{day: dated})
+
+    with pytest.raises(PastTheWindow) as refusal:
+        deletes(office, delete, record.pk)
+    assert refusal.value.words == (
+        f"Dated {date_format(dated)}. Office can type or delete money only up to 3 days back. Ask "
+        "an owner."
+    )
+    assert not Change.objects.exists()
+
+    deletes(owner, delete, record.pk)
+    assert not type(record).objects.exists()
 
 
 def test_shop_61_an_owner_deletes_at_any_time_and_it_is_kept(owner, shop):
@@ -585,29 +839,27 @@ def test_shop_82_a_payment_someone_else_deleted_is_not_found(office, owner, shop
     assert Change.objects.count() == 1
 
 
-def test_shop_54_and_62_a_payments_delete_is_never_taken_for_its_discounts(office, shop):
-    # They have one key, so the key alone never says which of the two was deleted.
+def test_shop_54_and_62_a_kept_delete_answers_only_for_its_own_kind(office, shop):
+    # The two have one key, so the key alone never says which of them was deleted.
     saved = pays(office, shop, "22000", "150")
     key = uuid.uuid7()
-    deletes(office, delete_payment, saved.payment.pk, key)
-
-    with pytest.raises(Http404):
-        deletes(office, delete_payment, saved.payment.pk)
-    # The same change key sent for the discount: it is another change's, so nothing is deleted.
-    with pytest.raises(Http404):
-        deletes(office, delete_discount, saved.discount.pk, key)
-    assert discounts(shop) == [saved.discount]
-
-
-def test_shop_62_a_kept_delete_answers_only_for_its_own_kind(office, owner, shop):
-    # The discount is gone too, deleted by someone else, so only the kind tells the two apart.
-    saved = pays(office, shop, "22000", "150")
-    key = uuid.uuid7()
-    deletes(office, delete_payment, saved.payment.pk, key)
-    deletes(owner, delete_discount, saved.discount.pk)
+    kept = deletes(office, delete_payment, saved.payment.pk, key)
 
     with pytest.raises(Http404):
         deletes(office, delete_discount, saved.discount.pk, key)
+
+    assert Change.objects.get() == kept
+
+
+def test_shop_62_the_same_change_key_for_another_payment_deletes_nothing(office, shop):
+    first, second = pays(office, shop, "100").payment, pays(office, shop, "200").payment
+    key = uuid.uuid7()
+    deletes(office, delete_payment, first.pk, key)
+
+    with pytest.raises(Http404):
+        deletes(office, delete_payment, second.pk, key)
+
+    assert payments(shop) == [second]
 
 
 @pytest.mark.parametrize("factory", [ShopPaymentFactory, ShopDiscountFactory])
@@ -652,12 +904,12 @@ def test_shop_3_a_payment_elsewhere_is_not_found_and_stays(owner, where):
 
 @pytest.mark.parametrize("save", ["pay", "delete a payment", "delete a discount", "delete a part"])
 def test_shop_43_every_change_that_moves_the_balance_locks_the_shops_row_first(owner, shop, save):
-    saved = pays(owner, shop, "100", "5")
+    saved, alone = pays(owner, shop, "100", "5"), pays(owner, shop, None, "5")
     part = ShopPartFactory(workshop=shop.workshop, shop=shop)
     sends = {
         "pay": lambda: pays(owner, shop, "100"),
         "delete a payment": lambda: deletes(owner, delete_payment, saved.payment.pk),
-        "delete a discount": lambda: deletes(owner, delete_discount, saved.discount.pk),
+        "delete a discount": lambda: deletes(owner, delete_discount, alone.discount.pk),
         "delete a part": lambda: deletes(owner, delete_part, part.pk),
     }
 

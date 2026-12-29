@@ -13,9 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.template.defaultfilters import floatformat
 from django.utils import timezone
-from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from apps.audit.selectors import kept_change, money_date_problem
@@ -50,10 +48,11 @@ from apps.suppliers.selectors import (
     MONEY_RECORDS,
     ZERO,
     SavedPay,
-    ShopMoney,
+    delete_refusal,
     is_as_typed,
+    left_after,
     lines_of,
-    money_of,
+    on_the_other_list,
     paid_on_the_spot,
     purchase_figures,
     purchase_stamp,
@@ -185,6 +184,19 @@ def _locked(workshop, key, **only):
     return get_object_or_404(shops.select_for_update(), pk=key)
 
 
+def _locked_on_both_lists(workshop, key):
+    """The shop to pay with this key, locked until the transaction ends, and with it the shop of its
+    name on the other list (STOCK-16), because a payment is weighed against both accounts. Both rows
+    at once, in the order of their keys, as every lock of several rows is taken."""
+    shop = get_object_or_404(
+        Shop.objects.for_workshop(workshop).filter(is_cash_purchase=False), pk=key
+    )
+    there = on_the_other_list(workshop, shop)
+    keys = {key} | ({there.pk} if there is not None else set())
+    shops = Shop.objects.for_workshop(workshop).filter(pk__in=keys)
+    return {found.pk: found for found in shops.select_for_update().order_by("pk")}[key]
+
+
 # ---------------------------------------------------------------------------------------
 # Shop parts (SHOP-18 to SHOP-33, SHOP-82)
 # ---------------------------------------------------------------------------------------
@@ -279,6 +291,10 @@ def _match_payment(part, payment, key, by, method):
         payment.amount, payment.method, payment.note = amount, method, part.name
         payment.save(update_fields=["amount", "method", "note"])
         return payment
+    if saved_record(part.workshop, part.branch, ShopDiscount, key) is not None:
+        # A discount's key, which would make the two one entry. No page sends it, only an address
+        # typed by hand.
+        raise Http404
     payment, saved_now = save_once(
         ShopPayment(
             id=key,
@@ -428,11 +444,6 @@ class TypedPay:
     method: str = PaymentMethod.CASH
     note: str = ""
 
-    @property
-    def together(self):
-        """What it takes off what is to pay: the amount and the discount."""
-        return (self.amount or ZERO) + (self.discount or ZERO)
-
     def is_saved_as(self, saved):
         """Whether what was saved under the key holds just this, so the send is a double tap
         (SHOP-54)."""
@@ -447,23 +458,14 @@ class TypedPay:
         )
 
 
-@dataclass(frozen=True)
-class PayCheck:
-    """What a payment would do, worked out before anything is saved, for its question (SHOP-52): the
-    shop's figures now, and the advance it would leave with the shop, 0 for none."""
-
-    money: ShopMoney
-    advance: Decimal
-
-
 class PayMoved(Exception):
-    """What is to pay to the shop moved after Pay's question was asked, and the question would now
-    say something else: nothing is saved, and it is asked again (SHOP-52)."""
+    """The shop's account moved after Pay's question was asked, and the question would now say
+    something else: nothing is saved, and it is asked again (SHOP-52)."""
 
 
 def check_pay(workshop, branch, by, shop, typed):
     """Refuses a payment or a discount that breaks a rule, in plain words, or answers with what it
-    would do (SHOP-50, SHOP-52, SHOP-53, SHOP-57).
+    would do (SHOP-50, SHOP-52, SHOP-53, SHOP-57, SHOP-90).
 
     Pay asks this before it shows its question, and pay_shop() asks it again under the lock, so both
     answer the same.
@@ -473,45 +475,29 @@ def check_pay(workshop, branch, by, shop, typed):
     problems = {}
     if (problem := money_date_problem(workshop, by, typed.paid_on)) is not None:
         problems["paid_on"] = [problem]
-    money = money_of(workshop, branch, shop)
-    if typed.discount is not None and typed.together > money.to_pay:
-        problems["discount"] = [_too_much_off(typed, money.to_pay)]
+    boxes = {"amount": typed.amount, "discount": typed.discount, "day": typed.paid_on}
+    left = left_after(workshop, branch, shop, **boxes)
+    if left.problem:
+        problems["discount"] = [left.problem]
     if problems:
         raise ValidationError(problems)
-    return PayCheck(money, max(typed.together - money.balance, ZERO))
+    return left
 
 
-def _too_much_off(typed, to_pay):
-    """Why a discount is refused, in plain words: with one, the two together are never more than
-    what is to pay (SHOP-57)."""
-    if not to_pay:
-        return _("Nothing is to pay to this shop, so there is no discount to save.")
-    amounts = {"together": floatformat(typed.together, "-2g"), "to_pay": floatformat(to_pay, "-2g")}
-    if typed.amount is None:
-        return _("This discount is more than the %(to_pay)s to pay.") % amounts
-    return (
-        _(
-            "The amount and the discount come to %(together)s, more than the %(to_pay)s to pay. "
-            "Lower one of them."
-        )
-        % amounts
-    )
-
-
-def pay_shop(workshop, branch, shop_key, key, by, typed, *, advance_seen):
+def pay_shop(workshop, branch, shop_key, key, by, typed, *, seen):
     """Saves what was paid to a shop, its discount, or both, on its running balance, once, however
     many times it is sent (SHOP-50 to SHOP-58). It answers with what was saved.
 
     `key` is the send's one key: the payment and the discount both take it, each in its own table,
-    so a double tap finds them. One typed again with something else raises KeyUsed, and so does one
-    whose payment or discount was deleted since (SHOP-54).
-    `advance_seen` is the advance the question spoke of: when what is to pay moved since then, and
-    the question would now say something else, PayMoved (SHOP-52). The shop's row is locked first,
-    so two people paying one shop never both pass on one balance (SHOP-43, SHOP-57). Cash purchase
-    is not found: each part there is paid with its price, so nothing is ever to pay (SHOP-71).
-    """
+    so a double tap finds them, and they are one entry from then on (SHOP-47, SHOP-60). One typed
+    again with something else raises KeyUsed, and so does one that was deleted since (SHOP-54).
+    `seen` is all that the question said of the account (WhatIsLeft.seen): when one of its figures
+    is no longer true, PayMoved (SHOP-52). The shop is locked first, on both lists, so two people
+    paying one shop never both pass on one balance (SHOP-43, SHOP-57), and the second of one payment
+    typed twice at one moment is asked again, with the first one named (SHOP-90). Cash purchase is
+    not found: each part there is paid with its price, so nothing is ever to pay (SHOP-71)."""
     with transaction.atomic():
-        shop = _locked(workshop, shop_key, is_cash_purchase=False)
+        shop = _locked_on_both_lists(workshop, shop_key)
         saved = saved_pay(workshop, branch, key)
         if saved is not None:
             if saved.shop_id != shop.pk:
@@ -523,7 +509,7 @@ def pay_shop(workshop, branch, shop_key, key, by, typed, *, advance_seen):
             raise KeyUsed
         if not shop.is_active:
             raise ShopTurnedOff(shop)
-        if check_pay(workshop, branch, by, shop, typed).advance != advance_seen:
+        if check_pay(workshop, branch, by, shop, typed).seen != seen:
             raise PayMoved
         both = {
             "id": key,
@@ -851,18 +837,21 @@ def delete_purchase(workshop, branch, key, change_key, by, *, reason):
 
 def delete_part(workshop, branch, key, change_key, by, *, reason):
     """Deletes a part in hand, like one given back to the shop, at any time (SHOP-31, CHANGE-19).
-    One paid on the spot goes with its payment, by Office within the edit window (SHOP-71)."""
+    One at Cash purchase goes with its payment, by Office within the edit window while its day is
+    one Office may date money on (SHOP-71, CHANGE-21)."""
     return _delete(workshop, branch, ShopPart, key, change_key, by, reason=reason)
 
 
 def delete_payment(workshop, branch, key, change_key, by, *, reason):
-    """Deletes a payment to a shop, to be typed again when it was wrong, because one is never
-    changed (SHOP-60): by Office within the edit window, by an owner at any time (SHOP-61)."""
+    """Deletes a payment to a shop with the discount saved with it, to be typed again when one of
+    the two was wrong, because neither is ever changed (SHOP-60): by Office within the edit window
+    while its day is one Office may date money on, by an owner at any time (SHOP-61, CHANGE-21)."""
     return _delete(workshop, branch, ShopPayment, key, change_key, by, reason=reason)
 
 
 def delete_discount(workshop, branch, key, change_key, by, *, reason):
-    """Deletes a shop's discount, as delete_payment() does a payment (SHOP-60, SHOP-61)."""
+    """Deletes a discount that was saved alone, as delete_payment() does a payment (SHOP-60,
+    SHOP-61). One saved with a payment is not found: it goes with that payment."""
     return _delete(workshop, branch, ShopDiscount, key, change_key, by, reason=reason)
 
 
@@ -872,9 +861,10 @@ def _delete(workshop, branch, model, key, change_key, by, *, reason):
     change that kept the delete.
 
     A repeat, the same delete with the same reason, gets the one kept first. A record someone else
-    deleted is not found, and the page asks kept_delete() who did (SHOP-82). Office past the edit
-    window is refused with PastTheWindow, which carries why (SHOP-61), and so is the payment of a
-    part alone (SHOP-71).
+    deleted is not found, and the page asks kept_delete() who did (SHOP-82). Who may not delete it
+    is refused with PastTheWindow, which carries why (delete_refusal()). What was saved with a
+    record goes with it, and is kept in its one change: the payment of a part paid on the spot
+    (SHOP-71), and the discount of a payment (SHOP-60).
     """
     with transaction.atomic():
         record = _locked_record(workshop, branch, model, key)
@@ -883,15 +873,23 @@ def _delete(workshop, branch, model, key, change_key, by, *, reason):
             if kept is None or not _is_this_delete(kept, model, key, reason):
                 raise Http404
             return kept
+        entry = saved_pay(workshop, branch, key) if model in MONEY_RECORDS else None
+        if entry is not None and entry.record != record:
+            # A discount saved with a payment: no page offers its delete alone.
+            raise Http404
         if not record.shop.is_active:
             raise ShopTurnedOff(record.shop)
-        if (refusal := window_refusal(workshop, branch, by, record)) is not None:
+        if (refusal := delete_refusal(workshop, branch, by, record)) is not None:
             raise PastTheWindow(refusal)
         if not tidy_spaces(reason):
             raise ValidationError({"reason": [WHY_DELETED[model]]})
         payment = paid_on_the_spot(workshop, branch, record) if model is ShopPart else None
         if model is Purchase:
             before = _take_goods_away(workshop, branch, record, by)
+        elif entry is not None:
+            before = entry.kept_figures()
+            if entry.discount_with_it:
+                entry.discount.delete()
         else:
             before = record.kept_figures()
         if payment is not None:

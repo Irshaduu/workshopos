@@ -138,8 +138,11 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   paper is checked line by line (SHOP-38).
 - The payment row, Record a payment on a shop's page, is one row in the order
   it is filled, which scrolls sideways on a phone and never wraps, with Pay as
-  its last box (SHOP-50). One thin gold line goes all round its card, and v1's
-  light travels on that line only while something is to pay. Motion with no
+  its last box (SHOP-50). A box that is seldom needed, the discount, is not in
+  the row until a small button under it opens the box in its place
+  (`suppliers/pay.js`), so the row stays short and nobody has to think about it.
+  One thin gold line goes all round its card, and v1's light travels on that line
+  only while something is to pay. Motion with no
   end is always a transform, which the device's graphics turn: a gradient that
   turned by itself kept the page at work with nobody there. A row of boxes has
   no room for an error, so what is wrong shows under the row, named by its
@@ -147,6 +150,13 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   Safari stops at the caret. Add a part shows its errors so too. It has more
   boxes than a page has room for in one row, so they stand on two rows, and in
   two columns on a phone, and its Save always shows (SHOP-37).
+- A line that the server works out while someone types, like what is left to pay
+  after a payment (SHOP-89), stands on a flat sand tile under its boxes. When a
+  person acts on its figure and the line does not name what it was worked out
+  from, what an older figure gave goes out of sight, for a screen reader too, until
+  the answer is here. So on a slow network, or with none, it never passes for the
+  true one. Fading it is not enough: pale words are hard to read, and a screen
+  reader still reads them as true.
 - The day money moved is a chip, not a box, because it is almost always today:
   Today in grey, any other day in amber. The browser's own date box lies on
   it, see-through, so a tap opens the device's picker. The tag `date_chip`
@@ -154,7 +164,10 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   `static/js/date-chip.js` keeps its words, on the settle box, Change payments
   and Record a payment.
 - A question about money shows on lines of their own, in a warning's amber, what a
-  person must not miss: a day that is not today, or an advance (SHOP-52).
+  person must not miss: a day that is not today, an advance (SHOP-52), or a like
+  payment that is saved already (SHOP-90). Its Yes sends back all that it said of
+  the account, so when one of those figures is no longer true nothing is saved, and
+  it asks again.
 - A switch between two ways to see one list, like Ordered and Received on a
   shop's page, is two links in one flat sand box, the chosen one a gold tile
   with a thin dark line. The address keeps the choice (SHOP-28).

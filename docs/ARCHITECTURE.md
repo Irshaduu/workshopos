@@ -235,20 +235,20 @@ How each workshop's data stays its own: ADR-0023.
 - **Saving what changed:** a form on a record people share keeps each box's opening
   value, and its service applies only what this person changed, in one locked
   transaction, so nobody undoes another person's save by accident (ADR-0030).
-- **Audit:** services call `audit` whenever money is changed or deleted. Each
-  entry, a `Change`, keeps a frozen copy of what changed, with who, when and
-  why, and no link to the record, so it outlives the record. A service asks
-  `money_change_refusal()` (`apps/audit/selectors.py`) first, whether this
-  person may still change it (the edit window), and keeps the entry with
-  `keep_change()` (`apps/audit/services.py`) in the same transaction as the change, so
-  one never commits without the other. A deleted record's entry keeps its figures with
-  nothing after them, marked as a delete (CHANGE-8). A part bought from a shop has no
-  edit window, because it is priced and checked days later, unless it was paid on the spot
-  (CHANGE-19). Back-dated
-  money keeps nothing extra: its record already keeps the day the money moved,
-  and when and by whom it was typed (ADR-0032). A cancelled bill keeps nothing
-  extra either: the bill keeps who cancelled it, when and why, and never changes
-  again (ADR-0043).
+- **Audit:** services call `audit` whenever money is changed or deleted. Each entry, a
+  `Change`, keeps a frozen copy of what changed, with who, when and why, and no link to
+  the record, so it outlives the record. A service asks `money_change_refusal()`
+  (`apps/audit/selectors.py`) first, whether this person may still change it (the edit
+  window), and before a delete also `money_day_refusal()`, whether they could type it
+  again on its day (CHANGE-21). It keeps the entry with `keep_change()`
+  (`apps/audit/services.py`) in the same transaction as the change, so one never commits
+  without the other. A deleted record's entry keeps its figures with nothing after them,
+  marked as a delete (CHANGE-8). A part bought from a shop has no edit window, because
+  it is priced and checked days later, unless it was paid on the spot (CHANGE-19).
+  Back-dated money keeps nothing extra: its record already keeps the day the money
+  moved, and when and by whom it was typed (ADR-0032). A cancelled bill keeps nothing
+  extra either: the bill keeps who cancelled it, when and why, and never changes again
+  (ADR-0043).
 - **The sales register** (ADR-0043): every sale is a settled bill in its branch's one
   series of numbers. Every report, list figure and export reads the bills that are not
   cancelled, through `not_cancelled()`; a query that reads cancelled bills too says why on

@@ -19,6 +19,7 @@ from apps.audit.selectors import kept_delete
 from apps.core.forms import PeriodForm
 from apps.core.htmx import whole_page_to
 from apps.core.pages import PAGE, page_number
+from apps.core.periods import PERIOD, Period
 from apps.suppliers.models import Shop, ShopKind
 from apps.suppliers.selectors import (
     SEEN_BY,
@@ -47,6 +48,7 @@ class ShopPages:
     turn_off: str
     turn_on: str
     pay: str
+    what_is_left: str
     payments: str
     delete_payment: str
     statement: str
@@ -62,6 +64,7 @@ SHOP_PAGES = {
         turn_off="suppliers:turn_off_shop",
         turn_on="suppliers:turn_on_shop",
         pay="suppliers:pay_shop",
+        what_is_left="suppliers:what_is_left",
         payments="suppliers:payments",
         delete_payment="suppliers:delete_payment",
         statement="suppliers:statement",
@@ -75,6 +78,7 @@ SHOP_PAGES = {
         turn_off="suppliers:turn_off_stock_shop",
         turn_on="suppliers:turn_on_stock_shop",
         pay="suppliers:pay_stock_shop",
+        what_is_left="suppliers:stock_shop_what_is_left",
         payments="suppliers:stock_shop_payments",
         delete_payment="suppliers:delete_stock_payment",
         statement="suppliers:stock_shop_statement",
@@ -99,6 +103,23 @@ def history_asked(request, shop=None):
         seen_by=seen_by if switches else SeenBy.ORDERED,
         page=page_number(request.GET.get(PAGE)),
     )
+
+
+def for_all_time(asked):
+    """The same history for all time, on its first page."""
+    form = PeriodForm(
+        {PERIOD: Period.ALL_TIME.value}, offered=SHOP_PERIODS, first_period=SHOP_FIRST_PERIOD
+    )
+    return HistoryAsk(form.chosen(), asked.seen_by)
+
+
+def that_shows(asked, record):
+    """The shop's history as it was asked when its period holds the day of this purchase or payment,
+    else for all time: so a page that sends a person to one, or has just saved it, always shows it
+    (STOCK-13, STOCK-17, STOCK-36, SHOP-54)."""
+    chosen = asked.chosen
+    holds = chosen.first is None or chosen.first <= record.day <= chosen.last
+    return asked if holds else for_all_time(asked)
 
 
 @dataclass(frozen=True)

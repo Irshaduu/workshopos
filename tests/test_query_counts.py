@@ -111,8 +111,10 @@ NO_ROWS = {
     "suppliers:delete_part",
     "suppliers:delete_payment",
     "suppliers:delete_discount",
-    # One sum.
+    # One sum, and one shop's figures.
     "suppliers:part_sum",
+    "suppliers:what_is_left",
+    "suppliers:stock_shop_what_is_left",
     # These four show a stock shop's page, through the same selectors as suppliers:stock_shop, and
     # the fifth with its card open, as a spare shop's does.
     "suppliers:edit_stock_shop",
@@ -418,10 +420,12 @@ def shop_rows(name, *, has_cash=True, **keys):
 
 
 def money_moved(shop, amount, **more):
-    """What was paid to a shop, with a note, and a discount typed with it."""
+    """What was paid to a shop, with a note: a payment with the discount saved with it, one row
+    under Payments, and a discount saved alone."""
     common = {"workshop": shop.workshop, "shop": shop, "note": "Weekly collection", **more}
-    ShopPaymentFactory(amount=Decimal(amount), **common)
-    ShopDiscountFactory(amount=Decimal("1250.50"), **common)
+    payment = ShopPaymentFactory(amount=Decimal(amount), **common)
+    ShopDiscountFactory(id=payment.pk, amount=Decimal("1000.50"), **common)
+    ShopDiscountFactory(amount=Decimal("250"), **common)
 
 
 def bought_parts(shop):

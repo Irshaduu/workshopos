@@ -9,6 +9,7 @@ from decimal import Decimal
 
 import pytest
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
@@ -130,6 +131,18 @@ def test_shop_51_a_shop_paid_before_anything_was_bought_holds_an_advance(worksho
     assert (money.items, money.purchased, money.to_pay, money.advance) == (0, 0, 0, 5000)
 
 
+def test_shop_62_the_figures_without_a_payment_and_its_discount_are_without_both(
+    workshop, branch, shop
+):
+    bought(shop, "47000")
+    entry = (paid(shop, "25000"), let_off(shop, "500"))
+    paid(shop, "2000")
+
+    money = money_without(workshop, branch, *entry)
+
+    assert (money.paid, money.discount, money.to_pay) == (2000, 0, 45000)
+
+
 @pytest.mark.parametrize("kind", [bought, paid, let_off])
 def test_shop_62_the_figures_without_a_record_are_those_its_delete_leaves(
     workshop, branch, shop, kind
@@ -209,7 +222,9 @@ def some_rows(shop, seed):
             ordered_on=ago(chance.randint(0, 4)),
         )
     for _ in range(chance.randint(0, 4)):
-        paid(shop, chance.choice(["0.01", "500", "2500.75", "9000"]))
+        payment = paid(shop, chance.choice(["0.01", "500", "2500.75", "9000"]))
+        if chance.random() < 0.5:
+            let_off(shop, chance.choice(["0.05", "150"]), id=payment.pk)
     for _ in range(chance.randint(0, 2)):
         let_off(shop, chance.choice(["0.05", "150"]))
 
@@ -230,7 +245,7 @@ def test_shop_42_the_list_and_the_page_show_the_plain_sum_of_the_rows(workshop, 
     assert row.money == money
     parts = ShopPart.objects.filter(shop=shop)
     plain = sum((part.amount for part in parts if part.is_priced), Decimal("0"))
-    plain -= sum(row.record.amount for row in every_payment(shop))
+    plain -= sum(record.amount for row in every_payment(shop) for record in row.entry.records)
     assert money.to_pay - money.advance == plain
     assert money.to_pay == 0 or money.advance == 0
 
@@ -386,15 +401,37 @@ def test_shop_47_payments_and_discounts_are_one_list_the_newest_day_first(office
     old = paid(shop, "10000", paid_on=ago(16))
     # Typed after the next one, for an older day.
     back_dated = paid(shop, "15000", paid_on=ago(9), typed_at=now + timedelta(minutes=1))
-    together = {"typed_at": now}
-    weekly = paid(shop, "22000", paid_on=ago(2), **together)
-    round_off = let_off(shop, "150", given_on=ago(2), **together)
+    weekly = paid(shop, "22000", paid_on=ago(2), typed_at=now)
+    round_off = let_off(shop, "150", given_on=ago(2), typed_at=now - timedelta(minutes=1))
 
     found = listed(office, branch, shop)
 
-    assert [row.record for row in found.rows] == [weekly, round_off, back_dated, old]
+    assert [row.entry.record for row in found.rows] == [weekly, round_off, back_dated, old]
     assert (found.count, found.page, found.pages) == (4, 1, 1)
-    assert found.rows[0].record.typed_by == weekly.typed_by
+    assert found.rows[0].entry.record.typed_by == weekly.typed_by
+
+
+def test_shop_47_a_payment_and_the_discount_saved_with_it_are_one_entry(office, branch, shop):
+    now, key = timezone.now(), uuid.uuid7()
+    weekly = paid(shop, "22000", id=key, typed_at=now)
+    with_it = let_off(shop, "150", id=key, typed_at=now)
+    alone = let_off(shop, "50", typed_at=now - timedelta(minutes=5))
+    # A discount of another shop never comes into it, not even one with a payment's key.
+    lone = paid(shop, "1000")
+    let_off(ShopFactory(workshop=shop.workshop), "7", id=lone.pk)
+
+    found = listed(office, branch, shop)
+
+    entries = [(row.entry.payment, row.entry.discount) for row in found.rows]
+    assert sorted(entries, key=str) == sorted(
+        [(weekly, with_it), (None, alone), (lone, None)], key=str
+    )
+    assert found.count == 3
+    assert payments_count(shop.workshop, branch, shop, chosen_days(Period.ALL_TIME)) == 3
+    with_a_payment = next(row.entry for row in found.rows if row.entry.payment == weekly)
+    assert (with_a_payment.record, with_a_payment.discount_with_it) == (weekly, with_it)
+    by_itself = next(row.entry for row in found.rows if row.entry.discount == alone)
+    assert (by_itself.record, by_itself.discount_with_it) == (alone, None)
 
 
 def test_shop_45_the_period_cuts_them_by_the_day_paid_both_its_days_counted(office, branch, shop):
@@ -407,7 +444,7 @@ def test_shop_45_the_period_cuts_them_by_the_day_paid_both_its_days_counted(offi
     found = listed(office, branch, shop, two_days)
 
     # Of one day, the last typed comes first.
-    assert [row.record.note for row in found.rows] == ["1 back", "Let off", "2 back"]
+    assert [row.entry.record.note for row in found.rows] == ["1 back", "Let off", "2 back"]
     assert found.count == payments_count(shop.workshop, branch, shop, two_days) == 3
 
 
@@ -423,7 +460,7 @@ def test_shop_47_a_long_list_has_15_to_a_page_as_v1(office, branch, shop):
         False,
         True,
     )
-    assert [row.record.note for row in second.rows] == ["15", "16"]
+    assert [row.entry.record.note for row in second.rows] == ["15", "16"]
     assert (second.page, second.has_previous, second.has_next) == (2, True, False)
 
 
@@ -442,7 +479,7 @@ def test_shop_47_one_deleted_while_the_list_is_read_is_left_out(office, branch, 
         office.workshop, branch, office.user, shop, chosen_days(Period.ALL_TIME), 1
     )
 
-    assert [row.record for row in listed.rows] == [kept]
+    assert [row.entry.record for row in listed.rows] == [kept]
 
 
 def test_shop_3_only_this_shops_in_this_branch_are_listed(office, branch, shop):
@@ -460,24 +497,32 @@ def test_shop_61_office_sees_why_an_old_one_cannot_be_deleted_and_an_owner_is_ne
     office, branch, shop
 ):
     hours_ago = timezone.now() - timedelta(hours=30)
-    # Dated long ago, and typed now: the window counts from when it was typed (CHANGE-10).
-    paid(shop, "100", paid_on=ago(40), note="Typed now")
+    # Dated three days ago, and typed now: the window counts from when it was typed (CHANGE-10).
+    paid(shop, "100", paid_on=ago(3), note="Typed now")
     paid(shop, "100", note="Typed yesterday", typed_at=hours_ago)
     let_off(shop, "5", given_on=ago(1), note="Let off", typed_at=hours_ago)
+    # Typed now too, by an owner, for a day that Office could not type again (CHANGE-21).
+    paid(shop, "100", paid_on=ago(40), note="Of long ago")
     owner = MembershipFactory(owner=True, workshop=shop.workshop)
     late = "Typed 30 hours ago. Office can change money only within 24 hours. Ask an owner."
 
-    told = {row.record.note: row.refusal for row in listed(office, branch, shop).rows}
+    told = {row.entry.record.note: row.refusal for row in listed(office, branch, shop).rows}
 
-    assert told == {"Typed now": None, "Typed yesterday": late, "Let off": late}
-    assert [row.refusal for row in listed(owner, branch, shop).rows] == [None] * 3
+    assert told == {
+        "Typed now": None,
+        "Typed yesterday": late,
+        "Let off": late,
+        "Of long ago": f"Dated {date_format(ago(40))}. Office can type or delete money only up to "
+        "3 days back. Ask an owner.",
+    }
+    assert [row.refusal for row in listed(owner, branch, shop).rows] == [None] * 4
 
 
 def test_shop_47_a_longer_list_never_means_more_queries(
     office, branch, shop, django_assert_num_queries
 ):
     for _ in range(2):
-        paid(shop, "100")
+        let_off(shop, "5", id=paid(shop, "100").pk)
         let_off(shop, "5")
     # The member's permissions are read before, as a page's check reads them.
     listed(office, branch, shop)
@@ -486,7 +531,7 @@ def test_shop_47_a_longer_list_never_means_more_queries(
     with django_assert_num_queries(5):
         listed(office, branch, shop)
     for _ in range(6):
-        paid(shop, "100")
+        let_off(shop, "5", id=paid(shop, "100").pk)
         let_off(shop, "5")
     with django_assert_num_queries(5):
         listed(office, branch, shop)

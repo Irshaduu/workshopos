@@ -11,7 +11,7 @@ MODULES = (
     Module("stock_shop_ledgers", _("Stock shop ledgers")),
     # New purchase, a purchase's change and its delete: the goods of one stand on the Stock list.
     Module("stock_purchases", _("Purchases of stock"), needs=("stock_shop_ledgers", "stock_list")),
-    # A shop's discount is typed beside the amount paid, on the same page (SHOP-56).
+    # A shop's discount is typed in Record a payment, on the same page (SHOP-56).
     Module("shop_discounts", _("Shop discounts")),
     # The shop parts on no car, and Add a part, Floor's too.
     Module("parts_in_hand", _("Parts in hand")),

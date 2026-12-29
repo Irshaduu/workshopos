@@ -26,14 +26,12 @@ from apps.accounts.decorators import page
 from apps.audit.selectors import figures_after, figures_before, kept_change
 from apps.core.forms import (
     FORM_USED,
-    PeriodForm,
     key_sent,
     point_at_the_problem,
     point_at_the_question,
     refuse,
 )
 from apps.core.htmx import asks_for_a_part
-from apps.core.periods import PERIOD, Period
 from apps.core.text import kept_as_typed
 from apps.inventory.forms import StockSearchForm, product_form
 from apps.inventory.selectors import (
@@ -57,8 +55,6 @@ from apps.suppliers.purchase_check import (
 from apps.suppliers.purchase_money import WhyLeft
 from apps.suppliers.selectors import (
     FOUND_MOST,
-    SHOP_FIRST_PERIOD,
-    SHOP_PERIODS,
     HistoryAsk,
     asked_with_purchase,
     last_prices,
@@ -77,12 +73,14 @@ from apps.suppliers.shop_pages import (
     SHOP_PAGES,
     Behind,
     behind_of,
+    for_all_time,
     gone,
     history_asked,
     nothing_changed,
     page_of,
     product_is_off_words,
     shop_is_off,
+    that_shows,
 )
 from apps.workshops.services import KeyUsed
 
@@ -109,7 +107,7 @@ def new_purchase(request, key, new_key):
         raise Http404
     if request.method == "GET":
         if saved is not None:
-            return redirect(_purchase_address(request, saved, _that_shows(opened.asked, saved)))
+            return redirect(_purchase_address(request, saved, that_shows(opened.asked, saved)))
         if not found.is_active:
             return shop_is_off(request, found, Behind(found, opened.asked))
         if was_deleted(request.workshop, request.branch, new_key, Purchase):
@@ -155,7 +153,7 @@ def new_purchase(request, key, new_key):
             figures = purchase.figures
             after = {"car_parts": figures.car_parts, "given_back": figures.given_back}
             # Last year's bill typed in January shows too: the page opens on this year (STOCK-17).
-            shown = replace(opened, asked=_that_shows(opened.asked, purchase))
+            shown = replace(opened, asked=that_shows(opened.asked, purchase))
             return _purchase_saved(request, shown, purchase, said % words, {}, after)
     if used:
         return _purchase_key_used(request, opened)
@@ -245,16 +243,8 @@ def purchase(request, key):
     found = saved_record(request.workshop, request.branch, Purchase, key)
     if found is None:
         raise Http404
-    asked = _that_shows(history_asked(request, found.shop), found)
+    asked = that_shows(history_asked(request, found.shop), found)
     return redirect(_purchase_address(request, found, asked))
-
-
-def _that_shows(asked, purchase):
-    """The shop's history as it was asked when its period holds this purchase, else for all time, so
-    a page that sends a person to a purchase always shows it (STOCK-13, STOCK-17, STOCK-36)."""
-    chosen = asked.chosen
-    holds = chosen.first is None or chosen.first <= purchase.came_on <= chosen.last
-    return asked if holds else _all_time(asked)
 
 
 @page("stock_purchases", "inventory.save_product", also="suppliers.save_purchase")
@@ -664,7 +654,7 @@ def _here_already(request, opened, older, answers):
     else:
         said = _("Nothing was saved, because it is here already: %(older)s, %(total)s.")
     messages.info(request, said % words)
-    return redirect(_purchase_address(request, older, _that_shows(opened.asked, older)))
+    return redirect(_purchase_address(request, older, that_shows(opened.asked, older)))
 
 
 def _purchase_saved(request, opened, purchase, said, before, after):
@@ -722,19 +712,7 @@ def _purchase_key_used(request, opened):
             "then type this one on New purchase again if it is not there."
         ),
     )
-    return redirect(page_of(opened.shop) + _all_time(opened.asked).query)
-
-
-def _all_time(asked):
-    """The same history for all time, on its first page."""
-    return HistoryAsk(_chosen_all_time(), asked.seen_by)
-
-
-def _chosen_all_time():
-    form = PeriodForm(
-        {PERIOD: Period.ALL_TIME.value}, offered=SHOP_PERIODS, first_period=SHOP_FIRST_PERIOD
-    )
-    return form.chosen()
+    return redirect(page_of(opened.shop) + for_all_time(opened.asked).query)
 
 
 def _purchase_address(request, purchase, asked):

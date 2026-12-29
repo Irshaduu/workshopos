@@ -13,8 +13,9 @@ from apps.core.text import tidy_spaces
 
 
 class PastTheWindow(Exception):
-    """Office is past the edit window for this money, and only an owner may change it, cancel it
-    or delete it now (CHANGE-9, CHANGE-12). It carries the refusal's words."""
+    """Office is past the edit window for this money, or its day is past the back-date limit for a
+    delete, and only an owner may change it, cancel it or delete it now (CHANGE-9, CHANGE-12,
+    CHANGE-21). It carries the refusal's words."""
 
     def __init__(self, words):
         super().__init__(words)

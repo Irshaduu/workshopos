@@ -47,8 +47,9 @@ keep that for every money record, in one place.
 - **CHANGE-8** The first changes kept are those of a settled bill (SETTLE-41). Each later
   money record, like the cashbook or a payment to a shop, adds its own with its module. A
   deleted record is kept the same way, marked as a delete, with each of its figures and nothing
-  after: first a shop part (SHOP-31), then a payment to a shop and a shop's discount (SHOP-62),
-  then a purchase of stock, with each line's quantity and amount (STOCK-28).
+  after: first a shop part (SHOP-31), then a payment to a shop with the discount saved with it, as
+  one change, and a shop's discount saved alone (SHOP-62), then a purchase of stock, with each
+  line's quantity and amount (STOCK-28).
   A cancelled bill is not deleted: it keeps its cancel on itself, and the page reads it from
   there (SETTLE-64).
   *v1: `EditLog` and `DeletionLog`, here in one table.*
@@ -59,25 +60,25 @@ keep that for every money record, in one place.
   only an owner may. A settled bill counts from the moment it was settled. *v1:
   `delete_window`, the owners' decision of 2026-09-22.*
 - **CHANGE-10** The window counts from the moment the money was typed in, never from its
-  money date, so Office can fix a back-dated payment typed a minute ago. *v1: "THE WINDOW
-  IS MEASURED ON WHEN THE ROW WAS TYPED".*
+  money date, so Office can fix a back-dated payment typed a minute ago. When a delete is the
+  way to fix it, its day counts too (CHANGE-21). *v1: "THE WINDOW IS MEASURED ON WHEN THE ROW
+  WAS TYPED".*
 - **CHANGE-11** An owner is never refused, and the change is kept like any other. *v1.*
 - **CHANGE-12** A refusal says how long ago the money was recorded, the rule, and who can
   do it: "Settled 30 hours ago. Office can change money only within 24 hours. Ask an
   owner." It counts in hours for two days, then in days. A page that knows in advance
   says this in place of the button (ROLE-12). *v1: `refusal`, `_how_long_ago`,
   `is_past_window`.*
-- **CHANGE-19** A shop part's price, and the part itself, are a purchase, not money that
-  moved, so the edit window does not hold them: whoever may change a part may change or
-  delete it at any time. Each change that moves its amount, and each delete, is kept like
-  any other change (SHOP-30, SHOP-31). A payment to a shop and a shop's discount keep the
-  window (SHOP-61), and so does a part paid on the spot, because its price is also what
-  was paid (SHOP-71). A purchase of stock is the same (STOCK-28), and one paid on the spot
-  keeps the window too (STOCK-30). *New (decided 2026-12-15): parts are priced, and
-  checked against the shop's paper, days later. v1 changed a part with no window, and kept
-  no trail of a changed price; it held a bill for stock to Office's 24 hours. Built with
-  shop parts, and for purchases with Stock shops; one paid on the spot comes with their own
-  Cash purchase.*
+- **CHANGE-19** A shop part's price, and the part itself, are a purchase, not money that moved, so
+  the edit window does not hold them: whoever may change a part may change or delete it at any time.
+  Each change that moves its amount, and each delete, is kept like any other change (SHOP-30,
+  SHOP-31). A payment to a shop and a shop's discount keep the window (SHOP-61), and so does a part
+  paid on the spot, because its price is also what was paid (SHOP-71). At Cash purchase each part's
+  delete asks its day too (CHANGE-21). A purchase of stock is the same (STOCK-28), and one paid on
+  the spot keeps the window too (STOCK-30). *New (decided 2026-12-15): parts are priced, and checked
+  against the shop's paper, days later. v1 changed a part with no window, and kept no trail of a
+  changed price; it held a bill for stock to Office's 24 hours. Built with shop parts, and for
+  purchases with Stock shops; one paid on the spot comes with their own Cash purchase.*
 
 ## Money dates and the back-date limit
 
@@ -97,6 +98,17 @@ keep that for every money record, in one place.
   the limit is judged on the day it was typed, so money never becomes past the limit as
   time goes by. *v1: the Back-dated tab, "NOTHING IS STORED FOR IT", and
   `filed_past_limit`.*
+- **CHANGE-21** Money that is deleted to be typed again needs both steps from one person. So who may
+  not date money on a day (CHANGE-15) may not delete money of that day either, inside the edit
+  window too: "Dated 14 Dec 2026. Office can type or delete money only up to 3 days back. Ask an
+  owner." It holds for a payment to a shop, with its discount, for a discount saved alone (SHOP-61),
+  and for a part at Cash purchase, with a price or without one: its day there is a money day from
+  the moment it is typed (SHOP-70), so a price emptied first is no way round it. A change that keeps
+  the day, like such a part's new price, asks only the window. It is judged on the day of the
+  delete, not of the typing (CHANGE-17): what was typed for the last day allowed can no longer be
+  typed again tomorrow. *New (decided 2026-12-28): Office could delete a payment of 15,000 that an
+  owner had typed that morning for a day 10 days back, and then not type it again, so 40,000 stood
+  to pay where 25,000 was right.*
 - **CHANGE-20** A money day opens on the day its page was made. Left open past midnight, the page
   still holds the day before, and may call it Today, though nobody chose it. So the settle box,
   Change payments, Record a payment with its question, and Add a part also send the day their page

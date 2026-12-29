@@ -29,6 +29,7 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
   <script src="{% static 'js/card-menu.js' %}" type="module"></script>
   <script src="{% static 'js/date-chip.js' %}" type="module"></script>
   <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>
+  <script src="{% static 'suppliers/pay.js' %}" type="module"></script>
   {% block bought_js %}{% endblock %}
 {% endblock %}
 
@@ -40,7 +41,7 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
   {% if money.has_any %}{% include "components/period.html" with chosen=history.asked.chosen menu=period_menu address=page_address keep=period_keep menu_id="history-period-menu" %}{% endif %}
 </div>
 
-{% if pay.check %}{% include "suppliers/_pay_question.html" %}{% endif %}
+{% if pay.typed %}{% include "suppliers/_pay_question.html" %}{% endif %}
 {% if not shop.is_active %}
   <div class="notice notice--warning">
     <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#power-off"></use></svg>
@@ -111,11 +112,11 @@ and the payments come only when they are asked for (suppliers/_asked_card.html).
     <div class="tile"><dt>{% translate "Total purchased" %}</dt><dd class="num">&#8377; {{ purchased }}</dd></div>
     <div class="tile{% if money.paid %} tile--paid{% endif %}"><dt>{% translate "Total paid" %}</dt><dd class="num">&#8377; {{ paid }}{% if money.discount %}<span class="tile__under">{% blocktranslate with discount=money.discount|floatformat:"-2g" %}+ {{ discount }} discount{% endblocktranslate %}</span>{% endif %}</dd></div>
     {% if money.to_pay %}
-      <div class="tile tile--main tile--owed"><dt>{% translate "To pay" %}</dt><dd class="num">&#8377; {{ to_pay }}</dd></div>
+      <div class="tile tile--main tile--owed"><dt>{% translate "To pay" %}</dt><dd class="num">&#8377; {{ to_pay }}{% if money.not_priced %}<span class="tile__under">{% include "suppliers/_not_priced.html" %}</span>{% endif %}</dd></div>
     {% elif money.advance %}
-      <div class="tile tile--main"><dt>{% translate "Advance" %}</dt><dd class="num">&#8377; {{ advance }}</dd></div>
+      <div class="tile tile--main"><dt>{% translate "Advance" %}</dt><dd class="num">&#8377; {{ advance }}{% if money.not_priced %}<span class="tile__under">{% include "suppliers/_not_priced.html" %}</span>{% endif %}</dd></div>
     {% else %}
-      <div class="tile tile--main tile--done"><dt>{% translate "To pay" %}</dt><dd>{% include "suppliers/_nothing_to_pay.html" %}</dd></div>
+      <div class="tile tile--main tile--done"><dt>{% translate "To pay" %}</dt><dd>{% include "suppliers/_nothing_to_pay.html" %}{% if money.not_priced %}<span class="tile__under">{% include "suppliers/_not_priced.html" %}</span>{% endif %}</dd></div>
     {% endif %}
   </dl>
   {% endwith %}
