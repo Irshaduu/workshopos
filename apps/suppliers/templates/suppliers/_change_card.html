@@ -26,9 +26,12 @@ the boxes (SHOP-71).
     {% include "components/field.html" with field=form.name %}
     {% include "components/field.html" with field=form.ordered_for %}
     {% if form.shop_price %}
-      <div class="form-row">
-        {% include "components/field.html" with field=form.quantity %}
-        {% include "components/field.html" with field=form.shop_price %}
+      <div class="field">
+        <div class="form-row">
+          {% include "components/field.html" with field=form.quantity %}
+          {% include "components/field.html" with field=form.shop_price hint_below=True %}
+        </div>
+        {% include "components/hint.html" with field=form.shop_price %}
       </div>
       <p class="sum-line num" id="{{ form.sum_id }}" aria-live="polite">{% include "suppliers/_sum.html" with sum=form.sum %}</p>
     {% endif %}

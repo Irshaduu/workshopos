@@ -24,16 +24,15 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   Download PDF too (`static/css/paper-page.css`, `static/js/paper.js`,
   `templates/components/pdf_buttons.html` and `pdf_rows.html`). Its PDF's template extends
   `templates/paper.html`, and `apps/core/pdf.py` makes it.
-- Components: `static/css/components.css`: card (with a status edge),
-  button, field, status badge, a row of chips, plate, back control, payment row with its
+- Components: `static/css/components.css`: card (with a status edge), button, field, a
+  figure's box, status badge, a row of chips, plate, back control, payment row with its
   day, confirmation card, form card, list search, card menu, period filter, a figure's
-  tile, a list's car card, a title's count and a list's pages, words for a screen
-  reader only, info button, and the screen states below. What only the shops' and the
-  stock's pages share is in `static/css/page-parts.css`, so no other page loads it: a
-  page's head, the top block of a page about one thing and the panels under it, what is
-  turned off at the end of its list, and a box with its unit at its end. Each holds
-  what v1's held, in our look (ADR-0036). A card over the page opens and closes with
-  `static/js/dialog.js`.
+  tile, a list's car card, a title's count and a list's pages, words for a screen reader
+  only, info button, and the screen states below. What only the shops' and the stock's
+  pages share is in `static/css/page-parts.css`, so no other page loads it: a page's
+  head, the top block of a page about one thing and the panels under it, and what is
+  turned off at the end of its list. Each holds what v1's held, in our look (ADR-0036).
+  A card over the page opens and closes with `static/js/dialog.js`.
 - A card menu, a car's actions behind its three dots on the live board, the
   Completed list and the job card's head, is a `<details>`, so it works with no
   script, and `static/js/card-menu.js` keeps one open at a time. A row's colour
@@ -48,6 +47,23 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   price, and a screen reader says all of it. A money box says it by itself when its field
   has `is_per_unit` (`apps/core/money.py`). The unit's own name, like litre, stands beside
   the quantity, never beside the price.
+- A box to type in is the same on every form, and the one in use is a little warm inside
+  its ring. There is more air between two fields than inside one, so a name, its box and
+  its hint read as one group. A figure a person types stands firmer than words. The job
+  card's boxes keep their own marks for empty and changed (JOB-47, JOB-48).
+- A box for a figure says what it counts (`templates/components/figure_box.html`): a rupee
+  sign at its start for money, and at its end a product's unit on a small chip of sand. The
+  chip has one word for each unit, the same beside every number: litre, piece, metre or kg.
+  The box is a label, so a finger on the sign or on the chip is in it too. The figure in it
+  has no width of its own, because one that kept its own pushed a card past the edge of a
+  narrow phone.
+- A hint steps back, and never loses a fact. It is smaller than the name above its box, in a
+  lighter grey, and its last line is not left with one word alone. It stands under its box,
+  or under the whole row when two boxes stand side by side (`hint_below` in
+  `templates/components/field.html`), never under half of it, where it breaks into short
+  lines. Its words say only what is true for the thing on the screen, and never say again
+  what the box says itself. A fact to act on, like what a cancelled bill said, is no hint,
+  and keeps its size.
 - A button's words never break over two lines. Where a row is too tight, the button goes
   to the next row, as an owner's Settle bill does on a phone. One that is longer than the
   narrowest phone is wide gets smaller words there, as a figure does.
@@ -223,8 +239,8 @@ go-live (Phase 8). Until then the lab's choice stands (`docs/design/`).
 
 Every screen uses one frame: up to 1,200px wide, with 16px at each side on
 a phone and 40px from 768px wide, and 16px between boxes. A card has 18px
-corners, a card over the page too; a field, a button and a notice keep
-smaller ones; a chip and a plate are pills. A wide screen fills a laptop;
+corners, a card over the page too; a box to type in, a tile and a notice have
+12px, and a button 8px; a chip and a plate are pills. A wide screen fills a laptop;
 it never gets its own width or spacing. On a laptop with a mouse, from
 1,232px wide, the frame sits beside the 240px sidebar, never under it
 (ROLE-40).
@@ -355,8 +371,8 @@ The target is WCAG 2.2, level AA.
   (`tests/e2e/test_accessibility.py`): the contrast of text and of a
   field's edge, every tap 44 pixels where a finger lands (an invisible band
   counts), no sideways scroll, no figure and no button's words broken over two
-  lines, no figure past its tile's edge, no id used twice, and no sand off a
-  white card.
+  lines, no figure past its tile's edge, no hint under half a row, no id used
+  twice and none named that the page does not have, and no sand off a white card.
   From 1,232 pixels a mouse gets the sidebar, so the page beside it is measured
   where it is narrowest. The menu is opened once for each role, at 320 and 375.
 - Checked by hand: every lab page and every new screen at those widths,

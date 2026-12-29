@@ -316,26 +316,7 @@
     scrollbar-width: thin;
   }
 
-  /* A box with its unit at its end, like 12 litres (STOCK-4). */
-  .unit-box {
-    position: relative;
-  }
-
-  .unit-box .field__input {
-    padding-right: var(--unit-room);
-  }
-
-  .unit-box__unit {
-    position: absolute;
-    inset: 0 var(--space-3) 0 auto;
-    display: flex;
-    align-items: center;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    pointer-events: none;
-  }
-
-  /* Words on a card that are only to read, and two boxes side by side. */
+  /* Words on a card that are only to read. */
   .form-fixed {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
@@ -346,16 +327,17 @@
     color: var(--color-text);
   }
 
+  /* Two boxes side by side. The hint of either stands under the whole row, in the field that holds
+     them both, never under half of it, where it breaks into three short lines. */
   .form-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
-    gap: var(--space-3);
+    gap: var(--space-4) var(--space-3);
   }
 
   /* A box, like a browser's own date box, is never wider than its half of the card. */
   .form-row .field {
-    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
   }
 

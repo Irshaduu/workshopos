@@ -41,7 +41,7 @@ things are v1's Opening Stock's: Enter goes to the next box, leaving with someth
               {% with product=row.product %}
                 <li class="stock-row stock-row--count">
                   <div class="stock-row__who"><label class="stock-row__name stock-row__name--over" for="{{ box.auto_id }}">{{ product.name }}</label><span class="stock-row__under">{% blocktranslate with shown=row.shown %}The system says {{ shown }}{% endblocktranslate %}</span></div>
-                  <div class="unit-box"><input type="hidden" name="said-{{ product.pk }}" value="{{ row.number|stringformat:'s' }}">{{ box }}<span class="unit-box__unit" aria-hidden="true">{{ product.units }}</span></div>
+                  <div><input type="hidden" name="said-{{ product.pk }}" value="{{ row.number|stringformat:'s' }}">{% include "components/figure_box.html" with field=box unit=product.unit_name only %}</div>
                   {% if box.errors %}<p class="field__error" id="{{ box.auto_id }}_error">{{ box.errors.0 }}</p>{% endif %}
                 </li>
               {% endwith %}

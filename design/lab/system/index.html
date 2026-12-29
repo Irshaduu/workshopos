@@ -36,7 +36,7 @@
       <div class="lab-fields">
         <div class="field">
           <label class="field__label" for="u-paid">Amount paid</label>
-          <input class="field__input num" id="u-paid" inputmode="decimal" value="45500">
+          <label class="figure-box" for="u-paid"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input num" id="u-paid" inputmode="decimal" value="45500"></label>
         </div>
         <div class="field">
           <label class="field__label" for="u-method">Paid by</label>
@@ -106,6 +106,7 @@
 
   <section class="lab-section" aria-labelledby="h-fields">
     <h2 id="h-fields">Fields</h2>
+    <p class="lab-intro">Every box is alike, and the one in use is a little warm: tap one to see it. A figure says what it counts: a rupee sign for money, and a product's unit on a chip, in one word. A hint steps back under its box, or under the whole row when two boxes stand side by side.</p>
     <div class="card lab-fields">
       <div class="field">
         <label class="field__label" for="f-plate">Number plate</label>
@@ -118,17 +119,33 @@
       </div>
       <div class="field">
         <label class="field__label" for="f-amount">Amount</label>
-        <input class="field__input num" id="f-amount" inputmode="decimal" aria-invalid="true" aria-describedby="f-amount-error" value="0">
+        <label class="figure-box" for="f-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input num" id="f-amount" inputmode="decimal" aria-invalid="true" aria-describedby="f-amount-error" value="0"></label>
         <p class="field__error" id="f-amount-error">Type an amount above zero.</p>
       </div>
       <div class="field">
         <label class="field__label" for="f-unit-price">Shop price <span class="per-unit">per unit</span></label>
-        <div class="pay__money"><input class="field__input num" id="f-unit-price" inputmode="decimal" aria-describedby="f-unit-price-hint" value="3400"></div>
+        <label class="figure-box" for="f-unit-price"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input num" id="f-unit-price" inputmode="decimal" aria-describedby="f-unit-price-hint" value="3400"></label>
         <p class="field__hint" id="f-unit-price-hint">With GST, as you pay it.</p>
       </div>
       <div class="field">
-        <label class="field__label" for="f-unit">Usually kept</label>
-        <div class="unit-box"><input class="field__input num" id="f-unit" inputmode="decimal" value="20"><span class="unit-box__unit" aria-hidden="true">litres</span></div>
+        <label class="field__label" for="f-unit">How many are really there?</label>
+        <label class="figure-box" for="f-unit"><input class="field__input num" id="f-unit" inputmode="decimal" value="20"><span class="figure-box__unit" aria-hidden="true">litre</span></label>
+      </div>
+      <div class="field">
+        <div class="form-row">
+          <div class="field">
+            <label class="field__label" for="f-row-unit">Unit</label>
+            <select class="field__input" id="f-row-unit">
+              <option>litre</option>
+              <option>piece</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field__label" for="f-row-usually">Usually kept</label>
+            <input class="field__input num" id="f-row-usually" inputmode="decimal" aria-describedby="f-row-hint" value="20">
+          </div>
+        </div>
+        <p class="field__hint" id="f-row-hint">How many when the shelf is full. Low stock is measured from it.</p>
       </div>
       <div class="field">
         <label class="field__label" for="f-empty">Customer name</label>
@@ -269,11 +286,11 @@
               <label class="pay__date"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>Today</span><input type="date" aria-label="The day it was paid" value="2026-12-15"></label>
               <div class="pay__amount-field">
                 <label class="pay__label" for="pay1-amount">Amount</label>
-                <div class="pay__money"><input class="field__input pay__amount num" id="pay1-amount" inputmode="decimal" autocomplete="off" value=""></div>
+                <label class="figure-box" for="pay1-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay1-amount" inputmode="decimal" autocomplete="off" value=""></label>
               </div>
               <div class="pay__amount-field">
                 <label class="pay__label" for="pay1-discount">Discount</label>
-                <div class="pay__money"><input class="field__input pay__amount num" id="pay1-discount" inputmode="decimal" autocomplete="off" value=""></div>
+                <label class="figure-box" for="pay1-discount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay1-discount" inputmode="decimal" autocomplete="off" value=""></label>
               </div>
               <div class="pay__method-field">
                 <label class="pay__label" for="pay1-method">Method</label>
@@ -307,11 +324,11 @@
               <label class="pay__date pay__date--back-dated"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#calendar"></use></svg><span>13 Dec 2026</span><input type="date" aria-label="The day it was paid" value="2026-12-13"></label>
               <div class="pay__amount-field">
                 <label class="pay__label" for="pay2-amount">Amount</label>
-                <div class="pay__money"><input class="field__input pay__amount num" id="pay2-amount" inputmode="decimal" autocomplete="off" value="2500"></div>
+                <label class="figure-box" for="pay2-amount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay2-amount" inputmode="decimal" autocomplete="off" value="2500"></label>
               </div>
               <div class="pay__amount-field">
                 <label class="pay__label" for="pay2-discount">Discount</label>
-                <div class="pay__money"><input class="field__input pay__amount num" id="pay2-discount" inputmode="decimal" autocomplete="off" value="150" aria-invalid="true" aria-describedby="pay2-discount_error"></div>
+                <label class="figure-box" for="pay2-discount"><span class="figure-box__sign" aria-hidden="true">&#8377;</span><input class="field__input pay__amount num" id="pay2-discount" inputmode="decimal" autocomplete="off" value="150" aria-invalid="true" aria-describedby="pay2-discount_error"></label>
               </div>
               <div class="pay__method-field">
                 <label class="pay__label" for="pay2-method">Method</label>
@@ -700,6 +717,8 @@
       <div class="swatch"><div class="swatch__chip s-control"></div><div class="swatch__name">--color-border-control</div></div>
       <div class="swatch"><div class="swatch__chip s-text"></div><div class="swatch__name">--color-text</div></div>
       <div class="swatch"><div class="swatch__chip s-muted"></div><div class="swatch__name">--color-text-muted</div></div>
+      <div class="swatch"><div class="swatch__chip s-hint"></div><div class="swatch__name">--color-text-hint</div></div>
+      <div class="swatch"><div class="swatch__chip s-in-use"></div><div class="swatch__name">--color-field-in-use</div></div>
       <div class="swatch"><div class="swatch__chip s-primary"></div><div class="swatch__name">--color-primary</div></div>
       <div class="swatch"><div class="swatch__chip s-primary-soft"></div><div class="swatch__name">--color-primary-soft</div></div>
       <div class="swatch"><div class="swatch__chip s-success"></div><div class="swatch__name">--color-success</div></div>

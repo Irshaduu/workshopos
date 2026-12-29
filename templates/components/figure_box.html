@@ -1,0 +1,8 @@
+{% comment %}
+A figure's box: a rupee sign at its start for money, the figure, and at its end the unit it counts, when
+its page names one, on a small chip (components.css, .figure-box). The chip says the unit's own word, the
+same beside every number (STOCK-4). The box is a label, so a finger on the sign or on the chip is in it too.
+A screen reader hears what the figure is from the label above the box, so the sign and the chip are only
+seen. Include it with "only": a name from the page around it, like unit, would show on every box.
+{% endcomment %}
+<label class="figure-box" for="{{ field.auto_id }}">{% if field.field.is_money %}<span class="figure-box__sign" aria-hidden="true">&#8377;</span>{% endif %}{{ field }}{% if unit %}<span class="figure-box__unit" aria-hidden="true">{{ unit }}</span>{% endif %}</label>

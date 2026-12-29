@@ -161,6 +161,13 @@
   }
 
   /* ---------- The settle box: the total and the date on top, four methods below ---------- */
+  /* What a cancelled bill of this card said (SETTLE-59): a fact to act on, so it never steps back as
+     the hint of a box does. */
+  .bill-settle__said {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
   .bill-settle__top {
     display: flex;
     flex-wrap: wrap;
@@ -185,11 +192,7 @@
   .bill-settle__methods {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-
-  .bill-settle__methods .field {
-    margin: 0;
+    gap: var(--space-4) var(--space-3);
   }
 
   /* ---------- The check: the sum, line by line; the net is the line that counts ---------- */

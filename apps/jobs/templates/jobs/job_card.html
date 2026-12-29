@@ -380,7 +380,7 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
         <div class="job-labour">
           <div class="job-labour__box">
             <label for="{{ form.labour.id_for_label }}">{{ form.labour.label }}</label>
-            {{ form.labour }}
+            <div class="job-labour__money"><span class="job-labour__sign" aria-hidden="true">&#8377;</span>{{ form.labour }}</div>
           </div>
           {% include "jobs/_box_error.html" with field=form.labour %}
         </div>

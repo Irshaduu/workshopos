@@ -18,8 +18,8 @@ something is to pay.
     <div class="pay__scroll">
       <div class="pay__row">
         {% date_chip form.paid_on %}
-        <div class="pay__amount-field"><label class="pay__label" for="{{ form.amount.auto_id }}">{{ form.amount.label }}</label><div class="pay__money">{{ form.amount }}</div></div>
-        <div class="pay__amount-field"><label class="pay__label" for="{{ form.discount.auto_id }}">{{ form.discount.label }}</label><div class="pay__money">{{ form.discount }}</div></div>
+        <div class="pay__amount-field"><label class="pay__label" for="{{ form.amount.auto_id }}">{{ form.amount.label }}</label>{% include "components/figure_box.html" with field=form.amount only %}</div>
+        <div class="pay__amount-field"><label class="pay__label" for="{{ form.discount.auto_id }}">{{ form.discount.label }}</label>{% include "components/figure_box.html" with field=form.discount only %}</div>
         <div class="pay__method-field"><label class="pay__label" for="{{ form.method.auto_id }}">{{ form.method.label }}</label>{{ form.method }}</div>
         <div class="pay__note-field"><label class="pay__label" for="{{ form.note.auto_id }}">{{ form.note.label }}</label>{{ form.note }}</div>
         <button class="btn btn--primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-arrow-up"></use></svg>{% translate "Pay" %}</button>

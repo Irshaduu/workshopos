@@ -77,7 +77,7 @@ with what it found.
     {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
     <div class="bill-foot__row" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
       <div><label class="field__label" for="{{ form.total.auto_id }}">{{ form.total.label }}</label><p class="field__hint" id="{{ form.total.auto_id }}_helptext">{{ form.total.help_text }}</p></div>
-      <div class="pay__money bill-foot__box">{{ form.total }}</div>
+      <div class="bill-foot__box">{% include "components/figure_box.html" with field=form.total only %}</div>
     </div>
     {% if form.total.errors %}<p class="field__error" id="{{ form.total.auto_id }}_error">{{ form.total.errors.0 }}</p>{% endif %}
     <div class="bill-foot__says" id="bill-says" aria-live="polite">{% include "suppliers/_bill_says.html" %}</div>

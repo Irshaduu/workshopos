@@ -1,0 +1,5 @@
+{% comment %}
+The hint of a box, under the id Django names it by for a screen reader. It stands under its box, or under the
+whole row when two boxes stand side by side (.form-row), never under half of one (docs/DESIGN.md).
+{% endcomment %}
+{% if field.help_text %}<p class="field__hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}

@@ -411,7 +411,7 @@ def said_in_the_settle_box(client, card):
     """The lines in the settle box about bills cancelled before."""
     html = client.get(address("billing:bill", card)).text
     box = html[html.index('id="settle-form"') : html.index("bill-settle__top")]
-    found = re.findall(r'<p class="field__hint">(.*?)</p>', box, re.DOTALL)
+    found = re.findall(r'<p class="bill-settle__said">(.*?)</p>', box, re.DOTALL)
     return [" ".join(words.split()) for words in found]
 
 

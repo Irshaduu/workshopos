@@ -669,10 +669,12 @@ def test_shop_29_only_the_price_has_a_rupee_sign_whatever_page_is_behind_the_car
     )
 
     for card in (card_in(answer.text) for answer in answers):
-        assert card.count("pay__money") == 1
-        assert '<div class="pay__money"><input type="text" name="shop_price"' in card
+        assert card.count("figure-box__sign") == 1
+        price = part_of(card, '<label class="figure-box" for="part-shop_price">', "</label>")
+        assert "&#8377;" in price
+        assert 'name="shop_price"' in price
     shops_page = content(client.get(page_of(part.shop)))
-    assert "pay__money" not in part_of(shops_page, 'id="edit-shop"', "</dialog>")
+    assert "figure-box" not in part_of(shops_page, 'id="edit-shop"', "</dialog>")
 
 
 def test_shop_22_the_price_says_per_unit_and_with_gst_wherever_it_is_typed(client, office):

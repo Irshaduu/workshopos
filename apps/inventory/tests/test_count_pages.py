@@ -100,6 +100,19 @@ def test_stock_58_the_card_warns_and_says_what_the_system_says(client, oil):
     assert f'name="said-{oil.pk}" value="10.00"' in card
 
 
+def test_stock_4_a_box_says_the_units_own_word_beside_every_number(client, oil):
+    """Decided 2026-12-23: litre, never litres, so it is the word the product's card has."""
+    pages = (
+        client.get(count_address(oil)),
+        client.post(count_address(oil), counted(oil, "8.5")),
+        client.get(many_address(uuid.uuid7())),
+    )
+
+    for page in pages:
+        said = re.findall(r'class="figure-box__unit" aria-hidden="true">([^<]*)<', content(page))
+        assert said == ["litre"]
+
+
 def test_stock_9_a_count_that_differs_comes_back_with_its_line_and_asks_why(client, office, oil):
     key = uuid.uuid7()
 

@@ -25,7 +25,9 @@ the count (ADR-0046), and the stock shops, on the same shop records: a purchase 
 shop's bill, and puts its goods on the shelf and its total in what is to pay. Each purchase has its
 paid mark, and a stock shop has the same plain statement. Each product has its cost per unit, the
 average of what was really paid, and its selling price, with what is left on each one and a mark when
-its price rose. Parts on the job card comes next. The read-only Job card view comes after go-live,
+its price rose. The screens of the stock and the shops were then looked at again one by one, and are
+made clearer in small steps, starting with one look for every form. Parts on the job card comes
+after them. The read-only Job card view comes after go-live,
 with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -251,6 +253,10 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     paid, walked from its movements each time it is read; its selling price, with
     what is left on each one; Price rose, when what it costs went up and the
     selling price stayed; and what a count found, in rupees
+- [~] The stock and the shops made clearer, after a look at each of their screens
+  - built: one look for every box to type in, on every form: the rupee sign or the unit
+    inside it, a hint under its whole row that keeps every fact, and the box in use a
+    little warm (`docs/DESIGN.md`)
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received

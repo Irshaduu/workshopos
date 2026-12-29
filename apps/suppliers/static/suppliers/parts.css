@@ -308,7 +308,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: end;
-    gap: var(--space-3);
+    gap: var(--space-4) var(--space-3);
   }
 
   .add-row__shop,

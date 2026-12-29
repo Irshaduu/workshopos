@@ -187,9 +187,14 @@
     }
   }
 
-  /* Field: a label, the input, then a hint or an error. */
+  /* Field: a name, its box, then an error and a hint. They stand close, and two fields stand
+     further apart, so each reads as one group. Its column may get narrower than what is in it, so
+     no box is ever wider than its card, and its rows keep to the top, so a box never grows beside
+     one that has an error under it. */
   .field {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     gap: var(--space-1);
   }
 
@@ -209,23 +214,38 @@
     white-space: nowrap;
   }
 
-  .field__input {
+  /* A box to type in or to choose from, the same on every form. */
+  .field__input,
+  .figure-box,
+  .search__input {
     width: 100%;
     min-height: var(--tap-min);
     padding: 0 var(--space-3);
     border: 1px solid var(--color-border-control);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--color-surface);
     font-size: var(--text-base);
   }
 
+  /* The box in use is a little warm inside its ring. */
+  .field__input:focus-visible,
+  .figure-box:has(:focus-visible),
+  .search__input:focus-visible {
+    background: var(--color-field-in-use);
+  }
+
+  /* A figure a person types stands firm, at the right, as figures line up. */
   .field__input.num {
+    font-weight: var(--weight-semibold);
     text-align: right;
   }
 
+  /* A hint steps back: smaller than the name above its box, in a lighter grey, and its last line is
+     never one word alone. It keeps every fact (docs/DESIGN.md, Components). */
   .field__hint {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
+    color: var(--color-text-hint);
+    font-size: var(--text-xs);
+    text-wrap: pretty;
   }
 
   .field__error {
@@ -236,9 +256,69 @@
 
   /* An error is shown by its message and a thicker red edge, never by
      colour alone. */
-  .field__input[aria-invalid="true"] {
+  .field__input[aria-invalid="true"],
+  .figure-box:has([aria-invalid="true"]) {
     border-color: var(--color-danger);
     box-shadow: inset 0 0 0 1px var(--color-danger);
+  }
+
+  /* A figure's box (components/figure_box.html): a rupee sign at its start for money, and at its
+     end the unit of a product on a small chip of sand (STOCK-4). They stand in a row and take only
+     their own room, and the figure takes the rest: it has no width of its own, because one that kept
+     its own pushed its card past the edge of a 320 pixel phone. The box is a label, so a finger on the
+     sign or on the chip is in it too. The input in it draws nothing: the box shows its state. */
+  .figure-box {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    cursor: text;
+  }
+
+  .figure-box:has(:focus-visible) {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* A row that scrolls sideways, like Record a payment's, brings the input in use into view: its
+     margin brings the whole box with it. */
+  .figure-box .field__input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    min-height: calc(var(--tap-min) - 2px);
+    scroll-margin-inline: var(--space-8) var(--space-4);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .figure-box__sign {
+    flex: none;
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold);
+  }
+
+  .figure-box__unit {
+    flex: none;
+    min-width: var(--unit-chip-width);
+    margin-right: calc(var(--space-1) * -1);
+    padding: 2px var(--unit-chip-pad);
+    border-radius: var(--radius-sm);
+    background: var(--color-neutral-soft);
+    color: var(--color-neutral-text);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-tight);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* Sand does not show on the warm box, so its chip is white. */
+  .figure-box:has(:focus-visible) .figure-box__unit {
+    background: var(--color-surface);
   }
 
   /* Status badge: shows a state, cannot be tapped. The word carries the
@@ -554,8 +634,8 @@
      margin takes that room back. */
   .pay__scroll {
     overflow-x: auto;
-    margin: calc(var(--space-1) * -1);
-    padding: var(--space-1);
+    margin: calc(var(--space-2) * -1);
+    padding: var(--space-2);
     scrollbar-width: thin;
   }
 
@@ -594,25 +674,9 @@
     white-space: nowrap;
   }
 
-  /* The amount reads as money first: its own rupee sign, bigger and
-     bolder than the other boxes. */
-  .pay__money {
-    position: relative;
-  }
-
-  .pay__money::before {
-    content: "\20B9";
-    position: absolute;
-    inset: 0 auto 0 var(--space-3);
-    display: flex;
-    align-items: center;
-    color: var(--color-text-muted);
-    font-weight: var(--weight-bold);
-    pointer-events: none;
-  }
-
-  .pay__amount {
-    padding-left: var(--space-8);
+  /* The amount reads as money first: bigger and bolder than the other
+     boxes. */
+  .field__input.pay__amount {
     font-size: var(--text-lg);
     font-weight: var(--weight-bold);
   }
@@ -822,9 +886,11 @@
     color: var(--color-text);
   }
 
+  /* More air between two boxes than inside one. */
   .form-dialog__form {
     display: grid;
-    gap: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
   }
 
   .form-dialog__form .btn {
@@ -1012,14 +1078,8 @@
   }
 
   .search__input {
-    width: 100%;
-    min-height: var(--tap-min);
     padding: 0 var(--tap-min) 0
       calc(var(--space-3) + var(--icon-size) + var(--space-2));
-    border: 1px solid var(--color-border-control);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    font-size: var(--text-base);
   }
 
   .search__input::placeholder {
@@ -1041,7 +1101,7 @@
     width: var(--tap-min);
     height: 100%;
     border: 0;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: transparent;
     color: var(--color-text-muted);
     cursor: pointer;
@@ -1193,7 +1253,7 @@
     min-height: var(--tap-min);
     padding: 0 var(--space-3);
     border: 1px solid var(--color-border-control);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--color-surface);
     color: var(--color-text);
     font-size: var(--text-base);

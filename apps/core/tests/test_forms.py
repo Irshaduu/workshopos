@@ -1,16 +1,20 @@
 """What the forms of many apps share (apps/core/forms.py)."""
 
+import re
 from datetime import timedelta
 
 import pytest
 from django import forms
 from django.core.exceptions import ValidationError
 from django.http import QueryDict
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.formats import date_format
 
 from apps.core.days import page_today
 from apps.core.forms import OpensOnToday, WordsField, point_at_the_problem, refuse, text_box
+from apps.core.money import MoneyFormField
+from apps.core.quantity import QuantityFormField
 
 
 class Boxes(forms.Form):
@@ -49,6 +53,25 @@ def test_a_card_has_no_suggestions_from_the_browser():
     assert 'class="field__input"' in html
     assert 'autocomplete="off"' in html
     assert 'spellcheck="false"' in html
+
+
+def test_a_figures_box_says_rupees_for_money_and_the_unit_its_page_names():
+    """Both are only seen: a screen reader hears what the figure is from the box's label."""
+
+    class Figures(forms.Form):
+        price = MoneyFormField()
+        quantity = QuantityFormField()
+
+    def said(box, **more):
+        html = render_to_string("components/figure_box.html", {"field": Figures()[box], **more})
+        assert f'<label class="figure-box" for="id_{box}">' in html
+        return re.findall(
+            r'<span class="figure-box__(\w+)" aria-hidden="true">([^<]*)</span>', html
+        )
+
+    assert said("price") == [("sign", "&#8377;")]
+    assert said("quantity") == []
+    assert said("quantity", unit="litre") == [("unit", "litre")]
 
 
 def test_a_refusal_shows_beside_its_box_or_for_the_whole_form_with_no_such_box():
