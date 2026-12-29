@@ -24,7 +24,14 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
 from apps.audit.selectors import figures_after, figures_before, kept_change
-from apps.core.forms import FORM_USED, PeriodForm, key_sent, point_at_the_problem, refuse
+from apps.core.forms import (
+    FORM_USED,
+    PeriodForm,
+    key_sent,
+    point_at_the_problem,
+    point_at_the_question,
+    refuse,
+)
 from apps.core.htmx import asks_for_a_part
 from apps.core.periods import PERIOD, Period
 from apps.core.text import kept_as_typed
@@ -289,6 +296,7 @@ def new_product_of_purchase(request, key, new_key):
             )
         except SameName as asked:
             same_name = asked.product
+            point_at_the_question(form)
         except ValidationError as refused:
             refuse(form, refused)
         else:
@@ -450,7 +458,7 @@ def _purchase_page(
     answers=NO_ANSWERS,
     changed_first=False,
     search="",
-    products=None,
+    found=None,
 ):
     """New purchase's page, or a purchase's change: what the bill prints at its top, the rows, the
     search for another product, and the foot with the total, as the server works it out; and over it
@@ -479,7 +487,7 @@ def _purchase_page(
         "why_on_card": why_on_card,
         "changed_first": changed_first,
         "search": search,
-        "products": products,
+        "found": found,
         "new_product_key": uuid.uuid7(),
         "own_tab": SHOP_PAGES[ShopKind.STOCK].shops,
         **_as_typed(request, opened, form, lines),
@@ -545,7 +553,7 @@ def _as_it_is_typed(request, opened, form, do, lines=()):
     search = _search(request.POST)
     found = products_found(request.workshop, search, FOUND_MOST)
     return _purchase_page(
-        request, opened, _not_judged_yet(form), lines=lines, search=search, products=found
+        request, opened, _not_judged_yet(form), lines=lines, search=search, found=found
     )
 
 
@@ -599,7 +607,7 @@ def _row_or_products(request, opened, do):
         "opened": opened,
         "shop": opened.shop,
         "search": search,
-        "products": products_found(request.workshop, search, FOUND_MOST),
+        "found": products_found(request.workshop, search, FOUND_MOST),
         "new_product_key": uuid.uuid7(),
     }
     return render(request, "suppliers/_products_found.html", context)

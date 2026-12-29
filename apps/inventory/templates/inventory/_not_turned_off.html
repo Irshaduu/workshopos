@@ -8,7 +8,7 @@ server when it refused. Another branch's shelf keeps it turned on too, so each i
   <h2 class="confirm__title" id="not-turned-off-title">{% translate "Not turned off" %}</h2>
   <p class="confirm__text">
     {% if shelf.is_below_zero %}{% translate "Its number is below zero, so a bill is not typed yet or a count is wrong. Put it right first, then turn it off." %}
-    {% elif shelf.number %}{% blocktranslate with shown=shelf.shown_with_unit %}On the shelf there are still {{ shown }}. Use them up or count 0, then turn it off.{% endblocktranslate %}
+    {% elif shelf.number %}{% blocktranslate with shown=shelf.shown_with_unit %}On the shelf there are still {{ shown }}. Use them up, then turn it off. If none is really there, count it.{% endblocktranslate %}
     {% else %}{% for there in still_there %}{% blocktranslate with branch=there.branch shown=there.shelf.shown_with_unit %}In {{ branch }} there are still {{ shown }}.{% endblocktranslate %} {% endfor %}{% translate "It is turned off for every branch together, so each must have none." %}{% endif %}
   </p>
   <div class="confirm__actions"><a class="btn btn--primary" href="{% url 'inventory:product' product.pk %}" data-dialog-close>{% translate "OK" %}</a></div>

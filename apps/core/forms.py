@@ -5,7 +5,7 @@ ListSearchForm its search. WordsField is a box for words, read as they are kept.
 for a form whose money day has the chip that says Today. old_form_words() says what an old form did
 not save, opened_with() reads what a box held when its page opened, refuse() shows why a service
 refused, beside the box it is about, and point_at_the_problem() gives the first wrong box the
-keyboard.
+keyboard, or point_at_the_question() the question.
 """
 
 import uuid
@@ -91,9 +91,16 @@ def point_at_the_problem(form):
     first = next((name for name in form.fields if name in form.errors), None)
     if first is None:
         return
+    point_at_the_question(form)
+    form.fields[first].widget.attrs["autofocus"] = True
+
+
+def point_at_the_question(form):
+    """No box takes the keyboard when a card comes back with a question: its notice does, by an
+    autofocus of its own (inventory/_same_name.html). So a question at the end of a tall card is in
+    view at once, and one more Enter answers nothing."""
     for field in form.fields.values():
         field.widget.attrs.pop("autofocus", None)
-    form.fields[first].widget.attrs["autofocus"] = True
 
 
 #: What a card says whose key was used already, like one brought back by Back, when it opens again

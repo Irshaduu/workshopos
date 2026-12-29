@@ -4,12 +4,11 @@
 The Stock list (docs/rules/stock.md, STOCK-5, STOCK-14, STOCK-53), as the Stock lab chose it
 (docs/design/stock.jpg), from v1's list by category (ADR-0045): its head with how many products are kept,
 the search and its three dots; the chips; then a card for each category, or for Low stock and Below zero
-one list, the emptiest first, and for Price rose, which only a role that sees prices has, the biggest rise
-first (STOCK-52). Each row is inventory/_stock_row.html, filled by how full the shelf is.
-Last, closed under their count, the turned-off products, for a role that can turn one on.
-Count stock is the last row of the three dots, in amber after a thin line, never a button on the page,
-because a count changes the numbers (STOCK-58). New product and Change a category are cards over the
-page, sent open when their address asked for it or their save was refused, so they work with no script.
+one list, the emptiest first, and for Cost went up, which only a role that sees prices has, a card for each
+product, the biggest rise first (STOCK-52). Each row is inventory/_stock_row.html, filled by how full the
+shelf is. Last, closed under their count, the turned-off products, for a role that can turn one on.
+New product and Change a category are cards over the page, sent open when their address asked for it or their
+save was refused, so they work with no script. Nothing here counts: that is on the product's page (STOCK-9).
 The search finds as the person types: htmx asks for list_answer, the list under its head with the words
 of the status line, and puts them in place; the head stays.
 {% endcomment %}
@@ -23,6 +22,7 @@ of the status line, and puts them in place; the head stays.
   {% if listing.count %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
   <script src="{% static 'js/card-menu.js' %}" type="module"></script>
   <script src="{% static 'js/chips.js' %}" type="module"></script>
+  {% if perms.inventory.save_product %}<script src="{% static 'inventory/unit.js' %}" type="module"></script>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -52,7 +52,7 @@ which htmx puts into the line already on the page, so a screen reader hears them
       </form>
     {% endif %}
     {% comment %}Each row of the three dots is for the roles that may (STOCK-34).{% endcomment %}
-    {% if perms.inventory.save_product or perms.inventory.count_stock %}
+    {% if perms.inventory.save_product or perms.inventory.see_count_history %}
       <details class="card-menu">
         <summary aria-label="{% translate 'More for the stock' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#ellipsis-vertical"></use></svg></summary>
         <div class="card-menu__list">
@@ -66,10 +66,6 @@ which htmx puts into the line already on the page, so a screen reader hears them
           {% endif %}
           {% if perms.inventory.see_count_history %}
             <a class="card-menu__item" href="{% url 'inventory:count_history' %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#rotate-ccw-clock"></use></svg>{% translate "Count history" %}</a>
-          {% endif %}
-          {% if perms.inventory.count_stock and listing.count %}
-            <hr class="card-menu__line">
-            <a class="card-menu__item card-menu__warn" href="{% url 'inventory:count_stock' count_key %}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clipboard-list"></use></svg>{% translate "Count stock" %}</a>
           {% endif %}
         </div>
       </details>
@@ -95,8 +91,13 @@ which htmx puts into the line already on the page, so a screen reader hears them
       <a class="btn" href="{{ stock_address }}">{% translate "Clear the search" %}</a>
     </div>
   {% elif listing.show and listing.rows %}
-    <p class="stock-note">{% if listing.show == "below" %}{% include "inventory/_below_zero.html" %}{% elif listing.show == "rose" %}{% translate "The last 2 purchases cost more than before, and the selling price stayed. The biggest rise first." %}{% else %}{% translate "A quarter or less of what you usually keep, the emptiest first." %}{% endif %}</p>
-    <div class="shelf"><ul class="shelf__rows">{% if listing.show == "rose" %}{% for row in listing.rows %}{% include "inventory/_stock_row.html" with flat=True rose=True %}{% endfor %}{% else %}{% for row in listing.rows %}{% include "inventory/_stock_row.html" with flat=True %}{% endfor %}{% endif %}</ul></div>
+    {% if listing.show == "cost-went-up" %}
+      <p class="stock-note"><strong class="stock-note__lead">{% translate "Check the selling price of these." %}</strong> {% translate "You paid more for each on its last 2 purchases, and its selling price is still the same. Open one to change it or keep it. The biggest rise is first." %}</p>
+      <ul class="cost-cards">{% for row in listing.rows %}{% include "inventory/_stock_row.html" with flat=True dearer=True %}{% endfor %}</ul>
+    {% else %}
+      <p class="stock-note">{% if listing.show == "below" %}{% include "inventory/_below_zero.html" %}{% else %}{% translate "A quarter or less of what you usually keep, the emptiest first." %}{% endif %}</p>
+      <div class="shelf"><ul class="shelf__rows">{% for row in listing.rows %}{% include "inventory/_stock_row.html" with flat=True %}{% endfor %}</ul></div>
+    {% endif %}
   {% elif listing.show %}
     <div class="empty">
       <svg class="icon empty__icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>

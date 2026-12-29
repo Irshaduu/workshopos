@@ -19,20 +19,17 @@ from apps.inventory.selectors import (
     PRODUCTS_TO_A_PAGE,
     OnTheShelf,
     Step,
-    TypedCount,
     categories_with_products,
     category_named,
     count_history_for,
-    count_list_for,
     count_was_saved,
     difference_words,
     has_moved,
     list_page_of,
     look_at,
-    moved_since,
+    named_alike,
     on_the_shelf,
     product_of,
-    same_named,
     saved_product,
     shelf_of,
     steps_of,
@@ -380,6 +377,19 @@ def test_stock_14_low_stock_is_a_chip_that_lists_the_emptiest_first(workshop, br
     ]
 
 
+def test_stock_53_a_chip_with_something_waiting_says_so_and_all_never_does(
+    workshop, branch, a_shelf
+):
+    waiting = {chip.name: chip.waits for chip in stock_list_for(workshop, branch).chips}
+    assert waiting == {"All": False, "Low stock": True, "Below zero": True}
+
+    # With nothing low its count is plain, as All's is.
+    full = WorkshopFactory()
+    came_in(ProductFactory(workshop=full), "20")
+    there = first_branch(StockMovement(workshop=full))
+    assert [chip.waits for chip in stock_list_for(full, there).chips] == [False, False]
+
+
 def test_stock_8_below_zero_has_a_chip_of_its_own_only_while_a_product_is(
     workshop, branch, a_shelf
 ):
@@ -404,6 +414,13 @@ def test_stock_8_below_zero_has_a_chip_of_its_own_only_while_a_product_is(
         ("edge  engine", ["5W-30 Castrol Edge"]),
         ("mann oil", []),
         ("30", ["5W-30 Castrol Edge"]),
+        # Each shop's bill prints a grade its own way (STOCK-3), and so does a person.
+        ("5W30", ["5W-30 Castrol Edge"]),
+        ("5w-30", ["5W-30 Castrol Edge"]),
+        ("5W 30", ["5W-30 Castrol Edge"]),
+        ("lx-10", ["Mahle LX 10"]),
+        # A word with no letter and no digit counts for nothing.
+        ("castrol -", ["5W-30 Castrol Edge"]),
     ],
 )
 def test_stock_53_the_search_looks_in_the_whole_list(workshop, branch, a_shelf, search, found):
@@ -415,6 +432,18 @@ def test_stock_53_the_search_looks_in_the_whole_list(workshop, branch, a_shelf, 
     assert (listed.found, listed.nothing_found) == (len(found), not found)
     assert listed.search == " ".join(search.split())
     assert "show" not in listed.query
+
+
+def test_stock_53_a_search_that_looks_for_nothing_is_no_search(workshop, branch, a_shelf):
+    listed = stock_list_for(workshop, branch, show=LOW_STOCK, search=" - ")
+
+    assert (listed.search, listed.show, listed.query) == ("", LOW_STOCK, "?show=low")
+    assert listed.found == 3
+
+
+def test_stock_53_the_name_and_the_category_are_two_things(workshop, branch, a_shelf):
+    """Edge ends one and engine starts the other: together they make no word."""
+    assert stock_list_for(workshop, branch, search="edgeengine").found == 0
 
 
 def test_stock_53_the_search_reads_a_letter_stored_in_two_parts(workshop, branch):
@@ -546,63 +575,6 @@ def test_stock_9_a_difference_is_said_in_words(difference, unit, words):
 # Counting.
 
 
-def test_stock_9_count_stock_is_the_list_of_products_turned_on(workshop, branch, a_shelf):
-    to_count = count_list_for(workshop, branch)
-
-    assert [shelf.category for shelf in to_count.shelves] == [
-        "air filter",
-        "Engine oil",
-        "Washer fluid",
-    ]
-    assert names(to_count.rows) == [
-        "bosch F 026",
-        "Mahle LX 10",
-        "Mann C 25",
-        "0W-20 Mobil 1",
-        "5W-30 Castrol Edge",
-        "Sonax concentrate",
-    ]
-    assert (to_count.page, to_count.pages) == (1, 1)
-
-
-def test_stock_9_count_stock_has_the_same_pages_as_the_stock_list(workshop, branch):
-    ProductFactory.create_batch(PRODUCTS_TO_A_PAGE + 2, workshop=workshop)
-
-    first, last = (count_list_for(workshop, branch, page) for page in (1, 2))
-
-    assert [len(page.rows) for page in (first, last)] == [PRODUCTS_TO_A_PAGE, 2]
-    assert (first.next_query, first.previous_query) == ("?page=2", None)
-    assert (last.next_query, last.previous_query) == (None, "")
-
-
-def test_stock_9_a_page_that_comes_back_holds_just_its_own_products(workshop, branch, a_shelf):
-    """One turned off meanwhile too, so its box can say so."""
-    keys = [a_shelf[name].pk for name in ("Mann", "0W-20", "Off")]
-
-    assert names(count_list_for(workshop, branch, keys=keys).rows) == [
-        "Mann C 25",
-        "0W-20 Mobil 1",
-        "Old washer",
-    ]
-    assert count_list_for(workshop, branch, keys=[]).rows == []
-    assert count_list_for(workshop, branch, keys=[ProductFactory().pk]).rows == []
-
-
-def test_stock_12_a_product_whose_number_moved_since_the_page_opened_is_found(
-    workshop, branch, a_shelf
-):
-    typed = [
-        TypedCount(a_shelf["Mann"].pk, D(3), D(1)),
-        TypedCount(a_shelf["0W-20"].pk, D(3), D(9)),
-        # A send that does not say what the page said.
-        TypedCount(a_shelf["5W-30"].pk, D(47), None),
-    ]
-
-    moved = moved_since(count_list_for(workshop, branch).rows, typed)
-
-    assert moved == [a_shelf["0W-20"], a_shelf["5W-30"]]
-
-
 def test_stock_12_a_key_is_used_once_its_count_is_saved(workshop, branch, oil):
     key = uuid.uuid7()
     assert not count_was_saved(workshop, branch, key)
@@ -614,23 +586,32 @@ def test_stock_12_a_key_is_used_once_its_count_is_saved(workshop, branch, oil):
     assert not count_was_saved(WorkshopFactory(), branch, key)
 
 
-def test_stock_9_the_look_shows_what_differs_and_counts_the_rest(workshop, branch, a_shelf):
-    typed = [
-        TypedCount(a_shelf["Mann"].pk, D(3), D(1)),
-        TypedCount(a_shelf["0W-20"].pk, D("1.5"), D(2)),
-        TypedCount(a_shelf["Mahle"].pk, D(6), D(6)),
-    ]
+@pytest.mark.parametrize(
+    ("counted", "difference", "worth", "is_more"),
+    [
+        ("8.5", "1.5 litres less", "150", False),
+        ("12", "2 litres more", "200", True),
+        # As the system says: nothing to say, and nothing to ask.
+        ("10", "", None, False),
+    ],
+)
+def test_stock_9_the_look_says_what_a_count_would_change(
+    workshop, branch, oil, counted, difference, worth, is_more
+):
+    came_in(oil, "10", 3, cost=D("1000"))
 
-    look = look_at(workshop, branch, count_list_for(workshop, branch).rows, typed)
+    look = look_at(workshop, branch, shelf_of(workshop, branch, oil), D(counted), with_cost=True)
 
-    assert [
-        (row.product.name, row.difference, row.shown_counted, row.shown_said, row.is_more)
-        for row in look.differing
-    ] == [
-        ("Mann C 25", "2 pieces more", "3 pieces", "1", True),
-        ("0W-20 Mobil 1", "0.5 litres less", "1.5 litres", "2", False),
-    ]
-    assert (look.same, look.has_more) == (1, True)
+    assert (look.difference, look.is_more) == (difference, is_more)
+    assert look.worth == (worth and D(worth))
+
+
+def test_stock_34_the_look_says_no_rupees_to_a_role_that_sees_no_cost(workshop, branch, oil):
+    came_in(oil, "10", 3, cost=D("1000"))
+
+    look = look_at(workshop, branch, shelf_of(workshop, branch, oil), D("8"))
+
+    assert (look.difference, look.worth) == ("2 litres less", None)
 
 
 def test_stock_56_count_history_lists_the_counts_that_differed(workshop, branch, oil):
@@ -677,7 +658,8 @@ def test_stock_2_a_category_with_no_product_is_not_offered(workshop, oil):
     assert list(categories_with_products(workshop)) == [off, oil.category]
 
 
-def test_stock_3_a_name_is_found_in_every_category_those_turned_on_first(workshop, oil):
+def test_stock_3_a_name_that_looks_like_it_is_found_in_every_category(workshop, oil):
+    """Those turned on come first, then those of the very same name, whatever the capitals."""
     ProductFactory(name=oil.name)
     off, on = (
         ProductFactory(
@@ -689,10 +671,26 @@ def test_stock_3_a_name_is_found_in_every_category_those_turned_on_first(worksho
         for category in ("Axle oil", "Gear oil")
     )
 
-    assert same_named(workshop, " 5w-30  CASTROL edge", but=uuid.uuid7()) == [oil, on, off]
+    spelled = ProductFactory(workshop=workshop, category=oil.category, name="5W30 Castrol Edge")
+
+    def alike(name, but=None):
+        found = named_alike(workshop, name, but=but or uuid.uuid7())
+        return [(one, one.has_this_name) for one in found]
+
+    assert alike(" 5w-30  CASTROL edge") == [(oil, True), (on, True), (spelled, False), (off, True)]
+    assert alike("5W 30 castrol edge")[0] == (oil, False)
     # The product being saved is never the other.
-    assert same_named(workshop, oil.name, but=oil.pk) == [on, off]
-    assert same_named(workshop, "Bosch", but=oil.pk) == []
+    assert [one for one, _same in alike(oil.name, but=oil.pk)] == [on, spelled, off]
+    assert alike("5W-40 Castrol Edge") == alike("Castrol Edge") == []
+
+
+def test_stock_3_its_question_reads_the_names_in_one_query(
+    workshop, oil, django_assert_num_queries
+):
+    ProductFactory.create_batch(5, workshop=workshop)
+
+    with django_assert_num_queries(1):
+        named_alike(workshop, "5W30 castrol edge", but=uuid.uuid7())
 
 
 def test_stock_4_a_product_has_moved_once_anything_moved_it_in_any_branch(workshop, oil):

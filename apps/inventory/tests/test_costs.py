@@ -1,6 +1,6 @@
 """What a product costs (apps/inventory/selectors.py, docs/rules/stock.md): the walk of its
 movements, with v1's own cases and their figures, and made-up histories from a fixed seed against a
-second working of the same sums. What is left on each one, and Price rose: test_prices.py."""
+second working of the same sums. What is left on each one, and Cost went up: test_prices.py."""
 
 import random
 import uuid
@@ -15,7 +15,6 @@ from apps.core.money import rounded
 from apps.inventory.models import MovementKind, StockMovement
 from apps.inventory.selectors import (
     Step,
-    TypedCount,
     cost_once_joined,
     costs_per_unit,
     count_history_for,
@@ -368,7 +367,7 @@ def test_stock_32_the_page_reads_the_cost_of_this_branch_alone(workshop, branch)
 
     assert rounded(history.cost_per_unit) == D("1057.14")
     # Each row of goods says what one of them cost, with its share of the bill's GST (STOCK-44).
-    assert [row.shown_cost_per_unit for row in history.rows] == [1000, 1200]
+    assert [row.shown_paid for row in history.rows] == [1000, 1200]
 
 
 def test_stock_42_a_product_nothing_moved_has_no_cost(workshop, branch):
@@ -425,23 +424,13 @@ def test_stock_43_what_a_count_found_of_free_goods_is_worth_0_and_never_not_know
     assert by_product == {free: 0, never_bought: None}
 
 
-def test_stock_9_the_look_says_what_each_difference_is_worth_only_when_asked(workshop, branch):
-    oil, grease, new = ProductFactory.create_batch(3, workshop=workshop)
-    move(oil, "10", 1, cost=10000)
-    move(grease, "4", 1, cost=1400)
-    rows = [shelf_of(workshop, branch, product) for product in (oil, grease, new)]
-    typed = [
-        TypedCount(row.product.pk, D(number), row.number)
-        for row, number in zip(rows, ("8.5", "4", "2"), strict=True)
-    ]
+def test_stock_42_a_count_of_a_product_with_no_cost_known_says_no_rupees(workshop, branch):
+    """Never 0: nothing was paid for it yet, so nobody knows what it is worth."""
+    new = ProductFactory(workshop=workshop)
 
-    look = look_at(workshop, branch, rows, typed, with_costs=True)
+    look = look_at(workshop, branch, shelf_of(workshop, branch, new), D("2"), with_cost=True)
 
-    assert look.same == 1
-    # A product that nothing moved has no cost, so its difference has no value, and never 0.
-    assert [(row.product, row.worth) for row in look.differing] == [(oil, 1500), (new, None)]
-    for other in (look_at(workshop, branch, rows, typed), look_at(workshop, branch, rows, [])):
-        assert [row.worth for row in other.differing] in ([None, None], [])
+    assert (look.difference, look.worth) == ("2 litres more", None)
 
 
 def test_stock_56_count_history_says_what_each_difference_was_worth_then(

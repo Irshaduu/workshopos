@@ -2,7 +2,9 @@
 {% comment %}
 A product's boxes (STOCK-1), the same on every card that adds or changes one: the Stock list's, a product's
 page's, and a purchase's. Once the product has moved its unit is only a word (STOCK-4). The selling price,
-where v1 asked for a markup, is there for a role that may type it (STOCK-50).
+where v1 asked for a markup, is there for a role that may type it (STOCK-50). The two boxes under the unit
+say it on a chip, and the selling price's help is for that unit: the server writes them for the unit there
+is, and inventory/unit.js follows as another is chosen. Until one is, no chip stands there.
 {% endcomment %}
 {% include "components/field.html" with field=form.category %}
 <datalist id="product-categories">{% for category in categories %}<option value="{{ category.name }}"></option>{% endfor %}</datalist>
@@ -14,9 +16,14 @@ where v1 asked for a markup, is there for a role that may type it (STOCK-50).
     {% else %}
       <div class="field"><span class="field__label">{% translate "Unit" %}</span><p class="fixed-unit">{{ product.get_unit_display }}</p></div>
     {% endif %}
-    {% include "components/field.html" with field=form.usually_kept hint_below=True %}
+    {% include "components/field.html" with field=form.usually_kept unit=form.unit_word hint_below=True %}
   </div>
   {% include "components/hint.html" with field=form.usually_kept %}
 </div>
-{% if form.selling_price %}{% include "components/field.html" with field=form.selling_price %}{% endif %}
+{% if form.selling_price %}
+  <div class="field">
+    {% include "components/field.html" with field=form.selling_price unit=form.per_unit hint_below=True %}
+    <p class="field__hint" id="{{ form.selling_price.auto_id }}_helptext"><span data-price-help>{{ form.usually_pays }}</span> {{ form.selling_price.help_text }}</p>
+  </div>
+{% endif %}
 {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}

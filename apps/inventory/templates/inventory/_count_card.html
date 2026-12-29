@@ -1,11 +1,12 @@
 {% load i18n static %}
 {% comment %}
-The card that counts one product (STOCK-9, STOCK-58): the warning, what the system says, and the box. The
-line under the box says what the number typed would change, worked out by the server as it is typed
-(inventory/_difference.html). Only a count that differs is asked why: that box shows with the line
+The card that counts a product (STOCK-9, STOCK-58), as the lab chose it: in a warning's amber, what a count is
+for, before anyone types, a title and three lines whose first words alone tell it; what the system says; and
+the box. The line under the box says what the number typed would change, worked out by the server as it is
+typed (inventory/_difference.html). Only a count that differs is asked why: that box shows with the line
 (stock.css), so with no script it comes with the answer to the first send.
 {% endcomment %}
-{% with form=card.form box=card.box %}
+{% with form=card.form %}
 <dialog class="form-dialog page-card" id="count-product" aria-labelledby="count-product-title"{% if open %} open{% endif %}>
   <div class="form-dialog__head">
     <h2 class="form-dialog__title" id="count-product-title">{% blocktranslate with name=product.name %}Count {{ name }}{% endblocktranslate %}</h2>
@@ -13,14 +14,20 @@ line under the box says what the number typed would change, worked out by the se
   </div>
   <form class="form-dialog__form" action="{% url 'inventory:count_product' product.pk card.key %}" method="post">
     {% csrf_token %}
-    {% include "inventory/_count_warning.html" with one=True %}
-    <p class="form-fixed">{% blocktranslate with shown=shelf.shown_with_unit %}The system says <strong>{{ shown }}</strong>.{% endblocktranslate %}</p>
-    <input type="hidden" name="said-{{ product.pk }}" value="{{ shelf.number|stringformat:'s' }}">
-    <div class="field">
-      <label class="field__label" for="{{ box.auto_id }}">{% translate "How many are really there?" %}</label>
-      {% include "components/figure_box.html" with field=box unit=product.unit_name only %}
-      {% if box.errors %}<p class="field__error" id="{{ box.auto_id }}_error">{{ box.errors.0 }}</p>{% endif %}
+    <div class="notice notice--warning count-warning">
+      <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg>
+      <div class="count-warning__body">
+        <p class="count-warning__title">{% translate "Use this only as the last step, when the shelf and the system do not match." %}</p>
+        <ul class="count-warning__lines">
+          <li><strong>{% translate "First check the shop's bills and this product's history." %}</strong> {% translate "If a purchase is missing or wrong, fix it there. Then its money is right too." %}</li>
+          <li><strong>{% translate "Count only what nothing explains," %}</strong> {% translate "like what the workshop used itself, a spill, or something missing." %}</li>
+          <li><strong>{% translate "Your number replaces the system's." %}</strong> {% translate "The owners see every difference." %}</li>
+        </ul>
+      </div>
     </div>
+    <p class="form-fixed">{% blocktranslate with shown=shelf.shown_with_unit %}The system says <strong>{{ shown }}</strong>.{% endblocktranslate %}</p>
+    <input type="hidden" name="said" value="{{ shelf.number|stringformat:'s' }}">
+    {% include "components/field.html" with field=form.counted unit=product.get_unit_display %}
     <p class="sum-line" id="count-difference" aria-live="polite">{% include "inventory/_difference.html" with look=card.look %}</p>
     <div class="count-why">{% include "components/field.html" with field=form.reason %}</div>
     {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}

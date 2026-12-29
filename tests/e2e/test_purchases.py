@@ -190,12 +190,14 @@ def test_stock_22_a_product_is_found_and_a_new_one_is_added_with_nothing_typed_l
     assert card.evaluate("dialog => dialog.matches(':modal')")
     expect(card.get_by_label("Name")).to_have_value("Shell Rimula")
     card.get_by_label("Category").fill("   ")
+    # The card came just now, and its boxes follow the unit all the same (STOCK-1).
+    card.get_by_label("Unit", exact=True).select_option("litre")
+    expect(card.locator(".figure-box__unit")).to_have_text(["litre", "per litre"])
     card.get_by_label("Usually kept").fill("20")
     card.get_by_role("button", name="Add product").click()
     expect(card.get_by_text("Type a category.")).to_be_visible()
     assert card.evaluate("dialog => dialog.matches(':modal')")
     card.get_by_label("Category").fill("Truck oil")
-    card.get_by_label("Unit", exact=True).select_option("litre")
     card.get_by_role("button", name="Add product").click()
 
     # The card goes, its row is there with the keyboard in it, and all that was typed stays.

@@ -1,9 +1,9 @@
 """Pages of inventory: thin, from the request to a form, a service and the answer (ADR-0005).
 
-Four pages: the Stock list, a product's page with its stock history, Count stock, and Count history.
-A GET on an address that saves shows the page it belongs to, with its card open when it has one: so
-a card works with no script (docs/DESIGN.md), and a session that ended while someone saved comes
-back to a real page (SIGN-38).
+Three pages: the Stock list, a product's page with its stock history, and Count history. A GET on an
+address that saves shows the page it belongs to, with its card open when it has one: so a card works
+with no script (docs/DESIGN.md), and a session that ended while someone saved comes back to a real
+page (SIGN-38).
 """
 
 import uuid
@@ -24,6 +24,7 @@ from apps.core.forms import (
     old_form_change_words,
     old_form_words,
     point_at_the_problem,
+    point_at_the_question,
     refuse,
 )
 from apps.core.htmx import asks_for_a_part
@@ -34,8 +35,6 @@ from apps.inventory.forms import (
     CountForm,
     ProductForm,
     StockSearchForm,
-    counted_box,
-    keys_of_boxes,
     product_form,
 )
 from apps.inventory.models import Product, with_unit
@@ -45,12 +44,10 @@ from apps.inventory.selectors import (
     Prices,
     categories_with_products,
     count_history_for,
-    count_list_for,
     count_was_saved,
     has_moved,
     list_page_of,
     look_at,
-    moved_since,
     product_of,
     saved_product,
     shelf_of,
@@ -76,8 +73,8 @@ def _sees_cost(request):
 
 
 def _sees_prices(request):
-    """Whether they may see the selling price beside it too, as Price rose and what is left on each
-    one say both (STOCK-34, STOCK-52)."""
+    """Whether they may see the selling price beside it too, as Cost went up and what is left on
+    each one say both (STOCK-34, STOCK-52)."""
     return _sees_cost(request) and request.user.has_perm("inventory.see_selling_price")
 
 
@@ -103,8 +100,8 @@ def stock_list(request):
 @require_http_methods(["GET", "POST"])
 def new_product(request, key):
     """Adds a product, once, and goes back to the list at its row (STOCK-6). A refused card opens
-    again with what was typed, and so does one whose name another category has, with its question
-    (STOCK-3)."""
+    again with what was typed, and so does one whose name looks like another product's, with its
+    question (STOCK-3)."""
     # First, because the form's checks would refuse a repeat as a taken name.
     saved = saved_product(request.workshop, key)
     if saved is not None:
@@ -125,6 +122,7 @@ def new_product(request, key):
             )
         except SameName as asked:
             card = ProductCard(form, key, same_name=asked.product)
+            point_at_the_question(form)
         except ValidationError as refused:
             refuse(form, refused)
         else:
@@ -171,8 +169,8 @@ def change_category(request):
 
 @dataclass(frozen=True)
 class ProductCard:
-    """New product's card or Edit product's, and the product of the same name it asks about, when
-    another category has one (STOCK-3)."""
+    """New product's card or Edit product's, and the product it asks about, when that one's name
+    looks like the one typed (STOCK-3)."""
 
     form: ProductForm
     key: uuid.UUID
@@ -222,7 +220,6 @@ def _list_page(
         "category_open": category_open,
         # The categories there are, which the product's card offers as its box is typed.
         "categories": category.form.fields["category"].queryset,
-        "count_key": uuid.uuid7(),
         # A card has an address of its own, so the page names the menu row it lights (ROLE-37).
         "own_tab": STOCK_LIST,
     }
@@ -268,7 +265,7 @@ def product(request, key):
 @require_http_methods(["GET", "POST"])
 def edit_product(request, key):
     """Changes a product: only what this person changed (STOCK-54). A refused card opens again with
-    what was typed, and one whose new name another category has asks first (STOCK-3)."""
+    what was typed, and one whose new name looks like another product's asks first (STOCK-3)."""
     found = product_of(request.workshop, key)
     if request.method == "GET":
         return _product_page(request, found, edit_open=True)
@@ -293,6 +290,7 @@ def edit_product(request, key):
             return _turned_off_first(request, refused.product)
         except SameName as asked:
             card = ProductCard(form, found.pk, same_name=asked.product)
+            point_at_the_question(form)
         except ValidationError as refused:
             refuse(form, refused)
         else:
@@ -305,7 +303,7 @@ def edit_product(request, key):
 @page("selling_price", "inventory.save_selling_price", also="inventory.see_cost")
 @require_http_methods(["GET", "POST"])
 def keep_selling_price(request, key):
-    """Keeps the selling price as it is, which takes the mark Price rose away (STOCK-52). It says
+    """Keeps the selling price as it is, which takes the mark Cost went up away (STOCK-52). It says
     what the price is now, so a double tap, or someone who changed it meanwhile, gets a true word
     too."""
     if request.method == "GET":
@@ -391,10 +389,6 @@ class CountCard:
     key: uuid.UUID
     look: CountLook | None = None
 
-    @property
-    def box(self):
-        return self.form.boxes()[0][1]
-
 
 def _product_page(
     request,
@@ -420,7 +414,7 @@ def _product_page(
     if not found.is_active or not request.user.has_perm("inventory.count_stock"):
         count = None
     elif count is None:
-        count = CountCard(_one_count_form(history.shelf), uuid.uuid7())
+        count = CountCard(CountForm(shelf=history.shelf), uuid.uuid7())
     context = {
         "product": found,
         "shelf": history.shelf,
@@ -448,8 +442,9 @@ def _product_page(
 @page("count", "inventory.count_stock")
 @require_http_methods(["GET", "POST"])
 def count_product(request, key, count_key):
-    """Counts one product, on a card over its page. The card shows what the number typed would
-    change, and asks why; a send with no reason for a count that differs comes back with both."""
+    """Counts a product, on a card over its page (STOCK-9). The card shows what the number typed
+    would change, and asks why; a send with no reason for a count that differs comes back with
+    both."""
     found = product_of(request.workshop, key)
     if not found.is_active:
         return _turned_off_first(request, found)
@@ -458,21 +453,23 @@ def count_product(request, key, count_key):
             return _to(found)
         return _product_page(request, found, count_open=True)
     shelf = shelf_of(request.workshop, request.branch, found)
-    form = _one_count_form(shelf, request.POST)
-    typed = form.typed() if form.is_valid() else []
-    if form.is_valid() and not typed:
-        form.add_error(counted_box(found.pk), _("Type how many are really there."))
-    if typed:
+    form = CountForm(request.POST, shelf=shelf)
+    if form.is_valid():
         try:
-            (counted,) = _save_count(request, count_key, form, typed)
+            (counted,) = services.count_stock(
+                request.workshop,
+                request.branch,
+                count_key,
+                request.user,
+                [form.typed()],
+                reason=form.cleaned_data["reason"],
+            )
         except KeyUsed:
             return _count_used(request, found)
         except ProductTurnedOff:
             return _turned_off_first(request, found)
-        except NumberMoved as moved:
-            return _product_page(
-                request, found, count=CountCard(form.count_again(moved.products), uuid.uuid7())
-            )
+        except NumberMoved:
+            return _product_page(request, found, count=CountCard(form.count_again(), uuid.uuid7()))
         except ValidationError as refused:
             refuse(form, refused)
         else:
@@ -483,18 +480,8 @@ def count_product(request, key, count_key):
             )
             return _to(found)
     point_at_the_problem(form)
-    card = CountCard(form, count_key, _look(request, [shelf], typed) if typed else None)
+    card = CountCard(form, count_key, _count_look(request, shelf, form))
     return _product_page(request, found, count=card)
-
-
-def _one_count_form(shelf, data=None):
-    return CountForm(data, rows=[shelf], alone=True)
-
-
-def _look(request, rows, typed):
-    """What these counts would change, with what each difference is worth for a role that sees what
-    a product costs (STOCK-9)."""
-    return look_at(request.workshop, request.branch, rows, typed, with_costs=_sees_cost(request))
 
 
 @page("count", "inventory.see_stock")
@@ -503,110 +490,22 @@ def count_difference(request, key):
     """What the number in a count's card would change, as it is typed, for the line under its box
     (STOCK-9). Nothing while it cannot be read: its own box says so when it is sent."""
     shelf = shelf_of(request.workshop, request.branch, product_of(request.workshop, key))
-    form = _one_count_form(shelf, request.GET)
-    typed = form.typed() if form.is_valid() else []
-    look = _look(request, [shelf], typed) if typed else None
+    look = _count_look(request, shelf, CountForm(request.GET, shelf=shelf))
     return render(request, "inventory/_difference.html", {"look": look})
 
 
-@page("count", "inventory.count_stock")
-@require_http_methods(["GET", "POST"])
-def count_stock(request, key):
-    """Counts many products at once (STOCK-9). A send is first answered with one look at what will
-    change, whose button sends the same boxes again with the reason. The address holds the key they
-    are saved under, so a double tap saves them once (STOCK-12)."""
-    if request.method == "GET":
-        if count_was_saved(request.workshop, request.branch, key):
-            # Its key is used, so a send from this page would be refused.
-            return redirect("inventory:count_stock", key=uuid.uuid7())
-        asked = page_number(request.GET.get(PAGE))
-        to_count = count_list_for(request.workshop, request.branch, asked)
-        return _count_page(request, key, to_count, CountForm(rows=to_count.rows))
-    to_count = count_list_for(request.workshop, request.branch, keys=keys_of_boxes(request.POST))
-    form = CountForm(request.POST, rows=to_count.rows)
-    typed = form.typed() if form.is_valid() else []
-    if form.is_valid() and not typed:
-        form.add_error(None, _("Type how many are really there, for one product or more."))
-    if not typed:
-        return _count_page(request, key, to_count, form)
-    moved = moved_since(to_count.rows, typed)
-    if moved and not count_was_saved(request.workshop, request.branch, key):
-        return _count_page(request, key, to_count, form.count_again(moved))
-    if "seen" in request.POST:
-        try:
-            saved = _save_count(request, key, form, typed)
-        except KeyUsed:
-            return _count_used(request)
-        except NumberMoved, ProductTurnedOff:
-            # In the very moment between this page's read and the save: the same page again, where
-            # each says it.
-            return _count_moved_now(request, key)
-        except ValidationError as refused:
-            refuse(form, refused)
-        else:
-            return _many_counted(request, saved)
-    return _count_page(request, key, to_count, form, _look(request, to_count.rows, typed))
+def _count_look(request, shelf, form):
+    """What this count would change, with what that is worth for a role that sees what a product
+    costs (STOCK-9); None while its number cannot be read."""
+    form.is_valid()
+    counted = form.cleaned_data.get("counted")
+    if counted is None:
+        return None
+    return look_at(request.workshop, request.branch, shelf, counted, with_cost=_sees_cost(request))
 
 
-def _save_count(request, key, form, typed):
-    return services.count_stock(
-        request.workshop,
-        request.branch,
-        key,
-        request.user,
-        typed,
-        reason=form.cleaned_data["reason"],
-    )
-
-
-def _count_moved_now(request, key):
-    to_count = count_list_for(request.workshop, request.branch, keys=keys_of_boxes(request.POST))
-    form = CountForm(request.POST, rows=to_count.rows)
-    if form.is_valid():
-        form = form.count_again(moved_since(to_count.rows, form.typed()))
-    return _count_page(request, key, to_count, form)
-
-
-def _count_page(request, key, to_count, form, look=None):
-    """Count stock: the list with a box in each row, and the look at what will change, open over it,
-    when there is one (STOCK-9, STOCK-58)."""
-    point_at_the_problem(form)
-    if look is not None and look.differing:
-        # All that is left to type.
-        form.fields["reason"].widget.attrs["autofocus"] = True
-    context = {
-        "key": key,
-        "to_count": to_count,
-        # Each category with its rows, and each row with its box.
-        "shelves": [
-            {"category": shelf.category, "rows": [form.with_box(row) for row in shelf.rows]}
-            for shelf in to_count.shelves
-        ],
-        "form": form,
-        "look": look,
-        "own_tab": STOCK_LIST,
-    }
-    return render(request, "inventory/count_stock.html", context)
-
-
-def _many_counted(request, saved):
-    """The Stock list, whose numbers are now what was counted, with how many were and how many
-    differed."""
-    words = ngettext("%(count)d product counted.", "%(count)d products counted.", len(saved)) % {
-        "count": len(saved)
-    }
-    if differed := sum(movement.quantity != movement.said for movement in saved):
-        words += " " + ngettext(
-            "%(count)d was not what the system said.",
-            "%(count)d were not what the system said.",
-            differed,
-        ) % {"count": differed}
-    messages.success(request, words)
-    return redirect(STOCK_LIST)
-
-
-def _count_used(request, found=None):
-    """An old page sent again, like one brought back by Back: its count was saved, and this one
+def _count_used(request, found):
+    """An old card sent again, like one brought back by Back: its count was saved, and this one
     holds something else, so nothing more is saved and the page says so (STOCK-12)."""
     messages.warning(
         request,
@@ -615,7 +514,7 @@ def _count_used(request, found=None):
             "wrong, count it again."
         ),
     )
-    return _to(found) if found is not None else redirect(STOCK_LIST)
+    return _to(found)
 
 
 @page("count", "inventory.see_count_history")

@@ -2,9 +2,9 @@
 {% load i18n static %}
 {% comment %}
 Count history (docs/rules/stock.md, STOCK-56): every count that was not what the system said, the newest
-first, so the owners see what went missing. Each says what the system said then, and how it differs now, with
-what that is worth for a role that sees what a product costs: a bill typed since may have filled the gap. Only
-to look. Each row opens its product. Never called Counts: beside Count stock, the two would read as one thing.
+first, so the owners see what went missing. Each says who counted beside its day, what the system said then,
+and how it differs now, with what that is worth for a role that sees what a product costs: a bill typed since
+may have filled the gap. Only to look: a count is typed on its product's page, which each row opens.
 {% endcomment %}
 {% block title %}{% translate "Count history" %}{% endblock %}
 
@@ -28,9 +28,9 @@ to look. Each row opens its product. Never called Counts: beside Count stock, th
       {% for row in history.rows %}
         {% with movement=row.movement product=row.product %}
           <li class="move">
-            <span class="move__day">{{ movement.happened_at|date }}</span>
-            <a class="move__what" href="{% url 'inventory:product' product.pk %}">{{ product.name }}</a>
-            <span class="move__under">{% blocktranslate with counted=row.shown_counted said=row.shown_said %}{{ counted }} counted, the system said {{ said }}.{% endblocktranslate %}{% if row.says_now %} {% blocktranslate with now=row.says_now %}It says {{ now }} now.{% endblocktranslate %}{% endif %} {{ movement.shown_reason }} {{ movement.typed_by.shown_name }}</span>
+            <span class="move__day">{% blocktranslate with day=movement.happened_at|date who=movement.typed_by.shown_name %}{{ day }}, by {{ who }}{% endblocktranslate %}</span>
+            <a class="move__what" href="{% url 'inventory:product' product.pk %}"><span class="move__kind">{{ product.name }}</span></a>
+            <span class="move__under">{% blocktranslate with counted=row.shown_counted said=row.shown_said %}{{ counted }} counted, the system said {{ said }}.{% endblocktranslate %}{% if row.says_now %} {% blocktranslate with now=row.says_now %}It says {{ now }} now.{% endblocktranslate %}{% endif %} {{ movement.shown_reason }}</span>
             <span class="move__change num">{{ row.shown_change }}</span>
             {% if row.worth is not None %}<span class="move__after num">&#8377; {{ row.worth|floatformat:"-2g" }}</span>{% endif %}
           </li>

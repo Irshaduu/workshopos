@@ -660,9 +660,9 @@ def saved_purchase_rows(name):
 WIDEST_PRICE = Decimal("9999999999.99")
 
 
-def a_price_that_rose(member, **more):
+def one_that_went_up(member, **more):
     """A product sold at the widest price, bought once before that was typed, and twice a moment
-    ago, dearer each time and up to the widest price too, so it is marked Price rose (STOCK-52). 3
+    ago, dearer each time and up to the widest price too, so it is marked Cost went up (STOCK-52). 3
     of it are on the shelf."""
     product = ProductFactory(
         workshop=member.workshop,
@@ -684,15 +684,15 @@ def a_price_that_rose(member, **more):
 
 def stocked_category(member):
     """What adds one category to the Stock list, with a product in each state a row shows: full,
-    with the widest number, so the accessibility test measures it; low, with a price that rose to
-    the widest one too (STOCK-52); none left and below zero; and one turned off (STOCK-5,
+    with the widest number, so the accessibility test measures it; low, with a cost that went up to
+    the widest price too (STOCK-52); none left and below zero; and one turned off (STOCK-5,
     STOCK-14)."""
     common = {"workshop": member.workshop}
     widest = Decimal("999999.99")
 
     def add_row():
         category = CategoryFactory(**common)
-        a_price_that_rose(member, category=category, usually_kept=widest)
+        one_that_went_up(member, category=category, usually_kept=widest)
         full, _none, below = ProductFactory.create_batch(
             3, category=category, usually_kept=widest, **common
         )
@@ -704,8 +704,7 @@ def stocked_category(member):
 
 
 def stock_rows(name, **keys):
-    """The Stock list, or a page that shows it through the address of a card (SIGN-38), and Count
-    stock, which has the same products (STOCK-9)."""
+    """The Stock list, or a page that shows it through the address of a card (SIGN-38)."""
     return lambda member: (reverse(name, kwargs=keys), stocked_category(member))
 
 
@@ -724,10 +723,10 @@ def counted_differently(workshop, product, moment):
 
 
 def product_page_rows(member):
-    """A product's page, with its prices, the widest one too, and why its price rose (STOCK-51,
+    """A product's page, with its prices, the widest one too, and why its cost went up (STOCK-51,
     STOCK-52); and its stock history: for each row goods that came with a purchase, which names its
     shop, some that were used, and a count that differed (STOCK-13)."""
-    product = a_price_that_rose(member)
+    product = one_that_went_up(member)
     common = {"workshop": member.workshop, "product": product}
     hours = itertools.count(1)
 
@@ -776,7 +775,6 @@ WITH_ROWS = {
     "inventory:stock_list": stock_rows("inventory:stock_list"),
     "inventory:new_product": stock_rows("inventory:new_product", key=uuid.uuid7()),
     "inventory:change_category": stock_rows("inventory:change_category"),
-    "inventory:count_stock": stock_rows("inventory:count_stock", key=uuid.uuid7()),
     "inventory:product": product_page_rows,
     "inventory:count_history": count_history_rows,
     "suppliers:spare_shops": shop_rows("suppliers:spare_shops"),

@@ -282,19 +282,32 @@ def test_stock_22_a_product_is_found_by_every_word_of_its_name_or_its_category(w
     ProductFactory(workshop=workshop, category=coolant, name="Pink old", is_active=False)
     ProductFactory(name="5W-30 of another workshop")
 
-    assert products_found(workshop, "castrol ENGINE", 8) == [oil]
-    assert products_found(workshop, "pink", 8) == [pink]
-    assert products_found(workshop, "pink oil", 8) == []
-    assert products_found(workshop, "  ", 8) == []
+    def found(search):
+        return products_found(workshop, search, 8).products
+
+    assert found("castrol ENGINE") == [oil]
+    assert found("pink") == [pink]
+    assert found("pink oil") == []
+    # As a shop's bill prints it (STOCK-53).
+    for spelled in ("5W30", "5w-30", "5W 30"):
+        assert found(spelled) == [oil]
+
+
+@pytest.mark.parametrize("search", ["", "  ", "-"])
+def test_stock_22_with_nothing_to_look_for_there_is_no_answer(workshop, oil, search):
+    assert products_found(workshop, search, 8) is None
 
 
 def test_stock_22_only_the_first_few_are_answered_by_category_and_name(workshop, oil):
+    """And it knows when more match, so nobody takes an oil that is not shown for one that is not
+    there."""
     for name in ("B", "c", "A"):
         ProductFactory(workshop=workshop, category=oil.category, name=f"Oil {name}")
 
-    found = products_found(workshop, "oil", 3)
+    few, all_of_them = (products_found(workshop, "oil", most) for most in (3, 4))
 
-    assert [one.name for one in found] == ["5W-30 Castrol Edge", "Oil A", "Oil B"]
+    assert [one.name for one in few.products] == ["5W-30 Castrol Edge", "Oil A", "Oil B"]
+    assert (few.has_more, len(all_of_them.products), all_of_them.has_more) == (True, 4, False)
 
 
 # What names a movement (STOCK-13, ADR-0046).

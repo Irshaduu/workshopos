@@ -143,7 +143,7 @@ def test_stock_53_each_category_has_its_card_with_a_row_for_each_product(client,
         "Oil filter",
     ]
     row = row_of(html, oil)
-    assert words_of(row) == f'id="product-{oil.pk}"> 5W-30 Castrol Edge 15 usually 20 litres'
+    assert words_of(row).endswith("> 5W-30 Castrol Edge 15 usually 20 litres")
     assert f'href="{address("product", oil)}"' in row
     # Filled from the left by how full the shelf is, by an attribute the strict CSP lets through.
     assert '<rect width="75" height="1">' in row
@@ -197,6 +197,16 @@ def test_stock_8_below_zero_says_what_to_do_to_who_can_do_it(client, office):
     advice += "If no bill is missing, count it. Do not order by this number."
     assert advice in shown
     assert "More was used than was typed in. Tell the office." in on_the_floor
+
+
+def test_stock_53_a_chip_with_something_waiting_has_its_count_in_a_bubble(client, office):
+    a_product(office, "Emptier", number=1)
+
+    html = content(client.get(LIST))
+
+    waiting = '<span class="chips__count chips__count--waits num">1</span>'
+    assert f"Low stock {waiting}" in html
+    assert 'All <span class="chips__count num">1</span>' in html
 
 
 def test_stock_53_the_search_finds_a_product_or_its_category(client, office):
@@ -267,14 +277,15 @@ def test_stock_34_floor_sees_the_list_and_only_looks(client, floor):
 
 
 def test_stock_34_each_row_of_the_menu_asks_for_its_own_permission(client, floor, monkeypatch):
-    """A role added later that counts, and saves no product, gets just its own rows (ROLE-5)."""
+    """A role added later that looks at the counts, and saves no product, gets just its own row
+    (ROLE-5)."""
     a_product(floor)
-    monkeypatch.setitem(PERMISSIONS, "inventory.count_stock", frozenset({Role.FLOOR}))
+    monkeypatch.setitem(PERMISSIONS, "inventory.see_count_history", frozenset({Role.FLOOR}))
 
     html = content(client.get(LIST))
 
     menu = part_of(html, '<div class="card-menu__list">', "</details>")
-    assert words_of(menu) == "Count stock"
+    assert words_of(menu) == "Count history"
 
 
 def test_stock_53_the_menus_rows_in_their_order(client, office):
@@ -284,16 +295,13 @@ def test_stock_53_the_menus_rows_in_their_order(client, office):
     html = content(client.get(LIST))
 
     menu = part_of(html, '<div class="card-menu__list">', "</details>")
-    assert re.findall(r"</svg>([^<]+)</a>|(card-menu__line)", menu) == [
-        ("New product", ""),
-        ("Change a category", ""),
-        ("Turned-off products", ""),
-        ("Count history", ""),
-        ("", "card-menu__line"),
-        ("Count stock", ""),
+    # Nothing here counts: that is on a product's own page (STOCK-9).
+    assert re.findall(r"</svg>([^<]+)</a>", menu) == [
+        "New product",
+        "Change a category",
+        "Turned-off products",
+        "Count history",
     ]
-    # Count stock is in amber (STOCK-58).
-    assert menu.count("card-menu__warn") == 1
 
 
 @pytest.mark.parametrize(
@@ -310,8 +318,8 @@ def test_a_list_with_no_product_says_so(client, role, words):
 
     assert "No products yet" in html
     assert words in html
-    # There is nothing to search, to filter or to count.
-    for nothing_to_do in ("search__input", "chips__one", "Count stock"):
+    # There is nothing to search or to filter.
+    for nothing_to_do in ("search__input", "chips__one"):
         assert nothing_to_do not in html
 
 
@@ -458,6 +466,63 @@ def test_stock_6_a_refused_card_opens_again_with_what_was_typed(client, office):
     assert not products(office).exists()
 
 
+def boxes_say(card):
+    """What the chips beside Usually kept and Selling price say, and the selling price's help. A
+    chip that is hidden says nothing."""
+    chips = re.findall(r'class="figure-box__unit" aria-hidden="true"( hidden)?>([^<]*)<', card)
+    help_text = part_of(card, 'id="product-selling_price_helptext"', "</p>")
+    return [words for hidden, words in chips if not hidden], words_of(help_text).split("> ", 1)[-1]
+
+
+def test_stock_1_a_new_products_unit_is_chosen_and_the_boxes_beside_it_say_it(client, office):
+    empty = "Leave it empty if customers do not pay for it, like grease."
+
+    html = content(client.get(LIST))
+    card = card_of(html, "new-product")
+    assert boxes_say(card) == ([], f"What a customer usually pays for one. {empty}")
+    # The page's script then follows the list (inventory/unit.js).
+    assert "inventory/unit.js" in client.get(LIST).text
+    assert '<select name="unit" class="field__input" data-says-unit required' in card
+
+    # With no script the server says it, once a unit was sent.
+    card = card_of(content(client.post(new_address(), typed(name=""))), "new-product")
+    litre = "What a customer usually pays for 1 litre, not for the whole can."
+    assert boxes_say(card) == (["litre", "per litre"], f"{litre} {empty}")
+
+
+def test_stock_1_a_product_is_not_saved_until_its_unit_is_chosen(client, office):
+    html = content(client.post(new_address(), typed(unit="")))
+
+    card = card_of(html, "new-product")
+    assert is_open(html, "new-product")
+    assert '<p class="field__error" id="product-unit_error">Choose its unit.</p>' in card
+    assert re.findall(r'name="(\w+)"[^>]* autofocus', card) == ["unit"]
+    assert not products(office).exists()
+
+
+def test_stock_3_another_spelling_asks_in_its_own_category_and_enter_asks_again(client, office):
+    """One shop's own bills print one oil as 5W30 and as 5W-30."""
+    oil = a_product(office)
+    key, boxes = uuid.uuid7(), typed(name="5W30 Castrol Edge")
+
+    card = card_of(content(client.post(new_address(key), boxes)), "new-product")
+
+    words = "5W-30 Castrol Edge is already there, in Engine oil. Is it the same product?"
+    assert words in words_of(card)
+    assert f'href="{address("product", oil)}">Yes, open that one</a>' in card
+    # Enter in a box presses the form's first submit button, which is no answer.
+    first, *_rest, last = re.findall(r'<button[^>]*type="submit"[^>]*>', card)
+    assert 'class="enter-first"' in first
+    assert "name=" not in first
+    assert f'name="another" value="{oil.pk}"' in last
+    # The question has the keyboard, so it is in view at the end of the card, and no box has it.
+    assert re.findall(r"<(\w+)[^>]* autofocus", card) == ["div"]
+    assert products(office).count() == 1
+
+    client.post(new_address(key), boxes | {"another": str(oil.pk)})
+    assert products(office).get(pk=key).name == "5W30 Castrol Edge"
+
+
 def test_stock_3_a_taken_name_says_so_beside_its_box(client, office):
     a_product(office, is_active=False)
 
@@ -522,6 +587,8 @@ def test_stock_2_a_name_that_is_there_asks_before_the_products_move(client, offi
     assert not is_open(html, "new-product")
     assert "Engine oil is already there. Move 1 product to it?" in words_of(card)
     assert f'name="into" value="{oil.category.pk}">Yes, move them</button>' in card
+    # Enter in a box asks again, and never moves them.
+    assert 'class="enter-first"' in re.findall(r'<button[^>]*type="submit"[^>]*>', card)[0]
 
     answer = client.post(CHANGE_CATEGORY, boxes | {"into": str(oil.category.pk)})
     assert notices_of(answer)[-1] == "1 product is in Engine oil now."
@@ -576,11 +643,15 @@ def test_stock_13_a_products_page_shows_its_number_and_all_that_moved_it(client,
     assert "tile--low" not in tile
     moves = part_of(html, '<ol class="moves">', "</ol>").split("</li>")[:-1]
     who = office.user.shown_name()
-    assert [words_of(move).split(" ", 3)[3] for move in moves] == [
-        f"Counted 43 litres 1 litre less than the system said, worth 20. Spilled. {who} -1 then 43",
+    said = [words_of(move).split(" ", 3) for move in moves]
+    assert [words for *_day, words in said] == [
+        f"by {who} Counted 43 litres 1 litre less than the system said, worth 20. Spilled. -1 then "
+        "43",
         "Used -6 then 44",
-        "Came in cost 20 per unit +50 then 50",
+        "Came in Paid 20 per litre +50 then 50",
     ]
+    # Who counted stands with the day.
+    assert said[0][2].endswith(",")
 
 
 @pytest.mark.parametrize(
@@ -749,7 +820,11 @@ def test_stock_5_a_product_is_turned_off_at_zero_and_on_again(client, office):
 @pytest.mark.parametrize(
     ("number", "words"),
     [
-        (3, "On the shelf there are still 3 litres. Use them up or count 0, then turn it off."),
+        (
+            3,
+            "On the shelf there are still 3 litres. Use them up, then turn it off. If none is "
+            "really there, count it.",
+        ),
         (-2, "Its number is below zero, so a bill is not typed yet or a count is wrong."),
     ],
 )

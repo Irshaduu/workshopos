@@ -26,8 +26,10 @@ def list_query(search="", page=1, **keys):
 @dataclass(frozen=True)
 class Chip:
     """One chip of a row that filters a list (templates/components/chips.html): its key, "" for All,
-    its word, how many it shows, its address's keys, whether it is the one lit, and whether it asks
-    for a decision, the one kind of chip with a colour, like the cars nobody holds (BOARD-16)."""
+    its word, how many it shows, its address's keys, whether it is the one lit, whether it asks for
+    a decision, the one kind of chip with a colour, like the cars nobody holds (BOARD-16), and
+    whether what it shows waits for someone, so its count stands in a soft bubble, like Low stock
+    (STOCK-53)."""
 
     key: str
     name: str
@@ -35,6 +37,7 @@ class Chip:
     query: str = ""
     lit: bool = False
     alert: bool = False
+    waits: bool = False
 
 
 def page_number(asked):

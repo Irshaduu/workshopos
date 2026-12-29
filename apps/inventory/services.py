@@ -31,11 +31,11 @@ from apps.inventory.models import (
 )
 from apps.inventory.selectors import (
     category_named,
+    cost_went_up_of,
     has_moved,
+    named_alike,
     on_the_shelf,
-    price_rise_of,
     right_after,
-    same_named,
     still_there,
 )
 from apps.workshops.services import KeyUsed, save_once
@@ -57,7 +57,7 @@ class ProductTurnedOff(Exception):
 
 
 class SameName(Exception):
-    """A product with this name is in another category already, so it may be one product typed
+    """A product whose name looks like this one is there already, so it may be one product typed
     twice: the page asks first (STOCK-3). It carries that product."""
 
     def __init__(self, product):
@@ -85,7 +85,7 @@ class NumberMoved(Exception):
 
 
 class PriceMoved(Exception):
-    """A product's mark Price rose says something else by now than the page did, so a yes to keep
+    """A product's mark Cost went up says something else by now than the page did, so a yes to keep
     its selling price is about figures that are gone: nothing is saved (STOCK-52)."""
 
 
@@ -112,12 +112,12 @@ def add_product(
     (STOCK-50).
 
     `category` is the word typed: the one there is, whatever the capitals, or a new one (STOCK-2).
-    A name its category has already raises ValidationError. One that another category has raises
-    SameName, unless the person said it is another product than `another`, the key of the one the
-    page showed (STOCK-3).
+    A name its category has already raises ValidationError. One that looks like another product's
+    raises SameName, unless the person said it is another product than `another`, the key of the one
+    the page showed (STOCK-3).
     """
     with transaction.atomic():
-        found = _same_name_elsewhere(workshop, key, name, category)
+        found = _may_be_there(workshop, key, name, category)
         if found is not None and found.pk != another:
             raise SameName(found)
         product = Product(
@@ -150,7 +150,7 @@ def change_product(workshop, key, by, *, changes, another=None):
             raise ProductTurnedOff(product)
         name = changes.get("name", product.name)
         category = changes.get("category", product.category.name)
-        found = _same_name_elsewhere(workshop, key, name, category)
+        found = _may_be_there(workshop, key, name, category)
         # A name that did not change was asked about when it was typed.
         if "name" in changes and found is not None and found.pk != another:
             raise SameName(found)
@@ -172,10 +172,10 @@ def change_product(workshop, key, by, *, changes, another=None):
 
 
 def keep_selling_price(workshop, branch, key, by, *, seen):
-    """Types a product's selling price again as it is, because a person looked at its mark Price
-    rose and keeps the price, so the mark goes (STOCK-52). It answers with the product.
+    """Types a product's selling price again as it is, because a person looked at its mark Cost
+    went up and keeps the price, so the mark goes (STOCK-52). It answers with the product.
 
-    `seen` is all that the mark said (PriceRise.seen). When it says something else by now, as after
+    `seen` is all that the mark said (CostWentUp.seen). When it says something else by now, as after
     one more purchase, nothing is saved and it raises PriceMoved. With no mark left, as on a double
     tap, there is nothing to do. A turned-off product raises ProductTurnedOff (STOCK-5).
     """
@@ -183,9 +183,9 @@ def keep_selling_price(workshop, branch, key, by, *, seen):
         product = _locked(workshop, key)
         if not product.is_active:
             raise ProductTurnedOff(product)
-        rise = price_rise_of(workshop, branch, product)
-        if rise is not None:
-            if rise.seen != seen:
+        went_up = cost_went_up_of(workshop, branch, product)
+        if went_up is not None:
+            if went_up.seen != seen:
                 raise PriceMoved
             _type_selling_price(product, product.selling_price, by)
             product.save(update_fields=list(SELLING_PRICE))
@@ -193,7 +193,7 @@ def keep_selling_price(workshop, branch, key, by, *, seen):
 
 
 def _type_selling_price(product, price, by):
-    """Gives a product its selling price, with who typed it and when, the moment Price rose counts
+    """Gives a product its selling price, with who typed it and when, the moment Cost went up counts
     from (STOCK-50, STOCK-52). An empty one says neither."""
     typed = price is not None
     product.selling_price = price
@@ -230,7 +230,9 @@ def change_category(workshop, key, *, name, into=None):
     if not name:
         raise ValidationError({"name": [TYPE_A_CATEGORY]})
     with transaction.atomic():
-        categories = Category.objects.for_workshop(workshop).select_for_update()
+        # A new name is no change of a category's key, so a product that someone gives this category
+        # to at this same moment never waits for these rows.
+        categories = Category.objects.for_workshop(workshop).select_for_update(no_key=True)
         there = category_named(workshop, name)
         # Both rows at once, in the order of their keys, as every lock of several rows is taken.
         keys = {key} | ({there.pk} if there is not None else set())
@@ -238,28 +240,38 @@ def change_category(workshop, key, *, name, into=None):
         category = locked.get(key)
         if category is None:
             raise Http404
-        inside = Product.objects.for_workshop(workshop).filter(category=category)
+        products = Product.objects.for_workshop(workshop)
         if there is None or there.pk == key:
             category.name = name
             category.full_clean()
             category.save(update_fields=["name"])
-            return category, inside.count()
-        moving = list(inside.values_list("name", flat=True))
+            return category, products.filter(category=category).count()
         target = locked[there.pk]
-        held = Product.objects.for_workshop(workshop).filter(category=target)
-        held_names = set(held.values_list("name", flat=True))
+        # The products of both, locked before one moves and in the one order a purchase locks its
+        # own in, so the two never wait for each other.
+        inside = products.filter(category__in=[category.pk, target.pk]).order_by("pk")
+        inside = list(inside.select_for_update())
+        moving = [product for product in inside if product.category_id == category.pk]
+        held_names = {one.name.lower() for one in inside if one.category_id == target.pk}
         if held_names and into != target.pk:
             raise CategoryThere(target, len(moving))
-        both = sorted(
-            moved for moved in moving if moved.lower() in {name.lower() for name in held_names}
-        )
+        both = sorted(product.name for product in moving if product.name.lower() in held_names)
         if both:
             raise ValidationError({"name": [_in_both(both)]})
         if not held_names:
             # Nothing is in it, so nobody sees it: it takes the spelling just typed.
             target.name = name
             target.save(update_fields=["name"])
-        inside.update(category=target)
+        moved = products.filter(pk__in=[product.pk for product in moving])
+        try:
+            with transaction.atomic():
+                moved.update(category=target)
+        except IntegrityError:
+            # Another person gave it a product of one of these names since its own were read.
+            names = products.filter(category=target).values_list("name", flat=True)
+            held_names = {held.lower() for held in names}
+            both = sorted(one.name for one in moving if one.name.lower() in held_names)
+            raise ValidationError({"name": [_in_both(both)]}) from None
     return target, len(moving)
 
 
@@ -270,16 +282,18 @@ def _in_both(names):
     }
 
 
-def _same_name_elsewhere(workshop, key, name, category):
-    """The product of another category that has this name already, so the page can ask whether it is
-    the same one; None when there is none. A name that its own category has already is refused
-    (STOCK-3). `key` is the product's being saved: a double tap finds it saved already, and it is
-    never its own other."""
-    named = same_named(workshop, name, but=key)
+def _may_be_there(workshop, key, name, category):
+    """The product whose name looks like this one, in any category, so the page can ask whether it
+    is the same one; None when there is none. The very name that its own category has already is
+    refused (STOCK-3). `key` is the product's being saved: a double tap finds it saved already, and
+    it is never its own other."""
+    alike = named_alike(workshop, name, but=key)
     category = category_named(workshop, category)
-    if category is not None and any(found.category_id == category.pk for found in named):
+    if category is not None and any(
+        found.has_this_name and found.category_id == category.pk for found in alike
+    ):
         raise ValidationError({"name": [NAME_TAKEN]})
-    return named[0] if named else None
+    return alike[0] if alike else None
 
 
 def _category(workshop, typed):
@@ -420,10 +434,10 @@ def _is_the_same_place(movement, one):
 
 
 def count_stock(workshop, branch, key, by, typed, *, reason=""):
-    """Saves how many are really there, of one product or of many, whole or not at all, once,
-    however many times it is sent (STOCK-9, STOCK-12). `typed` holds a TypedCount for each box that
-    was filled. It answers with the stock movements saved, one for each, all under the send's one
-    `key`.
+    """Saves how many are really there, whole or not at all, once, however many times it is sent
+    (STOCK-9, STOCK-12). `typed` holds a TypedCount for each product: one from a product's page, and
+    every product at once for the opening stock, with the go-live tools. It answers with the stock
+    movements saved, one for each, all under the send's one `key`.
 
     A count is of now: its moment comes after all that moved these products, so it holds it all
     (STOCK-10). When the number of one is no longer what the page said, it raises NumberMoved, and

@@ -180,17 +180,9 @@
     border: 0;
   }
 
-  /* A name for screen readers: every box's section title says it on screen. */
-  /* The plain button in the head that takes Enter, so Enter only saves (KNOWN-13,
-     COMPLETED-12). */
-  .job-enter {
-    padding: 0;
-    border: 0;
-  }
-
-  /* And the line that tells a screen reader the VIN was copied (JOB-66). */
+  /* A name for screen readers: every box's section title says it on screen. And the line that
+     tells a screen reader the VIN was copied (JOB-66). */
   .job-legend,
-  .job-enter,
   .job-sr {
     position: absolute;
     width: 1px;

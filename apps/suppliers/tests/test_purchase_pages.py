@@ -24,6 +24,7 @@ from apps.inventory.models import Product, StockMovement, Unit
 from apps.inventory.selectors import shelf_of
 from apps.inventory.tests.factories import CategoryFactory, ProductFactory
 from apps.suppliers.models import Purchase
+from apps.suppliers.selectors import FOUND_MOST
 from apps.suppliers.services import delete_purchase
 from apps.suppliers.tests.factories import ShopFactory, ShopPaymentFactory
 from apps.suppliers.tests.purchases import (
@@ -798,6 +799,29 @@ def test_stock_22_the_search_finds_by_name_and_category_and_offers_a_new_product
     assert find(office, shop, "").text.strip() == ""
 
 
+@pytest.mark.parametrize("spelled", ["5W30", "5w-30", "5W 30"])
+def test_stock_53_one_oil_is_found_as_any_shops_bill_prints_it(office, shop, oil, grease, spelled):
+    assert words_of(find(office, shop, spelled).text) == "5W-30 Castrol Edge Engine oil New product"
+
+
+def test_stock_22_the_search_says_when_more_match_than_it_shows(office, member, shop, oil):
+    for number in range(FOUND_MOST - 1):
+        ProductFactory(workshop=member.workshop, category=oil.category, name=f"Oil {number}")
+    more = "More match. Type more of the name."
+    assert more not in find(office, shop, "engine").text
+
+    ProductFactory(workshop=member.workshop, category=oil.category, name="Oil one more")
+
+    found = find(office, shop, "engine").text
+    assert found.count('name="add"') == FOUND_MOST
+    # Before New product, so nobody adds an oil that is there.
+    assert words_of(found).endswith(f"{more} New product")
+
+
+def test_stock_22_a_dash_alone_looks_for_nothing(office, shop, oil):
+    assert find(office, shop, "-").text.strip() == ""
+
+
 def test_stock_5_a_turned_off_product_is_not_found(office, shop, oil):
     oil.is_active = False
     oil.save()
@@ -889,6 +913,33 @@ def test_stock_1_the_card_comes_back_with_what_is_wrong(office, shop):
     assert 'id="product-name_error"' in answer.text
     assert 'value="Engine oil"' in answer.text
     assert not Product.objects.exists()
+
+
+def test_stock_1_the_card_asks_for_its_unit_and_says_the_one_chosen(office, shop):
+    """The page has the script that follows the list, because the card comes only when it is asked
+    for."""
+    assert "inventory/unit.js" in office.get(new_address(shop)).text
+    card = office.get(product_address(shop), headers=FROM_HTMX).text
+    assert "data-says-unit" in card
+    assert card.count('class="figure-box__unit" aria-hidden="true" hidden') == 2
+
+    answer = office.post(product_address(shop), product_boxes(unit=""), headers=FROM_HTMX)
+    assert 'id="product-unit_error">Choose its unit.' in answer.text
+    assert not Product.objects.exists()
+
+    answer = office.post(product_address(shop), product_boxes(name=""), headers=FROM_HTMX)
+    assert "What a customer usually pays for 1 litre, not for the whole can." in answer.text
+
+
+def test_stock_3_another_spelling_of_an_oil_asks_and_enter_never_answers(office, shop, oil):
+    typed_again = product_boxes(name="5W30 Castrol Edge")
+
+    asked = office.post(product_address(shop), typed_again, headers=FROM_HTMX)
+
+    assert "5W-30 Castrol Edge is already there, in Engine oil." in words_of(asked.text)
+    assert 'class="enter-first"' in re.findall(r'<button[^>]*type="submit"[^>]*>', asked.text)[0]
+    assert re.findall(r"<(\w+)[^>]* autofocus", asked.text) == ["div"]
+    assert Product.objects.count() == 1
 
 
 def test_stock_3_a_name_another_category_has_asks_and_a_yes_gives_that_product_the_row(

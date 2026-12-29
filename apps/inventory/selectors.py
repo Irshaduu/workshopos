@@ -14,7 +14,7 @@ from collections import defaultdict, namedtuple
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from django.db.models import Case, DecimalField, F, Max, OuterRef, Subquery, Sum, Value, When
+from django.db.models import Case, DecimalField, F, Max, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce, Lower
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -23,7 +23,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.money import rounded, whole_percent
 from apps.core.pages import Chip, list_query, one_page
 from apps.core.quantity import QUANTITY_PLACES, quantity_words
-from apps.core.text import kept_as_typed
+from apps.core.text import kept_as_typed, letters_and_digits
 from apps.inventory.models import (
     NUMBER_DIGITS,
     Category,
@@ -38,7 +38,7 @@ from apps.workshops.models import Branch
 
 ZERO = Decimal("0")
 
-#: The products of the Stock list, and of Count stock, to a page (STOCK-53, STOCK-9).
+#: The products of the Stock list to a page (STOCK-53).
 PRODUCTS_TO_A_PAGE = 100
 #: The rows of a product's stock history, and of Count history, to a page (STOCK-13, STOCK-56).
 HISTORY_PAGE_SIZE = 45
@@ -47,7 +47,7 @@ HISTORY_PAGE_SIZE = 45
 SHOW = "show"
 LOW_STOCK = "low"
 BELOW_ZERO = "below"
-PRICE_ROSE = "rose"
+COST_WENT_UP = "cost-went-up"
 
 #: A number of a product, which adds up many quantities.
 NUMBER = DecimalField(max_digits=NUMBER_DIGITS, decimal_places=QUANTITY_PLACES)
@@ -92,17 +92,23 @@ def category_named(workshop, name):
     return found.filter(small=Lower(Value(kept_as_typed(name)))).first()
 
 
-def same_named(workshop, name, but):
-    """The other products with this name, whatever the capitals, in every category, those turned on
-    first (STOCK-3). `but` is the key of the product being saved, which is never one of them."""
-    named = (
+def named_alike(workshop, name, but):
+    """The other products a person may mean by this name, in every category: those whose letters and
+    digits are the same, so 5W30 and 5W-30 are one oil (STOCK-3). `but` is the key of the product
+    being saved, which is never one of them.
+
+    Those turned on come first, then those of the very same name. Each says in `has_this_name`
+    whether its name is that: PostgreSQL reads it, whatever the capitals, as its own rule that a
+    category has a name once does. One query, which reads every product's name."""
+    products = (
         Product.objects.for_workshop(workshop)
         .select_related("category")
         .alias(small=Lower("name"))
-        .filter(small=Lower(Value(kept_as_typed(name))))
-        .order_by("-is_active", Lower("category__name"))
+        .annotate(has_this_name=Q(small=Lower(Value(kept_as_typed(name)))))
+        .order_by("-is_active", "-has_this_name", Lower("category__name"), "small", "pk")
     )
-    return list(named.exclude(pk=but))
+    key = letters_and_digits(name)
+    return [one for one in products.exclude(pk=but) if letters_and_digits(one.name) == key]
 
 
 def has_moved(workshop, product):
@@ -246,7 +252,7 @@ def costs_per_unit(workshop, branch, products):
 
 
 # ---------------------------------------------------------------------------------------
-# What is left on each one, and Price rose (STOCK-51, STOCK-52)
+# What is left on each one, and Cost went up (STOCK-51, STOCK-52)
 # ---------------------------------------------------------------------------------------
 
 
@@ -290,13 +296,13 @@ class Prices:
         return whole_percent(self.shown_left, self.shown_cost)
 
 
-#: A price per unit rose when it went above the one before by more than 2% (STOCK-52).
-ROSE_ABOVE = Decimal("1.02")
+#: What one cost went up when it is above the one before by more than 2% (STOCK-52).
+WENT_UP_ABOVE = Decimal("1.02")
 
 
 @dataclass(frozen=True)
-class PriceRise:
-    """Why a product is marked Price rose (STOCK-52): its selling price, what one cost before, and
+class CostWentUp:
+    """Why a product is marked Cost went up (STOCK-52): its selling price, what one cost before, and
     what one cost on each of its last two purchases, the older first."""
 
     selling_price: Decimal
@@ -327,6 +333,15 @@ class PriceRise:
         return self.last_two[-1] / self.before
 
     @property
+    def percent(self):
+        """How much more that is, as a whole percent of the old price, from the two as they are
+        shown, so the three figures agree (STOCK-53). None when the old one is under half a paisa,
+        which shows as 0."""
+        if not self.shown_before:
+            return None
+        return whole_percent(self.now - self.shown_before, self.shown_before)
+
+    @property
     def seen(self):
         """All that the mark says, in a few figures, which Keep sends back, so a yes is about what
         the person saw."""
@@ -334,17 +349,17 @@ class PriceRise:
         return " ".join(f"{figure:.2f}" for figure in figures)
 
 
-def price_rise(product, steps):
-    """Why this product is marked Price rose, None when it is not, from its movements on one
+def cost_went_up(product, steps):
+    """Why this product is marked Cost went up, None when it is not, from its movements on one
     branch's shelf (STOCK-52): its last two purchases were both typed after its selling price, and
     each cost over 2% more per unit than the last one typed before it. With none typed before it, as
     for a new product, they are compared with the first one after it.
 
-    Before and after go by when a purchase was typed, because that is what the person who typed the
-    selling price could not know yet. Which purchase is the last goes by the day its goods came.
-    What came on one day is one purchase: one bill with two can sizes is one, and so are two bills.
-    But of one day, what was typed before the selling price and what was typed after it are two.
-    Free goods are no price (STOCK-23)."""
+    Before and after go by when a purchase was first typed, because that is what the person who
+    typed the selling price could not know yet. Which purchase is the last goes by the day its goods
+    came. What came on one day is one purchase: one bill with two can sizes is one, and so are two
+    bills. But of one day, what was typed before the selling price and what was typed after it are
+    two. Free goods are no price (STOCK-23)."""
     if product.selling_price is None:
         return None
     bought = defaultdict(list)
@@ -360,9 +375,9 @@ def price_rise(product, steps):
     last_two = tuple(price for price, _is_since in purchases[-2:])
     # The one they are compared with may be one of these two itself, when only one was bought since.
     # Then the two are never both above it, and nothing is marked.
-    if min(last_two) <= before * ROSE_ABOVE:
+    if min(last_two) <= before * WENT_UP_ABOVE:
         return None
-    return PriceRise(product.selling_price, before, last_two, was_known=bool(known))
+    return CostWentUp(product.selling_price, before, last_two, was_known=bool(known))
 
 
 def _price_per_unit(goods):
@@ -370,20 +385,20 @@ def _price_per_unit(goods):
     return sum(step.cost for step in goods) / sum(step.quantity for step in goods)
 
 
-def price_rise_of(workshop, branch, product):
-    """Why one product is marked Price rose on this branch's shelf; None when it is not."""
-    return price_rises(workshop, branch, [product]).get(product.pk)
+def cost_went_up_of(workshop, branch, product):
+    """Why one product is marked Cost went up on this branch's shelf; None when it is not."""
+    return costs_went_up(workshop, branch, [product]).get(product.pk)
 
 
-def price_rises(workshop, branch, products):
-    """The products among these whose price rose (STOCK-52), each with why, by the product's key.
+def costs_went_up(workshop, branch, products):
+    """The products among these whose cost went up (STOCK-52), each with why, by the product's key.
     One query, which reads every purchase of those with a selling price. Measured on the laptop for
     100 products with 3,000 purchases in 5 years (2026-12-19): 26 ms; at ten times that 0.4 s, where
     the list's own numbers take as long."""
     priced = {product.pk: product for product in products if product.selling_price is not None}
     steps = steps_of(workshop, branch, product__in=priced, kind=MovementKind.CAME_IN)
-    rises = {key: price_rise(priced[key], some) for key, some in steps.items()}
-    return {key: rise for key, rise in rises.items() if rise is not None}
+    marks = {key: cost_went_up(priced[key], some) for key, some in steps.items()}
+    return {key: mark for key, mark in marks.items() if mark is not None}
 
 
 # ---------------------------------------------------------------------------------------
@@ -473,16 +488,26 @@ def shelves_then(workshop, branch, *, gone=(), come=()):
     return found
 
 
+@dataclass(frozen=True)
+class ProductsFound:
+    """What a search for one product found: the first few, and whether more match (STOCK-22)."""
+
+    products: list
+    has_more: bool
+
+
 def products_found(workshop, search, most):
     """The products turned on that have every typed word in their name or their category, by
     category and then by name, as the Stock list's search finds them (STOCK-53), and at most `most`
-    of them: for a page that takes one from a few, like a new purchase (STOCK-22). With nothing
-    typed, none."""
-    words = [word.casefold() for word in kept_as_typed(search).split()]
+    of them: for a page that takes one from a few, like a new purchase (STOCK-22). None while
+    nothing is typed that a name can hold."""
+    words = words_to_find(search)
     if not words:
-        return []
+        return None
     products = _by_name(Product.objects.for_workshop(workshop).filter(is_active=True))
-    return list(itertools.islice((one for one in products if _is_found(one, words)), most))
+    # One more than is shown says whether there are more.
+    found = list(itertools.islice((one for one in products if _is_found(one, words)), most + 1))
+    return ProductsFound(found[:most], has_more=len(found) > most)
 
 
 # ---------------------------------------------------------------------------------------
@@ -528,11 +553,11 @@ def sources_of(workshop, branch, user, keys):
 @dataclass(frozen=True)
 class OnTheShelf:
     """A product and how many of it are on the shelf, with what that says (STOCK-8, STOCK-14), and
-    why its price rose, for a role that sees prices (STOCK-52)."""
+    why its cost went up, for a role that sees prices (STOCK-52)."""
 
     product: Product
     number: Decimal
-    rise: PriceRise | None = None
+    went_up: CostWentUp | None = None
 
     @property
     def is_below_zero(self):
@@ -621,7 +646,7 @@ class StockList:
     """The Stock list as one person asked for it (STOCK-53): how many products are turned on, the
     chips, the chip or the search, how many products it shows on all its pages, and one page of
     them. All and a search stand by category; Low stock and Below zero are one list, the emptiest
-    first, and so is Price rose, the biggest rise first."""
+    first, and so is Cost went up, the biggest rise first."""
 
     count: int
     chips: list
@@ -665,15 +690,27 @@ def _by_name(products):
     )
 
 
+def words_to_find(search):
+    """The words of a search as they are looked for: their letters and digits alone, so 5W30 and
+    5w-30 find one oil. A word with neither, like a dash, counts for nothing (STOCK-53)."""
+    return [word for word in map(letters_and_digits, search.split()) if word]
+
+
 def _is_found(product, words):
-    """Whether every typed word is in the product's name or its category, whatever the capitals
-    (STOCK-53)."""
-    names = f"{product.name}\n{product.category.name}".casefold()
+    """Whether every one of these words is in the product's name or its category, whatever the
+    capitals, the spaces and the signs there (STOCK-53)."""
+    names = f"{letters_and_digits(product.name)}\n{letters_and_digits(product.category.name)}"
     return all(word in names for word in words)
 
 
 def _emptiest_first(rows):
     return sorted(rows, key=lambda row: row.share)
+
+
+def _waiting_chip(key, name, rows):
+    """A chip whose products wait for someone, to buy, to type a bill or to look at a price: its
+    count stands in a bubble while there is any (STOCK-53)."""
+    return Chip(key, name, len(rows), list_query(show=key), waits=bool(rows))
 
 
 def _by_category(rows):
@@ -688,40 +725,37 @@ def stock_list_for(workshop, branch, show="", search="", page=1, *, with_prices=
     count (STOCK-5).
 
     `show` lights a chip: Low stock, or one that is there only while a product is in it: Below zero
-    and, `with_prices`, for a role that sees them, Price rose (STOCK-52). One that is not there
+    and, `with_prices`, for a role that sees them, Cost went up (STOCK-52). One that is not there
     shows All. `search` looks in the whole list, so it lights All, and the chips still count every
     product. One query, however many products, and one more for the prices."""
     products = list(_by_name(on_the_shelf(workshop, branch)))
     turned_on = [product for product in products if product.is_active]
-    rises = price_rises(workshop, branch, turned_on) if with_prices else {}
+    marks = costs_went_up(workshop, branch, turned_on) if with_prices else {}
     rows = [
-        OnTheShelf(product, product.on_the_shelf, rises.get(product.pk)) for product in turned_on
+        OnTheShelf(product, product.on_the_shelf, marks.get(product.pk)) for product in turned_on
     ]
     turned_off = [product for product in products if not product.is_active]
     any_turned_off = bool(turned_off)
     low = [row for row in rows if row.is_low]
     below = [row for row in rows if row.is_below_zero]
-    rose = sorted((row for row in rows if row.rise), key=lambda row: row.rise.by, reverse=True)
-    chips = [
-        Chip("", _("All"), len(rows)),
-        Chip(LOW_STOCK, _("Low stock"), len(low), list_query(show=LOW_STOCK)),
-    ]
+    dearer = sorted(
+        (row for row in rows if row.went_up), key=lambda row: row.went_up.by, reverse=True
+    )
+    chips = [Chip("", _("All"), len(rows)), _waiting_chip(LOW_STOCK, _("Low stock"), low)]
     if below:
-        chips.append(Chip(BELOW_ZERO, _("Below zero"), len(below), list_query(show=BELOW_ZERO)))
-    if rose:
-        chips.append(Chip(PRICE_ROSE, _("Price rose"), len(rose), list_query(show=PRICE_ROSE)))
-    # Read as the names are kept, so a letter stored in two parts is found too.
-    typed = kept_as_typed(search).split()
-    if typed or show not in {chip.key for chip in chips}:
+        chips.append(_waiting_chip(BELOW_ZERO, _("Below zero"), below))
+    if dearer:
+        chips.append(_waiting_chip(COST_WENT_UP, _("Cost went up"), dearer))
+    words = words_to_find(search)
+    if words or show not in {chip.key for chip in chips}:
         show = ""
     shown = {
         "": rows,
         LOW_STOCK: _emptiest_first(low),
         BELOW_ZERO: _emptiest_first(below),
-        PRICE_ROSE: rose,
+        COST_WENT_UP: dearer,
     }[show]
-    if typed:
-        words = [word.casefold() for word in typed]
+    if words:
         shown = [row for row in shown if _is_found(row.product, words)]
         turned_off = [product for product in turned_off if _is_found(product, words)]
     found = one_page(shown, page, PRODUCTS_TO_A_PAGE)
@@ -729,7 +763,8 @@ def stock_list_for(workshop, branch, show="", search="", page=1, *, with_prices=
         count=len(rows),
         chips=[replace(chip, lit=chip.key == show) for chip in chips] if rows else [],
         show=show,
-        search=" ".join(typed),
+        # As it was typed, for its box and the address. One that looks for nothing is no search.
+        search=kept_as_typed(search) if words else "",
         found=found.paginator.count,
         shelves=[] if show else _by_category(found.object_list),
         rows=found.object_list if show else [],
@@ -794,9 +829,10 @@ class HistoryRow:
         return self.movement.kind == MovementKind.CAME_IN
 
     @property
-    def shown_cost_per_unit(self):
-        """What one of the goods that came in cost, with its share of the bill's GST, to the paisa;
-        0 for free goods (STOCK-44)."""
+    def shown_paid(self):
+        """What was paid for one of the goods that came in, with its share of the bill's GST, to the
+        paisa; 0 for free goods (STOCK-44). Never called cost there: that is the average
+        (STOCK-51)."""
         return rounded(self.movement.cost / self.movement.quantity)
 
     @property
@@ -873,7 +909,7 @@ def stock_history_of(workshop, branch, user, product, page=1):
     return StockHistory(
         # Nobody sells a turned-off product, so nothing is marked on it.
         shelf=OnTheShelf(
-            product, number, price_rise(product, steps) if product.is_active else None
+            product, number, cost_went_up(product, steps) if product.is_active else None
         ),
         cost_per_unit=cost,
         count=found.paginator.count,
@@ -893,53 +929,17 @@ def stock_history_of(workshop, branch, user, product, page=1):
 # ---------------------------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
-class CountList:
-    """One page of Count stock: the Stock list again, with a box in each row (STOCK-9)."""
-
-    shelves: list
-    page: int
-    pages: int
-
-    @property
-    def rows(self):
-        return [row for shelf in self.shelves for row in shelf.rows]
-
-    @property
-    def previous_query(self):
-        return list_query(page=self.page - 1) if self.page > 1 else None
-
-    @property
-    def next_query(self):
-        return list_query(page=self.page + 1) if self.page < self.pages else None
-
-
-def count_list_for(workshop, branch, page=1, keys=None):
-    """The products to count, as the Stock list has them (STOCK-9): those turned on, 100 to a page.
-    With `keys`, just those products, turned on or off, for a page that comes back with what was
-    typed. One query."""
-    products = _by_name(on_the_shelf(workshop, branch))
-    products = products.filter(is_active=True) if keys is None else products.filter(pk__in=keys)
-    rows = [OnTheShelf(product, product.on_the_shelf) for product in products]
-    found = one_page(rows, page, PRODUCTS_TO_A_PAGE if keys is None else max(len(rows), 1))
-    return CountList(
-        shelves=_by_category(found.object_list),
-        page=found.number,
-        pages=found.paginator.num_pages,
-    )
-
-
 def count_was_saved(workshop, branch, key):
-    """Whether a count was saved under this key already, so a page opened with it again needs a new
-    one (STOCK-12)."""
+    """Whether a count was saved under this key already, so a card opened with it again would be
+    refused (STOCK-12)."""
     moves = StockMovement.objects.for_workshop(workshop).for_branch(branch)
     return moves.filter(count_key=key).exists()
 
 
 @dataclass(frozen=True)
 class TypedCount:
-    """One product's box as it was sent: how many were counted, and what the system said as the page
-    opened; None when the send does not say it (STOCK-12)."""
+    """One product's count as it was sent: how many were counted, and what the system said as the
+    card opened; None when the send does not say it (STOCK-12)."""
 
     product: uuid.UUID
     counted: Decimal
@@ -947,10 +947,10 @@ class TypedCount:
 
 
 @dataclass(frozen=True)
-class CountDiffers:
-    """A product whose count is not what the system says: what the look before the save shows, and
-    what the count's card shows as the number is typed (STOCK-9). `cost_per_unit` is what one costs
-    now, for a role that sees prices; None for another role, or while it is not known."""
+class CountLook:
+    """What the number typed on a count's card would change, over what the system says now
+    (STOCK-9). `cost_per_unit` is what one costs now, for a role that sees prices; None for another
+    role, or while it is not known."""
 
     product: Product
     counted: Decimal
@@ -958,65 +958,30 @@ class CountDiffers:
     cost_per_unit: Decimal | None = None
 
     @property
+    def difference(self):
+        """How many more or fewer, in words; nothing when the count is as the system says."""
+        differs = self.counted - self.said
+        return difference_words(differs, self.product.unit) if differs else ""
+
+    @property
     def worth(self):
         """What the difference is worth, in rupees (STOCK-43)."""
         return worth_of(self.counted - self.said, self.cost_per_unit)
-
-    @property
-    def difference(self):
-        return difference_words(self.counted - self.said, self.product.unit)
 
     @property
     def is_more(self):
         """More than the system says: a purchase may not be typed yet, and a count would hide it."""
         return self.counted > self.said
 
-    @property
-    def shown_counted(self):
-        return with_unit(self.counted, self.product.unit)
 
-    @property
-    def shown_said(self):
-        return quantity_words(self.said)
-
-
-@dataclass(frozen=True)
-class CountLook:
-    """What a count would change, before anything is saved (STOCK-9): each product that differs, and
-    how many are as the system says."""
-
-    differing: list
-    same: int
-
-    @property
-    def has_more(self):
-        return any(row.is_more for row in self.differing)
-
-
-def moved_since(rows, typed):
-    """The products of these boxes whose number is no longer what the page said as it opened, or
-    that the send says nothing of, so they are to be counted again (STOCK-12)."""
-    said = {count.product: count.said for count in typed}
-    return [
-        row.product for row in rows if row.product.pk in said and said[row.product.pk] != row.number
-    ]
-
-
-def look_at(workshop, branch, rows, typed, *, with_costs=False):
-    """What these counts would change, over the numbers as `rows` has them; `with_costs`, for a role
-    that sees them, also what each difference is worth (STOCK-9). One query, for the costs alone."""
-    counted = {count.product: count.counted for count in typed}
-    looks = [
-        CountDiffers(row.product, counted[row.product.pk], row.number)
-        for row in rows
-        if row.product.pk in counted
-    ]
-    differing = [look for look in looks if look.counted != look.said]
-    same = len(looks) - len(differing)
-    if with_costs and differing:
-        costs = costs_per_unit(workshop, branch, [look.product.pk for look in differing])
-        differing = [replace(look, cost_per_unit=costs.get(look.product.pk)) for look in differing]
-    return CountLook(differing, same)
+def look_at(workshop, branch, shelf, counted, *, with_cost=False):
+    """What this many counted would change on a product's shelf; `with_cost`, for a role that sees
+    it, also what the difference is worth (STOCK-9). One query, for the cost alone."""
+    look = CountLook(shelf.product, counted, shelf.number)
+    if with_cost and look.difference:
+        costs = costs_per_unit(workshop, branch, [shelf.product.pk])
+        look = replace(look, cost_per_unit=costs.get(shelf.product.pk))
+    return look
 
 
 @dataclass(frozen=True)

@@ -44,16 +44,24 @@ WHY_DIFFERENT = _("Type why the count is different.")
 
 
 class Unit(models.TextChoices):
-    """What one of a product is (STOCK-4). A can or a bottle is a piece, or its litres are
-    typed."""
+    """What one of a product is (STOCK-4). A can or a bottle is a piece, or its litres are typed.
+    Its word here is the one its list, its chip in a box and a new product's card all show."""
 
     PIECE = "piece", _("piece")
     LITRE = "litre", _("litre")
-    KILOGRAM = "kilogram", _("kilogram")
+    KILOGRAM = "kilogram", _("kg")
     METRE = "metre", _("metre")
 
 
-#: The word beside a quantity: for one of it, then for any other number.
+#: The words beside the price of one, each one whole text, so another language can say it its way.
+PER_UNIT = {
+    Unit.PIECE: _("per piece"),
+    Unit.LITRE: _("per litre"),
+    Unit.KILOGRAM: _("per kg"),
+    Unit.METRE: _("per metre"),
+}
+
+#: The word beside a quantity in a sentence: for one of it, then for any other number.
 UNIT_WORDS = {
     Unit.PIECE: ngettext_lazy("piece", "pieces", "many"),
     Unit.LITRE: ngettext_lazy("litre", "litres", "many"),
@@ -121,7 +129,8 @@ class Product(WorkshopModel):
         Category, on_delete=models.PROTECT, related_name="+", verbose_name=_("category")
     )
     name = models.CharField(_("name"), max_length=NAME_MAX_LENGTH)
-    unit = models.CharField(_("unit"), max_length=10, choices=Unit, default=Unit.PIECE)
+    # No default: a unit nobody chose is a wrong one for ever, once the product has moved (STOCK-1).
+    unit = models.CharField(_("unit"), max_length=10, choices=Unit)
     #: How many the shelf holds when it is full: Low stock is measured from it (STOCK-14).
     usually_kept = models.DecimalField(
         _("usually kept"),
@@ -130,7 +139,7 @@ class Product(WorkshopModel):
         validators=[MinValueValidator(SMALLEST_QUANTITY, QUANTITY_ABOVE_ZERO)],
     )
     #: What a customer usually pays for one, often the MRP; empty for a thing that is never sold or
-    #: has no usual price (STOCK-50). Who typed it last and when stand beside it: Price rose reads
+    #: has no usual price (STOCK-50). Who typed it last and when stand beside it: Cost went up reads
     #: the moment, to tell which purchases came after (STOCK-52).
     selling_price = MoneyField(_("selling price"), null=True, blank=True)
     selling_price_typed_by = models.ForeignKey(
@@ -214,9 +223,9 @@ class Product(WorkshopModel):
                 raise ValidationError({"usually_kept": problem})
 
     @property
-    def unit_name(self):
-        """Its unit's one word, which a box says beside every number typed in it: litre, kg."""
-        return unit_word(1, self.unit)
+    def per_unit(self):
+        """What stands beside the price or the cost of one: per litre (STOCK-4)."""
+        return PER_UNIT[self.unit]
 
     @property
     def units(self):
