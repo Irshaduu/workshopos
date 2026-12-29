@@ -49,5 +49,9 @@ document.addEventListener("click", (event) => {
 for (const dialog of document.querySelectorAll("dialog[open]")) {
   dialog.close();
   dialog.showModal();
+  // When this script comes late, the browser has given the keyboard already, to the card as it
+  // stood in the page, and brings nothing into view again: a question at the end of a tall card
+  // stayed below its edge.
+  document.activeElement.scrollIntoView({ block: "nearest" });
 }
 document.querySelector("dialog[data-open-now]")?.showModal();
