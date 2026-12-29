@@ -333,6 +333,35 @@ def test_settle_17_a_boxs_own_problem_is_named_for_a_screen_reader(client, offic
     assert '<p class="field__error" id="id_cash_error">' in html
 
 
+@pytest.mark.parametrize(
+    ("typed", "box"),
+    [
+        ({"cash": "1.005"}, "cash"),
+        ({"upi": "2,950"}, "upi"),
+        ({"cash": "100", "paid_on": "2999-01-01"}, "paid_on"),
+        # Wrong together, so no box has an error of its own: the one typed in, else the first.
+        ({}, "cash"),
+        ({"upi": "50000"}, "upi"),
+        ({"upi": "50000", "bank_transfer": "100"}, "upi"),
+    ],
+)
+def test_a_refused_settle_box_gives_the_keyboard_to_its_first_wrong_box(client, office, typed, box):
+    """Else the card's first control has it, and that is Close (docs/DESIGN.md, Components)."""
+    _action, response = send(client, office.card(), **typed)
+
+    boxes = re.findall(r"<input [^>]*autofocus[^>]*>", response.text)
+    assert [re.search(r'name="(\w+)"', one)[1] for one in boxes] == [box]
+
+
+def test_a_settle_box_that_was_not_refused_asks_for_no_keyboard(client, office):
+    """On a phone it would open over the bill, or over the check."""
+    card = office.card()
+    _action, with_a_check = send(client, card, cash="40000")
+
+    for html in (client.get(address("billing:bill", card)).text, with_a_check.text):
+        assert "autofocus" not in html
+
+
 def test_settle_25_a_double_tap_shows_the_bill_settled_the_first_time(client, office):
     card = office.card()
     _html, action, sent = settle_box(client, card)

@@ -60,7 +60,7 @@ from apps.billing.services import (
     check_settle,
     settle_bill,
 )
-from apps.core.forms import PeriodForm
+from apps.core.forms import PeriodForm, point_at_the_problem
 from apps.core.htmx import asks_for_a_part
 from apps.core.money import PaymentMethod
 from apps.core.pages import PAGE, page_number
@@ -796,6 +796,9 @@ def _bill_page(
     """The one page of a bill: a preview with its settle box, or the settled bill with its
     change box and its cancel question, or the words that say why it has none. change_open and
     cancel_open send that box open. A card's cancelled bills each have a line (SETTLE-66)."""
+    for box in (form, change_form):
+        if box is not None:
+            _point_at_a_box(box)
     sheet = bill_sheet(request.workshop, request.branch, card)
     cancelled = cancelled_bills_of(request.workshop, request.branch, card)
     # A bill opened from a list goes back to it as it was left (PAID-11): a settled bill, or a
@@ -826,6 +829,17 @@ def _bill_page(
     else:
         context |= _settle_parts(request, card, sheet, new_key or uuid.uuid7(), form)
     return render(request, "billing/bill.html", context)
+
+
+def _point_at_a_box(form):
+    """A settle or change box that comes back refused gives the keyboard to its first wrong box,
+    never to Close (docs/DESIGN.md, Components). When the payments are wrong together, that is the
+    first money box this person typed in, or the first one when all are empty."""
+    point_at_the_problem(form)
+    if form.non_field_errors() and not any(box in form.errors for box in form.fields):
+        methods = PaymentMethod.values
+        typed = [box for box in methods if box in form.changed_data and form[box].value()]
+        form.fields[(typed or methods)[0]].widget.attrs["autofocus"] = True
 
 
 def _whatsapp_of(request, card):

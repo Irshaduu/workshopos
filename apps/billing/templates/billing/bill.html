@@ -164,7 +164,7 @@ settle box, and a settled bill the change box (SETTLE-38).
       {% csrf_token %}
       {% comment %}The bill this box opened on, so a send after that bill was cancelled saves nothing, even when the card's new bill has the same payments and date (SETTLE-63). Not a box of the form: nobody changes it, as the job card's kept answers.{% endcomment %}
       <input type="hidden" name="bill_key" value="{{ sheet.bill.pk }}">
-      {% if change_problem %}<p class="field__error" role="alert">{{ change_problem }}</p>{% endif %}
+      {% if change_problem %}<p class="field__error" role="alert" tabindex="-1" autofocus>{{ change_problem }}</p>{% endif %}
       {% include "billing/_pay_boxes.html" with form=change_form %}
       <div class="field">
         <label class="field__label" for="{{ change_form.reason.id_for_label }}">{{ change_form.reason.label }}</label>

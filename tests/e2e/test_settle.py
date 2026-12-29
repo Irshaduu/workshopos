@@ -25,9 +25,14 @@ def test_settle_10_20_25_a_bill_settles_through_its_check_and_a_second_send_send
     expect(before).to_contain_text("no mileage")
     before.get_by_role("button", name="Continue").click()
 
+    # Sent with nothing typed, the box comes back ready for the first amount, not on its Close.
+    box = page.get_by_role("dialog", name="Settle bill")
+    box.get_by_role("button", name="Settle bill").click()
+    expect(box).to_contain_text("Type what the customer paid, in at least one box.")
+    expect(box.get_by_label("Cash")).to_be_focused()
+
     # What the customer paid, by method. The rest of the bill is the discount, shown before
     # anything is saved (SETTLE-20).
-    box = page.get_by_role("dialog", name="Settle bill")
     box.get_by_label("Cash").fill("2500")
     box.get_by_role("button", name="Settle bill").click()
     check = page.get_by_role("dialog", name="Discount ₹ 500.00")
