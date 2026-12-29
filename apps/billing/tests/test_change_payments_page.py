@@ -226,7 +226,9 @@ def test_settle_52_a_change_after_someone_else_changed_it_opens_the_box_as_it_is
 
     assert response.status_code == 200
     html = response.text
-    assert "This bill changed after the box opened." in html
+    # Its words have the keyboard, so they are read first, and one more Enter closes nothing.
+    assert html.count("autofocus") == 1
+    assert 'tabindex="-1" autofocus>This bill changed after the box opened.' in html
     assert 'id="change-box" aria-labelledby="change-title" data-open-now' in html
     reader = FormReader("change-form")
     reader.feed(html)
@@ -332,6 +334,26 @@ def test_change_5_a_change_with_no_reason_asks_why_in_plain_words(client, office
     assert "Type why you are changing this bill." in response.text
     assert 'id="change-box" aria-labelledby="change-title" data-open-now' in response.text
     assert not changes(office).exists()
+
+
+@pytest.mark.parametrize(
+    ("typed", "box"),
+    [
+        ({"reason": "  ", "cash": "39000"}, "reason"),
+        ({"cash": "39,000"}, "cash"),
+        ({"cash": "50000"}, "cash"),
+        # Too much together: the box this person typed in, not the one that was right before.
+        ({"upi": "50000"}, "upi"),
+        ({"cash": "", "upi": "50000"}, "upi"),
+        ({"cash": ""}, "cash"),
+    ],
+)
+def test_a_refused_change_box_gives_the_keyboard_to_its_first_wrong_box(client, office, typed, box):
+    """As the settle box does (docs/DESIGN.md, Components)."""
+    response = send(client, settled(office, cash="40000"), **typed)
+
+    boxes = re.findall(r"<input [^>]*autofocus[^>]*>", response.text)
+    assert [re.search(r'name="(\w+)"', one)[1] for one in boxes] == [box]
 
 
 @pytest.mark.parametrize("where", ["another workshop", "another branch"])
