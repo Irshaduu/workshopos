@@ -55,10 +55,10 @@ def money_date_problem(workshop, user, day, today=None):
     ) % {"days": days, "earliest": date_format(earliest)}
 
 
-def _back_date(workshop, today):
+def _back_date(workshop, today, own_limits=None):
     """The workshop's back-date limit in days, and the earliest day it allows."""
     today = today or timezone.localdate()
-    days = limits(workshop).back_date_days
+    days = (own_limits or limits(workshop)).back_date_days
     return days, today - timedelta(days=days)
 
 
@@ -85,6 +85,26 @@ def money_change_refusal(workshop, user, recorded_at, *, happened, now=None, own
         hours,
     ) % {"hours": hours}
     return " ".join((happened % {"ago": how_long_ago(age)}, rule, _("Ask an owner.")))
+
+
+def money_day_refusal(workshop, user, day, *, today=None, own_limits=None):
+    """Why this person may not delete money of this day, in plain words; None when they may
+    (CHANGE-21). Money that is wrong is deleted and typed again, so who may not date money on its
+    day (money_date_problem()) would leave the repair half done. A delete asks this beside
+    money_change_refusal(), and a change that keeps the day never does. A list hands over the
+    workshop's limits() once, as there.
+    """
+    if user.has_perm("audit.date_money_any_day"):
+        return None
+    days, earliest = _back_date(workshop, today, own_limits)
+    if day >= earliest:
+        return None
+    rule = ngettext(
+        "Office can type or delete money only up to %(days)d day back.",
+        "Office can type or delete money only up to %(days)d days back.",
+        days,
+    ) % {"days": days}
+    return " ".join((_("Dated %(day)s.") % {"day": date_format(day)}, rule, _("Ask an owner.")))
 
 
 def kept_change(workshop, branch, key):

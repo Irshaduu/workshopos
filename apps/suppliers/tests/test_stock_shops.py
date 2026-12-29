@@ -1,6 +1,7 @@
 """The two kinds of shop, and the Stock shops list with a stock shop's page as the Spare shops' twin
 (docs/rules/stock.md, STOCK-15 and STOCK-17; docs/rules/shops.md, SHOP-2)."""
 
+import re
 import uuid
 from decimal import Decimal
 
@@ -220,8 +221,10 @@ def test_stock_17_it_is_paid_and_its_payment_is_deleted_on_its_own_pages(office,
     today = timezone.localdate().isoformat()
     boxes = {"paid_on": today, "amount": "500", "discount": "", "method": "cash", "note": ""}
 
-    assert "Pay &#8377; 500 to Malabar Lubes?" in office.post(paying, boxes).text
-    assert office.post(paying, boxes | {"seen": "500.00"}).url == page_of(shop)
+    question = office.post(paying, boxes).text
+    assert "Pay &#8377; 500 to Malabar Lubes?" in question
+    seen = re.search(r'name="seen" value="([^"]+)"', question)[1]
+    assert office.post(paying, boxes | {"seen": seen}).url == page_of(shop)
     payment = ShopPayment.objects.get(shop=shop)
 
     card = office.get(page_of(shop, "stock_shop_payments"), headers={"HX-Request": "true"}).text

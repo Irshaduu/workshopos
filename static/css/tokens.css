@@ -171,6 +171,8 @@
     --pay-amount-width: 9.5rem;
     --pay-method-width: 10rem;
     --pay-note-min-width: 10rem;
+    --pay-note-least-width: 6rem;
+    --pay-left-min-width: 13rem;
     --dialog-max-width: 23.75rem;
     --dialog-wide-max-width: 31rem;
     --disc-size: 3.25rem;

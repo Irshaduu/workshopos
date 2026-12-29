@@ -1,10 +1,11 @@
 {% load i18n static %}
 {% comment %}
 A shop's payments and discounts of the period, from the top block's button (SHOP-47), v1's panel: each
-with its amount, how it was paid or the word Discount, its day, its note and who typed it, and its
-Delete, or in its place why it cannot be deleted now (CHANGE-12), or that it was paid with its part
-(SHOP-71). 15 to a page, as v1. Each link inside asks for the next card in this one's place. A
-turned-off shop changes nothing, so it offers no Delete (SHOP-12).
+payment with its amount, how it was paid and the discount saved with it, one row for the two, and each
+discount saved alone; then its day, its note and who typed it, and its Delete, or in its place why it cannot
+be deleted now (CHANGE-12, CHANGE-21), or that it was paid with its part (SHOP-71). 15 to a page, as v1. Each
+link inside asks for the next card in this one's place. A turned-off shop changes nothing, so it offers no
+Delete (SHOP-12).
 {% endcomment %}
 {% with payments=asked_card.payments behind=asked_card.behind pages=asked_card.pages %}
 {% with shop=behind.shop chosen=payments.chosen %}
@@ -18,16 +19,16 @@ turned-off shop changes nothing, so it offers no Delete (SHOP-12).
   {% if payments.rows %}
     <ul class="money-list">
       {% for row in payments.rows %}
-        {% with record=row.record %}
+        {% with record=row.entry.record off=row.entry.discount_with_it.amount|floatformat:"-2g" %}
           <li class="money-row">
-            <p class="money-row__top"><span class="money-row__amount num">&#8377; {{ record.amount|floatformat:"-2g" }}</span> <span class="money-row__what">{{ record.shown_kind }}</span></p>
+            <p class="money-row__top"><span class="money-row__amount num">&#8377; {{ record.amount|floatformat:"-2g" }}</span> <span class="money-row__what">{% if off %}{% blocktranslate with method=record.shown_kind %}{{ method }}, and {{ off }} discount{% endblocktranslate %}{% else %}{{ record.shown_kind }}{% endif %}</span></p>
             <p class="money-row__more"><span>{{ record.day }}</span>{% if record.note %} <span>{{ record.note }}</span>{% endif %} <span>{% blocktranslate with who=record.typed_by.shown_name %}By {{ who }}{% endblocktranslate %}</span></p>
             {% if perms.suppliers.pay_shop and shop.is_active %}
               {% if row.refusal %}
                 <p class="money-row__refusal">{{ row.refusal }}</p>
               {% else %}
-                {% if record.method %}{% url pages.delete_payment record.pk row.delete_key as delete %}{% else %}{% url 'suppliers:delete_discount' record.pk row.delete_key as delete %}{% endif %}
-                <a class="btn btn--small btn--danger-outline" href="{{ delete }}{{ behind.card_query }}" hx-get="{{ delete }}{{ behind.card_query }}" aria-label="{% blocktranslate with what=record %}Delete {{ what }}{% endblocktranslate %}" data-card-link>{% translate "Delete" %}</a>
+                {% if row.entry.payment %}{% url pages.delete_payment record.pk row.delete_key as delete %}{% else %}{% url 'suppliers:delete_discount' record.pk row.delete_key as delete %}{% endif %}
+                <a class="btn btn--small btn--danger-outline" href="{{ delete }}{{ behind.card_query }}" hx-get="{{ delete }}{{ behind.card_query }}" aria-label="{% if off %}{% blocktranslate with what=record %}Delete {{ what }}, and {{ off }} discount{% endblocktranslate %}{% else %}{% blocktranslate with what=record %}Delete {{ what }}{% endblocktranslate %}{% endif %}" data-card-link>{% translate "Delete" %}</a>
               {% endif %}
             {% endif %}
           </li>

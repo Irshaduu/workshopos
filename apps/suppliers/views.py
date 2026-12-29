@@ -16,7 +16,6 @@ alone and the page stays as it is.
 import datetime
 import uuid
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -48,7 +47,9 @@ from apps.core.text import kept_as_typed
 from apps.inventory.services import ProductTurnedOff
 from apps.suppliers import services
 from apps.suppliers.forms import (
+    ADD_DISCOUNT,
     AddPartForm,
+    AmountsForm,
     ChangePartForm,
     DeleteForm,
     PayForm,
@@ -68,10 +69,13 @@ from apps.suppliers.selectors import (
     STATEMENT_LINES,
     ShopMoney,
     ShopPayments,
+    WhatIsLeft,
     asked_with,
+    delete_refusal,
     history_of,
     is_as_typed,
     kept_payment,
+    left_after,
     lines_of,
     money_of,
     money_without,
@@ -97,7 +101,6 @@ from apps.suppliers.selectors import (
 )
 from apps.suppliers.services import (
     PartChanged,
-    PayCheck,
     PayMoved,
     ShopTurnedOff,
     StillToPay,
@@ -114,6 +117,7 @@ from apps.suppliers.shop_pages import (
     page_of,
     product_is_off_words,
     shop_is_off,
+    that_shows,
     turned_off_words,
 )
 from apps.workshops.services import KeyUsed
@@ -389,7 +393,7 @@ def _shop_page(
     if not (may_be_paid and request.user.has_perm("suppliers.pay_shop")):
         pay = None
     elif pay is None:
-        pay = PayRow(_pay_form(request), uuid.uuid7())
+        pay = PayRow(_pay_form(request, shop), uuid.uuid7())
     pages = SHOP_PAGES[shop.kind]
     other = other_account_of(request.workshop, request.branch, shop, money)
     context = {
@@ -402,6 +406,8 @@ def _shop_page(
         # Edit shop, Turn off and Turn on: for a shop that a person added (SHOP-67).
         "may_change": request.user.has_perm("suppliers.save_shop") and not shop.is_cash_purchase,
         "pay": pay,
+        # What the figures in its boxes leave, for the line under them and its question (SHOP-89).
+        "left": (pay.left or WhatIsLeft(money, other)) if pay else None,
         # Its payments and discounts of the period, behind the top block's button (SHOP-47).
         "payments_count": payments_count(request.workshop, request.branch, shop, asked.chosen),
         "history": history,
@@ -435,13 +441,14 @@ def _shop_page(
 @dataclass(frozen=True)
 class PayRow:
     """Record a payment, as a shop's page shows it (SHOP-50): its boxes, and the key its next send
-    saves under. While it asks its question, also what was typed, what that would do, and whether
-    what is to pay moved since the question was asked the first time (SHOP-52)."""
+    saves under. `left` is what the figures in its boxes would do, None for the account as it stands
+    (SHOP-89). While it asks its question, also what was typed, and whether something changed at the
+    shop since the question was asked the first time (SHOP-52)."""
 
     form: PayForm
     key: uuid.UUID
+    left: WhatIsLeft | None = None
     typed: TypedPay | None = None
-    check: PayCheck | None = None
     moved: bool = False
     #: The day its question calls today, read once: its Pay sends it too, so a question left open
     #: past midnight saves nothing under the day before (CHANGE-20).
@@ -457,8 +464,9 @@ class PayRow:
         return PaymentMethod(self.typed.method).label
 
 
-def _pay_form(request, data=None):
-    return PayForm(data, workshop=request.workshop, user=request.user)
+def _pay_form(request, shop, data=None):
+    asks_at = reverse(SHOP_PAGES[shop.kind].what_is_left, kwargs={"key": shop.pk})
+    return PayForm(data, workshop=request.workshop, user=request.user, asks_at=asks_at)
 
 
 @page("spare_shop_ledgers", "suppliers.pay_shop")
@@ -475,13 +483,13 @@ def pay_stock_shop(request, key, new_key):
 
 def _pay_shop(request, kind, key, new_key):
     """Records what was paid to a shop, its discount, or both (SHOP-50 to SHOP-57). A send is first
-    answered with the question (SHOP-52), whose Pay sends the same boxes again, with the advance the
-    question spoke of. The address holds the key both are saved under, so a double tap saves them
-    once (SHOP-54), and the page's period, so the answer comes back to the page as it was. Cash
-    purchase is never paid (SHOP-71)."""
+    answered with the question (SHOP-52), whose Pay sends the same boxes again, with what the
+    question said of the account. The address holds the key both are saved under, so a double tap
+    saves them once (SHOP-54), and the page's period, so the answer comes back to the page as it
+    was. Cash purchase is never paid (SHOP-71)."""
     found = shop_of(request.workshop, key, kind=kind, is_cash_purchase=False)
     asked = history_asked(request)
-    form = _pay_form(request, request.POST if request.method == "POST" else None)
+    form = _pay_form(request, found, request.POST if request.method == "POST" else None)
     # First, because the form's checks would refuse a repeat, like a discount paid off already.
     saved = saved_pay(request.workshop, request.branch, new_key)
     if saved is not None:
@@ -502,6 +510,10 @@ def _pay_shop(request, kind, key, new_key):
         return _pay_key_used(request, found, asked)
     if not found.is_active:
         return _turned_off_first(request, found, asked)
+    if ADD_DISCOUNT in request.POST:
+        # With no script: the page as it was typed, with the discount's box open and in use.
+        form.fields["discount"].widget.attrs["autofocus"] = True
+        return _row_again(request, found, form, new_key)
     if form.is_valid():
         typed = form.typed()
         moved = False
@@ -515,14 +527,14 @@ def _pay_shop(request, kind, key, new_key):
                         new_key,
                         request.user,
                         typed,
-                        advance_seen=_advance_seen(request.POST),
+                        seen=request.POST["seen"],
                     )
                 except PayMoved:
                     moved = True
                 else:
                     return _paid(request, found, saved, asked)
-            check = check_pay(request.workshop, request.branch, request.user, found, typed)
-            return _shop_page(request, found, pay=PayRow(form, new_key, typed, check, moved))
+            left = check_pay(request.workshop, request.branch, request.user, found, typed)
+            return _shop_page(request, found, pay=PayRow(form, new_key, left, typed, moved))
         except ShopTurnedOff as refused:
             return _turned_off_first(request, refused.shop, asked)
         except KeyUsed:
@@ -530,22 +542,20 @@ def _pay_shop(request, kind, key, new_key):
         except ValidationError as refused:
             refuse(form, refused)
     point_at_the_problem(form)
-    return _shop_page(request, found, pay=PayRow(form, new_key))
+    return _row_again(request, found, form, new_key)
 
 
-def _advance_seen(data):
-    """The advance the question spoke of, from its Pay button; None when the send holds no amount
-    there, so it never matches, and the question is asked again (SHOP-52)."""
-    try:
-        advance = Decimal(data["seen"])
-    except InvalidOperation:
-        return None
-    return advance if advance.is_finite() else None
+def _row_again(request, shop, form, new_key):
+    """The page with the row as it was typed, and on its line what the figures in it leave, while
+    both can be read and neither is refused (SHOP-89)."""
+    left = left_after(request.workshop, request.branch, shop, **form.amounts())
+    return _shop_page(request, shop, pay=PayRow(form, new_key, left))
 
 
 def _paid(request, shop, saved, asked):
     """The shop's page as it was left, with its notice, for the first send and for a double tap
-    alike (SHOP-54)."""
+    alike: for all time when its period does not hold the day, so Payments has what was just saved
+    (SHOP-54)."""
     words = {
         "shop": shop.shown_name(),
         "paid": floatformat(saved.payment.amount, "-2g") if saved.payment else "",
@@ -558,7 +568,7 @@ def _paid(request, shop, saved, asked):
     else:
         said = _("%(paid)s paid to %(shop)s, with a discount of %(discount)s.")
     messages.success(request, said % words)
-    return _to(shop, asked)
+    return _to(shop, that_shows(asked, saved))
 
 
 def _pay_key_used(request, shop, asked):
@@ -573,6 +583,27 @@ def _pay_key_used(request, shop, asked):
         ),
     )
     return redirect(page_of(shop) + asked.all_time_query)
+
+
+@page("spare_shop_ledgers", "suppliers.see_shops")
+@require_GET
+def what_is_left(request, key):
+    return _what_is_left(request, ShopKind.SPARE, key)
+
+
+@page("stock_shop_ledgers", "suppliers.see_shops")
+@require_GET
+def stock_shop_what_is_left(request, key):
+    return _what_is_left(request, ShopKind.STOCK, key)
+
+
+def _what_is_left(request, kind, key):
+    """What the amount and the discount leave to pay, as they are typed in Record a payment, for the
+    line under them (SHOP-89). It only reads: nothing is saved, and the question says it again."""
+    found = shop_of(request.workshop, key, kind=kind, is_cash_purchase=False)
+    form = AmountsForm(request.GET)
+    left = left_after(request.workshop, request.branch, found, **form.amounts())
+    return render(request, "suppliers/_what_is_left.html", {"form": form, "left": left})
 
 
 @page("spare_shop_ledgers", "suppliers.see_shops")
@@ -808,10 +839,11 @@ def _hand_page(request, new_key=None, form=None, *, add_open=False, asked_card=N
 class AskedCard:
     """A card that was asked for, as its template shows it, and the page behind it. A part's change
     and a delete have the record, the form, and the key their send keeps the change under.
-    `changed_first` says someone else changed the part while its card was open (SHOP-82). A delete
-    has what it would leave of the shop's figures, the payment of a part paid on the spot, which
-    goes with it (SHOP-71), and for a purchase what the shelf would then say (STOCK-28). A shop's
-    payments have their rows (SHOP-47)."""
+    `changed_first` says someone else changed the part while its card was open (SHOP-82), and
+    `delete_refusal` why this person may not delete it now. A delete has what it would leave of the
+    shop's figures; what goes with the record, the payment of a part paid on the spot (SHOP-71) or
+    the discount of a payment (SHOP-60); and for a purchase what the shelf would then say
+    (STOCK-28). A shop's payments have their rows (SHOP-47)."""
 
     template: str
     behind: Behind
@@ -819,9 +851,11 @@ class AskedCard:
     form: object = None
     key: uuid.UUID | None = None
     delete_key: uuid.UUID | None = None
+    delete_refusal: str | None = None
     changed_first: bool = False
     after: ShopMoney | None = None
     payment: ShopPayment | None = None
+    discount: ShopDiscount | None = None
     payments: ShopPayments | None = None
     shelves: list | None = None
 
@@ -901,7 +935,7 @@ def change_part(request, key, change_key):
             # Back to a card that was saved: its key is used, and the part's row has a new one.
             return whole_page_to(request, _row_address(request, behind, part))
         form = _change_form(request, part)
-        return _card(request, _change_card(part, form, change_key, behind))
+        return _card(request, _change_card(request, part, form, change_key, behind))
     form = _change_form(request, part, request.POST)
     if form.is_valid():
         if form.nothing_typed() and not saved_already:
@@ -930,7 +964,9 @@ def change_part(request, key, change_key):
             reason = {"reason": form.cleaned_data.get("reason", "")}
             fresh = _change_form(request, changed.part, initial=reason)
             # A new key, because this one may have kept a change already.
-            card = _change_card(changed.part, fresh, uuid.uuid7(), behind, changed_first=True)
+            card = _change_card(
+                request, changed.part, fresh, uuid.uuid7(), behind, changed_first=True
+            )
             return _card(request, card)
         except ValidationError as refused:
             refuse(form, refused)
@@ -938,7 +974,7 @@ def change_part(request, key, change_key):
             _part_updated(request, saved, change_key)
             return redirect(_row_address(request, behind, saved))
     point_at_the_problem(form)
-    return _card(request, _change_card(part, form, change_key, behind))
+    return _card(request, _change_card(request, part, form, change_key, behind))
 
 
 def _change_form(request, part, data=None, **more):
@@ -976,8 +1012,8 @@ def delete_part(request, key, change_key):
 @page("spare_shop_ledgers", "suppliers.pay_shop")
 @require_http_methods(["GET", "POST"])
 def delete_payment(request, key, change_key):
-    """Deletes a payment to a spare shop after its question, with the reason (SHOP-60 to
-    SHOP-62)."""
+    """Deletes a payment to a spare shop, with the discount saved with it, after its question, with
+    the reason (SHOP-60 to SHOP-62)."""
     return _delete_page(
         request, ShopPayment, services.delete_payment, key, change_key, kind=ShopKind.SPARE
     )
@@ -995,8 +1031,8 @@ def delete_stock_payment(request, key, change_key):
 @page("shop_discounts", "suppliers.pay_shop")
 @require_http_methods(["GET", "POST"])
 def delete_discount(request, key, change_key):
-    """Deletes the discount of a shop of either kind after its question, with the reason (SHOP-60 to
-    SHOP-62)."""
+    """Deletes a discount saved alone, of a shop of either kind, after its question, with the reason
+    (SHOP-60 to SHOP-62)."""
     return _delete_page(request, ShopDiscount, services.delete_discount, key, change_key)
 
 
@@ -1011,10 +1047,15 @@ def _delete_page(request, model, delete, key, change_key, *, kind=None):
     """A delete's question, and the delete itself. The address holds the key the delete is kept
     under, so a double tap keeps one (SHOP-33, SHOP-62). Then the page it opened over. A person who
     may not delete it now is told why, before anything is asked (CHANGE-12). A page of one kind of
-    shop's records names that `kind`, and any other kind's record is not found."""
+    shop's records names that `kind`, and any other kind's record is not found. Nor is a discount
+    saved with a payment, because it goes with that payment (SHOP-60)."""
     behind = behind_of(request)
     record = saved_record(request.workshop, request.branch, model, key)
-    if record is not None and kind is not None and record.shop.kind != kind:
+    entry = saved_pay(request.workshop, request.branch, key) if model in MONEY_RECORDS else None
+    if record is not None and (
+        (kind is not None and record.shop.kind != kind)
+        or (entry is not None and entry.record != record)
+    ):
         raise Http404
     form = DeleteForm(request.POST if request.method == "POST" else None, model=model)
     if form.is_valid():
@@ -1046,13 +1087,19 @@ def _delete_page(request, model, delete, key, change_key, *, kind=None):
                     "history: %(record)s."
                 )
                 words |= _kept_payment_words(paid)
+            elif model is ShopPayment and (off := figures_before(kept).get("discount")) is not None:
+                said = _(
+                    "Deleted with its discount of %(discount)s, and kept in the change history: "
+                    "%(record)s."
+                )
+                words["discount"] = floatformat(off, "-2g")
             messages.success(request, said % words)
             return redirect(behind.address)
     if record is None:
         return gone(request, model, key, behind)
     if not record.shop.is_active:
         return shop_is_off(request, record.shop, behind)
-    refusal = window_refusal(request.workshop, request.branch, request.user, record)
+    refusal = delete_refusal(request.workshop, request.branch, request.user, record)
     if refusal is not None:
         return _too_late(request, refusal, behind)
     is_part = isinstance(record, ShopPart)
@@ -1069,17 +1116,20 @@ def _delete_page(request, model, delete, key, change_key, *, kind=None):
         record=record,
         form=form,
         key=change_key,
-        after=money_without(request.workshop, request.branch, record),
+        after=money_without(
+            request.workshop, request.branch, *(entry.records if entry else [record])
+        ),
         payment=paid_on_the_spot(request.workshop, request.branch, record) if is_part else None,
+        discount=entry.discount_with_it if entry else None,
         shelves=shelves,
     )
     return _card(request, card)
 
 
 def _too_late(request, why, behind):
-    """Office past the edit window, the payment of a part alone, or goods of a turned-off product:
-    nothing is deleted, and the page says why, and who can or what to do instead (SHOP-61, SHOP-71,
-    STOCK-5, CHANGE-12)."""
+    """Office past the edit window or the back-date limit, the payment of a part alone, or goods of
+    a turned-off product: nothing is deleted, and the page says why, and who can or what to do
+    instead (SHOP-61, SHOP-71, STOCK-5, CHANGE-12, CHANGE-21)."""
     messages.warning(request, _("Nothing was deleted. %(why)s") % {"why": why})
     return whole_page_to(request, behind.address)
 
@@ -1096,7 +1146,7 @@ def part_sum(request):
     return render(request, "suppliers/_sum.html", {"sum": found})
 
 
-def _change_card(part, form, change_key, behind, *, changed_first=False):
+def _change_card(request, part, form, change_key, behind, *, changed_first=False):
     return AskedCard(
         CHANGE_CARD,
         behind,
@@ -1104,6 +1154,7 @@ def _change_card(part, form, change_key, behind, *, changed_first=False):
         form=form,
         key=change_key,
         delete_key=uuid.uuid7(),
+        delete_refusal=delete_refusal(request.workshop, request.branch, request.user, part),
         changed_first=changed_first,
     )
 

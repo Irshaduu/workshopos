@@ -1,9 +1,10 @@
 """The Spare shops list, a shop's page and Parts in hand in a real browser (docs/rules/shops.md):
 the cards over the page, the cards that come from the server alone, a part's sum as it is typed,
-Pay's question, a refused box brought into view, a statement shared from a phone, and the way to the
-turned-off shops, which are closed until asked for. The rules themselves are tested at their
-services; the pages' wiring, in apps/suppliers/tests/test_pages.py, test_part_pages.py,
-test_payment_pages.py and test_statement_pages.py."""
+what is left to pay as a payment is typed, the discount's box, Pay's question, a refused box brought
+into view, a statement shared from a phone, and the way to the turned-off shops, which are closed
+until asked for. The rules themselves are tested at their services; the pages' wiring, in
+apps/suppliers/tests/test_pages.py, test_part_pages.py, test_payment_pages.py, test_what_is_left.py
+and test_statement_pages.py."""
 
 import contextlib
 import re
@@ -15,7 +16,12 @@ from playwright.sync_api import expect
 
 from apps.audit.models import Change
 from apps.suppliers.models import Shop, ShopDiscount, ShopPart, ShopPayment
-from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory, ShopPaymentFactory
+from apps.suppliers.tests.factories import (
+    ShopDiscountFactory,
+    ShopFactory,
+    ShopPartFactory,
+    ShopPaymentFactory,
+)
 
 
 def test_shop_6_to_8_a_shop_is_added_then_changed_on_cards_over_the_page(
@@ -327,11 +333,101 @@ def test_shop_38_a_card_that_could_not_come_alone_comes_with_its_page(
 
 
 def owed_page(page, workshop, to_pay):
-    """The page of a shop this much is to pay to, and its Record a payment."""
+    """The page of a shop this much is to pay to, and its Record a payment, ready to be typed in:
+    htmx sets a page up in the moment after it has loaded."""
     shop = ShopFactory(workshop=workshop, name="Kochi Spares")
     ShopPartFactory(workshop=workshop, shop=shop, shop_price=Decimal(to_pay))
     page.goto(reverse("suppliers:shop", kwargs={"key": shop.pk}))
+    page.locator("#pay-amount[data-htmx-powered]").wait_for()
     return shop, page.get_by_role("region", name="Record a payment")
+
+
+def test_shop_56_and_89_the_line_follows_the_typing_and_add_a_discount_opens_its_box(
+    page, sign_in, office, workshop
+):
+    sign_in(page.context, office)
+    _shop, row = owed_page(page, workshop, "47000")
+    amount, discount = row.get_by_label("Amount"), row.get_by_label("Discount")
+    pay = row.locator("button.btn--primary")
+    expect(row).to_contain_text("47,000 to pay.")
+    expect(discount).to_be_hidden()
+
+    # The server says what is left as it is typed, and nothing is sent or saved.
+    amount.press_sequentially("25000")
+    expect(row).to_contain_text("47,000 to pay. After this, 22,000 is left.")
+
+    # The box opens in its place, right after the amount, in use and whole in the row on a phone
+    # too, with the ring round it, and the button that opened it goes.
+    add = row.get_by_role("button", name="Add a discount")
+    page.evaluate("window.isTheSamePage = true")
+    add.click()
+    expect(add).to_be_hidden()
+    expect(discount).to_be_focused()
+    assert discount.evaluate(
+        """input => {
+            const box = input.closest(".figure-box").getBoundingClientRect();
+            const row = input.closest(".pay__scroll").getBoundingClientRect();
+            return box.left - 5 >= row.left && box.right + 5 <= row.right;
+        }"""
+    )
+    discount.press_sequentially("500")
+    expect(row).to_contain_text("47,000 to pay. After this, 21,500 is left.")
+    expect(pay).to_have_accessible_name("Pay")
+    # Nothing was sent for it: that is only the way with no script.
+    assert page.evaluate("window.isTheSamePage")
+
+    # On a slow network what the old figure left goes out of sight, for a screen reader too, until
+    # the answer for the new one is here: it must never be read out as the true one.
+    held = []
+    page.route("**/what-is-left/**", lambda route: held.append(route))
+    amount.fill("20000")
+    line = page.locator("#pay-left")
+    expect(line.locator(".pay__after")).to_be_hidden()
+    expect(line).to_be_visible()
+    held.pop().continue_()
+    expect(row).to_contain_text("47,000 to pay. After this, 26,500 is left.")
+    expect(line.locator(".pay__after")).to_be_visible()
+    page.unroute("**/what-is-left/**")
+
+    # An ask that fails goes again by itself, on a weak network and while the server starts again.
+    page.route("**/what-is-left/**", lambda route: route.abort(), times=1)
+    amount.fill("15000")
+    expect(row).to_contain_text("47,000 to pay. After this, 31,500 is left.")
+    page.route("**/what-is-left/**", lambda route: route.fulfill(status=502), times=1)
+    amount.fill("16000")
+    expect(row).to_contain_text("47,000 to pay. After this, 30,500 is left.")
+
+    # With the amount emptied it saves a discount alone, and its button says so.
+    amount.fill("")
+    expect(pay).to_have_accessible_name("Save discount")
+    expect(row).to_contain_text("47,000 to pay. After this, 46,500 is left.")
+    pay.click()
+    question = page.get_by_role("dialog", name="Save a discount of ₹ 500 from Kochi Spares?")
+    expect(question).to_contain_text("46,500 is left to pay after this.")
+    # Behind it the row is as it was typed, with the box open.
+    question.get_by_role("link", name="Cancel").click()
+    expect(discount).to_have_value("500")
+    expect(pay).to_have_accessible_name("Save discount")
+    assert not ShopDiscount.objects.exists()
+
+
+def test_shop_89_a_figure_typed_before_the_page_is_ready_is_asked_about_then(
+    page, sign_in, office, workshop
+):
+    """On a slow phone the boxes show some seconds before htmx has come."""
+    sign_in(page.context, office)
+    shop = ShopFactory(workshop=workshop)
+    ShopPartFactory(workshop=workshop, shop=shop, shop_price=Decimal("47000"))
+    held = []
+    page.route("**/htmx.min.js", lambda route: held.append(route))
+    page.goto(reverse("suppliers:shop", kwargs={"key": shop.pk}), wait_until="commit")
+    row = page.get_by_role("region", name="Record a payment")
+
+    row.get_by_label("Amount").press_sequentially("25000")
+    expect(row).to_contain_text("47,000 to pay.")
+    held.pop().continue_()
+
+    expect(row).to_contain_text("47,000 to pay. After this, 22,000 is left.")
 
 
 def test_shop_52_and_56_pay_asks_first_then_saves_the_payment_with_its_discount(
@@ -355,14 +451,16 @@ def test_shop_52_and_56_pay_asks_first_then_saves_the_payment_with_its_discount(
     assert not ShopPayment.objects.exists()
 
     row.get_by_label("Amount").fill("22000")
+    row.get_by_role("button", name="Add a discount").click()
     row.get_by_label("Discount").fill("150")
     row.get_by_role("button", name="Pay").click()
     expect(question).to_contain_text("By Cash, and a discount of ₹ 150.")
+    expect(question).to_contain_text("Nothing is left to pay after this.")
     question.get_by_role("button", name="Pay").click()
 
     said = "22,000 paid to Kochi Spares, with a discount of 150."
     expect(page.get_by_text(said)).to_be_visible()
-    expect(page.get_by_text("Nothing to pay")).to_be_visible()
+    expect(page.get_by_text("Nothing to pay", exact=True)).to_be_visible()
     assert ShopPayment.objects.get().amount == 22000
     assert ShopDiscount.objects.get().amount == 150
 
@@ -373,8 +471,9 @@ def test_shop_57_a_refused_box_and_its_reason_both_come_into_view(page, sign_in,
     sign_in(page.context, office)
     _shop, row = owed_page(page, workshop, "22150")
 
+    row.get_by_role("button", name="Add a discount").click()
     row.get_by_label("Discount").fill("30000")
-    row.get_by_role("button", name="Pay").click()
+    row.get_by_role("button", name="Save discount").click()
 
     reason = row.get_by_text("Discount: This discount is more than the 22,150 to pay.")
     for part in (row.get_by_label("Discount"), reason):
@@ -395,17 +494,20 @@ def test_shop_47_and_62_a_payment_is_deleted_from_the_card_of_the_shops_payments
     sign_in(page.context, office)
     shop, _row = owed_page(page, workshop, "22150")
     payment = ShopPaymentFactory(workshop=workshop, shop=shop, amount=3000, note="Typed twice")
+    ShopDiscountFactory(workshop=workshop, shop=shop, amount=50, id=payment.pk)
     page.reload()
     opened_at = page.url
     listed = page.get_by_role("dialog", name="Payments and discounts")
     question = page.get_by_role("dialog", name="Delete this payment?")
 
-    # The payments come over the page that is open, and the question in their place.
+    # The payments come over the page that is open, and the question in their place. A payment and
+    # the discount saved with it are one row, with one Delete that says both (SHOP-60).
     page.get_by_role("link", name="Payments (1)").click()
+    expect(listed).to_contain_text("₹ 3,000 Cash, and 50 discount")
     expect(listed).to_contain_text("Typed twice")
     assert listed.evaluate("dialog => dialog.matches(':modal')")
-    listed.get_by_role("link", name="Delete Cash 3,000").click()
-    expect(question).to_be_visible()
+    listed.get_by_role("link", name="Delete Cash 3,000, and 50 discount").click()
+    expect(question).to_contain_text("3,000 by Cash, and its discount of 50, on")
     expect(listed).to_be_hidden()
     assert question.evaluate("dialog => dialog.matches(':modal')")
     assert page.url == opened_at
@@ -413,9 +515,10 @@ def test_shop_47_and_62_a_payment_is_deleted_from_the_card_of_the_shops_payments
     question.get_by_label("Why is it deleted?").fill("Typed two times")
     question.get_by_role("button", name="Delete").click()
 
-    expect(page.get_by_text("Deleted, and kept in the change history")).to_be_visible()
+    expect(page.get_by_text("Deleted with its discount of 50, and kept")).to_be_visible()
     expect(page.get_by_role("link", name="Payments (0)")).to_be_visible()
     assert not ShopPayment.objects.exists()
+    assert not ShopDiscount.objects.exists()
     kept = Change.objects.get()
     assert (kept.record_key, kept.reason) == (payment.pk, "Typed two times")
 

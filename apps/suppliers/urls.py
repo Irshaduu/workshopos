@@ -13,6 +13,7 @@ urlpatterns = [
     path("spare-shops/<uuid:key>/turn-off/", views.turn_off_shop, name="turn_off_shop"),
     path("spare-shops/<uuid:key>/turn-on/", views.turn_on_shop, name="turn_on_shop"),
     path("spare-shops/<uuid:key>/pay/<uuid:new_key>/", views.pay_shop, name="pay_shop"),
+    path("spare-shops/<uuid:key>/what-is-left/", views.what_is_left, name="what_is_left"),
     path("spare-shops/<uuid:key>/payments/", views.payments, name="payments"),
     path("spare-shops/<uuid:key>/statement/", views.statement, name="statement"),
     path("spare-shops/<uuid:key>/statement/pdf/", views.statement_pdf, name="statement_pdf"),
@@ -23,6 +24,11 @@ urlpatterns = [
     path("stock-shops/<uuid:key>/turn-off/", views.turn_off_stock_shop, name="turn_off_stock_shop"),
     path("stock-shops/<uuid:key>/turn-on/", views.turn_on_stock_shop, name="turn_on_stock_shop"),
     path("stock-shops/<uuid:key>/pay/<uuid:new_key>/", views.pay_stock_shop, name="pay_stock_shop"),
+    path(
+        "stock-shops/<uuid:key>/what-is-left/",
+        views.stock_shop_what_is_left,
+        name="stock_shop_what_is_left",
+    ),
     path("stock-shops/<uuid:key>/payments/", views.stock_shop_payments, name="stock_shop_payments"),
     path(
         "stock-shops/<uuid:key>/statement/",

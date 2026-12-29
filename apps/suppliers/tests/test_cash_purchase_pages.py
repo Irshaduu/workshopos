@@ -516,6 +516,28 @@ def test_shop_71_past_the_window_office_reads_why_in_place_of_the_money_boxes(cl
     assert (part.name, part.shop_price) == ("Wiper motor relay", 180)
 
 
+@pytest.mark.parametrize("price", ["180", None], ids=["priced", "not priced"])
+def test_change_21_of_a_day_office_may_not_date_the_card_says_why_in_place_of_delete(
+    client, office, cash, price
+):
+    """Its price stays open, because a new one keeps the day. Its delete is an owner's, so nothing
+    on the card says to delete it either."""
+    part = a_part(cash, price, ordered_on=ago(10), received_on=ago(10))
+    if price:
+        paid = {"workshop": cash.workshop, "shop": cash, "paid_on": ago(10)}
+        ShopPaymentFactory(part=part, amount=Decimal(price), **paid)
+
+    card = card_in(client.get(card_address("change_part", part), headers=FROM_HTMX).text)
+
+    said = words_of(card)
+    assert said.endswith(
+        f"Save Dated {day(10)}. Office can type or delete money only up to 3 days back. Ask an "
+        "owner."
+    )
+    assert "Delete" not in said
+    assert 'name="shop_price"' in card
+
+
 def test_shop_71_a_price_sent_after_the_window_passed_says_why_and_is_never_lost_in_silence(
     client, office, cash
 ):

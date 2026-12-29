@@ -284,12 +284,14 @@ advance and the paid marks with payments.
   white card. Its head holds the shop's name, phone and address, its Payments button and its three
   dots; under a thin line stand four flat tiles in v1's order: Items and Total purchased on sand,
   Total paid, on soft green once something is paid, with the discount under it, and the biggest, To
-  pay in red on soft red, or Advance on sand, or Nothing to pay on soft green. Two tiles a row on a
+  pay in red on soft red, or Advance on sand, or Nothing to pay on soft green. Under that figure
+  stands how many parts are not priced yet, like "2 parts not priced", as on the shop's card
+  (SHOP-15): they are owed too, so a green Nothing to pay never hides them. Two tiles a row on a
   phone, four on a wider screen. All four are for all time, because a debt is not a period. A figure
   never breaks over two lines: on a narrow phone it gets smaller, and one with no room beside
   another takes a row of its own. *v1: the shop's header and its four boxes. v1, changed: flat warm
   tints on white, not v1's dark navy (decided 2026-12-15); v1 showed money for all time beside a
-  count for the period.*
+  count for the period; and it never said here that parts have no price yet (2026-12-29).*
 - **SHOP-45** The period filter, at the top right beside the back control as in v1, cuts the
   purchase history and the payments, never the figures, and opens on This year (PERIOD-2). *v1:
   This Year first on the shop ledgers.*
@@ -304,11 +306,13 @@ advance and the paid marks with payments.
   card and Photos columns come with Parts on the job card and Photos, and the car itself opens the card,
   in place of v1's column (decided 2026-12-15).*
 - **SHOP-47** Its payments and discounts of the period open from the top block's Payments button,
-  with their count, as v1's Payment History: each with its day, its method or Discount, its note and
-  who typed it, the newest first, and its Delete, or in its place why it cannot be deleted
-  (CHANGE-12). 15 show at a time, with pages. The card names the shop and the period, and comes when
-  it is asked for, over the page as it was left. *v1: the payments panel, newest by day, 15 to a
-  page.*
+  with their count, as v1's Payment History. A payment and the discount saved with it are one entry,
+  so one row, "20,000 Cash, and 500 discount", and one in the count; a discount saved alone has a
+  row of its own. Each row has its day, its note and who typed it, the newest first, and its Delete,
+  or in its place why it cannot be deleted (CHANGE-12, CHANGE-21). 15 show at a time, with pages.
+  The card names the shop and the period, and comes when it is asked for, over the page as it was
+  left. *v1: the payments panel, newest by day, 15 to a page. v1, changed: a payment and its
+  discount were two rows, each with its own Delete (decided 2026-12-28).*
 - **SHOP-48** Its actions, as v1's: Record a payment on the page (SHOP-50); Payments, Edit shop and
   Turn off, or Turn on, in the top block, the last two behind its three dots; and the Statement at
   the purchase history's head. *v1.*
@@ -323,74 +327,130 @@ advance and the paid marks with payments.
 Built with payments.
 
 - **SHOP-50** Record a payment, on the shop's page under its top block, records one sum on the
-  shop's running balance: its day, as a chip that says Today; its amount, above zero; its discount
-  (SHOP-56); its method, Cash, UPI, Card or Bank transfer, in words, with Cash first; and a note, up
-  to 255 characters. It is one row, as v1's: on a phone it opens on the day and the amount, and Pay
-  is its last box, one swipe away, after the method and the note (decided 2026-12-15). Its edge is
-  one thin gold line all round, and v1's travelling light goes round on it in the full gold while
-  something is to pay, faster while someone types in it, and still when nothing is to pay or the
-  device asks for less motion. A payment here is tied to no part; only one on the spot is (SHOP-69).
-  *v1: the shared Record a Payment row, `spare_shop_pay`, and its light. Tally calls this a payment
-  on account. v1, changed: Pay is ink, not v1's red (ADR-0036); gold, not blue; Pay inside the row,
+  shop's running balance: its day, as a chip that says Today; its amount, above zero; its method,
+  Cash, UPI, Card or Bank transfer, in words, with Cash first; and a note, up to 255 characters. It
+  is one row, as v1's: on a phone it opens on the day and the amount, and Pay is its last box, one
+  swipe away, after the method and the note (decided 2026-12-15). A line under the row says what is
+  left after it (SHOP-89), with the way to a discount at its end (SHOP-56). Its edge is one thin
+  gold line all round, and v1's travelling light goes round on it in the full gold while something
+  is to pay, faster while someone types in it, and still when nothing is to pay or the device asks
+  for less motion. A payment here is tied to no part; only one on the spot is (SHOP-69). *v1: the
+  shared Record a Payment row, `spare_shop_pay`, and its light. Tally calls this a payment on
+  account. v1, changed: Pay is ink, not v1's red (ADR-0036); gold, not blue; Pay inside the row,
   where v1 held it in view; no emoji.*
 - **SHOP-51** Record a payment is always there while the shop is turned on, also with nothing to pay
   or with an advance. Only Cash purchase has none (SHOP-71). *v1, changed: v1 showed it only while
   something was owed, and "All Clear!" otherwise; an advance needs it (the plan, 2026-12-15).*
 - **SHOP-52** Pay first asks, on a card, as v1 did: "Pay 22,000 to Bosch Car Service Kochi?", with
-  the day in amber when it is not today, and the discount when there is one. A payment above what is
-  to pay says so in the same question, in a warning's amber: "This is 2,850 more than the 22,150 to
-  pay. The shop will then owe you 2,850, as an advance." It then also says how many parts are not
-  priced yet, because they may be why. Nothing is saved before Yes, and Yes saves what the question
-  shows. So 2,20,000 typed for 22,000 is caught. When what is to pay moved meanwhile, and the
-  question would now say something else, nothing is saved and it is asked again. *v1:
+  the day in amber when it is not today, the discount when there is one, and what is left to pay
+  after it: "150 is left to pay after this." That is the figure to read to the shop's collector, and
+  it must be the one in the shop's own book (SHOP-89). A payment above what is to pay says so in the
+  same question, in a warning's amber: "This is 2,850 more than the 22,150 to pay. The shop will
+  then owe you 2,850, as an advance." It then also says how many parts are not priced yet, because
+  they may be why. Nothing is saved before Yes, and Yes saves what the question shows. So 2,20,000
+  typed for 22,000 is caught. Yes sends back all that the question said of the account: what is
+  left, on this list and on both, the parts not priced, and a like payment (SHOP-90). When one of
+  them is no longer true, nothing is saved, and it is asked again with what is true now, and says
+  that something changed at this shop. So when two people type one payment at one moment, also one
+  on each list of the shop, the second is asked again, and reads who saved it first. *v1:
   `confirmPayment`, the day only when it is not today. v1, changed: v1 checked nothing against what
-  was owed.*
+  was owed. What is left is new (decided 2026-12-28): Yes sent back only the advance, so a payment
+  that someone else saved meanwhile was not seen.*
 - **SHOP-53** Its day is a money day (CHANGE-13 to CHANGE-16): today at first, never in the
   future, for Office no further back than the back-date limit, and for an owner any day. Neither
   the row nor its question, left open past midnight, saves under the day before (CHANGE-20). *v1:
   `money_dates`.*
 - **SHOP-54** A double tap or a slow network never saves a payment twice. The payment and the
-  discount of one send are saved under its one key. An old page sent again, like one brought back by
-  Back, saves nothing more, also when its payment was deleted since: the page says so, and to look
-  in Payments, which then holds all time. *v1, changed: v1 saved two.*
+  discount of one send are saved under its one key, and are one entry from then on (SHOP-47,
+  SHOP-60). An old page sent again, like one brought back by Back, saves nothing more, also when its
+  payment was deleted since: the page says so, and to look in Payments, which then holds all time. A
+  payment with a day outside the page's period, like one of 31 December typed on 1 January, comes
+  back to the page for all time too, so Payments always holds what was just saved, and nobody types
+  it twice. *v1, changed: v1 saved two. The day outside the period is new.*
 - **SHOP-55** Paid means cash on every screen and every report: a discount is never in it. *v1:
   "Paid" is cash and only cash.*
+- **SHOP-89** Under the row one line says what the payment does to the account, while it is typed:
+  "45,000 to pay. After this, 35,000 is left." It takes the discount off too, and with nothing left
+  it says so. Above what is to pay it says, in a warning's amber: "After this, the shop holds an
+  advance of 2,000." The server works it out, by the same sum as the save, because a script never
+  works out money (ADR-0016). Parts with no price yet are named, because the shop's book has them:
+  "35,000 is left, and 2 parts not priced yet." At a shop on both lists it says the two together, as
+  the collector's book does (STOCK-16): "With Spare shops, 40,000." And of a payment above this
+  list's part it says where the rest belongs: "5,000 is to pay in Spare shops. Type that part
+  there." When less than that is left of it, it names the part, so nobody types more there than was
+  paid: "5,000 is to pay in Spare shops. Type 2,000 of it there." A discount that would be refused
+  says why here already (SHOP-57). While both boxes are empty, or one cannot be read, the line says
+  only what is to pay. While its answer is on its way, on a slow network or with none, what an older
+  figure left goes out of sight, so it never passes for the true one. *New (decided 2026-12-28). On
+  a running balance the figure read to the collector must be the one in the shop's book: so a
+  discount that was forgotten, or a bill that nobody typed, is found the same day.*
+- **SHOP-90** When a like payment is saved already, the question says so in a warning's amber: "Ravi
+  already saved 10,000 for this shop today. If this is the same payment, press Cancel." A like one
+  has the same amount and a day at most 3 days before or after, whoever typed it and however it was
+  paid, on either list of the shop: one person pays at the gate and types it, and another types it
+  again from the receipt. Of several, the one of the nearest day is named, then the one on this
+  list. Another day than today is named, and so is the other list, where it asks "If this is the
+  same 10,000": one payment for both lists may be split in two equal halves. Pay still saves,
+  because two true payments of one sum happen. A discount refused with it names it too (SHOP-57),
+  because no question comes then. A discount saved alone is not looked for. *New (decided
+  2026-12-28): a double tap was caught (SHOP-54), two people were not, and what is to pay was then
+  10,000 too low. Weekly payments made from Friday to Sunday stand at least 5 days apart, so 3 days
+  name none of them by mistake; on 9,386 made-up ones of round sums, 5 days would have named 183.*
 
 ## The discount
 
 Built with payments.
 
-- **SHOP-56** A shop's discount is a box of Record a payment, Discount, right after the amount: "pay
-  22,000, discount 150" is one save, of two records with one day and one note, and one question
-  (SHOP-52). A discount alone is the same row, with the amount left empty. *v1, changed: v1 had a
-  discount button and a card of its own (2026-09-29).*
+- **SHOP-56** A shop's discount is what the shop lets the workshop off when it is paid. It is a
+  figure of its own, and never what is left: of 45,000 to pay with 10,000 paid, 35,000 is left, and
+  none of it is a discount. So the page never works one out and never offers one. Its box, Discount,
+  opens in the row, right after the amount, from Add a discount on the line under the row (SHOP-89),
+  and stands open while it holds a figure. "Pay 22,000, discount 150" is one save, of two records
+  with one day and one note, and one question (SHOP-52). A discount alone is the same row, with the
+  amount left empty, and its button then says Save discount. With nothing to pay there is none to
+  save (SHOP-57), so the line offers none. *v1, changed: v1 had a discount button and a card of its
+  own (2026-09-29). Until 2026-12-28 the box always stood in the row, and nothing said that a
+  discount can be saved alone.*
 - **SHOP-57** When a discount is typed, the amount paid and the discount together are never more
-  than what is to pay. More is refused, in plain words. *v1: never more than what was owed, with
-  the shop's row locked.*
+  than what is to pay. More is refused, in plain words, which say what may explain it. A like
+  payment that is saved already may be this one, and may have taken what was to pay (SHOP-90): "Ravi
+  already saved 25,000 for this shop today. The amount and the discount come to 25,500, more than
+  the 21,500 to pay." At a shop on both lists they say what is to pay on the other one (SHOP-89),
+  and they name the parts with no price yet. Only when nothing explains it do they say: "Lower one
+  of them. If both are right, save the discount first, then the amount." Both can be right, like a
+  payment typed again once later ones have paid the shop, and the amount alone may leave an advance
+  (SHOP-52). *v1: never more than what was owed, with the shop's row locked. What explains it is new
+  (decided 2026-12-29): with "Lower one of them" a payment typed twice was lowered to 21,000 and
+  saved again, and nobody was named.*
 - **SHOP-58** A discount is its own record: its amount, above zero; its day, a money day like a
   payment's; and its note. It lowers what is to pay as a payment does, but moves no cash, and it
   never changes a part's cost. *v1: `SpareShopDiscount`.*
-- **SHOP-59** In the shop's history a discount is a line of its own. The reports count it as income
-  on its day, as v1 did, unless the accountant says otherwise, and with it the discounts on the stock
-  shops' own bills (STOCK-24). *v1: "Discounts from shops" on the Profit page. Built with the reports
-  (After).*
+- **SHOP-59** On the statement a discount is a line of its own (SHOP-83), and in the shop's payments
+  it stands with the payment it was saved with (SHOP-47). The reports count it as income on its day,
+  as v1 did, unless the accountant says otherwise, and with it the discounts on the stock shops' own
+  bills (STOCK-24). *v1: "Discounts from shops" on the Profit page. Built with the reports (After).*
 
 ## Deleting a payment or a discount
 
 Built with payments.
 
-- **SHOP-60** A payment or a discount is never changed: it is deleted and typed again. A payment on
-  the spot follows its part instead (SHOP-71). *v1.*
-- **SHOP-61** Office may delete one within the edit window, counted from when it was typed, and an
-  owner at any time (CHANGE-9 to CHANGE-11). A refusal says how long ago and who can (CHANGE-12),
-  and the page says it in place of Delete. *v1: `delete_window`.*
-- **SHOP-62** A delete asks first, with a reason that must be filled (CHANGE-5), and says what will
-  then be to pay. It is kept in the change history in the same transaction (CHANGE-3), the first
-  delete of money (CHANGE-8), under the shop, how it was paid, the amount and the note, because a
-  payment has no number. A double tap deletes once, and one that someone else deleted first says who
-  and when, as a part does (SHOP-82). On a slow network, a question that comes late never takes the
-  place of one asked for after it, and never opens once its list is closed. *v1, changed: v1's
-  reason could be empty.*
+- **SHOP-60** A payment or a discount is never changed: it is deleted and typed again. A payment and
+  the discount saved with it are one entry, so one delete takes both: typed again beside a discount
+  that had stayed, the discount would count twice. A discount saved alone is deleted alone. A
+  payment on the spot follows its part instead (SHOP-71). *v1, changed: v1 saved and deleted each by
+  itself. Here one send saves both, and deleting them one by one left 26,000 to pay of 47,000, where
+  26,500 is right: 25,000 was typed for 20,000, with 500 off (decided 2026-12-28).*
+- **SHOP-61** Office may delete one within the edit window, counted from when it was typed, while
+  its day is one that Office may date money on, and an owner at any time (CHANGE-9 to CHANGE-11,
+  CHANGE-21). A refusal says why and who can (CHANGE-12), and the page says it in place of Delete.
+  *v1: `delete_window`. The day is new.*
+- **SHOP-62** A delete asks first, with a reason that must be filled (CHANGE-5), and says what goes,
+  the discount too, and what will then be to pay. It is kept in the change history in the same
+  transaction (CHANGE-3), the first delete of money (CHANGE-8): one change with both figures, under
+  the shop, how it was paid, the amount and the note, because a payment has no number. A double tap
+  deletes once, and one that someone else deleted first says who and when, as a part does (SHOP-82).
+  On a slow network, a question that comes late never takes the place of one asked for after it, and
+  never opens once its list is closed. *v1, changed: v1's reason could be empty.*
 
 ## The paid marks
 
@@ -452,10 +512,11 @@ Built with payments.
   line in Payments says to change or delete the part. It is money that moved, so Office changes or
   deletes it only within the edit window, counted from when the payment was typed, and an owner at
   any time; past it, the part's card says why in place of those boxes, and the others stay open. The
-  day stays as it is: a part with a wrong one is deleted and added again, like one at the wrong shop
-  (SHOP-29). *New. The plan left the payment on its own (2026-12-15), but the review of the code
-  found that a price put right from 180 to 150 would leave an advance of 30 that no shop gives back,
-  and a deleted part a payment that nobody made.*
+  part's delete asks its day too, with a price or without one, because its day there is a money day
+  either way (SHOP-70, CHANGE-21). The day stays as it is: a part with a wrong one is deleted and
+  added again, like one at the wrong shop (SHOP-29). *New. The plan left the payment on its own
+  (2026-12-15), but the review of the code found that a price put right from 180 to 150 would leave
+  an advance of 30 that no shop gives back, and a deleted part a payment that nobody made.*
 
 ## The statement
 

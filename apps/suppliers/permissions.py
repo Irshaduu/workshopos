@@ -27,7 +27,7 @@ PERMISSIONS = {
     # Typing a purchase of stock from a shop's bill, changing it and deleting it: its amounts, the
     # shop side's part of it. Its pages need the stock side's permission too (STOCK-35).
     "save_purchase": {Role.OWNER, Role.OFFICE},
-    # Paying a shop, typing its discount, and deleting them: Office within the edit window, an owner
-    # at any time (SHOP-61).
+    # Paying a shop, typing its discount, and deleting them: Office within the edit window and the
+    # back-date limit, an owner at any time (SHOP-61, CHANGE-21).
     "pay_shop": {Role.OWNER, Role.OFFICE},
 }

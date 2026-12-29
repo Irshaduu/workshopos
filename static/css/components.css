@@ -280,13 +280,13 @@
   }
 
   /* A row that scrolls sideways, like Record a payment's, brings the input in use into view: its
-     margin brings the whole box with it. */
+     margin brings the whole box with it, and the ring round it. */
   .figure-box .field__input {
     flex: 1 1 0;
     width: 0;
     min-width: 0;
     min-height: calc(var(--tap-min) - 2px);
-    scroll-margin-inline: var(--space-8) var(--space-4);
+    scroll-margin-inline: var(--space-8) var(--space-6);
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -680,6 +680,15 @@
     flex: 1 0 var(--pay-note-min-width);
   }
 
+  /* On a laptop the note gives way to an open Discount box, so the longer button after it, Save
+     discount, shows whole. */
+  @media (min-width: 1232px) {
+    .pay__note-field {
+      flex-shrink: 1;
+      min-width: var(--pay-note-least-width);
+    }
+  }
+
   .pay__label {
     display: block;
     margin-bottom: var(--space-1);
@@ -748,6 +757,49 @@
   /* What is wrong with a box shows under the row, which is too narrow for it. */
   .pay .field__error {
     margin-top: var(--space-2);
+  }
+
+  /* What is left after what the row holds, on a flat sand tile under it, with the way to a discount
+     at its end (SHOP-89, SHOP-56), or under the words on a phone. Beside the words that button takes
+     no height of its own, so nothing moves on a laptop when it has gone. */
+  .pay__left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    min-height: calc(var(--btn-small-height) + 2 * var(--space-2));
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--color-neutral-soft);
+  }
+
+  .pay__left-words {
+    flex: 1 1 0;
+    min-width: min(100%, var(--pay-left-min-width));
+  }
+
+  /* Worked out from another figure than the boxes hold: its answer is on its way, or there is no
+     internet (suppliers/pay.js). What the old figure left goes out of sight, for a screen reader
+     too, and its place stays, so nothing moves. Half a second after the first new key, so one quick
+     change shows nothing. */
+  .pay__left-words--old .pay__after {
+    visibility: hidden;
+    transition: visibility 0s 0.5s;
+  }
+
+  /* The figure to read to the shop's collector stands out. */
+  .pay__left-words strong {
+    font-size: var(--text-lg);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* More than what is to pay, or a discount that would be refused. */
+  .pay__warn {
+    color: var(--color-warning-text);
+    font-weight: var(--weight-semibold);
   }
 
   /* How the payments are counted, under the row. */
@@ -955,6 +1007,11 @@
     overflow-wrap: anywhere;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  /* What goes besides the thing a person asked about, like a payment's discount (SHOP-60). */
+  .confirm__text strong {
+    color: var(--color-text);
   }
 
   /* What a question has to say on lines of its own, like a payment's day and its discount

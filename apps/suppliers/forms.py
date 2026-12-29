@@ -140,6 +140,22 @@ class PaidByField(forms.ChoiceField):
         return super().clean(value) or PaymentMethod.CASH.value
 
 
+def asks_as_it_is_typed(address, *, boxes, line):
+    """What makes a money box ask the server what the boxes come to, 300 ms after the last key, as a
+    list's search does (SHOP-24, SHOP-89, ADR-0016). They send only each other, by their ids, never
+    the words beside them, and a newer ask stops an older one, whichever box it came from. The
+    answer goes in the line under them, by its id. The same figure typed again is asked again (no
+    `changed` here), because the first ask may have failed on a weak network."""
+    return {
+        "hx-get": address,
+        "hx-trigger": "input delay:300ms",
+        "hx-include": ", ".join(f"#{box}" for box in boxes),
+        "hx-target": f"#{line}",
+        "hx-swap": "innerHTML",
+        "hx-sync": "closest form:replace",
+    }
+
+
 class PartForm(forms.Form):
     """The boxes of a shop part, in the order they are filled (SHOP-20, SHOP-37). The two boxes
     that are money ask the server for their sum while someone types (SHOP-24)."""
@@ -187,13 +203,18 @@ class PartForm(forms.Form):
         today = timezone.localdate().isoformat()
         for box in ("ordered_on", "received_on"):
             self.fields[box].widget.attrs["max"] = today
+        asks_the_sum = asks_as_it_is_typed(
+            reverse("suppliers:part_sum"),
+            boxes=[self.auto_id % box for box in MONEY_BOXES],
+            line=self.sum_id,
+        )
         for box in MONEY_BOXES:
             if box in self.fields:
                 self.fields[box].widget.attrs.update(
                     {"class": "field__input num", "autocomplete": "off"}
                 )
                 if may_price:
-                    self.fields[box].widget.attrs.update(self._asks_the_sum())
+                    self.fields[box].widget.attrs.update(asks_the_sum)
 
     @property
     def sum_id(self):
@@ -212,20 +233,6 @@ class PartForm(forms.Form):
         if shown.get("quantity") is None or "shop_price" not in shown:
             return None
         return sum_parts(shown["quantity"], shown["shop_price"])
-
-    def _asks_the_sum(self):
-        """What makes the quantity and the price ask the server for their sum, 300 ms after the
-        last key, as a list's search does (SHOP-24, ADR-0016). They send only each other, never
-        the words beside them, and a newer ask stops an older one, whichever box it came from."""
-        boxes = ", ".join(f"#{self.auto_id % box}" for box in MONEY_BOXES)
-        return {
-            "hx-get": reverse("suppliers:part_sum"),
-            "hx-trigger": "input changed delay:300ms",
-            "hx-include": boxes,
-            "hx-target": f"#{self.sum_id}",
-            "hx-swap": "innerHTML",
-            "hx-sync": "closest form:replace",
-        }
 
     def clean(self):
         cleaned = super().clean()
@@ -427,14 +434,38 @@ class SumForm(forms.Form):
 
 
 # ---------------------------------------------------------------------------------------
-# Paying a shop (SHOP-50 to SHOP-57)
+# Paying a shop (SHOP-50 to SHOP-57, SHOP-89)
 # ---------------------------------------------------------------------------------------
 
+#: What Add a discount sends when no script opens its box in place (SHOP-56).
+ADD_DISCOUNT = "add_discount"
 
-class PayForm(OpensOnToday, forms.Form):
+
+class AmountsForm(forms.Form):
+    """The two money boxes of Record a payment, the amount and the discount (SHOP-50, SHOP-56), read
+    alone for the line that says what is left (SHOP-89), and the day they are for, because a like
+    payment is looked for near it (SHOP-90)."""
+
+    paid_on = forms.DateField(required=False)
+    amount = MoneyFormField(label=_("Amount"), required=False)
+    discount = MoneyFormField(label=_("Discount"), required=False)
+
+    def amounts(self):
+        """What the two hold, by box, and their day; nothing while one of the two cannot be read or
+        was refused, so the line never says what a figure it could not count would leave."""
+        boxes = ("amount", "discount")
+        if not self.is_bound or any(box in self.errors for box in boxes):
+            return {}
+        day = self.cleaned_data.get("paid_on") or timezone.localdate()
+        return {box: self.cleaned_data[box] for box in boxes} | {"day": day}
+
+
+class PayForm(OpensOnToday, AmountsForm):
     """Record a payment (SHOP-50, SHOP-56): one row, in the order it is filled. Its day opens on
     today, and offers the days this person may date money, though only the server decides
-    (CHANGE-13 to CHANGE-16). The rules that need what is to pay are the service's (check_pay)."""
+    (CHANGE-13 to CHANGE-16). Its two money boxes ask `asks_at`, the shop's own address, what is
+    left while someone types (SHOP-89). The rules that need what is to pay are the service's
+    (check_pay)."""
 
     paid_on = forms.DateField(
         label=_("Day"),
@@ -446,8 +477,6 @@ class PayForm(OpensOnToday, forms.Form):
             attrs={"type": "date", "aria-label": _("The day it was paid")}, format="%Y-%m-%d"
         ),
     )
-    amount = MoneyFormField(label=_("Amount"), required=False)
-    discount = MoneyFormField(label=_("Discount"), required=False)
     method = forms.ChoiceField(
         label=_("Method"),
         choices=PaymentMethod,
@@ -460,8 +489,9 @@ class PayForm(OpensOnToday, forms.Form):
         max_length=NOTE_MAX_LENGTH,
         widget=text_box(),
     )
+    field_order = ("paid_on", "amount", "discount", "method", "note")
 
-    def __init__(self, *args, workshop, user, **kwargs):
+    def __init__(self, *args, workshop, user, asks_at, **kwargs):
         kwargs.setdefault("auto_id", "pay-%s")
         super().__init__(*args, **kwargs)
         today = timezone.localdate()
@@ -470,10 +500,32 @@ class PayForm(OpensOnToday, forms.Form):
         if (earliest := earliest_money_date(workshop, user, today)) is not None:
             days["min"] = earliest.isoformat()
         self.fields["paid_on"].widget.attrs.update(days)
+        asks_what_is_left = asks_as_it_is_typed(
+            asks_at,
+            boxes=[self.auto_id % box for box in ("amount", "discount", "paid_on")],
+            line=self.left_id,
+        )
         for box in ("amount", "discount"):
             self.fields[box].widget.attrs.update(
                 {"class": "field__input pay__amount num", "autocomplete": "off"}
             )
+            self.fields[box].widget.attrs.update(asks_what_is_left)
+
+    @property
+    def left_id(self):
+        """The id of the words that say what is left (SHOP-89)."""
+        return self.auto_id % "left"
+
+    @property
+    def shows_discount(self):
+        """Whether the Discount box stands open in the row: while it holds something, or when Add a
+        discount was sent with no script (SHOP-56)."""
+        return bool(self["discount"].value()) or ADD_DISCOUNT in self.data
+
+    @property
+    def is_discount_alone(self):
+        """Whether only a discount is typed, so its button says Save discount (SHOP-56)."""
+        return bool(self["discount"].value()) and not self["amount"].value()
 
     def typed(self):
         """What was typed, once it is valid, for the service."""

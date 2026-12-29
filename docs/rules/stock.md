@@ -227,7 +227,9 @@ Built with the purchases, then the paid marks and STOCK-16 with the statement.
   again. A turned-off shop is named too, because it may hold an advance (SHOP-10), and Cash purchase
   never is, because it is no shop. Nothing is joined: the two accounts add up to the shop's own book
   whichever one a payment goes to (SHOP-2). Only the name ties them, so two shops that merely share
-  one get two names, like Modern Auto Oils (SHOP-7). *New.*
+  one get two names, like Modern Auto Oils (SHOP-7). A payment typed on either page says what is
+  left on the two together (SHOP-89), and a like payment on the other list is named (SHOP-90).
+  *New.*
 - **STOCK-17** A stock shop's page is a spare shop's page (SHOP-44 to SHOP-48). Its figures are
   Products, the different products ever bought there, Total purchased, Total paid and To pay. Under
   Record a payment stands its purchase history: the purchases of the period by the day they came,

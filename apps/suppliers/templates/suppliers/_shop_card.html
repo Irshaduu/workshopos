@@ -11,7 +11,7 @@ under them its three small figures: a stock shop counts its products in place of
       <h2 class="shop-card__name"><a href="{% url pages.shop shop.pk %}">{{ shop.shown_name }}</a></h2>
       {% if shop.is_cash_purchase %}<p class="shop-card__help">{% include "suppliers/_cash_purchase_help.html" %}</p>{% elif shop.is_active %}{% include "suppliers/_shop_lines.html" %}{% else %}<span class="badge">{% translate "Turned off" %}</span>{% endif %}
       {% if money.not_priced %}
-        <p class="not-priced">{% blocktranslate count parts=money.not_priced %}{{ parts }} part not priced{% plural %}{{ parts }} parts not priced{% endblocktranslate %}</p>
+        <p class="not-priced">{% include "suppliers/_not_priced.html" %}</p>
       {% elif not money.has_bought %}
         <p class="shop-card__none">{% translate "Nothing bought yet" %}</p>
       {% endif %}

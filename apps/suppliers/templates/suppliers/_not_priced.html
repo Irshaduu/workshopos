@@ -1,0 +1,1 @@
+{% load i18n %}{% comment %}How many parts of a shop have no price yet: they are owed too, and no figure has them (SHOP-15, SHOP-44).{% endcomment %}{% blocktranslate count parts=money.not_priced %}{{ parts }} part not priced{% plural %}{{ parts }} parts not priced{% endblocktranslate %}

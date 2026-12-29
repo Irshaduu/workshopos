@@ -47,6 +47,7 @@ from apps.suppliers.services import (
     turn_on,
 )
 from apps.suppliers.tests.factories import (
+    ShopDiscountFactory,
     ShopFactory,
     ShopPartFactory,
     ShopPaymentFactory,
@@ -709,6 +710,58 @@ def test_shop_71_office_changes_that_money_only_within_the_window_and_an_owner_a
     )
 
 
+def test_change_21_office_never_deletes_a_part_whose_payment_could_not_be_typed_again(
+    office, owner, cash
+):
+    """An owner added it today for a day 10 days back. Its new price keeps that day, so Office may
+    still put it right in the window; its delete takes the payment with it."""
+    part = added(owner, cash, "180", ordered_on=ago(10))
+    place = (part.pk, uuid.uuid7())
+
+    with pytest.raises(PastTheWindow) as refused:
+        delete_part(office.workshop, here(office), *place, office.user, reason="Typed twice")
+    assert refused.value.words == (
+        f"Dated {date_format(ago(10))}. Office can type or delete money only up to 3 days back. "
+        "Ask an owner."
+    )
+    priced(office, part, "150", reason="The paper says so")
+    assert amounts(cash) == [150]
+
+    delete_part(owner.workshop, here(owner), *place, owner.user, reason="Typed twice")
+    assert (ShopPart.objects.count(), amounts(cash)) == (0, [])
+
+
+@pytest.mark.parametrize("price", [None, "180"], ids=["not priced", "its price emptied first"])
+def test_change_21_and_shop_70_a_part_with_no_price_there_asks_its_day_too(
+    office, owner, cash, price
+):
+    """Its day is a money day before its price comes too, so Office could not add it again. And a
+    price emptied first is no way round the refusal."""
+    part = added(owner, cash, price, ordered_on=ago(10))
+    if price:
+        priced(office, part, None, reason="Typed twice")
+    assert amounts(cash) == []
+    place = (part.pk, uuid.uuid7())
+
+    with pytest.raises(PastTheWindow) as refused:
+        delete_part(office.workshop, here(office), *place, office.user, reason="Typed twice")
+    assert refused.value.words.startswith(f"Dated {date_format(ago(10))}.")
+
+    delete_part(owner.workshop, here(owner), *place, owner.user, reason="Typed twice")
+    assert not ShopPart.objects.exists()
+
+
+def test_change_21_office_deletes_a_part_with_no_price_there_of_a_day_it_may_date(office, cash):
+    part = added(office, cash, None, ordered_on=ago(3))
+    ShopPart.objects.update(typed_at=timezone.now() - timedelta(hours=60))
+
+    delete_part(
+        office.workshop, here(office), part.pk, uuid.uuid7(), office.user, reason="Not needed"
+    )
+
+    assert not ShopPart.objects.exists()
+
+
 def test_shop_71_the_window_never_holds_what_is_no_money(office, cash):
     part = added(office, cash, "180")
     in_the_past(cash, hours=30)
@@ -735,7 +788,7 @@ def test_shop_71_nothing_is_ever_to_pay_there(office, cash):
     place = (office.workshop, here(office), cash.pk, uuid.uuid7(), office.user)
 
     with pytest.raises(Http404):
-        pay_shop(*place, typed, advance_seen=Decimal("5"))
+        pay_shop(*place, typed, seen="")
 
     assert amounts(cash) == [180]
 
@@ -764,9 +817,12 @@ def test_shop_3_postgresql_keeps_a_payment_in_its_parts_branch(office, cash):
     )
 
 
-def test_shop_69_another_payments_key_is_never_taken_for_the_parts_own(office, cash):
-    # Only an address typed by hand can hold it. A part that only looks paid is never saved.
-    other = ShopPaymentFactory(workshop=office.workshop, shop=cash, amount=Decimal("5"))
+@pytest.mark.parametrize("record", [ShopPaymentFactory, ShopDiscountFactory])
+def test_shop_69_another_records_key_is_never_taken_for_the_parts_own(office, cash, record):
+    """Only an address typed by hand can hold it. A part that only looks paid is never saved, and no
+    discount of another shop becomes one entry with its payment, which nobody could delete."""
+    shop = cash if record is ShopPaymentFactory else ShopFactory(workshop=office.workshop)
+    other = record(workshop=office.workshop, shop=shop, amount=Decimal("5"))
     part = added(office, cash)
 
     with pytest.raises(Http404):
@@ -777,7 +833,7 @@ def test_shop_69_another_payments_key_is_never_taken_for_the_parts_own(office, c
     part.refresh_from_db()
     assert part.shop_price is None
     assert ShopPart.objects.get() == part
-    assert amounts(cash) == [5]
+    assert amounts(cash) == ([5] if record is ShopPaymentFactory else [])
 
 
 # Where it shows.

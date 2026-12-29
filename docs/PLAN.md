@@ -26,9 +26,9 @@ shop's bill, and puts its goods on the shelf and its total in what is to pay. Ea
 paid mark, and a stock shop has the same plain statement. Each product has its cost per unit, the
 average of what was really paid, and its selling price, with what is left on each one and a mark when
 its cost went up. The screens of the stock and the shops were then looked at again one by one, and are
-made clearer in small steps: one look for every form is built, and the stock's own pages. Parts on
-the job card comes after them. The read-only Job card view comes after go-live,
-with Car profiles, and the Live report with Overview.
+made clearer in small steps: one look for every form is built, the stock's own pages, and paying a
+shop. Parts on the job card comes after them. The read-only Job card view comes after go-live, with
+Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -225,10 +225,10 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     part's change and delete for Office and owners; a shop's purchase history
     with its period and its Ordered and Received switch; and what is to pay,
     worked out in one place for the list, the page and Turn off
-  - built: payments: Record a payment, with the discount beside the amount and
-    its question; a shop's payments and discounts of a period, each deleted
-    with a reason; what was paid, and an advance, on the list and the page;
-    and each part's paid mark
+  - built: payments: Record a payment, with a discount and its question; a
+    shop's payments and discounts of a period, each entry deleted with a
+    reason; what was paid, and an advance, on the list and the page; and each
+    part's paid mark
   - built: Cash purchase, each workshop's ready-made shop for parts paid on the
     spot: a part with a price there is paid as it is saved, and its payment
     follows it
@@ -259,6 +259,9 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built: the stock's pages: one oil stays one product, however its grade is spelled; a
     new product's unit is chosen, never guessed; each price says its unit's own word; one
     way to count, from the product's own page; and Cost went up, with what to do first
+  - built: paying a shop: what is left is said while a payment is typed, and again in its
+    question; a payment and its discount are one entry, with one delete; and a like payment that
+    is saved already is named, so one payment typed by two people is seen before it is saved again
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received

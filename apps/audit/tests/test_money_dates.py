@@ -10,7 +10,12 @@ from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.audit import selectors
 from apps.audit.models import BACK_DATE_DAYS, AuditSettings
-from apps.audit.selectors import earliest_money_date, limits, money_date_problem
+from apps.audit.selectors import (
+    earliest_money_date,
+    limits,
+    money_date_problem,
+    money_day_refusal,
+)
 from apps.audit.tests.factories import AuditSettingsFactory
 
 pytestmark = pytest.mark.django_db
@@ -96,6 +101,52 @@ def test_change_16_an_owner_may_date_money_any_day():
     assert money_date_problem(member.workshop, member.user, days_back(400), today=TODAY) is None
     # So the owner's date box has no earliest day from the limit.
     assert earliest_money_date(member.workshop, member.user, TODAY) is None
+
+
+# Who may delete money of a day (CHANGE-21).
+
+
+def day_refusal(member, day):
+    return money_day_refusal(member.workshop, member.user, day, today=TODAY)
+
+
+def test_change_21_who_may_date_money_on_a_day_may_delete_money_of_that_day():
+    """What is deleted is typed again, so the two always agree, day by day."""
+    for role in (Role.OWNER, Role.OFFICE):
+        member = MembershipFactory(role=role)
+        for count in range(8):
+            day = days_back(count)
+            may_type = money_date_problem(member.workshop, member.user, day, today=TODAY) is None
+            assert (day_refusal(member, day) is None) is may_type, (role, day)
+
+
+def test_change_21_the_refusal_says_the_day_the_rule_and_who_can():
+    member = MembershipFactory(role=Role.OFFICE)
+
+    assert day_refusal(member, days_back(4)) == (
+        "Dated 18 Nov 2026. Office can type or delete money only up to 3 days back. Ask an owner."
+    )
+    AuditSettingsFactory(workshop=member.workshop, back_date_days=1)
+    assert day_refusal(member, days_back(2)) == (
+        "Dated 20 Nov 2026. Office can type or delete money only up to 1 day back. Ask an owner."
+    )
+
+
+def test_change_21_a_list_reads_the_workshops_limit_once(django_assert_num_queries):
+    member = MembershipFactory(role=Role.OFFICE)
+    # The member's permissions are read before, as a page's check reads them.
+    assert day_refusal(member, days_back(9))
+    own = limits(member.workshop)
+
+    with django_assert_num_queries(0):
+        told = [
+            money_day_refusal(
+                member.workshop, member.user, days_back(count), today=TODAY, own_limits=own
+            )
+            for count in (3, 4, 40)
+        ]
+
+    assert [words is None for words in told] == [True, False, False]
 
 
 def test_change_18_a_workshop_that_never_chose_uses_v1s_three_days_and_saves_nothing():

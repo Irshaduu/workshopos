@@ -136,14 +136,26 @@ def pay_row(html):
     return action, row
 
 
+def let_off_with(payment, amount, **values):
+    """The discount saved with a payment: under its key, on its day."""
+    return let_off(payment.shop, amount, id=payment.pk, given_on=payment.paid_on, **values)
+
+
 def yes_of(html):
-    """What the question's own button sends: its address and its boxes, with the advance it spoke
-    of."""
+    """What the question's own button sends: its address and its boxes, with all it said of the
+    account."""
     card = question_in(html)
     action = re.search(r'<form action="([^"]+)"', card)[1].replace("&amp;", "&")
     reader = FormReader("question")
     reader.feed(card.replace("<form ", '<form id="question" '))
     return action, {**reader.sent, **reader.pressed}
+
+
+def paid_on_the_page(client, shop, *what, address=None, **more):
+    """Pays a shop as a person does: the row's send, then the question's Yes."""
+    return client.post(
+        *yes_of(client.post(address or pay_address(shop), typed(*what, **more)).text)
+    )
 
 
 def records(shop):
@@ -160,9 +172,9 @@ def records(shop):
 def test_shop_50_the_row_opens_on_today_in_cash_with_every_box_empty(client, office, shop):
     action, row = pay_row(content(client.get(page_of(shop) + "?period=all_time")))
 
-    assert re.findall(r'<label class="pay__label"[^>]*>([^<]+)</label>', row) == [
+    seen = re.sub(r"<div [^>]* hidden>.*?</div>", "", row, flags=re.DOTALL)
+    assert re.findall(r'<label class="pay__label"[^>]*>([^<]+)</label>', seen) == [
         "Amount",
-        "Discount",
         "Method",
         "Note (optional)",
     ]
@@ -226,7 +238,8 @@ def test_shop_52_pay_asks_first_and_saves_nothing(client, office, shop):
     assert card.startswith('<dialog class="confirm confirm--success')
     assert re.search(r"<dialog[^>]* open>", card)
     assert words_of(card) == (
-        "Pay Rs 22,000 to Kochi Spares? By Cash, and a discount of Rs 150. Cancel Pay"
+        "Pay Rs 22,000 to Kochi Spares? By Cash, and a discount of Rs 150. Nothing is left to pay "
+        "after this. Cancel Pay"
     )
     # Behind it the row keeps what was typed.
     _action, row = pay_row(content(response))
@@ -238,7 +251,9 @@ def test_shop_52_its_pay_sends_what_it_shows_and_saves_it(client, office, shop):
     address = pay_address(shop) + "?period=all_time&by=received"
     action, sent = yes_of(client.post(address, typed("22000", "150", note="Weekly")).text)
 
-    assert (action, sent["seen"]) == (address, "0.00")
+    # All that the question said of the account: nothing left, here or there, every part priced, and
+    # no like payment.
+    assert (action, sent["seen"]) == (address, "0.00 0.00 0 none")
     response = client.post(action, sent)
 
     assert response.url == page_of(shop) + "?period=all_time&by=received"
@@ -323,7 +338,8 @@ def test_shop_52_an_advance_names_the_parts_not_priced_yet_which_may_be_why(clie
     below = question_in(client.post(pay_address(shop), typed("2000")).text)
 
     assert "2 parts are not priced yet, so more may be to pay." in above
-    assert "not priced" not in below
+    # Below it they stand with what is left, because the shop's own book has them (SHOP-89).
+    assert "20,150 is left to pay after this, and 2 parts not priced yet." in words_of(below)
 
 
 def test_shop_52_a_balance_that_moved_since_the_question_is_asked_again(client, office, shop):
@@ -335,22 +351,39 @@ def test_shop_52_a_balance_that_moved_since_the_question_is_asked_again(client, 
 
     assert response.status_code == 200
     card = question_in(response.text)
-    assert "What is to pay changed while you were paying, so check it again." in card
+    assert "Something changed at this shop while you were paying, so check it again." in card
     assert "This is 19,850 more than the 2,150 to pay." in card
     assert records(shop)[0] == [20000]
-    # This question spoke of the advance, so its Pay saves it.
+    # This question spoke of all that, so its Pay saves it.
     action, sent = yes_of(response.text)
     assert client.post(action, sent).status_code == 302
     assert sorted(records(shop)[0]) == [20000, 22000]
 
 
-@pytest.mark.parametrize("seen", ["", "soon", "NaN", "Infinity"])
+@pytest.mark.parametrize("seen", ["", "soon", "NaN", "0.00", "22050.00 0.00 0 soon"])
 def test_shop_52_a_send_that_does_not_say_what_it_saw_is_asked_again(client, office, shop, seen):
     response = client.post(pay_address(shop), typed("100", seen=seen))
 
     assert response.status_code == 200
     assert "Pay &#8377; 100 to Kochi Spares?" in question_in(response.text)
     assert records(shop) == ([], [])
+
+
+def test_shop_52_and_90_the_same_payment_someone_else_saved_meanwhile_is_named(
+    client, office, shop
+):
+    """Office's question is open when an owner saves the same 10,000 on the phone. Without this it
+    was saved again in silence, and the page said 2,150 to pay where 12,150 is right."""
+    owner = MembershipFactory(owner=True, workshop=office.workshop, user__first_name="Ravi")
+    action, sent = yes_of(client.post(pay_address(shop), typed("10000")).text)
+    paid(shop, "10000", typed_by=owner.user)
+
+    card = question_in(client.post(action, sent).text)
+
+    assert "Something changed at this shop while you were paying, so check it again." in card
+    assert "Ravi already saved 10,000 for this shop today." in card
+    assert "<strong>2,150</strong> is left to pay after this." in card
+    assert records(shop) == ([10000], [])
 
 
 # Refusals.
@@ -365,7 +398,7 @@ def test_shop_52_a_send_that_does_not_say_what_it_saw_is_asked_again(client, off
         (
             typed("22000", "151"),
             "Discount: The amount and the discount come to 22,151, more than the 22,150 to pay. "
-            "Lower one of them.",
+            "Lower one of them. If both are right, save the discount first, then the amount.",
         ),
         (typed("100", paid_on=""), "Day: Pick the day it was paid."),
         (typed("100", paid_on="2999-01-01"), "Day: This day is in the future. Check the year."),
@@ -393,6 +426,76 @@ def test_shop_50_a_refused_box_takes_the_keyboard_and_names_its_problem(client, 
     assert "autofocus" in box
     assert 'aria-describedby="pay-discount_error"' in box
     assert '<p class="field__error" id="pay-discount_error">' in row
+
+
+def test_shop_56_a_refused_discount_comes_back_with_its_box_open_and_the_line_says_no_figure(
+    client, office, shop
+):
+    """The line under the row never counts a figure that was refused: 150 would not be left."""
+    _action, row = pay_row(content(client.post(pay_address(shop), typed("22000", "151"))))
+
+    assert '<div class="pay__amount-field" data-pay-discount>' in row
+    line = part_of(row, '<p class="pay__left-words"', "</p>")
+    assert words_of(line).endswith("22,150 to pay.")
+    assert "data-add-discount" not in row
+
+
+# Add a discount.
+
+
+def test_shop_56_the_discounts_box_waits_in_its_place_until_it_is_asked_for(client, office, shop):
+    _action, row = pay_row(content(client.get(page_of(shop))))
+
+    # In the row right after the amount, and not seen.
+    assert (
+        row.index('name="amount"')
+        < row.index("data-pay-discount hidden")
+        < row.index('name="discount"')
+    )
+    assert row.index('name="discount"') < row.index('name="method"')
+    button = part_of(row, '<button class="btn btn--small"', "</button>")
+    assert button.endswith("Add a discount")
+    # Enter in a box presses the form's first button, and that is Pay.
+    assert row.index('<button class="btn btn--primary"') < row.index("data-add-discount")
+
+
+def test_shop_56_with_no_script_add_a_discount_brings_the_row_back_with_the_box_open(
+    client, office, shop
+):
+    sent = typed("22000", note="Weekly", method="upi") | {"add_discount": "1"}
+
+    response = client.post(pay_address(shop), sent)
+
+    assert response.status_code == 200
+    assert 'id="pay-question"' not in response.text
+    _action, row = pay_row(content(response))
+    assert '<div class="pay__amount-field" data-pay-discount>' in row
+    assert "autofocus" in part_of(row, '<input type="text" name="discount"', ">")
+    # All that was typed is there, and the line counts it.
+    assert 'name="amount" value="22000"' in row
+    assert 'name="note" value="Weekly"' in row
+    assert '<option value="upi" selected>' in row
+    assert "After this, <strong>150</strong> is left." in row
+    assert "field__error" not in row
+    assert records(shop) == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("amount", "discount", "says"),
+    [("", "150", "Save discount"), ("22000", "150", "Pay"), ("22000", "", "Pay")],
+)
+def test_shop_56_the_button_says_save_discount_while_only_a_discount_is_typed(
+    client, office, shop, amount, discount, says
+):
+    _action, row = pay_row(content(client.post(pay_address(shop), typed(amount, discount))))
+
+    button = part_of(row, '<button class="btn btn--primary"', "</button>")
+    seen = [
+        word
+        for hidden, word in re.findall(r"<span [^>]*?( hidden)?>([^<]+)<", button)
+        if not hidden
+    ]
+    assert seen == [says]
 
 
 def test_shop_57_a_discount_too_big_by_the_time_of_yes_is_refused_beside_its_box(
@@ -435,7 +538,7 @@ NOTHING_MORE = (
 def test_shop_54_the_rows_own_send_after_it_was_saved_never_says_paid_again(client, office, shop):
     # A second 22,000 of that day, typed on an old page, must not look as if it was saved.
     address = pay_address(shop)
-    client.get(client.post(address, typed("22000", seen="0")).url)
+    client.get(paid_on_the_page(client, shop, "22000", address=address).url)
 
     response = client.post(address, typed("22000"))
 
@@ -451,7 +554,7 @@ def test_shop_54_an_old_page_with_something_else_in_it_says_nothing_was_saved(
     client, office, shop, other
 ):
     address = pay_address(shop)
-    client.get(client.post(address, typed("22000", seen="0")).url)
+    client.get(paid_on_the_page(client, shop, "22000", address=address).url)
 
     response = client.post(address, {**typed("22000", seen="0"), **other})
 
@@ -467,7 +570,7 @@ def test_shop_54_an_old_page_whose_payment_was_deleted_since_saves_nothing(
     client, office, shop, seen
 ):
     key = uuid.uuid7()
-    client.get(client.post(pay_address(shop, key), typed("22000", seen="0")).url)
+    client.get(paid_on_the_page(client, shop, "22000", address=pay_address(shop, key)).url)
     payment = ShopPayment.objects.get()
     client.get(client.post(delete_address(payment), {"reason": "Not paid"}).url)
 
@@ -505,6 +608,31 @@ def test_shop_12_a_shop_turned_off_while_the_question_was_open_is_not_paid(
         assert response.url == page_of(shop)
     assert notices_of(first)[-1] == "Nothing was saved, because Kochi Spares is turned off."
     assert records(shop) == ([], [])
+
+
+# After the save.
+
+
+@pytest.mark.parametrize(
+    ("days", "query", "comes_back_to"),
+    [
+        # In the page's period it stays as it was left.
+        (0, "?period=today", "?period=today"),
+        (2, "?period=all_time", "?period=all_time"),
+        # Outside it, Payments would say (0), and the payment would be typed again.
+        (2, "?period=today", "?period=all_time"),
+        (2, "?period=today&by=received", "?period=all_time&by=received"),
+    ],
+)
+def test_shop_54_a_payment_outside_the_pages_period_shows_for_all_time(
+    client, office, shop, days, query, comes_back_to
+):
+    address = pay_address(shop) + query
+
+    response = paid_on_the_page(client, shop, "100", address=address, paid_on=ago(days).isoformat())
+
+    assert response.url == page_of(shop) + comes_back_to
+    assert "Payments (1)" in client.get(response.url).text
 
 
 # The figures.
@@ -549,6 +677,31 @@ def test_shop_41_an_advance_shows_as_one_in_place_of_to_pay(client, office, shop
     assert '<div class="tile tile--main"><dt>Advance</dt>' in tiles
     assert "Advance Rs 2,850" in words_of(tiles)
     assert "To pay" not in tiles
+
+
+@pytest.mark.parametrize(
+    ("already", "says"),
+    [
+        (None, "To pay Rs 22,150 2 parts not priced"),
+        ("22150", "To pay Nothing to pay 2 parts not priced"),
+        ("25000", "Advance Rs 2,850 2 parts not priced"),
+    ],
+)
+def test_shop_44_the_parts_not_priced_stand_under_what_is_to_pay_and_under_nothing_to_pay(
+    client, office, shop, already, says
+):
+    """A green Nothing to pay alone would say that the shop is paid, while two parts are owed
+    too."""
+    if already:
+        paid(shop, already)
+    priced = words_of(tiles_of(content(client.get(page_of(shop)))))
+    for _ in range(2):
+        ShopPartFactory(workshop=shop.workshop, shop=shop, shop_price=None)
+
+    tiles = words_of(tiles_of(content(client.get(page_of(shop)))))
+
+    assert tiles.endswith(says)
+    assert "not priced" not in priced
 
 
 def test_shop_15_a_shops_card_shows_what_was_paid_and_its_advance(client, office, shop):
@@ -630,7 +783,8 @@ def test_shop_45_a_shop_paid_before_anything_was_bought_has_its_period(client, o
 
 
 def test_shop_47_the_button_counts_the_periods_payments_and_discounts(client, office, shop):
-    paid(shop)
+    # A payment with its discount is one, and a discount saved alone is one.
+    let_off_with(paid(shop), "50")
     let_off(shop)
     paid(shop, paid_on=ago(800))
 
@@ -646,8 +800,9 @@ def test_shop_47_the_button_counts_the_periods_payments_and_discounts(client, of
 def test_shop_47_it_lists_each_with_its_day_its_note_and_who_typed_it(client, office, shop):
     paid(shop, "15000", method="upi", paid_on=ago(2), typed_by=office.user)
     now = timezone.now()
-    paid(shop, "22000", note="Weekly collection", typed_by=office.user, typed_at=now)
-    let_off(shop, "150", typed_by=office.user, typed_at=now)
+    common = {"typed_by": office.user, "note": "Weekly collection"}
+    let_off_with(paid(shop, "22000", typed_at=now, **common), "150.50", typed_at=now, **common)
+    let_off(shop, "150", typed_by=office.user, typed_at=now - timedelta(minutes=1))
     who = office.user.shown_name()
     today, then = date_format(ago(0)), date_format(ago(2))
 
@@ -656,7 +811,7 @@ def test_shop_47_it_lists_each_with_its_day_its_note_and_who_typed_it(client, of
 
     rows = [words_of(row) for row in re.findall(r'<li class="money-row">.*?</li>', card, re.DOTALL)]
     assert rows == [
-        f"Rs 22,000 Cash {today} Weekly collection By {who} Delete",
+        f"Rs 22,000 Cash, and 150.50 discount {today} Weekly collection By {who} Delete",
         f"Rs 150 Discount {today} By {who} Delete",
         f"Rs 15,000 UPI {then} By {who} Delete",
     ]
@@ -701,16 +856,22 @@ def test_shop_38_with_no_script_a_card_stands_before_the_page_it_is_over(
 def test_shop_47_each_delete_opens_its_own_question_and_comes_back_to_the_page(
     client, office, shop
 ):
-    key = uuid.uuid7()
-    payment, discount = paid(shop, id=key), let_off(shop, id=key)
+    payment, discount, with_one = paid(shop), let_off(shop), paid(shop, "700")
+    let_off_with(with_one, "50")
 
     card = card_in(client.get(payments_of(shop) + "?period=all_time", headers=FROM_HTMX).text)
 
-    for record, what in ((payment, "Cash 1,000"), (discount, "Discount 100")):
-        kind = "shop-payments" if record is payment else "shop-discounts"
+    for record, what in (
+        (payment, "Cash 1,000"),
+        (discount, "Discount 100"),
+        (with_one, "Cash 700, and 50 discount"),
+    ):
+        kind = "shop-discounts" if record is discount else "shop-payments"
         link = part_of(card, f'href="/{kind}/{record.pk}/delete/', ">")
         assert f"?back={shop.pk}&amp;period=all_time" in link
         assert f'aria-label="Delete {what}"' in link
+    # One Delete for each entry: the discount saved with a payment has none of its own.
+    assert card.count("/delete/") == 2 * 3
 
 
 def test_shop_61_office_sees_why_in_place_of_an_old_ones_delete(client, office, shop):
@@ -723,6 +884,24 @@ def test_shop_61_office_sees_why_in_place_of_an_old_ones_delete(client, office, 
     assert f'<p class="money-row__refusal">{OFFICES_WINDOW}</p>' in offices
     assert "/delete/" not in offices
     assert "/delete/" in owners
+
+
+def test_change_21_office_sees_why_a_payment_of_long_ago_has_no_delete(client, office, shop):
+    """An owner typed it today for a day 10 days back, so the edit window alone would let Office
+    delete it, and nobody at the desk could type it again."""
+    payment = paid(shop, paid_on=ago(10))
+    why = f"Dated {date_format(ago(10))}. Office can type or delete money only up to 3 days back."
+    all_time = payments_of(shop) + "?period=all_time"
+
+    offices = card_in(client.get(all_time, headers=FROM_HTMX).text)
+    typed_by_hand = client.post(delete_address(payment) + f"?back={shop.pk}", {"reason": "X"})
+
+    assert f'<p class="money-row__refusal">{why} Ask an owner.</p>' in offices
+    assert "/delete/" not in offices
+    assert notices_of(typed_by_hand) == [f"Nothing was deleted. {why} Ask an owner."]
+    assert records(shop) == ([1000], [])
+    signed_in(client, Role.OWNER, workshop=shop.workshop)
+    assert "/delete/" in card_in(client.get(all_time, headers=FROM_HTMX).text)
 
 
 def test_shop_12_a_turned_off_shops_payments_still_show_with_no_delete(client, office, shop):
@@ -800,6 +979,41 @@ def test_shop_62_the_question_says_what_goes_and_what_will_then_be_to_pay(client
         "Kochi Spares will then be 150. The delete is kept in the change history. Why is it "
         "deleted? Keep it Delete",
     ]
+
+
+def test_shop_60_and_62_a_payments_question_says_its_discount_goes_too(client, office):
+    shop = ShopFactory(workshop=office.workshop, name="Malabar Oils")
+    ShopPartFactory(workshop=shop.workshop, shop=shop, shop_price=Decimal("47000"))
+    payment = paid(shop, "25000")
+    let_off_with(payment, "500")
+    address = delete_address(payment) + f"?back={shop.pk}"
+
+    card = card_in(client.get(address, headers=FROM_HTMX).text)
+
+    assert words_of(card).startswith(
+        f"Delete this payment? 25,000 by Cash, and its discount of 500 , on {date_format(ago(0))}. "
+        "What is to pay to Malabar Oils will then be 47,000. The delete is kept"
+    )
+    assert "<strong>and its discount of 500</strong>" in card
+    for _tap in range(2):
+        response = client.post(address, {"reason": "20,000 was paid"})
+        assert notices_of(response) == [
+            "Deleted with its discount of 500, and kept in the change history: Malabar Oils, Cash "
+            "25,000."
+        ]
+        client.get(response.url)
+    assert records(shop) == ([], [])
+    assert Change.objects.count() == 1
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_shop_60_the_discount_of_a_payment_has_no_delete_of_its_own(client, office, shop, method):
+    discount = let_off_with(paid(shop), "150")
+
+    response = getattr(client, method)(delete_address(discount), {"reason": "X"})
+
+    assert response.status_code == 404
+    assert records(shop) == ([1000], [150])
 
 
 @pytest.mark.parametrize(
@@ -935,18 +1149,18 @@ def test_the_form_hands_over_what_was_typed(client, office, shop, monkeypatch):
     # The service is given every box, so none is lost between the page and the save.
     given = {}
 
-    def catch(*_args, advance_seen):
-        given["typed"], given["seen"] = _args[-1], advance_seen
+    def catch(*_args, seen):
+        given["typed"], given["seen"] = _args[-1], seen
         raise services.PayMoved
 
     monkeypatch.setattr("apps.suppliers.services.pay_shop", catch)
-    sent = typed("5", "4.5", method="card", note=" a  b ", paid_on=ago(1).isoformat(), seen="0.50")
+    sent = typed("5", "4.5", method="card", note=" a  b ", paid_on=ago(1).isoformat(), seen="All")
 
     client.post(pay_address(shop), sent)
 
     assert given == {
         "typed": TypedPay(ago(1), Decimal("5.00"), Decimal("4.50"), "card", "a b"),
-        "seen": Decimal("0.50"),
+        "seen": "All",
     }
 
 
