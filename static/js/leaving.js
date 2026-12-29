@@ -1,5 +1,5 @@
 // Asks before a page is left with something typed and not saved (docs/DESIGN.md): a job card (JOB-47),
-// New purchase, a purchase's change and Count stock (STOCK-55).
+// New purchase and a purchase's change (STOCK-55).
 //
 // A tap on a link, or on a button of another form, is asked about on our own card, the same on every
 // device (components/leave_card.html). A reload, a closed tab and the browser's own Back belong to the

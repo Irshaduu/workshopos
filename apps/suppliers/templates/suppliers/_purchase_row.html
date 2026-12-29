@@ -9,7 +9,7 @@ because one product may stand on two rows.
 <li class="line">
   <input type="hidden" name="row-{{ row.id }}" value="{{ product.pk }}">
   <p class="line__who"><span class="line__name">{{ product.name }}</span><span class="line__under">{{ product.category }}</span></p>
-  <div class="line__quantity"><label class="sr-only" for="{{ quantity.auto_id }}">{{ quantity.label }}</label>{% include "components/figure_box.html" with field=quantity unit=product.unit_name only %}</div>
+  <div class="line__quantity"><label class="sr-only" for="{{ quantity.auto_id }}">{{ quantity.label }}</label>{% include "components/figure_box.html" with field=quantity unit=product.get_unit_display only %}</div>
   <label class="line__amount-word" for="{{ amount.auto_id }}">{% translate "Amount on the bill" %}<span class="sr-only"> {{ product.name }}</span></label>
   <div class="line__amount">{% include "components/figure_box.html" with field=amount only %}</div>
   <p class="line__per" id="per-{{ row.id }}">{% include "suppliers/_line_price.html" %}</p>

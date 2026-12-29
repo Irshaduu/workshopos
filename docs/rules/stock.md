@@ -28,12 +28,17 @@ Spare shops a part is typed, when it is ordered. In Stock shops a bill is typed,
 Built with the products. The selling price on a product's card comes with the cost.
 
 - **STOCK-1** A product is a thing the workshop keeps on its shelf: its category, its name, its
-  unit, and how many are usually kept. Each one is needed, and the unit starts at piece. A category
-  and a name have up to 100 characters, tidied as a shop's name is (SHOP-4). Usually kept is above
-  zero, because Low stock is measured from it, and PostgreSQL holds it. A product belongs to the
-  workshop and is shared by its branches; what moved it belongs to a branch. *v1: `Item`, with its
-  Average Stock above 0. v1, changed: the unit is new, and v1's name held 200 characters while a job
-  card's part held 100.*
+  unit, and how many are usually kept. Each one is needed. The unit's box opens with Choose, and
+  nothing is saved until one is chosen, because a unit is fixed once the product has moved
+  (STOCK-4). As one is chosen, the boxes beside it say it, and the help of the selling price speaks
+  of that unit alone (STOCK-50). The name is the brand and the kind or size, and for oil never the
+  can's size: one oil in cans of 4 and of 3.5 litres is one product. A category and a name have up
+  to 100 characters, tidied as a shop's name is (SHOP-4). Usually kept is above zero, because Low
+  stock is measured from it, and PostgreSQL holds it. A product belongs to the workshop and is
+  shared by its branches; what moved it belongs to a branch. *v1: `Item`, with its Average Stock
+  above 0. v1, changed: the unit is new, and v1's name held 200 characters while a job card's part
+  held 100. Decided 2026-12-23: the box had piece chosen already, so 10 litres of a new oil were
+  saved as 10 pieces, for ever.*
 - **STOCK-2** The category is the word the customer's bill prints, like Engine oil, never the brand
   (PRINT-23). It is chosen or typed on the product's card, and it has no page: a category with no
   product shows nowhere, and takes the spelling typed when it is used again. Change a category, in
@@ -44,17 +49,22 @@ Built with the products. The selling price on a product's card comes with the co
   delete, and refused every name that was there.*
 - **STOCK-3** Two products of one category never share a name, whatever the capitals or the way a
   device stores its letters. A turned-off product's name counts too, and PostgreSQL holds it. A name
-  that is there in another category asks first, because one product typed twice splits its number
-  and its cost: "Bosch is already there, in Wiper blade. Is it the same product?" The answer is about
-  the product the question named, so a name changed after it asks again. *v1: its Add product looked
-  in every category and offered the one it found. v1, changed: v1's database rule looked at exact
-  capitals.*
-- **STOCK-4** The units are piece, litre, kilogram and metre, and every quantity on a screen stands
-  with its unit. In a box to type in, the unit is one word beside every number: litre, piece, metre
-  or kg. A can or a bottle is a piece, or its litres are typed: 2 cans of 5 litres is 10. A
-  quantity follows SHOP-21, and a piece is a whole number. The unit is fixed once the product has
-  moved, because its old numbers would change their meaning. The customer's bill prints the quantity
-  as a plain number. *New: in v1 nobody could tell whether 5 was cans or litres.*
+  that only looks like another's asks first, because one product typed twice splits its number and
+  its cost: "Bosch is already there, in Wiper blade. Is it the same product?" Two names look alike
+  when their letters and digits are the same, whatever the signs and the spaces between them, so
+  5W30, 5w-30 and 5W 30 are one; and so do two of one name in two categories. The answer is about
+  the product the question named, so a name changed after it asks again. Enter in a box never
+  answers it: it sends the card again, and the question stays. *v1: its Add product looked in every
+  category and offered the one it found. v1, changed: v1's database rule looked at exact capitals.
+  Decided 2026-12-28: the shops' own bills print one oil as 5W30 and as 5W-30, and the second
+  spelling made a second product with no question. The price: 4.5 mm and 45 mm ask once.*
+- **STOCK-4** The units are piece, litre, kg and metre, and every quantity on a screen stands with
+  its unit. In a box to type in, the unit is the very word chosen on the product's card, the same
+  beside every number: litre, piece, metre or kg. Where one product is in view its price says the
+  unit too: per litre. A can or a bottle is a piece, or its litres are typed: 2 cans of 5 litres is
+  10. A quantity follows SHOP-21, and a piece is a whole number. The unit is fixed once the product
+  has moved, because its old numbers would change their meaning. The customer's bill prints the
+  quantity as a plain number. *New: in v1 nobody could tell whether 5 was cans or litres.*
 - **STOCK-5** A product no longer kept is turned off, never deleted, and only when its number is 0
   in every branch. The refusal says why: "On the shelf there are still 3 litres", or the branch that
   has them, or, below zero, that a bill is not typed yet or a count is wrong. Turn on brings it
@@ -104,42 +114,44 @@ Built with the products.
 - **STOCK-13** A product's page has its figures on top, with how many are on the shelf the biggest,
   then its stock history: all that moved it, the newest first, 45 to a page. Each row has its day,
   Came in, Used or Counted, by how many, and the number after it, so a wrong number can be
-  explained, and a day it went below zero is seen. A count's row has its reason, who counted, how it
-  differs from the rows before it as they are now, and what that is worth: a bill typed since, for a
-  day before the count, may have filled the gap. Then it says both numbers, because the system said
-  another one then: "5 litres less than the system says now, worth 5,000. It said 10 then." Count
-  history does the same (STOCK-56). A row that came in says what one of its
-  goods cost, with its share of the bill's GST (STOCK-44), or that they were free. It names its shop
-  and opens the purchase, and a row that was used names its car and opens the job card, for the roles
-  that may see them. *v1, changed: a product had no page, and v1's Stock History showed only what was
-  used, this week or last week.*
+  explained, and a day it went below zero is seen. A count's row has who counted beside its day,
+  its reason, how it differs from the rows before it as they are now, and what that is worth: a bill
+  typed since, for a day before the count, may have filled the gap. Then it says both numbers,
+  because the system said another one then: "5 litres less than the system says now, worth 5,000. It
+  said 10 then." Count history does the same (STOCK-56). A row that came in names its shop, "Came in
+  from Malabar Lubes", and opens the purchase, and a row that was used names its car and opens the
+  job card, for the roles that may see them. Under it stands what was paid for one of its goods,
+  with its share of the bill's GST (STOCK-44), or that they were free: "Paid 1,180 per litre". It
+  says paid, because on this page cost is only the average (STOCK-51). *v1, changed: a product had
+  no page, and v1's Stock History showed only what was used, this week or last week.*
 
 ## Counting
 
 Built with the products, and the question of STOCK-11 with the purchases. What a count found, in
 rupees, comes with the cost.
 
-- **STOCK-9** Count: Office or an owner types how many are really there, never a plus or a minus. It
-  is for one product, from its page, or for many at once, from Count stock on the Stock list: the
-  same list, with a box where each number stands and what the system says under the name. Only the
-  boxes filled are saved. Before anything is saved, one look shows what will change: each product
-  whose count differs, with how many more or fewer, and what that is worth, for a role that sees what
-  a product costs. For a product with more than the system says, it says first to type the purchase
-  that may be missing, because a count would hide it. A count that differs needs a reason, one for
-  all of them. On the card of one product the look is a line under its box as the number is typed,
-  and why is asked only once it differs. Count stock has the list's own pages, and each is counted
-  and saved by itself.
-  *New. Saving a difference in place of the number ended wrong in 8,040 of 20,000 made-up months with
-  late bills.*
-- **STOCK-58** A count is never a button on a page. On both pages it is a row of the three dots,
-  after a thin line and in amber, the colour of a row to take care with, like Turn off. Count
-  stock's page, and the card that counts one product, open with a warning before anyone types: "A
-  count changes the numbers. Is a purchase or a part not typed yet? Type that first. Do not count to
-  put a number right while a bill is missing. Then type only what you really counted on the shelf.
-  The owners see every difference." *New (decided 2026-12-17): a new person who finds a wrong
-  number would otherwise count it, where the missing purchase is the answer: the count holds
-  (STOCK-10), and the bill typed after it would add the same goods again. Red stays for a row that
-  ends or cancels something.*
+- **STOCK-9** Count: Office or an owner types how many of a product are really there, never a plus
+  or a minus, on a card over the product's own page. That is the one way to count, so every count
+  starts where the history stands, and what explains the difference is found first. A line under the
+  box says what the number would change as it is typed: how many more or fewer, and what that is
+  worth, for a role that sees what a product costs. For more than the system says, it says first to
+  type the purchase that may be missing, because a count would hide it. A count that differs needs a
+  reason, which is asked only once it differs. *New. Saving a difference in place of the number ended
+  wrong in 8,040 of 20,000 made-up months with late bills. Decided 2026-12-21: Count stock, a list
+  with a box for every product, was taken out, because a count is a last step and that page made it
+  easy to type over many numbers at once.*
+- **STOCK-58** A count is never a button on a page. It is a row of a product's three dots, after a
+  thin line and in amber, the colour of a row to take care with, like Turn off. Its card opens with a
+  warning before anyone types: "Use this only as the last step, when the shelf and the system do not
+  match." Then three lines, each led by a few words that tell it alone: "First check the shop's bills
+  and this product's history. If a purchase is missing or wrong, fix it there. Then its money is
+  right too." "Count only what nothing explains, like what the workshop used itself, a spill, or
+  something missing." "Your number replaces the system's. The owners see every difference." *New
+  (decided 2026-12-17): a new person who finds a wrong number would otherwise count it, where the
+  missing purchase is the answer: the count holds (STOCK-10), and the bill typed after it would add
+  the same goods again. Red stays for a row that ends or cancels something. Its words were decided
+  on 2026-12-21: a count puts only the number right, where a purchase put right puts the shop's
+  account and the cost right too.*
 - **STOCK-10** A count holds. Goods that came before it are already in it, so a purchase typed later
   for an earlier day never moves the number. *New: 2 litres are there, 10 come on the 12th, 12 are
   counted on the 15th, and the bill for the 10 is typed on the 16th. Adding them would say 22.*
@@ -148,20 +160,19 @@ rupees, comes with the cost.
   were counted at different times of that day, it names the times, to the minute, and the goods may
   also have come between two of them, so one answer is always true. *New.*
 - **STOCK-12** A count is of now, and is never dated back. It keeps the number counted, what the
-  system said, the reason, who and when. It is saved whole or not at all, and once, however many
-  times it is sent. When a product's number moved while the page was open, nothing is saved yet: that
-  product's box comes back empty beside its new number, to be counted again, and every other box as
-  it was typed. *New.*
+  system said, the reason, who and when. It is saved once, however many times it is sent. When the
+  product's number moved while the card was open, nothing is saved yet: the box comes back empty
+  beside the new number, to be counted again, with the reason as it was typed. *New.*
 - **STOCK-56** The page Count history, from the Stock list's three dots, lists every count that
   differed, the newest first, 45 to a page: the product, what was counted and what the system said
   then, the reason, who and when, and how it differs from the movements before it as they are now,
   with what that is worth at the cost of its moment. A bill typed since, for a day before the count,
   may have filled the gap: then the row also says what the system says now. A count that matched
   when it was typed is not listed, even when a bill typed since shows that some went missing then:
-  the product's own page says so (STOCK-13). So the owners see what
-  went missing, until the bell tells them. *New: nothing marks what the workshop used itself, so a count is the
-  only place it shows, like 5 cans of brake cleaner nobody put on a job card. Its name says history,
-  because a row called Counts beside Count stock reads as the same thing.*
+  the product's own page says so (STOCK-13). So the owners see what went missing, until the bell
+  tells them. *New: nothing marks what the workshop used itself, so a count is the only place it
+  shows, like 5 cans of brake cleaner nobody put on a job card. Its name says history, because a row
+  called Counts reads as the place to count.*
 
 ## Low stock
 
@@ -177,20 +188,24 @@ Built with the products.
 
 ## The Stock list
 
-Built with the products. The chip Price rose comes with the selling price.
+Built with the products. The chip Cost went up comes with the selling price.
 
 - **STOCK-53** The Stock list, for every role, shows the products by category, then by name, one
   card for each category, two columns of them on a laptop. Each product has its number, its unit and
   how many are usually kept, and its row is filled from the left by how full the shelf is, up to one
-  line before the figures. Low, None left, Below zero and Price rose are words on it, never only a
-  colour. Its chips are All, Low stock, and two that are there only while a product is in them: Below
-  zero, and for a role that sees prices Price rose, the biggest rise first, where each row says what
-  one was bought at before and now, and the selling price. Its search looks in the whole list for a
-  product's name or its category, as the person types, and shows only what has every typed word, with
-  All lit and the chips still counting every product. 100 products to a page. A tap opens the
-  product's page.
-  Its three dots hold New product, Change a category, Turned-off products and Count history, then
-  Count stock (STOCK-58). *v1: `inventory_list.html`, its order, its fill and its search. v1,
+  line before the figures. Low, None left, Below zero and Cost went up are words on it, never only a
+  colour. Its chips are All, Low stock, and two that are there only while a product is in them:
+  Below zero, and for a role that sees prices Cost went up (STOCK-52). A chip with something
+  waiting, any of them but All, has its count in a soft amber bubble, as an unread count has; at 0
+  it is plain. In Cost went up, the biggest rise first, each product is a card of its own, and under
+  its row stand what one was bought at before and now, how much more that is, and what it is still
+  sold at: "You paid 1,120 per litre. Now 1,200, 7% more. You still sell it at 1,450 per litre." The
+  percent is worked out from the two figures as they are shown. Its search looks in the whole list
+  for a product's name or its category, as the person types, and shows only what has every typed
+  word, with All lit and the chips still counting every product. It reads only letters and digits,
+  so 5W30 finds 5W-30, and a typed word with neither counts for nothing. 100 products to a page. A
+  tap opens the product's page. Its three dots hold New product, Change a category, Turned-off
+  products and Count history. *v1: `inventory_list.html`, its order, its fill and its search. v1,
   changed: v1's search, while typing, saw only the page that was open, and Enter brought whole
   categories; low was told by a colour alone; and the number stood in a box that looked as if it
   could be typed into.*
@@ -255,11 +270,12 @@ Built with the purchases.
   months, the most often bought first, then the last bought, then by name, and at most 100, each
   with an empty quantity and an empty amount. A turned-off product is not among them (STOCK-5). An
   empty row is not saved, and a row with only one of the two asks for the other. Any other product
-  is found by its name or its category, and gets a row. One product may stand on two rows, as when a
-  bill lists one oil in two can sizes. With nothing typed nothing is saved, and the page says so. On
-  a phone a product takes one line until its quantity is typed, and then its amount shows under it,
-  so a long list stays short. *v1, changed: v1 ticked the products on one page and typed them on the
-  next, and saved an empty bill.*
+  is found by its name or its category, as on the Stock list (STOCK-53), and gets a row. The search
+  shows the first 8, and says when more match: "More match. Type more of the name." One product may
+  stand on two rows, as when a bill lists one oil in two can sizes. With nothing typed nothing is
+  saved, and the page says so. On a phone a product takes one line until its quantity is typed, and
+  then its amount shows under it, so a long list stays short. *v1, changed: v1 ticked the products
+  on one page and typed them on the next, and saved an empty bill.*
 - **STOCK-23** The amount is the line's, as the bill prints it, never the price of one. Beside it
   the page shows the price per unit it makes, and the one on the last bill that had this product,
   from any shop, so a rate typed as an amount is seen. Both are the bill's own, before any tax at
@@ -377,11 +393,11 @@ Built with the purchases.
   refused whole: the page opens again with the purchase as it is now, and with the reason as it was
   typed. A number or a date of the bill is saved all the same, because it undoes nothing, also when
   someone else took a line off meanwhile. *New.*
-- **STOCK-55** On New purchase and on Count stock, Enter goes to the next box and never saves, and
-  leaving the page with something typed asks first, on the card a job card has (JOB-47). On a
-  purchase, Enter in the search goes to the first product found, and the row it adds has the
-  keyboard. The card that counts one product has one box, so there Enter sends it, and a count that
-  differs still asks why (STOCK-9). *v1: its Opening Stock did both. Its New Bill did neither.*
+- **STOCK-55** On New purchase, Enter goes to the next box and never saves, and leaving the page with
+  something typed asks first, on the card a job card has (JOB-47). Enter in its search goes to the
+  first product found, and the row it adds has the keyboard. The card that counts a product has one
+  box, so there Enter sends it, and a count that differs still asks why (STOCK-9). *v1: its Opening
+  Stock did both. Its New Bill did neither.*
 
 ## A purchase that may be here already
 
@@ -518,42 +534,47 @@ Built with the cost.
 
 Built with the cost.
 
-- **STOCK-50** A product has a selling price per unit: what a customer usually pays for one, often
-  the MRP. Office and owners type it on the product's card. It is above zero, or empty for a thing
-  that is never sold or has no usual price. 0 is never a usual price: a part given free gets its 0 on
-  the job card, on purpose (SETTLE-55). The box says that for oil kept in litres it is the price of 1
-  litre, because the MRP on a can is the whole can's. The product keeps who typed it last, and when,
-  and its page says both. There is no markup box. *v1, changed: v1 had a markup, a percent on the
-  cost, 40 at first, and the job card worked a price out from it. Most products sell at MRP, where a
-  markup does not fit, and a typed price stands when the cost is not known and never falls with a
-  lucky offer.*
-- **STOCK-51** Beside its number, the product's page shows a role that sees prices the cost per unit,
-  the selling price, and what is left on each one, in rupees first and then as a whole percent of the
-  cost: selling price 1,500, cost 1,000, profit 500, 50%. What is left is worked out from the cost as
-  it is shown, so the three always add up. A product sold below its cost says Loss, in red. They are
-  only shown, and nothing reads the percent; free goods have none. With no cost known, or no selling
-  price, the page shows what there is. *v1: the markup badge, "markup, never margin". v1, changed:
-  shown, never typed, and the rupees are new.*
-- **STOCK-52** Price rose marks a product whose last two purchases, both typed after its selling
+- **STOCK-50** A product has a selling price: what a customer usually pays for one of its unit,
+  often the MRP. Office and owners type it on the product's card. It is above zero, or empty for a
+  thing customers do not pay for, or with no usual price. 0 is never a usual price: a part given
+  free gets its 0 on the job card, on purpose (SETTLE-55). The box has its unit in it, per litre,
+  and its help says only what is true for that unit: for a litre, that it is not the price of the
+  whole can, because the MRP on a can is the whole can's; for a piece, that it is often the MRP. The
+  product keeps who typed it last, and when, and its page says both. There is no markup box. *v1,
+  changed: v1 had a markup, a percent on the cost, 40 at first, and the job card worked a price out
+  from it. Most products sell at MRP, where a markup does not fit, and a typed price stands when the
+  cost is not known and never falls with a lucky offer.*
+- **STOCK-51** Beside its number, the product's page shows a role that sees prices three figures,
+  each with the product's own unit under it, per litre: Cost, the average of what was paid; the
+  selling price; and what is left on each one, in rupees first and then as a whole percent of the
+  cost: selling price 1,500, cost 1,000, profit 500, 50%. What is left is worked out from the cost
+  as it is shown, so the three always add up. A product sold below its cost says Loss, in red. They
+  are only shown, and nothing reads the percent; free goods have none. A quiet line under them says
+  who typed the selling price, and when. With no cost known, or no selling price, the page shows
+  what there is. *v1: the markup badge, "markup, never margin". v1, changed: shown, never typed, and
+  the rupees are new.*
+- **STOCK-52** Cost went up marks a product whose last two purchases, both typed after its selling
   price, cost more per unit than the last one typed before it, by more than 2%. With none before it,
   the price to compare with is the opening stock's cost per unit, or else the first purchase after
   it. So it is for every product on the go-live day, and for a new one, whose selling price is typed
   before its first purchase is saved. Before and after go by when a purchase was typed, because that
-  is what the person who typed the selling price could not know yet; which one is the last goes by
-  the day its goods came. What came on one day is one purchase: one bill with two can sizes is one,
-  and so are two bills, with a count between them or not (STOCK-11). But of one day, what was typed
-  before the selling price and what was typed after it are two, because the person knew only the
-  first. Free goods are no price (STOCK-23). It compares what the goods really cost, with their share
-  of the GST (STOCK-44), so a bill whose lines hold the GST and one that adds it at the bottom are
-  read the same way. The mark says the figures: "The last 2 purchases cost 1,200 per unit. It was
-  1,000 when the selling price 1,500 was typed." With none typed before it, the second sentence is
-  "The first one after the selling price 1,500 was typed cost 1,000." Beside it stand two ways on:
-  Change the price, which opens the product's card at its box, and Keep 1,500, which types the same
-  price again. A changed price takes the mark away, and so does Keep. Keep is about the
-  figures the person saw: when another purchase came meanwhile, nothing is saved and the page shows
-  the new ones. One dearer purchase marks nothing, like oil bought in a hurry, and a cheaper one
-  never does. *New (decided 2026-12-17): a price worked out from the cost followed a rise by
-  itself, and a typed one does not.*
+  is what the person who typed the selling price could not know yet. A purchase put right after the
+  selling price was typed still counts as known then, with its new figure. Which one is the last
+  goes by the day its goods came. What came on one day is one purchase: one bill with two can sizes
+  is one, and so are two bills, with a count between them or not (STOCK-11). But of one day, what
+  was typed before the selling price and what was typed after it are two, because the person knew
+  only the first. Free goods are no price (STOCK-23). It compares what the goods really cost, with
+  their share of the GST (STOCK-44), so a bill whose lines hold the GST and one that adds it at the
+  bottom are read the same way. The mark says the figures: "You paid 1,200 per litre on the last 2
+  purchases. It was 1,000 when the selling price 1,500 was typed." With none typed before it, the
+  second sentence is "It was 1,000 on the first purchase after the selling price 1,500 was typed."
+  Beside it stand two ways on: Change the price, which opens the product's card at its box, and Keep
+  1,500, which types the same price again. A changed price takes the mark away, and so does Keep.
+  Keep is about the figures the person saw: when another purchase came meanwhile, nothing is saved
+  and the page shows the new ones. One dearer purchase marks nothing, like oil bought in a hurry,
+  and a cheaper one never does. *New (decided 2026-12-17): a price worked out from the cost followed
+  a rise by itself, and a typed one does not. Its name was Price rose until 2026-12-21: price is the
+  word for the selling price here, so it read as the opposite of the case.*
 
 ## Who may do what
 
@@ -565,7 +586,7 @@ Built with each page.
   what a product costs: its cost per unit, what goods that came in cost, and what a count's
   difference is worth. It is a shop's price in another form, so What Office sees hides the two
   together. Two are for the selling price, one to see it and one to type it, and whoever types it
-  sees it. What is left on each one, and Price rose with its button Keep, say the cost and the
+  sees it. What is left on each one, and Cost went up with its button Keep, say the cost and the
   selling price, so they need both. *v1: `InventoryRBACTests`.*
 - **STOCK-35** A purchase's quantities are the stock side's, and its amounts the shop side's, each
   with its own permission (SHOP-76). A purchase is typed whole from its bill (STOCK-20), so its pages
@@ -579,7 +600,11 @@ Built with each page.
   Parts on the job card. Until then stock only comes in and is counted.
 - Opening stock and each shop's opening balance: with Go-live tools. A purchase dated before the
   go-live day is refused then, because its goods are in the opening count and its debt in the
-  opening balance. Price rose then reads the opening stock's cost per unit too (STOCK-52).
+  opening balance. Cost went up then reads the opening stock's cost per unit too (STOCK-52). It is a
+  first count of every product at once, each with its cost, so it needs a list of its own, where a
+  count is for one product (STOCK-9).
+- Counting many products on one page (STOCK-9): later, with no change to the data, if a workshop with
+  a big shelf asks.
 - Goods typed before their bill (STOCK-20). It is the way of a workshop with a store keeper, who
   receives first and is billed later, and of one whose bills come days later. It comes when such a
   workshop asks, and changes no old record: an amount may then be empty. Its three rules keep their

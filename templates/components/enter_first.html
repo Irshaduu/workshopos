@@ -1,0 +1,7 @@
+{% comment %}
+Enter in a box presses its form's first submit button, and on a page that asks something that would be an
+answer. This plain one stands before the answers, so Enter only sends the form again and the question stays
+(docs/DESIGN.md, Components). It is hidden by its size, not by display, because a browser may skip a button
+that has no box on the page. One that stands outside its form names it, with `form_id`.
+{% endcomment %}
+<button class="enter-first" type="submit"{% if form_id %} form="{{ form_id }}"{% endif %} tabindex="-1" aria-hidden="true"></button>

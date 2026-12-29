@@ -24,6 +24,7 @@ with what it found.
   <script src="{% static 'js/box-list.js' %}" type="module"></script>
   <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>
   <script src="{% static 'suppliers/purchase.js' %}" type="module"></script>
+  {% if perms.inventory.save_product %}<script src="{% static 'inventory/unit.js' %}" type="module"></script>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -68,7 +69,7 @@ with what it found.
         <div class="search"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg><input class="search__input" id="find-product" name="find" type="search" maxlength="201" value="{{ search }}" placeholder="{% translate 'Type its name or category' %}" autocomplete="off" spellcheck="false" hx-get="{{ opened.find_address }}" hx-trigger="input delay:300ms" hx-target="#products-found" hx-swap="innerHTML" hx-sync="this:replace"></div>
         <noscript><button class="btn" type="submit" formaction="{{ opened.find_address }}" formnovalidate>{% translate "Find" %}</button></noscript>
       </div>
-      <div id="products-found">{% if products is not None %}{% include "suppliers/_products_found.html" %}{% endif %}</div>
+      <div id="products-found">{% if found %}{% include "suppliers/_products_found.html" %}{% endif %}</div>
     </div>
   </section>
 

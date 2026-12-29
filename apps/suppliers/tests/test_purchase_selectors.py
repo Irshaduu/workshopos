@@ -13,7 +13,7 @@ from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.core.periods import Period, chosen_period
 from apps.inventory.models import Product
-from apps.inventory.selectors import costs_per_unit, price_rise_of
+from apps.inventory.selectors import cost_went_up_of, costs_per_unit
 from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers import selectors
 from apps.suppliers.models import Purchase
@@ -213,7 +213,7 @@ def test_stock_44_and_52_the_gst_counts_the_same_wherever_a_bill_has_it(
     member, workshop, branch, shop
 ):
     """One shop prints its amounts with the GST, and another adds it at the bottom: 10 litres for
-    11,800 either way. So what one costs is the same, and no price rose, until one really does."""
+    11,800 either way. So what one costs is the same, and none went up, until one really does."""
     oil = ProductFactory(workshop=workshop)
 
     def buy(days, amount, total):
@@ -231,12 +231,12 @@ def test_stock_44_and_52_the_gst_counts_the_same_wherever_a_bill_has_it(
     buy(10, "10000", "11800")
 
     assert costs_per_unit(workshop, branch, [oil.pk]) == {oil.pk: 1180}
-    assert price_rise_of(workshop, branch, oil) is None
+    assert cost_went_up_of(workshop, branch, oil) is None
 
     buy(5, "11000", "12980")
     buy(2, "11000", "12980")
-    rise = price_rise_of(workshop, branch, oil)
-    assert (rise.shown_before, rise.shown_last_two) == (1180, [1298])
+    mark = cost_went_up_of(workshop, branch, oil)
+    assert (mark.shown_before, mark.shown_last_two) == (1180, [1298])
 
 
 def test_stock_15_each_shop_counts_its_products_once_whatever_is_turned_off_since(

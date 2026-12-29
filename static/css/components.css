@@ -456,6 +456,23 @@
     color: inherit;
   }
 
+  /* A count that waits for someone, like Low stock's: a soft amber bubble, as an unread count has,
+     and the same on the dark chip that is lit (STOCK-53). */
+  .chips__count--waits,
+  .chips__one[aria-current="true"] .chips__count--waits {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--chip-bubble-size);
+    height: var(--chip-bubble-size);
+    padding: 0 var(--chip-bubble-pad);
+    border-radius: var(--radius-pill);
+    background: var(--color-warning-soft);
+    color: var(--color-warning-text);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+  }
+
   /* The one chip with a colour, because it asks for a decision, like the cars nobody holds. It
      keeps its red when lit (v1). */
   .chips__one--alert:not([aria-current="true"]) {
@@ -1755,13 +1772,21 @@
   }
 
   /* Words for a screen reader only, like how many a search found, or the word before a day. */
-  .sr-only {
+  .sr-only,
+  .enter-first {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  /* The plain send that Enter presses, before a page's answers (components/enter_first.html): for
+     no eye and for no screen reader. */
+  .enter-first {
+    padding: 0;
+    border: 0;
   }
 
   /* Screen states (docs/DESIGN.md), each designed once. */
@@ -1884,6 +1909,16 @@
 
   .notice .btn {
     flex: none;
+  }
+
+  /* A question takes the keyboard to be in view and to be heard, with room for the two answers
+     under it. It has nothing to press itself, so it has no ring (inventory/_same_name.html). */
+  .notice[tabindex="-1"] {
+    scroll-margin-bottom: calc(2 * var(--tap-min) + 3 * var(--space-4));
+  }
+
+  .notice[tabindex="-1"]:focus-visible {
+    outline: none;
   }
 
   /* The notice of a send that did not go (components/not_sent.html), which ships hidden. On a page

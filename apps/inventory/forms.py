@@ -4,7 +4,6 @@ A product's card holds only what its person's role may change: the selling price
 its own (STOCK-50, ROLE-13).
 """
 
-import uuid
 from decimal import Decimal
 
 from django import forms
@@ -19,6 +18,7 @@ from apps.core.text import kept_as_typed
 from apps.inventory.models import (
     NAME_MAX_LENGTH,
     NUMBER_DIGITS,
+    PER_UNIT,
     PRICE_ABOVE_ZERO,
     REASON_MAX_LENGTH,
     TYPE_A_CATEGORY,
@@ -45,14 +45,39 @@ class StockSearchForm(ListSearchForm):
 # ---------------------------------------------------------------------------------------
 
 
+#: The help of the selling price: what is true for the unit chosen, and for any while none is
+#: (STOCK-50). The MRP on a can is the whole can's, and oil is kept in litres (STOCK-4).
+USUALLY_PAYS = _("What a customer usually pays for one.")
+USUALLY_PAYS_FOR = {
+    Unit.PIECE: _("What a customer usually pays for 1 piece, often the MRP."),
+    Unit.LITRE: _("What a customer usually pays for 1 litre, not for the whole can."),
+    Unit.KILOGRAM: _("What a customer usually pays for 1 kg."),
+    Unit.METRE: _("What a customer usually pays for 1 metre."),
+}
+
+
+class UnitBox(forms.Select):
+    """The list of units. Each carries the words that the boxes beside it say once it is chosen, so
+    the card's script only shows them (inventory/unit.js, STOCK-1)."""
+
+    def create_option(self, name, value, *args, **kwargs):
+        option = super().create_option(name, value, *args, **kwargs)
+        option["attrs"] |= {
+            "data-per-unit": PER_UNIT.get(value, ""),
+            "data-usually-pays": USUALLY_PAYS_FOR.get(value, USUALLY_PAYS),
+        }
+        return option
+
+
 class ProductForm(forms.Form):
     """New product's card, and Edit product's when it is given the product (STOCK-1, STOCK-54).
 
     Each box of Edit product keeps the value its card opened with, in a hidden opening value, so
-    changes() gives only what this person changed (ADR-0030). It has no unit once the product has
-    moved, because its old numbers would change their meaning (STOCK-4), and no selling price for a
-    role that may not type one (STOCK-50). The name's two rules this form cannot check, that it is
-    free and that no other category has it, come from the service.
+    changes() gives only what this person changed (ADR-0030). A new product's unit opens with
+    Choose, because one nobody looked at would be wrong for ever (STOCK-1). There is no box for it
+    once the product has moved, because its old numbers would change their meaning (STOCK-4), and no
+    selling price for a role that may not type one (STOCK-50). The name's two rules this form cannot
+    check, that it is free and that no other product's looks like it, come from the service.
     """
 
     category = WordsField(
@@ -67,29 +92,28 @@ class ProductForm(forms.Form):
         label=_("Name"),
         max_length=NAME_MAX_LENGTH,
         error_messages={"required": TYPE_A_NAME},
-        help_text=_("The brand and the kind, like 5W-30 Castrol Edge."),
+        help_text=_(
+            "The brand and the kind or size, like Castrol Edge 5W-30. For oil, leave out the can's "
+            "size."
+        ),
         widget=text_box(spellcheck="false"),
     )
     unit = forms.ChoiceField(
         label=_("Unit"),
-        choices=Unit,
-        initial=Unit.PIECE,
-        widget=forms.Select(attrs={"class": "field__input"}),
+        choices=[("", _("Choose")), *Unit.choices],
+        error_messages={"required": _("Choose its unit.")},
+        widget=UnitBox(attrs={"class": "field__input", "data-says-unit": True}),
     )
     usually_kept = QuantityFormField(
         label=_("Usually kept"),
-        help_text=_("How many when the shelf is full. Low stock is measured from it."),
+        help_text=_("How many when the shelf is full. Low stock warns at a quarter."),
     )
     selling_price = MoneyFormField(
         label=_("Selling price"),
         required=False,
-        is_per_unit=True,
         error_messages={"min_value": PRICE_ABOVE_ZERO},
-        # The MRP on a can is the whole can's, and oil is kept in litres (STOCK-4).
-        help_text=_(
-            "What a customer usually pays for one, often the MRP. For oil kept in litres, type the "
-            "price of 1 litre, not of the can. Leave it empty if it is never sold."
-        ),
+        # What the page says before it is for the unit chosen (usually_pays).
+        help_text=_("Leave it empty if customers do not pay for it, like grease."),
     )
 
     def __init__(self, *args, may_price, product=None, unit_is_fixed=False, **kwargs):
@@ -105,6 +129,9 @@ class ProductForm(forms.Form):
             # New product starts with its category.
             self.fields["category"].widget.attrs["autofocus"] = True
         else:
+            if "unit" in self.fields:
+                # It has one, so there is nothing to choose first.
+                self.fields["unit"].choices = Unit.choices
             for name, field in self.fields.items():
                 value = getattr(product, name)
                 field.initial = value.name if name == "category" else value
@@ -116,10 +143,24 @@ class ProductForm(forms.Form):
 
     @property
     def unit_now(self):
-        """The unit the boxes stand in: the one typed, or the product's when it has no box."""
-        if "unit" not in self.fields:
-            return self.product.unit
-        return self.cleaned_data.get("unit", Unit.PIECE)
+        """The unit the boxes stand in: the one chosen, or the product's own; None until one is."""
+        unit = self["unit"].value() if "unit" in self.fields else self.product.unit
+        return Unit(unit) if unit in Unit.values else None
+
+    @property
+    def unit_word(self):
+        """What the chip beside how many are kept says: litre. Nothing until a unit is chosen."""
+        return self.unit_now.label if self.unit_now else ""
+
+    @property
+    def per_unit(self):
+        """What the chip beside the selling price says: per litre. Nothing until one is chosen."""
+        return PER_UNIT.get(self.unit_now, "")
+
+    @property
+    def usually_pays(self):
+        """What the selling price is, in the unit chosen (STOCK-50)."""
+        return USUALLY_PAYS_FOR.get(self.unit_now, USUALLY_PAYS)
 
     def clean(self):
         cleaned = super().clean()
@@ -184,127 +225,67 @@ class CategoryForm(forms.Form):
 # ---------------------------------------------------------------------------------------
 
 
-def counted_box(product_key):
-    """The name of a product's box on a count."""
-    return f"counted-{product_key}"
-
-
-def said_box(product_key):
-    """The name of what the system said beside it as the page opened (STOCK-12)."""
-    return f"said-{product_key}"
-
-
-def keys_of_boxes(data):
-    """The products whose boxes a send holds, so the page can come back with just those, wherever
-    they stand on the list by now. A name that holds no key is none of ours."""
-    keys = []
-    for name in data:
-        if name.startswith("said-"):
-            try:
-                keys.append(uuid.UUID(name.removeprefix("said-")))
-            except ValueError:
-                continue
-    return keys
-
-
-def asks_the_difference(product_key):
-    """What makes the box of a count's card ask the server what its number would change, 300 ms
-    after the last key, as a list's search does (STOCK-9, ADR-0016)."""
-    return {
-        "hx-get": reverse("inventory:count_difference", kwargs={"key": product_key}),
-        "hx-trigger": "input changed delay:300ms",
-        "hx-target": "#count-difference",
-        "hx-swap": "innerHTML",
-        "hx-sync": "this:replace",
-    }
-
-
 class CountForm(forms.Form):
-    """The boxes of a count: one for each product on the page, where only the ones filled are saved,
-    and one reason for all that differ (STOCK-9). Each box comes back beside what the system said as
-    the page opened, so a number that moved since is never counted over (STOCK-12). The card of one
-    product (`alone`) takes the keyboard, and says what its number would change as it is typed."""
+    """The card that counts one product (STOCK-9): how many are really there, and why that is not
+    what the system says, which the page asks only once it differs. It takes the keyboard, and as
+    the number is typed it asks the server what that would change, 300 ms after the last key, as a
+    list's search does (ADR-0016). It comes back beside what the system said as the card opened, so
+    a number that moved since is never counted over (STOCK-12)."""
 
+    counted = QuantityFormField(
+        label=_("How many are really there?"),
+        allow_zero=True,
+        error_messages={"required": _("Type how many are really there.")},
+    )
     reason = WordsField(
         label=_("Why is the count different?"),
         required=False,
         max_length=REASON_MAX_LENGTH,
-        help_text=_("One reason for all that differ, like used in the workshop."),
+        help_text=_("Like spilled, or used in the workshop."),
         widget=text_box(),
     )
 
-    def __init__(self, *args, rows, alone=False, **kwargs):
+    def __init__(self, *args, shelf, **kwargs):
         kwargs.setdefault("auto_id", "count-%s")
         super().__init__(*args, **kwargs)
-        self.rows, self.alone = list(rows), alone
-        if alone:
-            self.fields["reason"].help_text = _("Like spilled, or used in the workshop.")
-        for row in self.rows:
-            key = row.product.pk
-            attrs = {
-                "class": "field__input num",
-                "inputmode": "decimal",
-                "autocomplete": "off",
-                # Nothing to read, but it lets the page's styles tell an empty box.
-                "placeholder": " ",
-            }
-            if alone:
-                attrs |= {"autofocus": True, **asks_the_difference(key)}
-            self.fields[counted_box(key)] = QuantityFormField(
-                label=row.product.name,
-                allow_zero=True,
-                required=False,
-                widget=forms.TextInput(attrs=attrs),
-            )
+        self.shelf = shelf
+        self.fields["counted"].widget.attrs |= {
+            "class": "field__input num",
+            "autocomplete": "off",
+            "autofocus": True,
+            "hx-get": reverse("inventory:count_difference", kwargs={"key": shelf.product.pk}),
+            "hx-trigger": "input changed delay:300ms",
+            "hx-target": "#count-difference",
+            "hx-swap": "innerHTML",
+            "hx-sync": "this:replace",
+        }
 
-    def clean(self):
-        cleaned = super().clean()
-        for row in self.rows:
-            box = counted_box(row.product.pk)
-            counted = cleaned.get(box)
-            if counted is None:
-                continue
-            if not row.product.is_active:
-                self.add_error(box, _("It is turned off now, so it cannot be counted."))
-            elif problem := unit_problem(row.product.unit, counted):
-                self.add_error(box, problem)
-        return cleaned
-
-    def with_box(self, row):
-        """A product's row with its own box, for the page to lay out."""
-        return row, self[counted_box(row.product.pk)]
-
-    def boxes(self):
-        return [self.with_box(row) for row in self.rows]
+    def clean_counted(self):
+        counted = self.cleaned_data["counted"]
+        if problem := unit_problem(self.shelf.product.unit, counted):
+            raise ValidationError(problem)
+        return counted
 
     def typed(self):
-        """The boxes that were filled, for the service, once the form is valid."""
-        return [
-            TypedCount(row.product.pk, counted, self._said(row.product.pk))
-            for row in self.rows
-            if (counted := self.cleaned_data.get(counted_box(row.product.pk))) is not None
-        ]
+        """The count for the service, once the form is valid."""
+        return TypedCount(self.shelf.product.pk, self.cleaned_data["counted"], self._said())
 
-    def count_again(self, moved):
-        """The same boxes for a page that comes back because the number of some products moved while
-        it was open (STOCK-12): theirs are empty, and say so, and every other keeps what was
-        typed."""
+    def count_again(self):
+        """The same card for a product whose number moved while it was open (STOCK-12): its box is
+        empty, and says why, and the reason stays as it was typed."""
         data = self.data.copy()
-        for product in moved:
-            data[counted_box(product.pk)] = ""
-        again = CountForm(data, rows=self.rows, alone=self.alone)
-        for product in moved:
-            again.add_error(
-                counted_box(product.pk),
-                _("Its number moved while you were counting. Count it again."),
-            )
+        data["counted"] = ""
+        again = CountForm(data, shelf=self.shelf)
+        again.fields["counted"].error_messages["required"] = _(
+            "Its number moved while you were counting. Count it again."
+        )
         return again
 
-    def _said(self, product_key):
-        """What the system said as the page opened; None when the send does not hold a number there,
+    def _said(self):
+        """What the system said as the card opened; None when the send does not hold a number there,
         so it never matches the number now."""
         box = forms.DecimalField(max_digits=NUMBER_DIGITS, decimal_places=2)
         try:
-            return Decimal(box.clean(self.data.get(said_box(product_key), "")))
+            return Decimal(box.clean(self.data.get("said", "")))
         except ValidationError:
             return None

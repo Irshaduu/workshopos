@@ -1,0 +1,20 @@
+{% load i18n static %}
+{% comment %}
+Why a product is marked Cost went up (STOCK-52), with the figures, and the two ways on for a role that may
+type the selling price: Change the price opens Edit product at its box, for a role that may change the
+product, and Keep types the same price again, which takes the mark away. Keep sends what the mark said, so a
+yes is about what the person saw. With no purchase typed before the selling price, it says which one it
+compares with. It says paid, because cost is the average in the tile over it.
+{% endcomment %}
+<div class="notice notice--warning cost-went-up">
+  <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#trending-up"></use></svg>
+  {% with before=went_up.shown_before|floatformat:"-2g" price=went_up.selling_price|floatformat:"-2g" per_unit=product.per_unit %}
+  <p class="notice__text">{% if went_up.shown_last_two|length == 1 %}{% blocktranslate with both=went_up.now|floatformat:"-2g" %}You paid {{ both }} {{ per_unit }} on the last 2 purchases.{% endblocktranslate %}{% else %}{% blocktranslate with older=went_up.shown_last_two.0|floatformat:"-2g" newest=went_up.now|floatformat:"-2g" %}You paid {{ older }} and {{ newest }} {{ per_unit }} on the last 2 purchases.{% endblocktranslate %}{% endif %} {% if went_up.was_known %}{% blocktranslate %}It was {{ before }} when the selling price {{ price }} was typed.{% endblocktranslate %}{% else %}{% blocktranslate %}It was {{ before }} on the first purchase after the selling price {{ price }} was typed.{% endblocktranslate %}{% endif %}</p>
+  {% if perms.inventory.save_selling_price %}
+    <div class="cost-went-up__ways">
+      {% if edit %}<a class="btn btn--small" href="{% url 'inventory:edit_product' product.pk %}" data-dialog-open="edit-product" data-dialog-focus="edit-selling_price">{% translate "Change the price" %}</a>{% endif %}
+      <form action="{% url 'inventory:keep_selling_price' product.pk %}" method="post">{% csrf_token %}<button class="btn btn--small" type="submit" name="seen" value="{{ went_up.seen }}">{% blocktranslate %}Keep {{ price }}{% endblocktranslate %}</button></form>
+    </div>
+  {% endif %}
+  {% endwith %}
+</div>

@@ -25,9 +25,9 @@ the count (ADR-0046), and the stock shops, on the same shop records: a purchase 
 shop's bill, and puts its goods on the shelf and its total in what is to pay. Each purchase has its
 paid mark, and a stock shop has the same plain statement. Each product has its cost per unit, the
 average of what was really paid, and its selling price, with what is left on each one and a mark when
-its price rose. The screens of the stock and the shops were then looked at again one by one, and are
-made clearer in small steps, starting with one look for every form. Parts on the job card comes
-after them. The read-only Job card view comes after go-live,
+its cost went up. The screens of the stock and the shops were then looked at again one by one, and are
+made clearer in small steps: one look for every form is built, and the stock's own pages. Parts on
+the job card comes after them. The read-only Job card view comes after go-live,
 with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -239,8 +239,7 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       `docs/rules/stock.md`)
   - built: the stock: the products, by category, with how many of each are on
     the shelf, worked out from its stock movements; Low stock; a page for each
-    product with all that moved it; and the count, of one product or of many,
-    with Count history
+    product with all that moved it; and the count, with Count history
   - built: the stock shops, with their list, their pages and their payments, on
     the same records as the spare shops; and their purchases, each typed from
     the shop's bill, with the GST read from its total, one card for all there
@@ -251,12 +250,15 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     statement, each purchase with its goods as its bill has them
   - built: the cost per unit of each product, the average of what was really
     paid, walked from its movements each time it is read; its selling price, with
-    what is left on each one; Price rose, when what it costs went up and the
+    what is left on each one; Cost went up, when it is bought dearer and the
     selling price stayed; and what a count found, in rupees
 - [~] The stock and the shops made clearer, after a look at each of their screens
   - built: one look for every box to type in, on every form: the rupee sign or the unit
     inside it, a hint under its whole row that keeps every fact, and the box in use a
     little warm (`docs/DESIGN.md`)
+  - built: the stock's pages: one oil stays one product, however its grade is spelled; a
+    new product's unit is chosen, never guessed; each price says its unit's own word; one
+    way to count, from the product's own page; and Cost went up, with what to do first
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received

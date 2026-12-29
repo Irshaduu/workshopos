@@ -128,17 +128,30 @@ def test_stock_4_a_quantity_stands_with_its_unit(quantity, unit, said):
 
 
 def test_stock_4_every_unit_has_its_words():
-    names = {unit: Product(unit=unit).unit_name for unit in Unit}
-    assert names == {
-        Unit.PIECE: "piece",
-        Unit.LITRE: "litre",
-        Unit.KILOGRAM: "kg",
-        Unit.METRE: "metre",
-    }
+    """One word in a box and on a new product's card, and one beside a price."""
+    products = [Product(unit=unit) for unit in Unit]
+    assert [(one.get_unit_display(), one.per_unit) for one in products] == [
+        ("piece", "per piece"),
+        ("litre", "per litre"),
+        ("kg", "per kg"),
+        ("metre", "per metre"),
+    ]
     for unit in Unit:
         product = Product(unit=unit, usually_kept=Decimal("2"))
         assert product.units
         assert product.shown_usually.startswith("2 ")
+
+
+@pytest.mark.django_db
+def test_stock_1_a_product_is_never_saved_with_a_unit_nobody_chose():
+    common = {"workshop": WorkshopFactory(), "name": "5W-30", "usually_kept": 20}
+    common["category"] = CategoryFactory(workshop=common["workshop"])
+
+    with pytest.raises(ValidationError) as refused:
+        Product(**common).full_clean()
+
+    assert refused.value.message_dict == {"unit": ["This field cannot be blank."]}
+    refused_by_postgresql(lambda: Product(**common).save(), "product_unit_known")
 
 
 # A stock movement.

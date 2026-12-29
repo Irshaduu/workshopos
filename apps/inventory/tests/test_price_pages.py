@@ -1,23 +1,22 @@
-"""The prices on the stock's pages (docs/rules/stock.md): a product's cost per unit, its selling
-price and what is left on each one, the mark Price rose with its two ways on, what a count found in
-rupees, and who sees which of them. The rules themselves are tested at their selectors and services
+"""The prices on the stock's pages (docs/rules/stock.md): a product's cost, its selling price and
+what is left on each one, the mark Cost went up with its two ways on, what a count found in rupees,
+and who sees which of them. The rules themselves are tested at their selectors and services
 (test_costs.py, test_prices.py); the card that opens at its box, in tests/e2e/test_stock.py.
 """
 
 import re
-import uuid
 from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from apps.accounts.models import Role
 from apps.accounts.roles import PERMISSIONS
 from apps.accounts.tests.factories import MembershipFactory, UserFactory
 from apps.core.tests.page_reader import notices_of
-from apps.inventory.models import Product
+from apps.inventory.models import Product, Unit
 from apps.inventory.tests.factories import StockMovementFactory
 from apps.inventory.tests.test_pages import (
     LIST,
@@ -38,6 +37,7 @@ pytestmark = pytest.mark.django_db
 
 D = Decimal
 COUNT_HISTORY = "/stock/count-history/"
+COST_WENT_UP = f"{LIST}?show=cost-went-up"
 
 
 @pytest.fixture
@@ -111,13 +111,15 @@ def test_stock_51_the_page_shows_the_cost_the_selling_price_and_what_is_left(cli
 
     html = content(client.get(address("product", oil)))
 
-    day = days_ago(30)
-    typed_on = f"{day.astimezone(timezone.get_current_timezone()).day} "
-    on_the_shelf, cost, price, left = map(rupees, tiles_of(html))
-    assert on_the_shelf == "On the shelf 7 litres"
-    assert cost == "Cost per unit Rs 1,057.14 average of what was paid"
-    assert price.startswith(f"Selling price per unit Rs 1,500 typed by Ravi, {typed_on}")
-    assert left == "Profit per unit Rs 442.86 42% on the cost"
+    assert [rupees(tile) for tile in tiles_of(html)] == [
+        "On the shelf 7 litres",
+        "Cost Rs 1,057.14 average paid per litre",
+        "Selling price Rs 1,500 per litre",
+        "Profit Rs 442.86 per litre 42% on the cost",
+    ]
+    typed_on = date_format(timezone.localdate(days_ago(30)))
+    note = words_of(part_of(html, '<p class="tiles-note">', "</p>"))
+    assert note == f"Selling price typed by Ravi on {typed_on} ."
 
 
 def test_stock_51_sold_below_its_cost_the_page_says_loss(client, office):
@@ -126,7 +128,7 @@ def test_stock_51_sold_below_its_cost_the_page_says_loss(client, office):
 
     html = content(client.get(address("product", oil)))
 
-    assert rupees(tiles_of(html)[-1]) == "Loss per unit Rs 100 10% under the cost"
+    assert rupees(tiles_of(html)[-1]) == "Loss Rs 100 per litre 10% under the cost"
     assert '<div class="tile tile--owed"><dt>Loss' in html
 
 
@@ -136,12 +138,14 @@ def test_stock_42_and_51_with_no_cost_or_no_price_the_page_shows_what_there_is(c
     unpriced = a_product(office, number=10)
 
     html = content(client.get(address("product", counted_only)))
-    assert tiles_of(html)[1] == "Cost per unit Not known no price paid yet"
+    assert tiles_of(html)[1] == "Cost Not known no price paid yet"
     assert len(tiles_of(html)) == 3
 
     html = content(client.get(address("product", unpriced)))
-    assert rupees(tiles_of(html)[1]) == "Cost per unit Rs 100 average of what was paid"
-    assert tiles_of(html)[2:] == ["Selling price per unit Not typed"]
+    assert rupees(tiles_of(html)[1]) == "Cost Rs 100 average paid per litre"
+    assert tiles_of(html)[2:] == ["Selling price Not typed"]
+    # Nobody typed one, so nothing says who.
+    assert "tiles-note" not in html
 
 
 def test_stock_42_free_goods_cost_0_and_no_percent_of_it_is_said(client, office):
@@ -150,27 +154,39 @@ def test_stock_42_free_goods_cost_0_and_no_percent_of_it_is_said(client, office)
 
     html = content(client.get(address("product", oil)))
 
-    assert rupees(tiles_of(html)[1]).startswith("Cost per unit Rs 0 ")
-    assert rupees(tiles_of(html)[3]) == "Profit per unit Rs 1,500"
+    assert rupees(tiles_of(html)[1]).startswith("Cost Rs 0 ")
+    assert rupees(tiles_of(html)[3]) == "Profit Rs 1,500 per litre"
     move = part_of(html, '<ol class="moves">', "</ol>")
-    assert '<span class="move__under">free</span>' in move
+    assert '<span class="move__under">Free</span>' in move
     # A cost under half a paisa is no gift.
     came_in(oil, 4, D("0.01"), quantity=10)
-    assert "cost 0 per unit" in content(client.get(address("product", oil)))
+    assert "Paid 0 per litre" in content(client.get(address("product", oil)))
 
 
-# Price rose (STOCK-52).
+def test_stock_4_and_51_every_price_says_the_products_own_unit(client, office):
+    hose = priced(office, 120, name="Vacuum hose 4 mm", category="Hose", unit=Unit.METRE)
+    came_in(hose, 5, 800)
+
+    words = words_of(content(client.get(address("product", hose))))
+
+    assert "average paid per metre" in words
+    assert "Paid 80 per metre" in words
+    assert "per unit" not in words
 
 
-def test_stock_52_the_page_says_why_the_price_rose_with_two_ways_on(client, office):
+# Cost went up (STOCK-52).
+
+
+def test_stock_52_the_page_says_why_the_cost_went_up_with_two_ways_on(client, office):
     oil = risen(office)
 
     html = content(client.get(address("product", oil)))
 
-    notice = part_of(html, '<div class="notice notice--warning price-rose">', "</form>")
+    notice = part_of(html, '<div class="notice notice--warning cost-went-up">', "</form>")
+    # Paid, because cost is only the average, in the tile over it (STOCK-51).
     assert words_of(notice) == (
-        "The last 2 purchases cost 1,180 and 1,200 per unit. It was 1,000 when the selling price "
-        "1,500 was typed. Change the price Keep 1,500"
+        "You paid 1,180 and 1,200 per litre on the last 2 purchases. It was 1,000 when the selling "
+        "price 1,500 was typed. Change the price Keep 1,500"
     )
     # Change the price opens the product's card at its box, and works with no script too.
     assert f'href="{address("edit_product", oil)}" data-dialog-open="edit-product"' in notice
@@ -185,7 +201,7 @@ def test_stock_52_two_purchases_at_one_price_are_one_figure(client, office):
 
     words = words_of(content(client.get(address("product", oil))))
 
-    assert "The last 2 purchases cost 1,200 per unit. It was 1,000 when" in words
+    assert "You paid 1,200 per litre on the last 2 purchases. It was 1,000 when" in words
 
 
 def test_stock_52_with_no_purchase_before_the_price_the_page_says_what_it_compares_with(
@@ -200,10 +216,10 @@ def test_stock_52_with_no_purchase_before_the_price_the_page_says_what_it_compar
     words = words_of(content(client.get(address("product", oil))))
 
     assert (
-        "The last 2 purchases cost 1,200 per unit. The first one after the selling price 1,500 was "
-        "typed cost 1,000."
+        "You paid 1,200 per litre on the last 2 purchases. It was 1,000 on the first purchase "
+        "after the selling price 1,500 was typed."
     ) in words
-    assert "It was" not in words
+    assert "It was 1,000 when" not in words
 
 
 def test_stock_52_keep_takes_the_mark_away_and_says_the_price_stays(client, office):
@@ -214,7 +230,7 @@ def test_stock_52_keep_takes_the_mark_away_and_says_the_price_stays(client, offi
 
     assert answer.url == address("product", oil)
     assert notices_of(answer) == ["The selling price of 5W-30 Castrol Edge stays 1,500."]
-    assert "price-rose" not in content(client.get(answer.url))
+    assert "cost-went-up" not in content(client.get(answer.url))
     oil.refresh_from_db()
     assert oil.selling_price_typed_by == office.user
     # A double tap says the same.
@@ -239,7 +255,7 @@ def test_stock_52_keep_after_one_more_purchase_saves_nothing_and_shows_the_new_f
 
     words = words_of(answer.text)
     assert "Nothing was saved, because its prices moved meanwhile. Look at them again." in words
-    assert "The last 2 purchases cost 1,200 and 1,400 per unit." in words
+    assert "You paid 1,200 and 1,400 per litre on the last 2 purchases." in words
 
 
 def test_stock_52_keep_says_the_price_someone_else_typed_meanwhile(client, office):
@@ -283,26 +299,41 @@ def test_sign_38_a_get_of_the_keeping_address_shows_the_page(client, office):
     assert oil.selling_price_typed_by != office.user
 
 
-def test_stock_53_the_stock_list_marks_a_product_whose_price_rose(client, office):
+def test_stock_53_the_stock_list_marks_a_product_whose_cost_went_up(client, office):
     oil = risen(office, usually_kept=20)
     a_product(office, "0W-20 Mobil 1", number=15)
 
     everything = content(client.get(LIST))
-    assert "Price rose</span>" in row_of(everything, oil)
-    assert everything.count("Price rose</span>") == 1
-    assert 'href="/stock/?show=rose">Price rose <span class="chips__count num">1</span>' in (
-        everything
-    )
+    assert "Cost went up</span>" in row_of(everything, oil)
+    assert everything.count("Cost went up</span>") == 1
+    chip = 'href="/stock/?show=cost-went-up">Cost went up <span class="chips__count '
+    assert f'{chip}chips__count--waits num">1</span>' in everything
 
-    html = content(client.get(f"{LIST}?show=rose"))
+    html = content(client.get(COST_WENT_UP))
+    # What to do comes first.
     note = (
-        "The last 2 purchases cost more than before, and the selling price stayed. The biggest "
-        "rise first."
+        "Check the selling price of these. You paid more for each on its last 2 purchases, and its "
+        "selling price is still the same. Open one to change it or keep it. The biggest rise is "
+        "first."
     )
     assert note in words_of(html)
-    row = words_of(row_of(html, oil))
-    assert "Engine oil Bought at 1,000, now at 1,200 per unit. Selling price 1,500." in row
+    assert html.count('<li class="cost-card"') == 1
+    card = words_of(row_of(html, oil))
+    assert "5W-30 Castrol Edge Engine oil" in card
+    money = "You paid 1,000 per litre. Now 1,200, 20% more . You still sell it at 1,500 per litre."
+    assert card.endswith(money)
     assert "0W-20 Mobil 1" not in html
+
+
+def test_stock_53_an_old_price_that_shows_as_0_says_no_percent(client, office):
+    """Under half a paisa: a list never fails over one product nobody could price better."""
+    oil = priced(office)
+    for ago, cost in ((40, "0.01"), (20, 10000), (10, 10000)):
+        came_in(oil, ago, D(cost))
+
+    card = words_of(row_of(content(client.get(COST_WENT_UP)), oil))
+
+    assert "You paid 0 per litre. Now 1,000. You still sell it at 1,500 per litre." in card
 
 
 # Typing the selling price (STOCK-50).
@@ -330,52 +361,25 @@ def test_stock_50_a_wrong_price_comes_back_beside_its_box(client, office):
 
 
 def test_stock_50_the_box_says_it_is_for_one_litre_and_not_for_the_can(client, office):
-    card = words_of(card_of(content(client.get(new_address())), "new-product"))
+    oil = a_product(office, number=3)
 
-    assert "Selling price per unit" in card
-    assert "For oil kept in litres, type the price of 1 litre, not of the can." in card
+    card = words_of(card_of(content(client.get(address("edit_product", oil))), "edit-product"))
+
+    assert (
+        "Selling price &#8377; per litre What a customer usually pays for 1 litre, not for" in card
+    )
 
 
 # What a count found, in rupees (STOCK-9, STOCK-43, STOCK-56).
 
 
-def count_address(product):
-    keys = {"key": product.pk, "count_key": uuid.uuid7()}
-    return reverse("inventory:count_product", kwargs=keys)
-
-
 def test_stock_9_the_line_under_a_counts_box_says_what_it_is_worth(client, office):
     oil = a_product(office)
     came_in(oil, 5, 10000)
-    asked = {f"counted-{oil.pk}": "8.5"}
 
-    line = client.get(address("count_difference", oil), asked).text
+    line = client.get(address("count_difference", oil), {"counted": "8.5"}).text
 
     assert "1.5 litres less than the system says, worth 1,500." in line
-
-
-def test_stock_9_the_look_at_many_says_what_each_is_worth(client, office):
-    oil, grease = a_product(office), a_product(office, "Grease")
-    free = a_product(office, "Brake cleaner")
-    came_in(oil, 5, 10000)
-    came_in(free, 5, 0)
-    counts = {oil: ("8.5", "10.00"), grease: ("2", "0.00"), free: ("9", "10.00")}
-    boxes = {}
-    for product, (number, said) in counts.items():
-        boxes |= {f"counted-{product.pk}": number, f"said-{product.pk}": said}
-
-    html = content(
-        client.post(reverse("inventory:count_stock", kwargs={"key": uuid.uuid7()}), boxes)
-    )
-
-    rows = part_of(html, '<ul class="look">', "</ul>").split("</li>")[:-1]
-    assert [words_of(row) for row in rows] == [
-        "5W-30 Castrol Edge 1.5 litres less 8.5 litres counted, the system says 10 worth 1,500",
-        # Free goods are worth 0, which is said.
-        "Brake cleaner 1 litre less 9 litres counted, the system says 10 worth 0",
-        # No purchase yet, so nothing is said of its value, and never 0.
-        "Grease 2 litres more 2 litres counted, the system says 0",
-    ]
 
 
 def test_stock_56_count_history_says_what_each_difference_was_worth(client, office):
@@ -412,7 +416,7 @@ def count_row_of(client, product):
     html = content(client.get(address("product", product)))
     moves = part_of(html, '<ol class="moves">', "</ol>")
     rows = [words_of(move) for move in moves.split("</li>")]
-    return next(row.split(" ", 3)[3] for row in rows if "Counted" in row)
+    return next(row[row.index("Counted") :] for row in rows if "Counted" in row)
 
 
 @pytest.mark.parametrize(
@@ -462,7 +466,7 @@ def test_stock_42_a_count_says_worth_0_for_free_goods_and_nothing_while_not_know
     assert said.startswith("Counted 4 litres 4 litres more than the system said. The first count.")
 
     def line(product, number):
-        asked = {f"counted-{product.pk}": number}
+        asked = {"counted": number}
         return words_of(client.get(address("count_difference", product), asked).text)
 
     assert line(free, "7") == "1 litre less than the system says, worth 0."
@@ -474,13 +478,14 @@ def test_stock_42_a_count_says_worth_0_for_free_goods_and_nothing_while_not_know
 
 # Who sees what (STOCK-34, ROLE-16).
 
-#: What each permission shows on a product's page with a price that rose, a count and goods.
+#: What each permission shows on a product's page with a cost that went up, a count and goods.
 EVERY_PRICE = {
-    "the cost's tile": "Cost <span",
-    "the selling price's tile": "Selling price <span",
-    "what is left": "Profit <span",
-    "why the price rose": "price-rose",
-    "what goods cost": "cost 1,200 per unit",
+    "the cost's tile": "<dt>Cost</dt>",
+    "the selling price's tile": "<dt>Selling price</dt>",
+    "who typed it": "tiles-note",
+    "what is left": "<dt>Profit</dt>",
+    "why the cost went up": "cost-went-up",
+    "what goods cost": "Paid 1,200 per litre",
     "what a count is worth": "worth",
     "a rupee sign": "&#8377;",
 }
@@ -506,14 +511,14 @@ def test_role_16_floor_is_sent_no_price_on_any_stock_page(client, office, produc
     pages = [
         client.get(address("product", oil)).text,
         client.get(LIST).text,
-        client.get(f"{LIST}?show=rose").text,
+        client.get(COST_WENT_UP).text,
         client.get(f"{LIST}?search=castrol", headers={"HX-Request": "true"}).text,
-        client.get(address("count_difference", oil), {f"counted-{oil.pk}": "8"}).text,
+        client.get(address("count_difference", oil), {"counted": "8"}).text,
     ]
 
     for html in pages:
         assert shown_on(html) == set()
-        for figure in ("1,500", "1,000", "1,180", "1,200", "Price rose", "Cost", "Selling"):
+        for figure in ("1,500", "1,000", "1,180", "1,200", "Cost", "Selling", "Paid", "per litre"):
             assert figure not in html
     # The words of a count stand without their rupees.
     assert "Counted 29 litres 1 litre less than the system said. Spilled." in words_of(pages[0])
@@ -529,12 +534,10 @@ def test_stock_34_the_cost_and_the_selling_price_are_two_permissions(
     monkeypatch.setitem(PERMISSIONS, "inventory.see_cost", frozenset({Role.OWNER}))
 
     page = content(client.get(address("product", oil)))
-    assert shown_on(page) - {"a rupee sign"} == {"the selling price's tile"}
-    assert "Price rose" not in client.get(LIST).text
+    assert shown_on(page) - {"a rupee sign"} == {"the selling price's tile", "who typed it"}
+    assert "Cost went up" not in client.get(LIST).text
     assert "&#8377;" not in content(client.get(COUNT_HISTORY))
-    assert "worth" not in (
-        client.get(address("count_difference", oil), {f"counted-{oil.pk}": "8"}).text
-    )
+    assert "worth" not in client.get(address("count_difference", oil), {"counted": "8"}).text
 
     monkeypatch.setitem(PERMISSIONS, "inventory.see_cost", frozenset({Role.OFFICE}))
     # A price a role may not see it may not type either (ROLE-13).
@@ -546,7 +549,7 @@ def test_stock_34_the_cost_and_the_selling_price_are_two_permissions(
         "what goods cost",
         "what a count is worth",
     }
-    assert "Price rose" not in client.get(LIST).text
+    assert "Cost went up" not in client.get(LIST).text
 
 
 def test_stock_50_a_role_that_may_not_type_the_price_has_no_box_and_no_way_on(

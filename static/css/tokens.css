@@ -196,9 +196,10 @@
        list end at one line beside kg and beside litre, and the room at each side of its word. */
     --unit-chip-width: 2.5rem;
     --unit-chip-pad: 0.375rem;
-    /* The Stock list: the column of a row's figures, where its fill stops; the box of a count in
-       its place; and the day's column of a product's history. */
-    --stock-figures-width: 8.75rem;
+    /* The Stock list: the column of a row's figures, where its fill stops, as narrow as "usually"
+       over a quantity, so a long name stays on one line on a phone; a purchase's box of a
+       quantity; and the day's column of a product's history. */
+    --stock-figures-width: 6.5rem;
     --stock-box-width: 8.5rem;
     --stock-day-width: 7.5rem;
     /* A purchase of stock: how narrow a box of its bill's top gets before it takes its own line, and
@@ -244,8 +245,11 @@
     --vin-bar-width: 7px;
     --vin-bar-height: 4px;
     --vin-part-gap: 5px;
-    /* The soft fade at an edge of a row of chips that hides some */
+    /* The soft fade at an edge of a row of chips that hides some, and the bubble of a count that
+       waits for someone, with the room at each side of its figure */
     --chips-fade: 3rem;
+    --chip-bubble-size: 1.25rem;
+    --chip-bubble-pad: 0.375rem;
     /* The live board: the search's widest, a count's
        pill, a card's padding, the dot of the car's colour and the gap between the plate's line
        and why the car waits, the concerns ring and its figure, a row's words and its status

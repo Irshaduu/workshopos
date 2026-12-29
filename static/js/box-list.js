@@ -1,7 +1,7 @@
-// A long list of boxes typed from a paper or from a shelf, like Count stock and New purchase
-// (docs/rules/stock.md, STOCK-55), as v1's Opening Stock was: Enter goes to the next box and never
-// saves, and leaving the page with something typed asks first (static/js/leaving.js). It only helps
-// the hands: the server decides everything, and each page works with no script.
+// A long list of boxes typed from a paper, like New purchase (docs/rules/stock.md, STOCK-55), as v1's
+// Opening Stock was: Enter goes to the next box and never saves, and leaving the page with something
+// typed asks first (static/js/leaving.js). It only helps the hands: the server decides everything,
+// and each page works with no script.
 //
 // A form asks for it with data-box-list, and says with data-unsaved that it came back with what was
 // typed. Its button has data-after-boxes: Enter goes there from the last box. A card over the page,

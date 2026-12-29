@@ -197,24 +197,25 @@ the code (models, functions, files, URLs) and in the docs.
 | Stock | `stock_list`, the page `stock/` | inventory, on screen | What the workshop keeps on its shelf, and the page that lists it, the Stock list. |
 | Product | `Product` | item | A thing the workshop keeps on its shelf, with its category, its name, its unit and how many are usually kept. A part bought for one car is a shop part. |
 | Category | `Category` | group, type | The word the customer's bill prints for a product, like Engine oil, never its brand. |
-| Unit | `Unit` | measure, UOM | What one of a product is: a piece, a litre, a kilogram or a metre. It stands beside every quantity. |
+| Unit | `Unit` | measure, UOM | What one of a product is: a piece, a litre, a kg or a metre. It stands beside every quantity, and beside a price where one product is in view: per litre. |
 | Usually kept | `usually_kept` | average stock, minimum stock, reorder level | How many of a product the workshop keeps when its shelf is full. Low stock is measured from it. |
 | On the shelf | `on_the_shelf()` | current stock, balance, stock in hand | How many of a product there are: its last count, then what came in and less what was used after it. Worked out when it is read, never stored. |
 | Stock movement | `StockMovement` | move, which is a job card's; entry, transaction | One thing that changed a product's number, with its quantity, when it happened and when it was typed. |
 | Stock history | `stock_history_of()` | ledger, log | All that moved one product, on its page, the newest first: each stock movement with the number after it. v1 gave this name to a page of what was used, which takes another name with Parts on the job card. |
 | Came in, Used, Counted | `MovementKind` | received, issued, drawn, adjusted | The three kinds of stock movement: goods from a purchase, a part on a job card, and a count. Used comes with Parts on the job card |
-| Count | `count_stock()`, the page `stock/count/` | stocktake, stock adjustment, physical stock | Typing how many of a product are really there, never a plus or a minus. |
+| Count | `count_stock()`, the card `count_product` | stocktake, stock adjustment, physical stock | Typing how many of a product are really there, never a plus or a minus, on a card over the product's page. |
 | Count history | `count_history`, the page `stock/count-history/` | Counts, adjustments | The list of every count that differed from what the system said, with its reason. |
 | Worth | `worth_of()` | value, amount | What a count found more or less, in rupees: as many, at what one cost at that moment. |
 | Low stock | `is_low` | reorder list, shortage | A product with a quarter or less left of what is usually kept; one counted in pieces at its last one too. |
 | None left | `is_none_left` | out of stock, nil | A product whose number is 0. |
 | Below zero | `is_below_zero` | stock discrepancy, negative stock | A product of which more was used than was typed in: a purchase is missing, or a count is wrong. Never in Low stock, because ordering is not its answer. |
 | Price per unit | `price_per_unit()` | rate, price each | What one of a product cost on one purchase: its line's amount over its quantity. |
-| Cost per unit | `cost_per_unit`, worked out by `walk()` | average cost, cost price | What one of a product costs the workshop now, the average of what was really paid, with the GST on the bills. For a product that was only counted it is Not known, never 0. On a row of goods that came in, what one of those goods cost. |
-| Selling price per unit | `selling_price` | MRP, sale price; customer price, which is one job card's | What a customer usually pays for one of a product, typed on its card. Empty is a thing with no usual price. |
-| Profit per unit, Loss per unit | `Prices` | margin | What is left on each one: the selling price less the cost per unit, in rupees, then as a percent of the cost, v1's markup. Only shown, never typed. |
-| Price rose | `PriceRise`, `price_rise()` | | The mark of a product whose last two purchases cost more than the last one before its selling price was typed. A changed price, or Keep, takes it away. |
-| Keep, a selling price | `keep_selling_price()` | dismiss, ignore | The button beside Price rose that types the same selling price again, because the person looked and it stays. |
+| Cost per unit, on screen Cost | `cost_per_unit`, worked out by `walk()` | average cost, cost price | What one of a product costs the workshop now, the average of what was really paid, with the GST on the bills. For a product that was only counted it is Not known, never 0. What one of the goods of one purchase cost is Paid, never Cost. |
+| Paid, for one | `HistoryRow.shown_paid` | cost, which is the average | What one of the goods that came in cost, with its share of its bill's GST: Paid 1,180 per litre, on its row of the stock history. |
+| Selling price | `selling_price` | MRP, sale price; customer price, which is one job card's | What a customer usually pays for one of a product, typed on its card. Empty is a thing with no usual price. |
+| Profit, Loss, of a product | `Prices` | margin | What is left on each one: the selling price less the cost per unit, in rupees, then as a percent of the cost, v1's markup. Only shown, never typed. |
+| Cost went up | `CostWentUp`, `cost_went_up()` | Price rose, because price is the selling price here; cost alert | The mark of a product whose last two purchases cost more than the last one before its selling price was typed. A changed price, or Keep, takes it away. |
+| Keep, a selling price | `keep_selling_price()` | dismiss, ignore | The button beside Cost went up that types the same selling price again, because the person looked and it stays. |
 | Money column | `MoneyField` | | A database column for an amount of rupees and paise. All have one size, and each says whether zero is allowed |
 | Money box | `MoneyFormField` | | The box a person types an amount into |
 | Money that moved | `MoneyField()` | | An amount that really changed hands, like a payment. Always above zero |

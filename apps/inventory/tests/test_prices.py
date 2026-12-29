@@ -1,4 +1,4 @@
-"""What a product is sold for, what is left on each one, and the mark Price rose: their rules and
+"""What a product is sold for, what is left on each one, and the mark Cost went up: their rules and
 their services (apps/inventory/selectors.py and services.py, docs/rules/stock.md). What a product
 costs: test_costs.py. The pages: test_price_pages.py."""
 
@@ -17,12 +17,12 @@ from apps.accounts.tests.factories import UserFactory
 from apps.core.tests.postgresql import refused_by_postgresql
 from apps.inventory.models import MovementKind, Product, StockMovement, Unit
 from apps.inventory.selectors import (
-    PRICE_ROSE,
+    COST_WENT_UP,
     Prices,
     Step,
-    price_rise,
-    price_rise_of,
-    price_rises,
+    cost_went_up,
+    cost_went_up_of,
+    costs_went_up,
     right_after,
     start_of,
     stock_history_of,
@@ -82,7 +82,7 @@ def test_stock_51_the_three_figures_always_add_up_as_they_are_shown():
     assert (prices.shown_cost, prices.left) == (D("2.01"), D("7.99"))
 
 
-# Price rose (STOCK-52).
+# Cost went up (STOCK-52).
 
 #: When the selling price of the made-up product was typed: the 10th, at noon.
 TYPED_AT = moment(10, 12)
@@ -102,11 +102,11 @@ def bought(came_on, price, *, typed=None, quantity="10", hour=0):
     )
 
 
-def rise_of(*steps, price="1500", typed_at=TYPED_AT):
+def mark_of(*steps, price="1500", typed_at=TYPED_AT):
     """What the mark says, as figures: what one cost then, and on the last two purchases."""
     product = Product(selling_price=price and D(price), selling_price_typed_at=typed_at)
-    rise = price_rise(product, steps)
-    return rise and (rise.before, *rise.last_two)
+    mark = cost_went_up(product, steps)
+    return mark and (mark.before, *mark.last_two)
 
 
 BEFORE = bought(5, 1000)
@@ -115,7 +115,9 @@ BEFORE = bought(5, 1000)
 @pytest.mark.parametrize(
     ("steps", "marked"),
     [
-        pytest.param([BEFORE, bought(15, 1200), bought(25, 1210)], (1000, 1200, 1210), id="rose"),
+        pytest.param(
+            [BEFORE, bought(15, 1200), bought(25, 1210)], (1000, 1200, 1210), id="went up"
+        ),
         pytest.param([BEFORE, bought(15, 1200)], None, id="one dearer purchase marks nothing"),
         pytest.param([BEFORE, bought(15, 1300), bought(25, 1000)], None, id="oil in a hurry"),
         pytest.param([BEFORE, bought(15, 1000), bought(25, 1300)], None, id="only the last one"),
@@ -146,10 +148,10 @@ BEFORE = bought(5, 1000)
         pytest.param([], None, id="nothing bought at all"),
     ],
 )
-def test_stock_52_a_price_rose_when_the_last_two_purchases_cost_more(steps, marked):
-    assert rise_of(*steps) == marked
+def test_stock_52_a_cost_went_up_when_the_last_two_purchases_cost_more(steps, marked):
+    assert mark_of(*steps) == marked
     # Whatever order the movements come in.
-    assert rise_of(*reversed(steps)) == marked
+    assert mark_of(*reversed(steps)) == marked
 
 
 def test_stock_52_before_and_after_go_by_when_a_purchase_was_typed():
@@ -157,26 +159,26 @@ def test_stock_52_before_and_after_go_by_when_a_purchase_was_typed():
     10th, though its goods came before."""
     late = bought(8, 1200, typed=14)
 
-    assert rise_of(BEFORE, late, bought(15, 1200)) == (1000, 1200, 1200)
-    assert rise_of(BEFORE, bought(8, 1200), bought(15, 1200), bought(25, 1200)) is None
+    assert mark_of(BEFORE, late, bought(15, 1200)) == (1000, 1200, 1200)
+    assert mark_of(BEFORE, bought(8, 1200), bought(15, 1200), bought(25, 1200)) is None
     # Goods of the very day, typed that evening, after the price.
-    assert rise_of(BEFORE, bought(10, 1200), bought(15, 1200)) == (1000, 1200, 1200)
+    assert mark_of(BEFORE, bought(10, 1200), bought(15, 1200)) == (1000, 1200, 1200)
 
 
 def test_stock_52_which_purchase_is_the_last_goes_by_the_day_its_goods_came():
     """Two old bills typed late are older than the last one the person knew."""
     known = bought(9, 1000)
 
-    assert rise_of(bought(3, 1200, typed=14), bought(4, 1200, typed=16), known) is None
+    assert mark_of(bought(3, 1200, typed=14), bought(4, 1200, typed=16), known) is None
 
 
 def test_stock_52_with_no_purchase_before_it_the_first_after_it_is_what_they_are_compared_with():
     first, second, third = bought(12, 1000), bought(15, 1200), bought(25, 1200)
 
-    assert rise_of(first, second) is None
-    assert rise_of(first, second, third) == (1000, 1200, 1200)
+    assert mark_of(first, second) is None
+    assert mark_of(first, second, third) == (1000, 1200, 1200)
     # The first one still, however many came since.
-    assert rise_of(first, second, third, bought(28, 1210)) == (1000, 1200, 1210)
+    assert mark_of(first, second, third, bought(28, 1210)) == (1000, 1200, 1210)
 
 
 @pytest.mark.parametrize(
@@ -191,18 +193,18 @@ def test_stock_52_the_mark_knows_whether_its_old_price_was_there_to_read(first, 
     """What nobody had typed yet is never said to be the cost as the selling price was typed."""
     product = Product(selling_price=D(1500), selling_price_typed_at=TYPED_AT)
 
-    rise = price_rise(product, [first, bought(15, 1200), bought(25, 1200)])
+    mark = cost_went_up(product, [first, bought(15, 1200), bought(25, 1200)])
 
-    assert (rise.before, rise.was_known) == (1000, was_known)
+    assert (mark.before, mark.was_known) == (1000, was_known)
 
 
 def test_stock_52_typing_the_selling_price_again_takes_the_mark_away():
     steps = [BEFORE, bought(15, 1200), bought(25, 1200)]
 
-    assert rise_of(*steps, typed_at=moment(26)) is None
+    assert mark_of(*steps, typed_at=moment(26)) is None
     # Until it rises again, over the new price of that day.
     again = [*steps, bought(27, 1300), bought(28, 1300)]
-    assert rise_of(*again, typed_at=moment(26)) == (1200, 1300, 1300)
+    assert mark_of(*again, typed_at=moment(26)) == (1200, 1300, 1300)
 
 
 def test_stock_52_what_was_bought_on_one_day_is_one_purchase():
@@ -210,8 +212,8 @@ def test_stock_52_what_was_bought_on_one_day_is_one_purchase():
     here 15 litres for 18,000."""
     cans = [bought(15, 1100, quantity="5"), bought(15, 1250)]
 
-    assert rise_of(BEFORE, *cans) is None
-    assert rise_of(BEFORE, *cans, bought(25, 1300)) == (1000, 1200, 1300)
+    assert mark_of(BEFORE, *cans) is None
+    assert mark_of(BEFORE, *cans, bought(25, 1300)) == (1000, 1200, 1300)
 
 
 def test_stock_52_a_count_between_two_bills_of_one_day_never_makes_them_two_purchases():
@@ -221,8 +223,8 @@ def test_stock_52_a_count_between_two_bills_of_one_day_never_makes_them_two_purc
     early = bought(15, 1200)._replace(happened_at=start)
     late = bought(15, 1200)._replace(happened_at=right_after(start + timedelta(hours=12)))
 
-    assert rise_of(BEFORE, early, late) is None
-    assert rise_of(BEFORE, early, late, bought(16, 1300)) == (1000, 1200, 1300)
+    assert mark_of(BEFORE, early, late) is None
+    assert mark_of(BEFORE, early, late, bought(16, 1300)) == (1000, 1200, 1300)
 
 
 def test_stock_52_of_one_day_what_was_typed_before_the_price_and_after_it_are_two():
@@ -230,26 +232,26 @@ def test_stock_52_of_one_day_what_was_typed_before_the_price_and_after_it_are_tw
     came in on the 14th. So the person knew the first one's price, and not the other's."""
     known, late = bought(8, 1200), bought(8, 1200, typed=14)
 
-    assert rise_of(BEFORE, known, late, bought(25, 1200)) is None
+    assert mark_of(BEFORE, known, late, bought(25, 1200)) is None
 
     cheap, dear = bought(8, 1000), bought(8, 1400, typed=14)
-    assert rise_of(cheap, dear) is None
-    assert rise_of(cheap, dear, bought(25, 1410)) == (1000, 1400, 1410)
+    assert mark_of(cheap, dear) is None
+    assert mark_of(cheap, dear, bought(25, 1410)) == (1000, 1400, 1410)
 
 
 def test_stock_52_free_goods_are_no_price():
     """Neither alone, as the purchase to compare with, nor beside the same goods with a price."""
     free = bought(7, 0)
 
-    assert rise_of(BEFORE, free, bought(15, 1200), bought(25, 1200)) == (1000, 1200, 1200)
-    assert rise_of(free, bought(15, 1200), bought(25, 1200)) is None
-    assert rise_of(BEFORE, bought(5, 0), bought(15, 1015), bought(25, 1015)) is None
+    assert mark_of(BEFORE, free, bought(15, 1200), bought(25, 1200)) == (1000, 1200, 1200)
+    assert mark_of(free, bought(15, 1200), bought(25, 1200)) is None
+    assert mark_of(BEFORE, bought(5, 0), bought(15, 1015), bought(25, 1015)) is None
 
 
 def test_stock_52_a_product_with_no_selling_price_is_never_marked():
     steps = [BEFORE, bought(15, 1200), bought(25, 1200)]
 
-    assert rise_of(*steps, price=None, typed_at=None) is None
+    assert mark_of(*steps, price=None, typed_at=None) is None
 
 
 def test_stock_52_uses_and_counts_have_no_part_in_it():
@@ -257,18 +259,40 @@ def test_stock_52_uses_and_counts_have_no_part_in_it():
     counted = Step(uuid.uuid7(), MovementKind.COUNTED, D(0), moment(26), moment(26), None)
 
     steps = [BEFORE, bought(15, 1200), used, bought(25, 1200), counted]
-    assert rise_of(*steps) == (1000, 1200, 1200)
+    assert mark_of(*steps) == (1000, 1200, 1200)
 
 
 def test_stock_52_the_words_have_one_figure_for_two_that_look_the_same():
     product = Product(selling_price=D(1500), selling_price_typed_at=TYPED_AT)
 
     def shown(second, third):
-        rise = price_rise(product, [BEFORE, bought(15, second), bought(25, third)])
-        return rise.shown_last_two, rise.now, rise.seen
+        mark = cost_went_up(product, [BEFORE, bought(15, second), bought(25, third)])
+        return mark.shown_last_two, mark.now, mark.seen
 
     assert shown("1200", "1200.001") == ([1200], 1200, "1500.00 1000.00 1200.00 1200.00")
     assert shown("1180", "1200") == ([1180, 1200], 1200, "1500.00 1000.00 1180.00 1200.00")
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "percent"),
+    [
+        pytest.param("1120", "1200", 7, id="the rule's own: 80 is 7% of 1,120"),
+        pytest.param("960", "1000", 4, id="another"),
+        pytest.param("200", "209", 5, id="half goes up: 4.5"),
+        pytest.param("1000", "2500", 150, id="more than twice"),
+        # The two are shown as 0.01 and 0.02, so that is what the percent agrees with.
+        pytest.param("0.014", "0.015", 100, id="from the figures as they are shown"),
+        pytest.param("0.004", "3", None, id="an old one that shows as 0: no percent of nothing"),
+    ],
+)
+def test_stock_53_how_much_more_is_a_percent_of_the_old_figure_as_shown(before, now, percent):
+    product = Product(selling_price=D(1500), selling_price_typed_at=TYPED_AT)
+    steps = [
+        Step(uuid.uuid7(), MovementKind.CAME_IN, D(1), moment(day), moment(day, 18), D(price))
+        for day, price in ((5, before), (15, now), (25, now))
+    ]
+
+    assert cost_went_up(product, steps).percent == percent
 
 
 # On the shelf of one branch, for the Stock list and a product's page.
@@ -355,12 +379,12 @@ def test_stock_52_the_list_and_the_page_say_the_same_for_any_history(workshop, b
             )
         StockMovement.objects.bulk_create(bought)
 
-    listed = price_rises(workshop, branch, made)
+    listed = costs_went_up(workshop, branch, made)
 
     on_its_page = {
-        product.pk: rise
+        product.pk: mark
         for product in made
-        if (rise := stock_history_of(workshop, branch, by, product).shelf.rise)
+        if (mark := stock_history_of(workshop, branch, by, product).shelf.went_up)
     }
     assert listed == on_its_page
     assert 5 < len(listed) < 60
@@ -369,13 +393,13 @@ def test_stock_52_the_list_and_the_page_say_the_same_for_any_history(workshop, b
 def test_stock_52_the_list_reads_every_product_in_one_query(
     workshop, branch, django_assert_num_queries
 ):
-    rose, stayed = a_product(workshop, now=1200), a_product(workshop, "0W-20 Mobil 1", now=1010)
+    dearer, stayed = a_product(workshop, now=1200), a_product(workshop, "0W-20 Mobil 1", now=1010)
 
     with django_assert_num_queries(1):
-        rises = price_rises(workshop, branch, [rose, stayed])
+        marks = costs_went_up(workshop, branch, [dearer, stayed])
 
-    assert [(key, rise.now) for key, rise in rises.items()] == [(rose.pk, 1200)]
-    assert price_rise_of(workshop, branch, stayed) is None
+    assert [(key, mark.now) for key, mark in marks.items()] == [(dearer.pk, 1200)]
+    assert cost_went_up_of(workshop, branch, stayed) is None
 
 
 def test_stock_52_another_branchs_purchases_mark_nothing_here(workshop, branch):
@@ -385,39 +409,40 @@ def test_stock_52_another_branchs_purchases_mark_nothing_here(workshop, branch):
         came_in(oil, ago, 1200, branch=there)
     came_in(oil, 40, 1000, branch=there)
 
-    assert price_rise_of(workshop, branch, oil) is None
-    assert price_rise_of(workshop, there, oil).now == 1200
+    assert cost_went_up_of(workshop, branch, oil) is None
+    assert cost_went_up_of(workshop, there, oil).now == 1200
 
 
-def test_stock_53_price_rose_is_a_chip_with_the_biggest_rise_first(workshop, branch):
+def test_stock_53_cost_went_up_is_a_chip_with_the_biggest_rise_first(workshop, branch):
     """It is there only while a product is in it, as Below zero is, and only for a role that sees
     prices."""
     a_product(workshop, "A little", now=1100)
     a_product(workshop, "A lot", now=2000)
     a_product(workshop, "Stayed", now=1000)
 
-    listed = stock_list_for(workshop, branch, show=PRICE_ROSE, with_prices=True)
+    listed = stock_list_for(workshop, branch, show=COST_WENT_UP, with_prices=True)
 
     assert [row.product.name for row in listed.rows] == ["A lot", "A little"]
-    assert [(chip.name, chip.count, chip.query, chip.lit) for chip in listed.chips] == [
+    assert [(chip.name, chip.count, chip.query, chip.waits) for chip in listed.chips] == [
         ("All", 3, "", False),
         ("Low stock", 0, "?show=low", False),
-        ("Price rose", 2, "?show=rose", True),
+        ("Cost went up", 2, "?show=cost-went-up", True),
     ]
+    assert [chip.name for chip in listed.chips if chip.lit] == ["Cost went up"]
     # On the whole list each says so too.
     everything = stock_list_for(workshop, branch, with_prices=True)
-    marked = [row.product.name for shelf in everything.shelves for row in shelf.rows if row.rise]
+    marked = [row.product.name for shelf in everything.shelves for row in shelf.rows if row.went_up]
     assert sorted(marked) == ["A little", "A lot"]
 
 
 def test_stock_53_a_role_that_sees_no_price_gets_no_chip_and_no_mark(workshop, branch):
     a_product(workshop, now=1200)
 
-    listed = stock_list_for(workshop, branch, show=PRICE_ROSE)
+    listed = stock_list_for(workshop, branch, show=COST_WENT_UP)
 
     assert [chip.name for chip in listed.chips] == ["All", "Low stock"]
     assert listed.show == ""
-    assert [row.rise for shelf in listed.shelves for row in shelf.rows] == [None]
+    assert [row.went_up for shelf in listed.shelves for row in shelf.rows] == [None]
 
 
 def test_stock_5_a_turned_off_product_is_in_no_chip_and_has_no_mark(workshop, branch, by):
@@ -428,8 +453,8 @@ def test_stock_5_a_turned_off_product_is_in_no_chip_and_has_no_mark(workshop, br
 
     listed = stock_list_for(workshop, branch, with_prices=True)
 
-    assert "Price rose" not in [chip.name for chip in listed.chips]
-    assert stock_history_of(workshop, branch, by, oil).shelf.rise is None
+    assert "Cost went up" not in [chip.name for chip in listed.chips]
+    assert stock_history_of(workshop, branch, by, oil).shelf.went_up is None
 
 
 # Typing the selling price (STOCK-50, STOCK-54).
@@ -511,23 +536,23 @@ def test_stock_50_postgresql_holds_a_price_with_who_and_when(workshop, values, c
 
 def test_stock_52_keep_types_the_same_price_again_and_the_mark_goes(workshop, branch, by):
     oil = a_product(workshop, now=1200)
-    rise = price_rise_of(workshop, branch, oil)
+    mark = cost_went_up_of(workshop, branch, oil)
 
-    kept = keep_selling_price(workshop, branch, oil.pk, by, seen=rise.seen)
+    kept = keep_selling_price(workshop, branch, oil.pk, by, seen=mark.seen)
 
     price, who, when = typed_price(oil)
     assert (kept, price, who) == (oil, 1500, by)
     assert timezone.now() - when < timedelta(minutes=1)
-    assert price_rise_of(workshop, branch, oil) is None
+    assert cost_went_up_of(workshop, branch, oil) is None
     # A double tap has nothing left to do, and says who kept it first.
-    keep_selling_price(workshop, branch, oil.pk, UserFactory(), seen=rise.seen)
+    keep_selling_price(workshop, branch, oil.pk, UserFactory(), seen=mark.seen)
     assert typed_price(oil) == (price, who, when)
 
 
 @pytest.mark.parametrize("meanwhile", ["one more purchase", "another selling price", "junk"])
 def test_stock_52_keep_is_about_the_figures_the_person_saw(workshop, branch, by, meanwhile):
     oil = a_product(workshop, now=1200)
-    seen = price_rise_of(workshop, branch, oil).seen
+    seen = cost_went_up_of(workshop, branch, oil).seen
     if meanwhile == "one more purchase":
         came_in(oil, 5, 1400)
     elif meanwhile == "another selling price":

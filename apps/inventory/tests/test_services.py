@@ -9,6 +9,7 @@ from decimal import Decimal
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
+from django.db.models import QuerySet
 from django.http import Http404
 from django.utils import timezone
 
@@ -26,6 +27,7 @@ from apps.inventory.services import (
     change_category,
     change_product,
     count_stock,
+    lock_products,
     turn_off,
     turn_on,
 )
@@ -128,9 +130,32 @@ def test_stock_3_a_name_in_another_category_asks_first(workshop, oil):
 
 
 @pytest.mark.parametrize(
+    "spelled", ["5W30 Castrol Edge", "5w-30castrol EDGE", "5W 30 Castrol-Edge"]
+)
+@pytest.mark.parametrize("category", ["Engine oil", "Gear oil"])
+def test_stock_3_a_name_that_only_looks_like_one_asks_in_its_own_category_too(
+    workshop, oil, spelled, category
+):
+    """Each shop's bill prints a grade its own way, and one oil typed twice would split its number
+    and its cost."""
+    with pytest.raises(SameName) as asked:
+        add(workshop, name=spelled, category=category)
+    assert asked.value.product == oil
+    assert products(workshop).count() == 1
+
+    added = add(workshop, name=spelled, category=category, another=oil.pk)
+    assert (added.name, added.category.name) == (spelled, category)
+
+
+def test_stock_3_another_grade_asks_nothing(workshop, oil):
+    assert add(workshop, name="5W-40 Castrol Edge").name == "5W-40 Castrol Edge"
+
+
+@pytest.mark.parametrize(
     ("values", "box", "words"),
     [
         ({"category": " "}, "category", "Type a category."),
+        ({"unit": ""}, "unit", "This field cannot be blank."),
         ({"unit": Unit.PIECE, "usually_kept": D("2.5")}, "usually_kept", "A piece is a whole"),
         ({"usually_kept": D(0)}, "usually_kept", "Type a quantity above zero."),
     ],
@@ -182,10 +207,26 @@ def test_stock_3_a_changed_name_asks_about_another_category_too(workshop, oil):
     assert changed.name == "bosch"
 
 
+def test_stock_3_a_changed_name_asks_about_one_it_only_looks_like(workshop, oil):
+    other = ProductFactory(workshop=workshop, category=oil.category, name="0W-20 Mobil 1")
+
+    with pytest.raises(SameName) as asked:
+        change(workshop, other.pk, changes={"name": "5W30 Castrol Edge"})
+    assert asked.value.product == oil
+
+    changed = change(workshop, other.pk, changes={"name": "5W30 Castrol Edge"}, another=oil.pk)
+    assert changed.name == "5W30 Castrol Edge"
+    # Asked about once, as it was typed: another change of it asks nothing more.
+    assert change(workshop, other.pk, changes={"usually_kept": D("60")}).usually_kept == 60
+
+
 def test_stock_3_a_products_own_name_in_other_capitals_asks_nothing(workshop, oil):
     changes = {"name": "5w-30 castrol edge"}
 
     assert change(workshop, oil.pk, changes=changes).name == "5w-30 castrol edge"
+    assert (
+        change(workshop, oil.pk, changes={"name": "5W30 Castrol Edge"}).name == "5W30 Castrol Edge"
+    )
     # Nor when it moves to a new category in the same save.
     changes |= {"name": oil.name, "category": "Motor oil"}
     assert change(workshop, oil.pk, changes=changes).category.name == "Motor oil"
@@ -329,6 +370,42 @@ def test_stock_2_and_3_a_move_that_makes_two_of_one_name_is_refused_whole(worksh
     assert products(workshop).filter(category=typo).count() == 2
 
 
+@pytest.mark.django_db(transaction=True)
+def test_stock_2_and_3_a_name_added_there_during_the_move_is_refused_in_words(monkeypatch):
+    """Another person adds it after this move read the names there, and before it moves its own."""
+    workshop = WorkshopFactory()
+    typo, right = (
+        CategoryFactory(workshop=workshop, name=name) for name in ("Engin oil", "Engine oil")
+    )
+    moving = ProductFactory(workshop=workshop, category=typo, name="0W-20 Mobil 1")
+    ProductFactory(workshop=workshop, category=right)
+    move = QuerySet.update
+
+    def add():
+        try:
+            ProductFactory(workshop=workshop, category=right, name="0w-20 MOBIL 1")
+        finally:
+            connection.close()
+
+    def someone_adds_it_first(products, **values):
+        monkeypatch.setattr(QuerySet, "update", move)
+        thread = threading.Thread(target=add)
+        thread.start()
+        thread.join(timeout=20)
+        assert not thread.is_alive(), "The move makes a product added to its category wait."
+        return products.update(**values)
+
+    monkeypatch.setattr(QuerySet, "update", someone_adds_it_first)
+    with pytest.raises(ValidationError) as refused:
+        change_category(workshop, typo.pk, name="Engine oil", into=right.pk)
+
+    assert refused.value.messages == [
+        "Both categories have 0W-20 Mobil 1. Change one name first, then move them."
+    ]
+    moving.refresh_from_db()
+    assert moving.category == typo
+
+
 def test_stock_2_a_name_only_an_empty_category_has_asks_nothing(workshop, oil):
     """That category shows nowhere, so a question about it would make no sense."""
     empty = CategoryFactory(workshop=workshop, name="motor OIL")
@@ -336,6 +413,38 @@ def test_stock_2_a_name_only_an_empty_category_has_asks_nothing(workshop, oil):
     category, count = change_category(workshop, oil.category.pk, name="Motor oil")
 
     assert (category, category.name, count) == (empty, "Motor oil", 1)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_stock_2_a_move_waits_for_a_purchase_of_its_products_and_neither_stops_the_other():
+    """A purchase locks its products in the order of their keys. A move locks its own in that order
+    too, so the one that comes second waits, and the two never hold what the other needs. A product
+    may also be given to one of the two categories at that same moment."""
+    workshop = WorkshopFactory()
+    typo, right = (CategoryFactory(workshop=workshop, name=name) for name in ("Engin oil", "Oil"))
+    first, second = (ProductFactory(workshop=workshop, category=typo) for _ in range(2))
+    ProductFactory(workshop=workshop, category=right)
+    moved = []
+
+    def move():
+        try:
+            moved.append(change_category(workshop, typo.pk, name="Oil", into=right.pk)[1])
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=move)
+    with transaction.atomic():
+        lock_products(workshop, [first.pk])
+        thread.start()
+        wait_for_a_lock(1)
+        # It holds neither the second product, nor the categories against a product's save.
+        lock_products(workshop, [second.pk])
+        change(workshop, second.pk, changes={"category": "Oil"})
+    thread.join()
+
+    # The second is there already, so one is moved.
+    assert moved == [1]
+    assert set(products(workshop).values_list("category", flat=True)) == {right.pk}
 
 
 def test_stock_2_a_category_needs_a_name_and_one_of_another_workshop_is_not_found(workshop, oil):

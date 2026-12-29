@@ -42,11 +42,13 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   The bill page's three dots are the same menu. A row that asks
   first is a link to a page that sends its card open, so it works with no
   script too.
-- The price or the cost of one says "per unit" after its name, small and grey, inside the
-  same label, heading or tile (`templates/components/per_unit.html`): the eye reads Shop
-  price, and a screen reader says all of it. A money box says it by itself when its field
-  has `is_per_unit` (`apps/core/money.py`). The unit's own name, like litre, stands beside
-  the quantity, never beside the price.
+- The price or the cost of one says what one is. Where one product is in view, it says the
+  product's own unit after the figure: per litre, on a chip in a box and under the figure
+  in a tile. Where no single product is in view, like a spare part's price or a heading
+  over many products, it says "per unit" after its name, small and grey, inside the same
+  label or heading (`templates/components/per_unit.html`): the eye reads Shop price, and a
+  screen reader says all of it. A money box says that by itself when its field has
+  `is_per_unit` (`apps/core/money.py`).
 - A box to type in is the same on every form, and the one in use is a little warm inside
   its ring. There is more air between two fields than inside one, so a name, its box and
   its hint read as one group. A figure a person types stands firmer than words. The job
@@ -54,6 +56,8 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
 - A box for a figure says what it counts (`templates/components/figure_box.html`): a rupee
   sign at its start for money, and at its end a product's unit on a small chip of sand. The
   chip has one word for each unit, the same beside every number: litre, piece, metre or kg.
+  On a new product's card nothing stands there until the unit is chosen, and then the
+  boxes beside it follow (`apps/inventory/static/inventory/unit.js`).
   The box is a label, so a finger on the sign or on the chip is in it too. The figure in it
   has no width of its own, because one that kept its own pushed a card past the edge of a
   narrow phone.
@@ -82,12 +86,15 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
 - A row of chips filters a list by one thing, like the live board's mechanics
   and the Stock list's Low stock: links, each with how many it shows, exactly
   one lit, on one line that scrolls sideways (`templates/components/chips.html`,
-  `static/js/chips.js`). The list gives each as a `Chip` (`apps/core/pages.py`).
+  `static/js/chips.js`). The list gives each as a `Chip` (`apps/core/pages.py`). A chip
+  whose list waits for someone, like Low stock, has its count in a soft amber bubble while
+  there is any: never red, because red is money to pay and None left, and never a bare dot,
+  which marks the page you are on.
 - A long list's Previous and Next are the same on every list
   (`templates/components/list_pages.html`).
-- A long list of boxes typed from a paper or from a shelf, like New purchase and
-  Count stock, has two helps for the hands: Enter goes to the next box and never
-  saves, and leaving with something typed asks first (`static/js/box-list.js`). A
+- A long list of boxes typed from a paper, like New purchase, has two helps for
+  the hands: Enter goes to the next box and never saves, and leaving with
+  something typed asks first (`static/js/box-list.js`). A
   form asks for them with `data-box-list`, its button has `data-after-boxes`, and
   a page that came back with what was typed says so with `data-unsaved`.
 - A page that asks before it is left with something typed, those lists and the job
@@ -103,11 +110,14 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
 - A card that asks before a save shows what does not match and says what to check,
   and it sends a person who typed wrong to the box first, because a slip is the
   likeliest reason. Its buttons say what is right or what they do, never only Yes
-  or No, so after a slip no button is true. The notice after the save says what
-  the answer did, with what was there before (KNOWN-13, KNOWN-21).
+  or No, so after a slip no button is true. Enter in a box never presses an
+  answer: a plain send stands first (`templates/components/enter_first.html`), so
+  the card asks again. The notice after the save says what the answer did, with
+  what was there before (KNOWN-13, KNOWN-21).
 - A card or a page that comes back refused gives the keyboard to its first wrong
   box, which brings it into view (`point_at_the_problem()`,
-  `apps/core/forms.py`).
+  `apps/core/forms.py`). One that comes back with a question at its end gives it to
+  the question, so nobody thinks that nothing happened (`point_at_the_question()`).
 - A list that filters by date has the period filter (`docs/rules/period.md`,
   `templates/components/period.html`): a `<details>`, as the card menu is, so it
   works with no script. Its button stands beside the list search, as tall and

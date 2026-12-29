@@ -1,20 +1,13 @@
 """What is typed about a product, a category and a count (apps/inventory/forms.py,
 docs/rules/stock.md)."""
 
-import uuid
+import re
 from decimal import Decimal
 
 import pytest
+from django.http import QueryDict
 
-from apps.inventory.forms import (
-    CategoryForm,
-    CountForm,
-    ProductForm,
-    StockSearchForm,
-    counted_box,
-    keys_of_boxes,
-    said_box,
-)
+from apps.inventory.forms import CategoryForm, CountForm, ProductForm, StockSearchForm
 from apps.inventory.models import Unit
 from apps.inventory.selectors import OnTheShelf, TypedCount
 from apps.inventory.tests.factories import CategoryFactory, ProductFactory
@@ -42,14 +35,59 @@ def product_card(**typed):
     return ProductForm(right | typed, may_price=True)
 
 
-def test_stock_1_a_new_product_starts_with_its_category_and_its_unit_at_piece():
+def options_of(box):
+    """The words of a list, in their order."""
+    return re.findall(r"<option[^>]*>\s*([^<]+?)\s*</option>", str(box))
+
+
+def test_stock_1_a_new_product_starts_with_its_category_and_no_unit_chosen():
     form = ProductForm(may_price=True)
 
     assert list(form.fields) == ["category", "name", "unit", "usually_kept", "selling_price"]
     assert boxes_with_the_keyboard(form) == ["category"]
-    assert '<option value="piece" selected>' in str(form["unit"])
+    # kg, as beside a quantity, so a unit has one word (STOCK-4).
+    assert options_of(form["unit"]) == ["Choose", "piece", "litre", "kg", "metre"]
+    assert '<option value="" selected' in str(form["unit"])
     # The categories there are, offered as the box is typed (STOCK-2).
     assert 'list="product-categories"' in str(form["category"])
+
+
+def test_stock_1_nothing_says_a_unit_until_one_is_chosen():
+    form = ProductForm(may_price=True)
+
+    assert (form.unit_word, form.per_unit) == ("", "")
+    assert form.usually_pays == "What a customer usually pays for one."
+
+
+@pytest.mark.parametrize(
+    ("unit", "word", "per_unit", "usually_pays"),
+    [
+        (
+            "piece",
+            "piece",
+            "per piece",
+            "What a customer usually pays for 1 piece, often the MRP.",
+        ),
+        (
+            "litre",
+            "litre",
+            "per litre",
+            "What a customer usually pays for 1 litre, not for the whole can.",
+        ),
+        ("kilogram", "kg", "per kg", "What a customer usually pays for 1 kg."),
+        ("metre", "metre", "per metre", "What a customer usually pays for 1 metre."),
+    ],
+)
+def test_stock_4_and_50_the_boxes_say_the_unit_chosen_and_only_what_is_true_for_it(
+    unit, word, per_unit, usually_pays
+):
+    form = product_card(unit=unit, usually_kept="ten")
+
+    assert (form.unit_word, form.per_unit, form.usually_pays) == (word, per_unit, usually_pays)
+    # The page's script gets the same words from the list itself.
+    (option,) = re.findall(rf'<option value="{unit}"[^>]*>', str(form["unit"]))
+    assert f'data-per-unit="{per_unit}"' in option
+    assert f'data-usually-pays="{usually_pays}"' in option
 
 
 def test_stock_1_what_is_typed_is_read_as_it_is_kept():
@@ -73,6 +111,7 @@ def test_stock_1_what_is_typed_is_read_as_it_is_kept():
         ("usually_kept", "", "Type a quantity."),
         ("usually_kept", "0", "Type a quantity above zero."),
         ("usually_kept", "1,000", "Type the quantity in numbers, like 4 or 6.5."),
+        ("unit", "", "Choose its unit."),
         ("unit", "gallon", "Select a valid choice. gallon is not one of the available choices."),
         ("name", "x" * 101, "Ensure this value has at most 100 characters (it has 101)."),
         # A thing given free stays empty: a 0 is typed on the job card, on purpose (SETTLE-55).
@@ -102,6 +141,12 @@ def test_stock_4_half_a_piece_is_never_kept():
     typed = {"category": filters.category.name, "name": filters.name, "usually_kept": "4.5"}
     form = ProductForm(typed, product=filters, unit_is_fixed=True, may_price=False)
     assert form.errors["usually_kept"] == [WHOLE]
+    assert (form.unit_word, form.per_unit) == ("piece", "per piece")
+
+
+def test_stock_1_with_no_unit_chosen_only_that_is_said():
+    """Not that 2.5 is no whole number: nobody said yet that they are pieces."""
+    assert product_card(unit="", usually_kept="2.5").errors.keys() == {"unit"}
 
 
 @pytest.mark.django_db
@@ -126,6 +171,8 @@ def test_stock_54_edit_product_gives_only_what_this_person_changed():
     assert sent(selling_price="") == {"selling_price": None}
     assert boxes_with_the_keyboard(form) == []
     assert 'name="initial-usually_kept" value="60"' in str(form["usually_kept"])
+    # It has a unit, so there is nothing to choose first.
+    assert options_of(form["unit"]) == ["piece", "litre", "kg", "metre"]
 
 
 @pytest.mark.django_db
@@ -187,91 +234,78 @@ def test_stock_2_only_the_categories_of_this_workshop_that_hold_a_product_are_of
 # A count.
 
 
-@pytest.fixture
-def rows(db):
-    """Three products as the page has them: 10 litres of oil, 4 filters, and no grease."""
-    workshop = WorkshopFactory()
-    made = (("Oil", Unit.LITRE, 10), ("Filter", Unit.PIECE, 4), ("Grease", Unit.KILOGRAM, 0))
-    return [
-        OnTheShelf(ProductFactory(workshop=workshop, name=name, unit=unit), D(number))
-        for name, unit, number in made
-    ]
+def a_shelf(unit=Unit.LITRE, number=10):
+    return OnTheShelf(ProductFactory(unit=unit), D(number))
 
 
-def sent(rows, *counted, reason=""):
-    """A send of a count's page: each box, and what the system said beside it as it opened."""
-    data = {"reason": reason}
-    for row, number in zip(rows, counted, strict=True):
-        data[counted_box(row.product.pk)] = number
-        data[said_box(row.product.pk)] = f"{row.number}.00"
-    return data
+def count(shelf, counted, said="10.00", reason=""):
+    """A send of a count's card: its box, what the system said beside it as it opened, and why."""
+    sent = QueryDict(mutable=True)
+    sent.update({"counted": counted, "said": said, "reason": reason})
+    return CountForm(sent, shelf=shelf)
 
 
-def test_stock_9_only_the_boxes_that_were_filled_are_typed_and_0_is_a_count(rows):
-    form = CountForm(sent(rows, "9.5", "", "0"), rows=rows)
+@pytest.mark.django_db
+@pytest.mark.parametrize("counted", ["9.5", "0", " 12 "])
+def test_stock_9_the_number_counted_goes_with_what_the_system_said_and_0_is_a_count(counted):
+    shelf = a_shelf()
+    form = count(shelf, counted)
 
     assert form.is_valid()
-    assert form.typed() == [
-        TypedCount(rows[0].product.pk, D("9.5"), D(10)),
-        TypedCount(rows[2].product.pk, D(0), D(0)),
-    ]
+    assert form.typed() == TypedCount(shelf.product.pk, D(counted.strip()), D(10))
 
 
+@pytest.mark.django_db
 @pytest.mark.parametrize("said", ["", "ten", "9999999999999", "1.555", None])
-def test_stock_12_a_send_that_does_not_say_what_the_system_said_says_nothing(rows, said):
-    data = sent(rows, "9", "", "")
+def test_stock_12_a_send_that_does_not_say_what_the_system_said_says_nothing(said):
+    shelf = a_shelf()
+    form = count(shelf, "9", said or "")
     if said is None:
-        del data[said_box(rows[0].product.pk)]
-    else:
-        data[said_box(rows[0].product.pk)] = said
-    form = CountForm(data, rows=rows)
+        del form.data["said"]
 
     assert form.is_valid()
-    assert form.typed() == [TypedCount(rows[0].product.pk, D(9), None)]
+    assert form.typed() == TypedCount(shelf.product.pk, D(9), None)
 
 
-def test_stock_9_a_wrong_count_says_so_beside_its_own_box(rows):
-    rows[2].product.is_active = False
-    form = CountForm(sent(rows, "ten", "1.5", "1"), rows=rows)
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("unit", "counted", "words"),
+    [
+        (Unit.LITRE, "", "Type how many are really there."),
+        (Unit.LITRE, "ten", "Type the quantity in numbers, like 4 or 6.5."),
+        (Unit.LITRE, "-1", "A quantity cannot be below zero."),
+        (Unit.PIECE, "1.5", WHOLE),
+    ],
+)
+def test_stock_4_and_9_a_wrong_count_says_so_beside_its_box(unit, counted, words):
+    form = count(a_shelf(unit), counted)
 
-    assert not form.is_valid()
-    assert [form.errors[counted_box(row.product.pk)] for row in rows] == [
-        ["Type the quantity in numbers, like 4 or 6.5."],
-        [WHOLE],
-        ["It is turned off now, so it cannot be counted."],
-    ]
-
-
-def test_stock_12_a_page_that_comes_back_empties_only_the_box_whose_number_moved(rows):
-    form = CountForm(sent(rows, "9", "3", ""), rows=rows)
-
-    again = form.count_again([rows[0].product])
-
-    oil, filters, grease = (again[counted_box(row.product.pk)] for row in rows)
-    assert (oil.value(), filters.value(), grease.value()) == ("", "3", "")
-    assert oil.errors == ["Its number moved while you were counting. Count it again."]
-    assert not filters.errors
+    assert form.errors == {"counted": [words]}
 
 
-def test_stock_9_the_card_of_one_product_takes_the_keyboard_and_asks_as_it_is_typed(rows):
-    key = rows[0].product.pk
-    one = str(CountForm(rows=rows[:1], alone=True)[counted_box(key)])
-    many = str(CountForm(rows=rows)[counted_box(key)])
+@pytest.mark.django_db
+def test_stock_12_a_card_that_comes_back_empties_its_box_and_keeps_why():
+    form = count(a_shelf(), "9", reason="Spilled")
 
-    assert " autofocus" in one
-    assert f'hx-get="/stock/{key}/difference/"' in one
-    for attribute in (" autofocus", "hx-get"):
-        assert attribute not in many
-    for box in (one, many):
-        assert 'inputmode="decimal"' in box
-        # Nothing to read: it lets the page's styles tell an empty box.
-        assert 'placeholder=" "' in box
+    again = form.count_again()
+
+    assert (again["counted"].value(), again["reason"].value()) == ("", "Spilled")
+    assert again.errors == {
+        "counted": ["Its number moved while you were counting. Count it again."]
+    }
+    # Its own words, never the next card's.
+    assert count(a_shelf(), "").errors["counted"] == ["Type how many are really there."]
 
 
-def test_stock_12_a_page_that_comes_back_names_its_products_by_its_boxes():
-    key = uuid.uuid7()
+@pytest.mark.django_db
+def test_stock_9_the_box_takes_the_keyboard_and_asks_as_it_is_typed():
+    shelf = a_shelf()
 
-    assert keys_of_boxes({said_box(key): "1", "said-junk": "1", "reason": "", "said-": ""}) == [key]
+    box = str(CountForm(shelf=shelf)["counted"])
+
+    assert " autofocus" in box
+    assert 'inputmode="decimal"' in box
+    assert f'hx-get="/stock/{shelf.product.pk}/difference/"' in box
 
 
 def test_stock_53_a_search_takes_the_longest_name_with_its_category():

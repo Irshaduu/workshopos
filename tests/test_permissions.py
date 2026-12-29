@@ -293,7 +293,6 @@ MATRIX = {
     "inventory:turn_off_product": OFFICE_AND_OWNERS,
     "inventory:turn_on_product": OFFICE_AND_OWNERS,
     "inventory:count_product": OFFICE_AND_OWNERS,
-    "inventory:count_stock": OFFICE_AND_OWNERS,
     "inventory:count_history": OFFICE_AND_OWNERS,
     # It says only what the number on the page says already.
     "inventory:count_difference": EVERY_ROLE_OPENS,
@@ -494,8 +493,6 @@ NEW_KEY_PAGES = {
     "billing:workshop_profile_save",
     "accounts:link_device",
     "inventory:new_product",
-    # The key one send's counts are saved under (STOCK-12).
-    "inventory:count_stock",
     "suppliers:new_shop",
     "suppliers:new_stock_shop",
     "suppliers:add_part",

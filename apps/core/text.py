@@ -44,6 +44,14 @@ def name_key(name):
     return unicodedata.normalize("NFKC", plain).casefold()
 
 
+def letters_and_digits(text):
+    """Only the letters of a text and its digits, all small, so 5W30, "5w 30" and 5W-30 are one: a
+    person means one thing by them, and each bill prints its own (STOCK-3, STOCK-53). A sign that
+    belongs to a letter, as a Malayalam vowel does, stays with it. Only to compare, never to save or
+    show; empty for a text with neither."""
+    return "".join(char for char in name_key(text) if unicodedata.category(char)[0] in "LMN")
+
+
 def tidy_spaces(typed):
     """Spaces at the ends and double spaces go, so a second copy cannot hide behind them."""
     return " ".join(typed.split())

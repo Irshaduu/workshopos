@@ -15,7 +15,7 @@ PERMISSIONS = {
     # are hidden together (STOCK-34).
     "see_cost": {Role.OWNER, Role.OFFICE},
     # What a product is sold for, and typing it on the product's card (STOCK-50): whoever types it
-    # sees it. What is left on each one, and Price rose, say the cost too, so they ask for both.
+    # sees it. What is left on each one, and Cost went up, say the cost too, so they ask for both.
     "see_selling_price": {Role.OWNER, Role.OFFICE},
     "save_selling_price": {Role.OWNER, Role.OFFICE},
     # New product, Edit product, Turn off and Turn on, and Change a category.

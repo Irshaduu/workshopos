@@ -48,8 +48,8 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
 {% endcomment %}
 <div class="job-head{% if form.is_bound %} is-dirty{% endif %}" id="job-head">
   {% if enter_saves %}
-    {% comment %}Enter in a box presses the form's first submit button, and Mark Completed or Bill in the menu below, or a question's answer, would be it. This plain one comes first, so Enter only saves (KNOWN-13, COMPLETED-12, JOB-72). It is hidden by its size, not by display, because a browser may skip a button that has no box on the page.{% endcomment %}
-    <button class="job-enter" type="submit" form="job-form" tabindex="-1" aria-hidden="true"></button>
+    {% comment %}Before Mark Completed and Bill in the menu below, and before a question's answers, so Enter only saves (KNOWN-13, COMPLETED-12, JOB-72).{% endcomment %}
+    {% include "components/enter_first.html" with form_id="job-form" only %}
   {% endif %}
   <h1 class="job-head__id">
     {% if card %}
