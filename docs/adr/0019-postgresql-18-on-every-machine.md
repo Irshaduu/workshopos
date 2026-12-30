@@ -1,6 +1,7 @@
 # 0019: PostgreSQL 18 on every machine; no Docker on the laptop
 
-**Status:** Accepted (2026-10-23)
+**Status:** Accepted (2026-10-23). CI has PostgreSQL 18 from GitHub's own machine, not from a container
+(2026-12-30, ADR-0014).
 
 It replaces ADR-0012, and the PostgreSQL version that ADR-0014 names for CI.
 
