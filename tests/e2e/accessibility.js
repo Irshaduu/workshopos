@@ -348,19 +348,27 @@ function hintFindings() {
     .map((hint) => `hint under half a row: ${named(hint)}`);
 }
 
-/** The longest wait for the page to settle, in milliseconds: a change held paused would
- * otherwise keep the test waiting until the step's time limit. */
-const SETTLE_LIMIT = 2000;
+/** The longest wait for the page to be drawn once, in milliseconds: on a machine too busy to
+ * draw, the test would otherwise wait until the step's time limit. */
+const DRAWN_LIMIT = 2000;
 
-/** Waits for every change on the page that has an end, like a tab's colour after the screen
- * got wider, so nothing is measured half-way. One that never ends, like a spinner, is left
- * running. */
+/** Lets the page answer its new width, then takes every change that has an end to that end, like a
+ * tab's colour, so nothing is measured half-way. It never waits for the end: with less motion each
+ * change on a page still takes a moment (css/base.css), and on a machine too busy to draw that
+ * moment lasts, with a phone's room for the bar on a page as wide as a tablet. A change that never
+ * ends, like a spinner, is left running. */
 async function settled() {
-  const ending = document
-    .getAnimations()
-    .filter((change) => change.effect?.getComputedTiming().endTime !== Infinity);
-  const done = Promise.all(ending.map((change) => change.finished.catch(() => null)));
-  await Promise.race([done, new Promise((resolve) => setTimeout(resolve, SETTLE_LIMIT))]);
+  const drawn = new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+  await Promise.race([drawn, new Promise((resolve) => setTimeout(resolve, DRAWN_LIMIT))]);
+  const onTheirWay = () =>
+    document
+      .getAnimations()
+      .filter((change) => change.playState !== "finished")
+      .filter((change) => change.effect?.getComputedTiming().endTime !== Infinity);
+  // The end of one can start another.
+  for (let changes = onTheirWay(); changes.length; changes = onTheirWay()) {
+    changes.forEach((change) => change.finish());
+  }
 }
 
 /** Every finding on the page open now, at the width it is shown at. */
