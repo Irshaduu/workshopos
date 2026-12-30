@@ -32,27 +32,12 @@ jobs:
 
   tests:
     name: Tests
-    runs-on: ubuntu-latest
+    # Named, not ubuntu-latest, because its PostgreSQL comes with it (.github/actions/postgresql).
+    runs-on: ubuntu-26.04
     # About 3 times the job's slowest run when last checked, so a slow suite fails loudly
     # (ADR-0033). Checked on 2026-12-17: the 25 runs since 2026-12-12 took 81 to 213 seconds,
     # the suite having grown with each module, so 4 minutes was 27 seconds away.
     timeout-minutes: 11
-    services:
-      postgres:
-        # Docker's official image, from Amazon's public copy of it: Docker Hub refuses GitHub's
-        # shared machines when they ask too often (2026-12-17).
-        image: public.ecr.aws/docker/library/postgres:18
-        env:
-          POSTGRES_USER: workshopos
-          POSTGRES_PASSWORD: ci-only
-          POSTGRES_DB: workshopos
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       # Throwaway values that exist only in CI.
       DJANGO_SETTINGS_MODULE: config.settings.test
@@ -64,6 +49,7 @@ jobs:
       DB_PORT: "5432"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/postgresql
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           version: ${{ env.UV_VERSION }}
@@ -85,29 +71,14 @@ jobs:
   browser-tests:
     name: Browser tests
     # Named, not ubuntu-latest: Playwright supports this Ubuntu, and ubuntu-latest can move
-    # to one it does not support yet, while main requires this job (ADR-0033).
+    # to one it does not support yet, while main requires this job (ADR-0033). Its PostgreSQL
+    # comes with it too.
     runs-on: ubuntu-26.04
     # Loose on purpose, only to stop a job that hangs: a slow mirror can make the download
     # alone take about half an hour. The tests have their own limit below. Both limits are
     # checked again at the end of each phase (ADR-0035).
     timeout-minutes: 40
-    # The same database and settings as Tests.
-    services:
-      postgres:
-        # Docker's official image, from Amazon's public copy of it: Docker Hub refuses GitHub's
-        # shared machines when they ask too often (2026-12-17).
-        image: public.ecr.aws/docker/library/postgres:18
-        env:
-          POSTGRES_USER: workshopos
-          POSTGRES_PASSWORD: ci-only
-          POSTGRES_DB: workshopos
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+    # The same settings as Tests.
     env:
       DJANGO_SETTINGS_MODULE: config.settings.test
       DJANGO_SECRET_KEY: ci-only
@@ -118,6 +89,7 @@ jobs:
       DB_PORT: "5432"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/postgresql
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           version: ${{ env.UV_VERSION }}

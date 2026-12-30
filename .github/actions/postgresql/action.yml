@@ -1,0 +1,22 @@
+# The tests' database (ADR-0019): the PostgreSQL 18 that GitHub's Ubuntu 26.04 already has, switched
+# off. So a job that uses this names that Ubuntu, and nothing is downloaded: first Docker Hub and then
+# Amazon's copy of it refused the image to GitHub's shared machines (2026-12-17 and 2026-12-30).
+name: PostgreSQL 18
+description: Starts the machine's own PostgreSQL 18, made anew for the tests
+
+runs:
+  using: composite
+  steps:
+    # Made anew in the language of Docker's official image, because names sort by it. Its user and its
+    # name are the job's own settings. Nobody needs its data once the job is over, so it never waits
+    # for the disk.
+    - name: PostgreSQL 18, made anew and started
+      shell: bash
+      working-directory: /
+      run: |
+        sudo locale-gen en_US.UTF-8
+        sudo pg_dropcluster --stop 18 main
+        sudo pg_createcluster --start --port "$DB_PORT" --locale en_US.UTF-8 \
+          -o fsync=off -o full_page_writes=off -o synchronous_commit=off -o ssl=off 18 main
+        sudo -u postgres psql --command "CREATE ROLE $DB_USER LOGIN CREATEDB PASSWORD '$DB_PASSWORD'"
+        sudo -u postgres createdb --owner "$DB_USER" "$DB_NAME"

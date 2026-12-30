@@ -41,7 +41,7 @@ workshopos/
 ├── tests/             project-wide tests (settings, safe defaults, layers, keys, tenancy, queries, query counts, money, printed papers); js/ JavaScript unit tests (ADR-0020); e2e/ browser tests (Playwright, ADR-0033)
 ├── design/lab/        UI lab prototypes, never imported by the app
 ├── docs/
-├── .github/workflows/ CI
+├── .github/           CI in workflows/, and the tests' database it starts in actions/
 ├── pyproject.toml     dependencies, ruff, import-linter and pytest settings
 ├── uv.lock            exact versions of every dependency
 └── manage.py, README.md, CLAUDE.md, CONTRIBUTING.md, LICENSE, .env.example,
