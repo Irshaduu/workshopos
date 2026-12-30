@@ -74,23 +74,42 @@ def account_of(visitor):
     return MembershipFactory(role=Role(visitor))
 
 
-@pytest.mark.only_browser("chromium")
-@pytest.mark.parametrize("visitor", [SIGNED_OUT, OWNER, OFFICE, FLOOR])
-def test_every_page_at_every_width(page, sign_in, share_sheet, visitor):
-    member = account_of(visitor)
-    if member is not None:
-        sign_in(page.context, member.user)
-    workshop = member.workshop if member is not None else WorkshopFactory()
+@pytest.fixture
+def found_by(page):
+    """Asks the measures what is wrong on the page open now."""
     page.route(
         f"**{MEASURES_ADDRESS}",
         lambda route: route.fulfill(path=MEASURES, content_type="text/javascript"),
     )
-    # The look with no motion, so nothing is measured half-way through a change.
+    # The look with no motion, as a person can ask for it.
     page.emulate_media(reduced_motion="reduce")
+    return lambda measure: page.evaluate(
+        f"async () => (await import('{MEASURES_ADDRESS}')).{measure}()"
+    )
 
-    def found_by(measure):
-        return page.evaluate(f"async () => (await import('{MEASURES_ADDRESS}')).{measure}()")
 
+@pytest.mark.only_browser("chromium")
+def test_a_page_on_a_machine_too_busy_to_draw_is_measured_after_its_changes(
+    page, sign_in, found_by
+):
+    member = account_of(OFFICE)
+    sign_in(page.context, member.user)
+    page.goto(address_of("inventory:count_history", member.workshop))
+    for width in (375, 768):
+        page.set_viewport_size({"width": width, "height": HEIGHT})
+        # Nothing moves on, as when nothing is drawn. The room for the bar over the page's back
+        # control is then still a phone's, where the bar stands at the foot.
+        page.evaluate("() => document.getAnimations().forEach((change) => change.pause())")
+        assert found_by("findings") == []
+
+
+@pytest.mark.only_browser("chromium")
+@pytest.mark.parametrize("visitor", [SIGNED_OUT, OWNER, OFFICE, FLOOR])
+def test_every_page_at_every_width(page, sign_in, share_sheet, found_by, visitor):
+    member = account_of(visitor)
+    if member is not None:
+        sign_in(page.context, member.user)
+    workshop = member.workshop if member is not None else WorkshopFactory()
     problems = []
     for address, answer in pages_for(visitor, member, workshop):
         response = page.goto(address)
