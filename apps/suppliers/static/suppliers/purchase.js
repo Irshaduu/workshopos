@@ -250,12 +250,17 @@ function startInView(box) {
       box.scrollIntoView({ block: box.offsetHeight > room ? "start" : "nearest" });
     }
   };
-  const look = () => {
-    [50, 300, 650].forEach((after) => setTimeout(bring, after));
-    // The figure the page came back with is picked, as Enter picks it, so another one is typed over it.
-    if (box.matches("input") && box.value === box.defaultValue) {
+  // The figure the page came back with is picked, as Enter picks it, so another one is typed over it.
+  const pick = () => {
+    if (box === document.activeElement && box.matches("input") && box.value === box.defaultValue) {
       box.select();
     }
+  };
+  const look = () => {
+    // A moment later: Safari's engine says that the box has the keyboard first, and then puts the caret at the
+    // figure's start, so a new figure would stand before the old one.
+    setTimeout(pick);
+    [50, 300, 650].forEach((after) => setTimeout(bring, after));
   };
   if (box === document.activeElement) {
     look();
