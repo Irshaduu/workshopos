@@ -53,7 +53,7 @@ def test_board_21_other_asks_for_its_note_on_a_card_over_the_board(page, sign_in
     # The script opened it over the board, which stays where it was, and keeps the keyboard
     # inside it.
     expect(page).to_have_url(THE_BOARD)
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     # The note must be typed: the browser asks for it before anything is sent.
     card.get_by_role("button", name="Put On Hold", exact=True).click()
     expect(card).to_be_visible()

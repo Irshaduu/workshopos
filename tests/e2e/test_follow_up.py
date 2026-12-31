@@ -43,7 +43,7 @@ def test_follow_10_not_coming_back_asks_for_the_row_tapped_then_takes_it_off(
     page.get_by_label("Actions for BMW X5, KL00BD0008").click()
     bmw.get_by_role("link", name="Not coming back").click()
     expect(card).to_be_visible()
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     card.get_by_role("link", name="Keep on the list").click()
     expect(card).to_be_hidden()
     expect(page).to_have_url(THE_LIST)
@@ -75,7 +75,7 @@ def test_follow_7_do_not_show_again_asks_first_then_the_note_is_gone_for_good(
     # Keep it only closes the card, with no trip to another page.
     page.get_by_role("link", name="Do not show again").click()
     expect(card).to_be_visible()
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     card.get_by_role("link", name="Keep it").click()
     expect(card).to_be_hidden()
     expect(note).to_be_visible()

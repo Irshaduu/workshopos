@@ -36,7 +36,7 @@ def test_shop_6_to_8_a_shop_is_added_then_changed_on_cards_over_the_page(
     page.get_by_label("More for the shops").click()
     page.get_by_role("link", name="New shop").click()
     expect(card).to_be_visible()
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     expect(card.get_by_label("Name")).to_be_focused()
     expect(page.get_by_role("link", name="New shop")).to_be_hidden()
 
@@ -45,7 +45,7 @@ def test_shop_6_to_8_a_shop_is_added_then_changed_on_cards_over_the_page(
     card.get_by_label("Phone (optional)").fill("9000000003")
     card.get_by_role("button", name="Add shop").click()
     expect(card.get_by_text("A shop with this name is already on the list.")).to_be_visible()
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     expect(card.get_by_label("Phone (optional)")).to_have_value("9000000003")
 
     card.get_by_label("Name").fill("Euro Spares")
@@ -121,7 +121,7 @@ def test_shop_24_30_and_38_a_price_is_changed_from_its_pencil_and_the_page_comes
     # The card comes over the page that is open, ready for the price, and asks nothing more yet.
     page.get_by_label("Change Shock absorber").click()
     expect(card).to_be_visible()
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     assert page.url == opened_at
     expect(card.get_by_label("Shop price per unit")).to_be_focused()
     expect(card.get_by_text("2 x 4,200 = ₹ 8,400")).to_be_visible()
@@ -482,7 +482,7 @@ def test_shop_52_and_56_pay_asks_first_then_saves_the_payment_with_its_discount(
     row.get_by_label("Amount").fill("25000")
     row.get_by_role("button", name="Pay").click()
     expect(question).to_be_visible()
-    assert question.evaluate("dialog => dialog.matches(':modal')")
+    expect(question.and_(page.locator(":modal"))).to_be_visible()
     expect(question).to_contain_text("The shop will then owe you 2,850, as an advance.")
 
     # Nothing is saved before Yes. Cancel only closes it, and what was typed is there to correct.
@@ -546,11 +546,11 @@ def test_shop_47_and_62_a_payment_is_deleted_from_the_card_of_the_shops_payments
     page.get_by_role("link", name="Payments (1)").click()
     expect(listed).to_contain_text("₹ 3,000 Cash, and 50 discount")
     expect(listed).to_contain_text("Typed twice")
-    assert listed.evaluate("dialog => dialog.matches(':modal')")
+    expect(listed.and_(page.locator(":modal"))).to_be_visible()
     listed.get_by_role("link", name="Delete Cash 3,000, and 50 discount").click()
     expect(question).to_contain_text("3,000 by Cash, and its discount of 50, on")
     expect(listed).to_be_hidden()
-    assert question.evaluate("dialog => dialog.matches(':modal')")
+    expect(question.and_(page.locator(":modal"))).to_be_visible()
     assert page.url == opened_at
 
     question.get_by_label("Why is it deleted?").fill("Typed two times")
