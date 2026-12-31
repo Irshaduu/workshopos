@@ -107,7 +107,9 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   go down a little to give it room, and the lines between the rows never move; a name too
   long for the screen loses its middle, never its end. The box in use comes into view
   whole, with the cell that belongs to it, and a row that a person swipes by hand stays
-  where they put it. What is wrong with a row stands under it, held at the left. On a
+  where they put it. Under a mouse nothing moves until something is typed: a box that was
+  pressed is in view, and it may be pressed a second time, to pick its whole figure. What
+  is wrong with a row stands under it, held at the left. On a
   touch screen a bar under the rows says how much more there is and where you are, because
   a phone hides its own and an iPhone lets no page show it
   (`templates/components/long_bar.html`); it holds on to the screen's foot while the rows

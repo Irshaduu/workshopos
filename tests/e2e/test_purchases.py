@@ -589,6 +589,35 @@ def test_stock_37_a_double_click_reaches_its_box_with_a_wrong_date_above_it(
     expect(wrong).to_be_visible()
 
 
+def test_stock_22_a_double_click_reaches_its_box_in_a_row_that_the_windows_foot_cuts(
+    page, sign_in, office, shop, products, bought
+):
+    """The first press gives the box the keyboard. A page that brought the row whole into view then
+    would take the box away from under the second one."""
+    sign_in(page.context, office)
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.clock.install()
+    new_purchase(page, shop)
+    amount = amount_of(page, "0W-40 Mobil 1")
+    amount.fill("5423.73")
+    page.get_by_label("Bill number").focus()
+    expect(page.get_by_text("Type how many came.")).to_be_visible()
+    page.evaluate("scrollTo(0, 0)")
+    place = amount.bounding_box()
+    page.set_viewport_size({"width": 1280, "height": int(place["y"] + place["height"]) + 4})
+
+    page.mouse.move(place["x"] + place["width"] / 2, place["y"] + place["height"] / 2)
+    page.clock.pause_at(page.evaluate("Date.now()") + 1000)
+    page.mouse.down()
+    page.mouse.up()
+    page.clock.run_for(400)
+    page.mouse.down(click_count=2)
+    page.mouse.up(click_count=2)
+    page.keyboard.type("6100")
+
+    expect(amount).to_have_value("6100")
+
+
 @pytest.mark.only_browser("chromium")
 def test_stock_37_a_right_hand_press_on_a_mac_keeps_no_words_back(
     page, sign_in, office, shop, products, bought
