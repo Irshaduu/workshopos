@@ -236,7 +236,8 @@ function holdStill(form) {
 // A page that came back for its total, for why it changes or for a first product starts at that box
 // (STOCK-37). Safari's engine brings it just into the screen, where the bar at a phone's foot lies over it, and
 // does so some moments after, so the box is looked at a few times, as a row's is (static/js/long-row.js). A
-// person who goes on at once is never pulled back.
+// person who goes on at once is never pulled back. Of boxes that are taller than the screen, with the words
+// over them, Safari brings the end, so their start is asked for.
 function startInView(box) {
   let isLeft = false;
   for (const hand of ["pointerdown", "wheel", "touchmove", "keydown"]) {
@@ -244,7 +245,9 @@ function startInView(box) {
   }
   const bring = () => {
     if (!isLeft && box === document.activeElement) {
-      box.scrollIntoView({ block: "nearest" });
+      const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(box);
+      const room = innerHeight - parseFloat(scrollMarginTop) - parseFloat(scrollMarginBottom);
+      box.scrollIntoView({ block: box.offsetHeight > room ? "start" : "nearest" });
     }
   };
   const look = () => {

@@ -855,7 +855,9 @@ def test_stock_37_on_a_phone_a_page_comes_back_to_what_it_needs_clear_of_the_bar
     phone.wait_for_timeout(1000)
     assert total.evaluate(is_clear)
 
-    # A total that says another figure comes back to the boxes under it, with its words in view.
+    # A total that says another figure comes back to the boxes under it, with its words in view, on
+    # the smallest iPhone too, where the boxes are taller than the screen.
+    phone.set_viewport_size({"width": 320, "height": 568})
     total.fill("6000")
     expect(under_the_total(phone)).to_be_visible()
     save_of(phone).tap()
@@ -865,6 +867,7 @@ def test_stock_37_on_a_phone_a_page_comes_back_to_what_it_needs_clear_of_the_bar
     phone.wait_for_timeout(1000)
     for part in (says_of(phone).locator("p"), phone.locator("#purchase-charge")):
         assert part.evaluate(is_on_top)
+    phone.set_viewport_size({"width": 375, "height": 667})
 
     # With the old balance in it, it is the total that is typed again: what to type stands in view,
     # and the figure is picked, so the new one goes in its place.
