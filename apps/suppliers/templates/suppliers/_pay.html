@@ -16,7 +16,7 @@ line only while something is to pay.
     <h2 class="pay__title" id="pay-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#indian-rupee"></use></svg>{% translate "Record a payment" %}</h2>
     <span class="pay__name">{{ shop.shown_name }}</span>
   </div>
-  <form action="{% url pages.pay shop.pk pay.key %}{{ page_query }}" method="post" data-box-row data-pay-form>
+  <form action="{% url pages.pay shop.pk pay.key %}{{ page_query }}" method="post" data-box-row data-pay-form data-ask-again="#{{ form.amount.auto_id }}">
     {% csrf_token %}
     <div class="long" data-long>
       <div class="pay__scroll long__scroll">

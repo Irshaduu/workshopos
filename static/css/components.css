@@ -790,7 +790,7 @@
      internet (suppliers/pay.js). What the old figure left goes out of sight, for a screen reader
      too, and its place stays, so nothing moves. Half a second after the first new key, so one quick
      change shows nothing. */
-  .pay__left-words--old .pay__after {
+  .pay__left-words.is-old .pay__after {
     visibility: hidden;
     transition: visibility 0s 0.5s;
   }
