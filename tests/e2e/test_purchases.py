@@ -561,7 +561,8 @@ def test_stock_37_a_double_click_reaches_its_box_with_a_wrong_date_above_it(
     page, sign_in, office, shop, products, bought
 ):
     """The date's words come once the press is over, and push that box down. A figure typed over it
-    would then go nowhere."""
+    would then go nowhere. On Windows Safari's engine has no date box, only a plain one, so the one
+    of a Mac and an iPhone is tried on GitHub alone."""
     sign_in(page.context, office)
     page.clock.install()
     new_purchase(page, shop)
