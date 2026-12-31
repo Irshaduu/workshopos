@@ -23,7 +23,7 @@ shop's lists its parts.
     <colgroup><col class="statement-col-day"><col class="statement-col-day"><col><col class="statement-col-money"><col class="statement-col-money"><col class="statement-col-discount"><col class="statement-col-money"></colgroup>
     <thead>
       <tr>
-        <th scope="col">{% translate "DATE" %}<span class="statement-under">{% if statement.is_of_stock %}{% translate "came or paid" %}{% else %}{% translate "ordered or paid" %}{% endif %}</span></th>
+        <th scope="col">{% translate "DATE" %}<span class="statement-under">{% if statement.is_of_stock %}{% translate "billed or paid" %}{% else %}{% translate "ordered or paid" %}{% endif %}</span></th>
         <th scope="col">{% if statement.is_of_stock %}{% translate "BILL" %}{% else %}{% translate "RECEIVED" %}{% endif %}</th>
         <th scope="col">{% translate "DETAILS" %}</th>
         <th class="statement-money" scope="col">{% translate "PURCHASED" %}</th>

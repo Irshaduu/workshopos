@@ -1,29 +1,28 @@
 """A purchase of stock in a real browser (docs/rules/stock.md): a bill typed from box to box with
-the server's figures under it, the last bill's amount filled in with a press, a row half typed, a
-product found and one that is new, the rows swiped sideways on a phone, the one card that asks
-before it is saved, a change with its reason and its figures put right, a delete, leaving a bill
-half typed, and the whole of it with no script. The rules themselves are tested at their services;
-the pages' wiring, in apps/suppliers/tests/test_purchase_pages.py and test_purchase_change_pages.py;
-how a row is swiped, in tests/js/long-row.test.js."""
+the server's figures under it, what it asks at its own places, the last bill's amount filled in with
+a press, a row half typed, a product found and one that is new, the rows swiped sideways on a phone,
+the card about its total, a change with its reason and its figures put right, a delete, leaving a
+bill half typed, and the whole of it with no script. The rules themselves are tested at their
+services; the pages' wiring, in apps/suppliers/tests/test_purchase_pages.py and
+test_purchase_change_pages.py; how a row is swiped, in tests/js/long-row.test.js."""
 
 import re
 import uuid
 from contextlib import contextmanager
-from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 from playwright.sync_api import expect
 
 from apps.accounts.models import Membership
 from apps.audit.models import Change
 from apps.inventory.models import Product
+from apps.inventory.selectors import shelf_of
 from apps.inventory.tests.factories import CategoryFactory, ProductFactory
 from apps.suppliers.models import Purchase
 from apps.suppliers.tests.factories import ShopFactory
-from apps.suppliers.tests.purchases import a_bill, a_line, save, saved_lines
+from apps.suppliers.tests.purchases import a_bill, a_line, ago, counted, save, saved_lines
 
 D = Decimal
 
@@ -59,7 +58,7 @@ def bought(office, shop, products):
         a_line(mobil, "4", "4800"),
         total="17464",
         number="KL/4489",
-        came_on=timezone.localdate() - timedelta(days=9),
+        bill_date=ago(9),
     )
     return save(member, shop, bill)
 
@@ -71,13 +70,23 @@ def ready(page):
     page.locator("[data-htmx-powered]").first.wait_for(state="attached")
 
 
-def new_purchase(page, shop, scripts=True):
-    """New purchase, opened from the shop's own page."""
+def new_purchase(page, shop, scripts=True, dated=None):
+    """New purchase, opened from the shop's own page, with the date of its bill typed when it is
+    given."""
     page.goto(reverse("suppliers:stock_shop", kwargs={"key": shop.pk}))
     page.get_by_role("link", name="New purchase").first.click()
     expect(page.get_by_role("heading", name="New purchase", level=1)).to_be_visible()
     if scripts:
         ready(page)
+    if dated is not None:
+        page.get_by_label("Bill date").fill(dated.isoformat())
+
+
+def change_of(page, purchase):
+    """A purchase's change, as its shop's page opens it."""
+    keys = {"key": purchase.pk, "change_key": uuid.uuid7()}
+    page.goto(reverse("suppliers:change_purchase", kwargs=keys) + f"?back={purchase.shop_id}")
+    ready(page)
 
 
 @contextmanager
@@ -140,10 +149,11 @@ def test_stock_22_23_and_55_a_bill_is_typed_from_box_to_box_with_its_figures_und
     quantity = quantity_of(page, "0W-40 Mobil 1")
     amount = amount_of(page, "0W-40 Mobil 1")
 
-    # The bill's date gives the day the goods came, which opened on today (STOCK-27).
-    yesterday = (timezone.localdate() - timedelta(days=1)).isoformat()
-    page.get_by_label("Bill date (optional)").fill(yesterday)
-    expect(page.get_by_label("Came on")).to_have_value(yesterday)
+    # The bill's own date, from the paper: the box guesses none (STOCK-26).
+    yesterday = ago(1).isoformat()
+    bill_date = page.get_by_label("Bill date")
+    expect(bill_date).to_have_value("")
+    bill_date.fill(yesterday)
 
     # The figures are typed as the bill prints them, and Enter goes from one to the next.
     quantity.click()
@@ -176,9 +186,622 @@ def test_stock_22_23_and_55_a_bill_is_typed_from_box_to_box_with_its_figures_und
     opened = page.locator(f"#purchase-{purchase.pk}")
     expect(opened).to_be_visible()
     expect(opened).to_be_in_viewport()
-    expect(opened).to_contain_text("20 litres, 1,250 per unit")
+    expect(opened).to_contain_text(re.compile(r"0W-40 Mobil 1\s*20 litres\s*₹ 25,000"))
     assert (purchase.total, purchase.gst) == (D("29500"), D("4500"))
-    assert purchase.came_on.isoformat() == yesterday
+    assert purchase.bill_date.isoformat() == yesterday
+
+
+# What a bill has to ask, at its own places (STOCK-11, STOCK-26, STOCK-36, STOCK-37, STOCK-64).
+
+
+def asked_of_a_count(page, words):
+    """The question of a count with these words in its title: Did these 16 come before that?"""
+    return page.get_by_role("group", name=words)
+
+
+def colour_of(part):
+    return part.evaluate("part => getComputedStyle(part).backgroundColor")
+
+
+def test_stock_11_and_37_a_count_asks_under_its_row_and_is_calm_once_it_is_answered(
+    page, sign_in, office, shop, products, bought
+):
+    oil = products["5W-30 Castrol Edge"]
+    counted(oil, "20", days_ago=2)
+    sign_in(page.context, office)
+    new_purchase(page, shop, dated=ago(4))
+    quantity, amount = quantity_of(page, oil.name), amount_of(page, oil.name)
+
+    # It comes as the quantity is typed, before its amount.
+    quantity.fill("16")
+    asks = asked_of_a_count(page, "20 litres. Did these 16 come before that?")
+    expect(asks).to_be_visible()
+    asking = colour_of(asks)
+    after = asks.get_by_label("No, after it")
+    expect(asks).to_contain_text("The shelf will say 36 litres.")
+
+    # The page asks the server again with the answer, and it stays picked while the bill goes on.
+    after.check()
+    assert colour_of(asks) != asking
+    amount.fill("16000")
+    expect(row_of(page, oil.name).locator(".line__per")).to_contain_text("1,180 per litre")
+    expect(after).to_be_checked()
+
+    # Of another quantity it is another question, with nothing picked.
+    quantity.fill("18")
+    asks = asked_of_a_count(page, "20 litres. Did these 18 come before that?")
+    expect(asks).to_be_visible()
+    expect(asks.get_by_role("radio", checked=True)).to_have_count(0)
+    assert colour_of(asks) == asking
+
+    # Sent like that nothing is saved: the page comes back to the question, and says how many.
+    page.get_by_label("Total on the bill").fill("18880")
+    page.get_by_role("button", name="Save purchase").click()
+    left = page.locator("#save-says")
+    expect(left).to_have_text("Not saved yet. One thing above needs you.")
+    expect(asks).to_be_focused()
+    expect(asks).to_be_in_viewport(ratio=1)
+    ready(page)
+    assert Purchase.objects.count() == 1
+    asks.get_by_label("Yes, before it").check()
+    expect(left).to_have_text("")
+    page.get_by_role("button", name="Save purchase").click()
+
+    # The purchase stands far under its notice, so the page opens at that: it is the one that asks
+    # for something.
+    said = "Purchase of 18,880 from Malabar Lubes saved. 5W-30 Castrol Edge stays at 20 litres, as"
+    expect(page.get_by_text(said)).to_be_in_viewport(ratio=1)
+
+
+def test_stock_11_a_new_question_takes_no_press_that_was_on_its_way_to_something_else(
+    page, sign_in, office, shop, products, bought
+):
+    """It pushes the next row down, just where a finger is about to come down. Half a second later
+    its answers can be pressed."""
+    counted(products["0W-40 Mobil 1"], "20", days_ago=2)
+    sign_in(page.context, office)
+    new_purchase(page, shop, dated=ago(4))
+    page.evaluate(
+        """() => {
+            new MutationObserver(() => {
+                const answer = document.querySelector(".ask-here__ways > *");
+                window.asCame ??= answer ? getComputedStyle(answer).pointerEvents : null;
+            }).observe(document.body, { childList: true, subtree: true });
+        }"""
+    )
+
+    quantity_of(page, "0W-40 Mobil 1").fill("16")
+
+    asks = asked_of_a_count(page, "20 litres. Did these 16 come before that?")
+    expect(asks).to_be_visible()
+    assert page.evaluate("window.asCame") == "none"
+    asks.get_by_text("Yes, before it").click()
+    expect(asks.get_by_label("Yes, before it")).to_be_checked()
+
+
+def test_stock_11_another_question_takes_the_keyboard_with_the_place_of_the_old_one(
+    page, sign_in, office, shop, products, bought
+):
+    """On a slow network the old question is answered before the new one comes."""
+    oil = products["5W-30 Castrol Edge"]
+    counted(oil, "20", days_ago=2)
+    sign_in(page.context, office)
+    new_purchase(page, shop, dated=ago(4))
+    quantity_of(page, oil.name).fill("16")
+    old = asked_of_a_count(page, "Did these 16 come before that?").get_by_role("radio").first
+    expect(old).to_be_visible()
+
+    with on_its_way(page, "**do=read**") as wait:
+        quantity_of(page, oil.name).fill("18")
+        wait()
+        old.focus()
+
+    expect(asked_of_a_count(page, "Did these 18 come before that?")).to_be_focused()
+
+
+def test_stock_37_an_answer_is_there_again_once_its_quantity_or_the_date_is_typed_again(
+    page, sign_in, office, shop, products, bought
+):
+    """The question goes while a box is empty, and the answer that was picked waits for it."""
+    oil = products["5W-30 Castrol Edge"]
+    counted(oil, "20", days_ago=2)
+    sign_in(page.context, office)
+    new_purchase(page, shop, dated=ago(4))
+    quantity, bill_date = quantity_of(page, oil.name), page.get_by_label("Bill date")
+    quantity.fill("16")
+    asks = asked_of_a_count(page, "20 litres. Did these 16 come before that?")
+    after = asks.get_by_label("No, after it")
+    after.check()
+
+    for box, typed_again in ((quantity, "16"), (bill_date, ago(5).isoformat())):
+        box.fill("")
+        expect(asks).to_have_count(0)
+        box.fill(typed_again)
+        expect(after).to_be_checked()
+
+    amount_of(page, oil.name).fill("16000")
+    page.get_by_label("Total on the bill").fill("18880")
+    page.get_by_role("button", name="Save purchase").click()
+    expect(page.get_by_text("5W-30 Castrol Edge is 36 litres now.")).to_be_visible()
+
+
+def test_stock_55_enter_on_an_answer_goes_to_the_next_box_and_never_saves(
+    page, sign_in, office, shop, products, bought
+):
+    """In a form Enter on a radio or a tick presses the first button, which is Save. In Safari's
+    engine a mouse that picks one leaves the keyboard on the question round it."""
+    counted(products["0W-40 Mobil 1"], "20", days_ago=2)
+    sign_in(page.context, office)
+    # The older bill's own day, because a number is looked for in one financial year.
+    new_purchase(page, shop, dated=ago(9))
+    page.get_by_label("Bill number").fill("kl 4489")
+    tick = page.get_by_label("It is another bill")
+    tick.focus()
+    page.keyboard.press("Enter")
+    expect(quantity_of(page, "0W-40 Mobil 1")).to_be_focused()
+    page.get_by_text("It is another bill").click()
+    expect(tick).to_be_checked()
+    page.keyboard.press("Enter")
+    expect(quantity_of(page, "0W-40 Mobil 1")).to_be_focused()
+
+    page.keyboard.type("6")
+    asks = asked_of_a_count(page, "Did these 6 come before that?")
+    answer = asks.get_by_label("Yes, before it")
+    answer.focus()
+    page.keyboard.press("Enter")
+    expect(quantity_of(page, "5W-30 Castrol Edge")).to_be_focused()
+    asks.get_by_text("Yes, before it").click()
+    expect(answer).to_be_checked()
+    page.keyboard.press("Enter")
+
+    expect(quantity_of(page, "5W-30 Castrol Edge")).to_be_focused()
+    expect(page.get_by_role("heading", name="New purchase", level=1)).to_be_visible()
+    assert Purchase.objects.count() == 1
+
+
+def test_stock_36_a_bill_that_is_here_already_is_said_as_its_number_is_typed(
+    page, sign_in, office, shop, products
+):
+    oil, mobil = products["5W-30 Castrol Edge"], products["0W-40 Mobil 1"]
+    # Of today, so its number is of this financial year on every day of it.
+    older = a_bill(
+        a_line(oil, "10", "10000"),
+        a_line(mobil, "4", "4800"),
+        total="17464",
+        number="KL/4489",
+        bill_date=ago(0),
+    )
+    save(Membership.objects.get(user=office), shop, older)
+    sign_in(page.context, office)
+    new_purchase(page, shop)
+
+    # Before the date, and before any product: nothing is typed for nothing.
+    page.get_by_label("Bill number").fill("kl 4489")
+    asks = page.get_by_role("group", name="Bill KL/4489 is here already.")
+    expect(asks).to_contain_text("17,464, 5W-30 Castrol Edge 10 litres, 0W-40 Mobil 1 4 litres.")
+    asking = colour_of(asks)
+
+    # It is another bill: calm, and the tick stays while the bill goes on.
+    asks.get_by_label("It is another bill").check()
+    assert colour_of(asks) != asking
+    page.get_by_label("Bill date").fill(ago(0).isoformat())
+    quantity_of(page, "0W-40 Mobil 1").fill("4")
+    amount_of(page, "0W-40 Mobil 1").fill("4800")
+    page.get_by_label("Total on the bill").fill("5664")
+    expect(page.locator("#bill-says")).to_contain_text("GST 18%: 864.")
+    expect(asks.get_by_label("It is another bill")).to_be_checked()
+
+    # Open that one leaves this page, so it asks first, and then shows the older bill.
+    asks.get_by_role("link", name="Open that one").click()
+    leave = page.get_by_role("dialog", name="Not saved yet")
+    leave.get_by_role("button", name="Stay here").click()
+    page.get_by_role("button", name="Save purchase").click()
+    # Nothing more to say, so the shop's page opens at the purchase itself.
+    expect(page.locator(".purchase:has(:target)")).to_be_in_viewport()
+    expect(page.get_by_text("Purchase of 5,664 from Malabar Lubes saved.")).to_be_visible()
+
+    # Of two with that number the newest one is shown, as its own paper has it.
+    new_purchase(page, shop)
+    page.get_by_label("Bill number").fill("KL/4489")
+    newest = page.get_by_role("group", name="Bill kl 4489 is here already.")
+    newest.get_by_role("link", name="Open that one").click()
+    leave.get_by_role("button", name="Leave without saving").click()
+    key = Purchase.objects.get(total=D("5664")).pk
+    expect(page.locator(f"#purchase-{key}")).to_be_visible()
+
+
+def test_stock_27_back_to_new_purchase_never_brings_the_day_of_the_paper_before(
+    page, sign_in, office, shop, products, bought
+):
+    """A browser fills in again what a page held, and the next bill would be saved on that day with
+    no word."""
+    sign_in(page.context, office)
+    new_purchase(page, shop, dated=ago(9))
+    page.get_by_label("Bill number").fill("KL/4489")
+    asks = page.get_by_role("group", name="Bill KL/4489 is here already.")
+    asks.get_by_role("link", name="Open that one").click()
+    leave = page.get_by_role("dialog", name="Not saved yet")
+    leave.get_by_role("button", name="Leave without saving").click()
+    expect(page.get_by_role("heading", name="Malabar Lubes", level=1)).to_be_visible()
+
+    page.go_back()
+
+    expect(page.get_by_role("heading", name="New purchase", level=1)).to_be_visible()
+    ready(page)
+    expect(page.get_by_label("Bill date")).to_have_value("")
+    expect(page.get_by_label("Bill number")).to_have_value("")
+
+    # Nor an answer that was left: a change opens again with the one that is saved.
+    counted(products["5W-30 Castrol Edge"], "20", days_ago=2)
+    change_of(page, bought)
+    asks = asked_of_a_count(page, "20 litres. Did these 10 come before that?")
+    asks.get_by_text("No, after it").click()
+    page.locator(".back").click()
+    leave.get_by_role("button", name="Leave without saving").click()
+    expect(page.get_by_role("heading", name="Malabar Lubes", level=1)).to_be_visible()
+
+    page.go_back()
+
+    expect(asks.get_by_label("Yes, before it")).to_be_checked()
+    expect(page.get_by_label("Why does it change?")).to_be_hidden()
+
+
+def test_stock_36_a_box_in_use_never_moves_when_a_question_comes_above_it(
+    phone, shop, products, bought
+):
+    """The bill's total finds an older one, and that is said at the page's top (STOCK-36), while the
+    person types at its foot."""
+    new_purchase(phone, shop, dated=ago(9))
+    total = phone.get_by_label("Total on the bill")
+    total.tap()
+    place = "box => Math.round(box.getBoundingClientRect().top)"
+    phone.keyboard.type("1746")
+    phone.wait_for_timeout(700)
+    before = total.evaluate(place)
+
+    phone.keyboard.type("4")
+    asks = phone.get_by_role("group", name="A bill with this date and this total is here already.")
+    expect(asks).to_be_attached()
+    phone.wait_for_timeout(300)
+    assert abs(total.evaluate(place) - before) <= 1
+
+    phone.keyboard.press("Backspace")
+    expect(asks).to_have_count(0)
+    phone.wait_for_timeout(300)
+    assert abs(total.evaluate(place) - before) <= 1
+
+
+def test_stock_36_a_press_on_the_button_is_never_lost_to_an_answer(
+    page, sign_in, office, shop, products, bought
+):
+    """What the server says comes above the button, just as a mouse presses it."""
+    sign_in(page.context, office)
+    new_purchase(page, shop, dated=ago(9))
+    quantity_of(page, "0W-40 Mobil 1").fill("4")
+    amount_of(page, "0W-40 Mobil 1").fill("4800")
+    save_button = page.get_by_role("button", name="Save purchase")
+    with on_its_way(page, "**do=read**") as wait:
+        page.get_by_label("Total on the bill").fill("17464")
+        wait()
+        save_button.hover()
+        page.mouse.down()
+    asks = page.get_by_role("group", name="A bill with this date and this total is here already.")
+    expect(asks).to_be_attached()
+    page.mouse.up()
+
+    expect(page.locator("#save-says")).to_have_text("Not saved yet. One thing above needs you.")
+    expect(asks).to_be_focused()
+
+
+def test_stock_26_and_37_a_wrong_date_or_total_is_said_once_its_box_is_left(
+    page, sign_in, office, shop, products, bought
+):
+    """A date box says each digit of a year as it comes: 0002, 0020, 0202, and only then 2026. A
+    total with its comma, like 17,464, is wrong until its last digit."""
+    sign_in(page.context, office)
+    new_purchase(page, shop)
+    bill_date = page.get_by_label("Bill date")
+
+    bill_date.fill("0026-12-20")
+    wrong = page.get_by_text("Check the year.")
+    expect(wrong).to_have_count(1)
+    expect(wrong).to_be_hidden()
+    plain = bill_date.evaluate("box => getComputedStyle(box).borderTopColor")
+    quantity_of(page, "0W-40 Mobil 1").focus()
+    expect(wrong).to_be_visible()
+    assert bill_date.evaluate("box => getComputedStyle(box).borderTopColor") != plain
+
+    # A year that may be wrong is said at once, and stops nothing.
+    bill_date.fill(ago(338).isoformat())
+    expect(page.get_by_text("This date is 11 months back. Check the year.")).to_be_visible()
+
+    page.get_by_label("Total on the bill").fill("17,46")
+    unread = page.locator("#total-says .field__error")
+    expect(unread).to_have_count(1)
+    expect(unread).to_be_hidden()
+    quantity_of(page, "0W-40 Mobil 1").focus()
+    expect(unread).to_be_visible()
+
+    # They are about what the box held: with its last digits typed they never show, however late the
+    # next answer comes, and an answer that says it is right takes them away.
+    total = page.get_by_label("Total on the bill")
+    with on_its_way(page, "**do=read**") as wait:
+        total.fill("17,464")
+        wait()
+        quantity_of(page, "0W-40 Mobil 1").focus()
+        expect(unread).to_have_count(1)
+        expect(unread).to_be_hidden()
+    expect(unread).to_have_count(0)
+
+    # The words move all that is under them, so they wait for a press that is on something there.
+    bill_date.fill("0026-12-20")
+    expect(wrong).to_have_count(1)
+    offer = row_of(page, "0W-40 Mobil 1").get_by_role("button", name="Fill")
+    quantity_of(page, "0W-40 Mobil 1").fill("4")
+    expect(offer).to_be_visible()
+    bill_date.focus()
+    offer.click()
+    expect(amount_of(page, "0W-40 Mobil 1")).to_have_value("4,800.00")
+    expect(wrong).to_be_visible()
+
+    # A page that came back for its date says that it is missing, and is as patient with a new one.
+    bill_date.fill("")
+    page.get_by_role("button", name="Save purchase").click()
+    missing = page.get_by_text("Type the bill's date.")
+    expect(missing).to_be_visible()
+    expect(bill_date).to_be_focused()
+    ready(page)
+    bill_date.fill("0202-12-20")
+    expect(missing).to_have_count(0)
+    expect(wrong).to_have_count(1)
+    expect(wrong).to_be_hidden()
+
+
+def test_stock_37_a_double_click_reaches_its_box_with_a_wrong_date_above_it(
+    page, sign_in, office, shop, products, bought
+):
+    """The date's words come once the press is over, and push that box down. A figure typed over it
+    would then go nowhere."""
+    sign_in(page.context, office)
+    page.clock.install()
+    new_purchase(page, shop)
+    amount = amount_of(page, "0W-40 Mobil 1")
+    amount.fill("5423.73")
+    page.get_by_label("Bill date").fill("0026-12-20")
+    wrong = page.get_by_text("Check the year.")
+    expect(wrong).to_have_count(1)
+
+    # As a slow hand does it. The page's own time stands still, but for the moment between the two,
+    # so a busy machine never makes that moment longer.
+    amount.hover()
+    page.clock.pause_at(page.evaluate("Date.now()") + 1000)
+    page.mouse.down()
+    page.mouse.up()
+    page.clock.run_for(400)
+    page.mouse.down(click_count=2)
+    page.mouse.up(click_count=2)
+    page.keyboard.type("6100")
+
+    expect(amount).to_have_value("6100")
+    expect(wrong).to_be_hidden()
+    page.clock.run_for(500)
+    expect(wrong).to_be_visible()
+
+
+@pytest.mark.only_browser("chromium")
+def test_stock_37_a_right_hand_press_on_a_mac_keeps_no_words_back(
+    page, sign_in, office, shop, products, bought
+):
+    """Its menu opens, and the browser never says that the button was let go."""
+    sign_in(page.context, office)
+    new_purchase(page, shop)
+    bill_date = page.get_by_label("Bill date")
+    bill_date.fill("0026-12-20")
+    wrong = page.get_by_text("Check the year.")
+    expect(wrong).to_have_count(1)
+    for kind in ("pointerdown", "mousedown", "contextmenu"):
+        bill_date.dispatch_event(kind, {"button": 2, "bubbles": True})
+
+    bill_date.focus()
+    page.keyboard.press("Enter")
+
+    expect(wrong).to_be_visible()
+
+
+def test_stock_37_a_page_that_came_back_never_pulls_back_a_person_who_goes_on(
+    page, sign_in, office, shop, products, bought
+):
+    """It starts at the total, and is looked at again some moments after. By then the person is at
+    the rows."""
+    sign_in(page.context, office)
+    page.set_viewport_size({"width": 1280, "height": 420})
+    page.clock.install()
+    new_purchase(page, shop, dated=ago(0))
+    quantity_of(page, "0W-40 Mobil 1").fill("4")
+    amount_of(page, "0W-40 Mobil 1").fill("4800")
+
+    # The page's own time stands still while the engine itself brings the box into view, which takes
+    # as long as the machine needs.
+    page.clock.pause_at(page.evaluate("Date.now()") + 1000)
+    page.get_by_role("button", name="Save purchase").click()
+    expect(page.get_by_text("Type the total of the bill.")).to_be_attached()
+    expect(page.get_by_label("Total on the bill")).to_be_focused()
+    page.wait_for_function("scrollY > 0")
+    page.wait_for_timeout(500)
+    page.evaluate(
+        """() => {
+            document.body.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+            scrollTo(0, 0);
+        }"""
+    )
+    page.clock.run_for(1000)
+
+    assert page.evaluate("scrollY") == 0
+
+
+def test_stock_37_the_page_says_how_many_things_are_left_and_counts_them_down(
+    page, sign_in, office, shop, products, bought
+):
+    sign_in(page.context, office)
+    new_purchase(page, shop)
+    left = page.locator("#save-says")
+    edge = "box => getComputedStyle(box).borderTopColor"
+    bill_date = page.get_by_label("Bill date")
+    plain = bill_date.evaluate(edge)
+
+    page.get_by_role("button", name="Save purchase").click()
+    expect(left).to_have_text("Not saved yet. 3 things above need you.")
+    expect(bill_date).to_be_focused()
+    ready(page)
+    assert bill_date.evaluate(edge) != plain
+    expect(page.get_by_text("Type at least one product.")).to_be_visible()
+
+    bill_date.fill(ago(0).isoformat())
+    expect(left).to_have_text("Not saved yet. 2 things above need you.")
+    assert bill_date.evaluate(edge) == plain
+    quantity_of(page, "0W-40 Mobil 1").fill("4")
+    amount_of(page, "0W-40 Mobil 1").fill("4800")
+    expect(left).to_have_text("Not saved yet. One thing above needs you.")
+    expect(page.get_by_text("Type at least one product.")).to_have_count(0)
+    page.get_by_label("Total on the bill").fill("5664")
+    expect(left).to_have_text("")
+    page.get_by_role("button", name="Save purchase").click()
+    expect(page.get_by_text("Purchase of 5,664 from Malabar Lubes saved.")).to_be_visible()
+
+
+def test_stock_64_a_changed_date_or_answer_moves_the_goods_only_as_the_person_says(
+    page, sign_in, office, shop, products, browser_asked
+):
+    member, oil = Membership.objects.get(user=office), products["5W-30 Castrol Edge"]
+    late = save(member, shop, a_bill(a_line(oil, "16", "10000"), bill_date=ago(9)))
+    counted(oil, "20", days_ago=7)
+    sign_in(page.context, office)
+    change_of(page, late)
+    why = page.get_by_label("Why does it change?")
+    asks = asked_of_a_count(page, "20 litres. Did these 16 come before that?")
+    counted_in, after = (asks.get_by_role("radio").nth(place) for place in (0, 1))
+
+    # Calm, with the answer its goods have. Another one asks why, and leaving asks first.
+    expect(counted_in).to_be_checked()
+    calm = colour_of(asks)
+    expect(why).to_be_hidden()
+    after.check()
+    expect(why).to_be_visible()
+    page.locator(".back").click()
+    leave = page.get_by_role("dialog", name="Not saved yet")
+    leave.get_by_role("button", name="Stay here").click()
+    counted_in.check()
+    expect(why).to_be_hidden()
+
+    # The bill's date is put right to a day after the count: it is asked again, and a yes leaves
+    # the number as it is.
+    page.get_by_label("Bill date").fill(ago(6).isoformat())
+    expect(asks.get_by_role("radio", checked=True)).to_have_count(0)
+    assert colour_of(asks) != calm
+    counted_in.check()
+    why.fill("The bill is of another day")
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_text("Purchase of 10,000 from Malabar Lubes updated.")).to_be_visible()
+    late.refresh_from_db()
+    assert (late.bill_date, shelf_of(shop.workshop, late.branch, oil).number) == (ago(6), 20)
+    assert browser_asked == []
+
+
+def test_stock_11_on_a_phone_a_question_is_held_in_view_while_its_row_is_swiped(
+    phone, shop, products, bought
+):
+    oil = products["5W-30 Castrol Edge"]
+    counted(oil, "20", days_ago=2)
+    new_purchase(phone, shop, dated=ago(4))
+    quantity_of(phone, oil.name).tap()
+    phone.keyboard.type("16")
+    asks = asked_of_a_count(phone, "Did these 16 come before that?")
+    expect(asks).to_be_visible()
+    phone.keyboard.press("Enter")
+    expect(amount_of(phone, oil.name)).to_be_focused()
+    phone.wait_for_function("() => document.querySelector('.long__scroll').scrollLeft > 100")
+
+    # The row is at its amount now, and the question stands whole all the same.
+    assert comes_whole_into_its_row(asks)
+    asks.get_by_text("No, after it").tap()
+    expect(asks.get_by_role("radio").nth(1)).to_be_checked()
+    # An answer never swipes the row back to its product.
+    phone.wait_for_timeout(600)
+    assert phone.evaluate("document.querySelector('.long__scroll').scrollLeft") > 100
+    assert phone.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def test_stock_11_on_a_phone_with_text_twice_as_big_a_question_shows_whole(
+    phone, shop, products, bought
+):
+    oil = products["5W-30 Castrol Edge"]
+    counted(oil, "20", days_ago=2)
+    phone.set_viewport_size({"width": 375, "height": 740})
+    # The older bill's own day, because a number is looked for in one financial year.
+    new_purchase(phone, shop, dated=ago(9))
+    phone.get_by_label("Bill number").fill("KL/4489")
+    here_already = phone.get_by_role("group", name="Bill KL/4489 is here already.")
+    expect(here_already).to_be_visible()
+    quantity_of(phone, oil.name).fill("16")
+    asks = asked_of_a_count(phone, "Did these 16 come before that?")
+    expect(asks).to_be_visible()
+
+    phone.evaluate("() => { document.documentElement.style.fontSize = '200%'; }")
+
+    is_cut = """part => {
+        const { right } = part.getBoundingClientRect();
+        return [...part.querySelectorAll("span, small, p, a")].some(
+            (words) => words.getBoundingClientRect().right > right + 1);
+    }"""
+    assert phone.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    for width in (375, 320):
+        phone.set_viewport_size({"width": width, "height": 740})
+        assert not asks.evaluate(is_cut), width
+        assert not here_already.evaluate(is_cut), width
+
+
+def test_stock_37_on_a_phone_a_page_comes_back_to_its_total_or_reason_clear_of_the_bar(
+    phone, office, shop, products, bought
+):
+    """Safari's engine brings a box just into the screen, and there the bar lies over it."""
+    is_clear = """box => {
+        const bar = document.querySelector(".tab-bar").getBoundingClientRect();
+        const words = document.querySelector("#total-says .field__error, #why-says .field__error");
+        return [box, words ?? box].every((part) => part.getBoundingClientRect().bottom <= bar.top);
+    }"""
+    # A shop's first bill with no product yet starts at the search.
+    first = ShopFactory(workshop=shop.workshop, stock=True, name="Kochi Oils")
+    phone.set_viewport_size({"width": 375, "height": 667})
+    new_purchase(phone, first, dated=ago(0))
+    phone.get_by_label("Total on the bill").fill("900")
+    phone.get_by_role("button", name="Save purchase").tap()
+    search = phone.get_by_label("Find a product")
+    expect(phone.get_by_text("Type at least one product.")).to_be_visible()
+    expect(search).to_be_focused()
+    phone.wait_for_timeout(1000)
+    assert search.evaluate(is_clear)
+
+    new_purchase(phone, shop, dated=ago(0))
+    quantity_of(phone, "0W-40 Mobil 1").fill("4")
+    amount_of(phone, "0W-40 Mobil 1").fill("4800")
+    phone.get_by_role("button", name="Save purchase").tap()
+    total = phone.get_by_label("Total on the bill")
+    expect(phone.get_by_text("Type the total of the bill.")).to_be_visible()
+    expect(total).to_be_focused()
+    ready(phone)
+    phone.wait_for_timeout(1000)
+    assert total.evaluate(is_clear)
+
+    change_of(phone, bought)
+    quantity_of(phone, "0W-40 Mobil 1").fill("3")
+    why = phone.get_by_label("Why does it change?")
+    expect(why).to_be_visible()
+    phone.get_by_role("button", name="Save", exact=True).tap()
+    expect(phone.get_by_text("Type why it changes.")).to_be_visible()
+    expect(why).to_be_focused()
+    ready(phone)
+    phone.wait_for_timeout(1000)
+    assert why.evaluate(is_clear)
 
 
 def test_stock_63_a_press_fills_in_the_last_bills_amount_and_never_an_old_one(
@@ -284,7 +907,7 @@ def test_stock_22_a_row_half_typed_says_what_it_needs_once_it_is_left(
     page, sign_in, office, shop, products, bought
 ):
     sign_in(page.context, office)
-    new_purchase(page, shop)
+    new_purchase(page, shop, dated=ago(0))
     name = "0W-40 Mobil 1"
     needs = page.get_by_text("Type its amount. 0 is free goods.")
     edge = "box => getComputedStyle(box.closest('.figure-box')).borderTopColor"
@@ -327,7 +950,7 @@ def test_stock_22_what_a_row_needs_goes_with_the_figures_it_was_about(
     page, sign_in, office, shop, products, bought
 ):
     sign_in(page.context, office)
-    new_purchase(page, shop)
+    new_purchase(page, shop, dated=ago(0))
     name, other = "0W-40 Mobil 1", "5W-30 Castrol Edge"
     quantity, amount = quantity_of(page, name), amount_of(page, name)
     edge = "box => getComputedStyle(box.closest('.figure-box')).borderTopColor"
@@ -451,7 +1074,7 @@ def test_stock_55_on_a_phone_the_box_in_use_is_never_under_the_bar(phone, office
     filters = ProductFactory(workshop=workshop, category=category, name=part_number)
     lines = [a_line(filters, "1", "1000"), *(a_line(oil, "4", "4000") for oil in oils)]
     save(member, shop, a_bill(*lines, total="57820"))
-    new_purchase(phone, shop)
+    new_purchase(phone, shop, dated=ago(0))
     assert is_whole_in_its_row(quantity_of(phone, part_number))
     # The list goes on under the screen's foot, and the bar stands there all the same.
     expect(phone.locator(".long__bar")).to_be_in_viewport(ratio=1)
@@ -571,7 +1194,7 @@ def test_stock_22_a_product_is_found_and_a_new_one_is_added_with_nothing_typed_l
 ):
     sign_in(page.context, office)
     new_purchase(page, shop)
-    page.get_by_label("Bill number (optional)").fill("KL/4521")
+    page.get_by_label("Bill number").fill("KL/4521")
     search = page.get_by_label("Another product")
 
     # Found as it is typed; Enter goes to it, and its row takes the keyboard.
@@ -609,7 +1232,7 @@ def test_stock_22_a_product_is_found_and_a_new_one_is_added_with_nothing_typed_l
     expect(card).to_have_count(0)
     expect(quantity_of(page, "Shell Rimula")).to_be_focused()
     page.keyboard.type("2")
-    expect(page.get_by_label("Bill number (optional)")).to_have_value("KL/4521")
+    expect(page.get_by_label("Bill number")).to_have_value("KL/4521")
     expect(quantity_of(page, "BMW blue")).to_have_value("5")
     assert Product.objects.get(name="Shell Rimula").category.name == "Truck oil"
 
@@ -621,13 +1244,13 @@ def test_stock_22_a_product_is_found_and_a_new_one_is_added_with_nothing_typed_l
     expect(quantity_of(page, "Shell Rimula")).to_have_value("2")
 
 
-def test_stock_24_and_37_one_card_asks_and_its_answer_saves(
+def test_stock_24_a_card_asks_why_the_total_says_more_and_its_answer_saves(
     page, sign_in, office, shop, products, bought
 ):
     sign_in(page.context, office)
     # The widest card in both engines: Safari once kept a question's words on one line there.
     page.set_viewport_size({"width": 1280, "height": 720})
-    new_purchase(page, shop)
+    new_purchase(page, shop, dated=ago(0))
     quantity_of(page, "5W-30 Castrol Edge").fill("10")
     amount_of(page, "5W-30 Castrol Edge").fill("10000")
     page.get_by_label("Total on the bill").fill("13000")
@@ -681,7 +1304,7 @@ def test_stock_28_a_purchase_is_changed_with_its_reason_and_its_figures_put_righ
     expect(why).to_be_hidden()
 
     # The bill's number asks nothing; a quantity asks why, as it is typed.
-    page.get_by_label("Bill number (optional)").fill("KL/4490")
+    page.get_by_label("Bill number").fill("KL/4490")
     quantity_of(page, "5W-30 Castrol Edge").fill("9")
     expect(why).to_be_visible()
     why.fill("One can came broken")
@@ -708,12 +1331,30 @@ def test_stock_28_a_purchase_is_changed_with_its_reason_and_its_figures_put_righ
     assert (bought.gst, bought.other_charge) == (0, D("2664"))
 
 
+@pytest.mark.only_browser("chromium")
+def test_stock_28_a_press_on_put_it_right_is_never_lost_to_an_answer(
+    page, sign_in, office, shop, products, bought
+):
+    """The line that holds the button is said again just as a mouse presses it."""
+    sign_in(page.context, office)
+    change_of(page, bought)
+    button = page.get_by_role("button", name="Put it right")
+    with on_its_way(page, "**do=read**") as wait:
+        page.get_by_label("Bill date").fill(ago(338).isoformat())
+        wait()
+        button.hover()
+        page.mouse.down()
+    expect(page.get_by_text("This date is 11 months back.")).to_be_attached()
+    page.mouse.up()
+
+    expect(page.get_by_role("dialog", name="Before it is saved")).to_be_visible()
+
+
 def test_stock_28_a_purchase_is_deleted_from_its_own_page(
     page, sign_in, office, shop, products, bought
 ):
     sign_in(page.context, office)
-    keys = {"key": bought.pk, "change_key": uuid.uuid7()}
-    page.goto(reverse("suppliers:change_purchase", kwargs=keys) + f"?back={shop.pk}")
+    change_of(page, bought)
     opened_at = page.url
 
     page.get_by_role("link", name="Delete this purchase").click()
@@ -741,7 +1382,7 @@ def test_stock_55_a_page_that_came_back_with_what_was_typed_asks_before_it_goes(
     page.locator(".back").click()
     expect(page.get_by_role("heading", name="Malabar Lubes", level=1)).to_be_visible()
 
-    new_purchase(page, shop)
+    new_purchase(page, shop, dated=ago(0))
     quantity_of(page, "5W-30 Castrol Edge").fill("10")
     amount_of(page, "5W-30 Castrol Edge").fill("10000")
     page.get_by_label("Total on the bill").fill("13000")
@@ -786,16 +1427,17 @@ def test_stock_22_a_new_product_with_no_internet_says_not_saved_on_its_card(
 def test_stock_22_with_no_script_a_bill_is_typed_found_and_answered_all_the_same(
     browser, browser_context_args, sign_in, office, shop, products
 ):
-    """The shop brought one of the products once, more than 12 months ago, so none is listed."""
+    """The shop brought one of the products once, more than 12 months ago, so none is listed. It was
+    counted yesterday, after the day of this bill."""
     member = Membership.objects.get(user=office)
-    old = timezone.localdate() - timedelta(days=400)
-    line = a_line(products["5W-30 Castrol Edge"], "10", "9000")
-    save(member, shop, a_bill(line, total="9000", came_on=old))
+    oil = products["5W-30 Castrol Edge"]
+    save(member, shop, a_bill(a_line(oil, "10", "9000"), total="9000", bill_date=ago(400)))
+    counted(oil, "12", days_ago=1)
     context = browser.new_context(**browser_context_args, java_script_enabled=False)
     try:
         sign_in(context, office)
         page = context.new_page()
-        new_purchase(page, shop, scripts=False)
+        new_purchase(page, shop, scripts=False, dated=ago(3))
         # No head stands bare over an empty list.
         expect(page.locator(".lines__table")).to_be_hidden()
 
@@ -810,6 +1452,13 @@ def test_stock_22_with_no_script_a_bill_is_typed_found_and_answered_all_the_same
         expect(page.get_by_role("button", name="Fill")).to_be_hidden()
         amount_of(page, "5W-30 Castrol Edge").fill("10000")
         page.get_by_label("Total on the bill").fill("10500")
+        # What the page asks at its own place is answered there, and then the card about the total.
+        asks = page.get_by_role("group", name="Did these 10 come before that?")
+        expect(asks).to_be_visible()
+        page.get_by_role("button", name="Save purchase").click()
+        expect(page.get_by_text("Not saved yet. One thing above needs you.")).to_be_visible()
+        expect(asks).to_be_focused()
+        asks.get_by_label("Yes, before it").check()
         page.get_by_role("button", name="Save purchase").click()
 
         card = page.get_by_role("dialog", name="Before it is saved")
@@ -818,6 +1467,7 @@ def test_stock_22_with_no_script_a_bill_is_typed_found_and_answered_all_the_same
         card.get_by_role("button", name="Save purchase").click()
 
         expect(page.get_by_text("Purchase of 10,500 from Malabar Lubes saved.")).to_be_visible()
+        expect(page.get_by_text("stays at 12 litres, as it was counted.")).to_be_visible()
         assert Purchase.objects.get(total=D("10500")).other_charge == D("500")
     finally:
         context.close()
@@ -827,7 +1477,7 @@ def test_stock_29_a_double_tap_saves_one_purchase(
     page, sign_in, office, shop, products, bought, send_twice
 ):
     sign_in(page.context, office)
-    new_purchase(page, shop)
+    new_purchase(page, shop, dated=ago(0))
     quantity_of(page, "5W-30 Castrol Edge").fill("10")
     amount_of(page, "5W-30 Castrol Edge").fill("10000")
     page.get_by_label("Total on the bill").fill("11800")
@@ -862,18 +1512,15 @@ def test_stock_22_the_same_word_finds_again_and_a_double_tap_adds_one_row(
         page.keyboard.type("4")
 
 
-def test_stock_28_a_new_day_alone_asks_why_as_it_is_typed(
+def test_stock_28_a_new_date_alone_asks_why_as_it_is_typed(
     page, sign_in, office, shop, products, bought
 ):
     sign_in(page.context, office)
-    keys = {"key": bought.pk, "change_key": uuid.uuid7()}
-    page.goto(reverse("suppliers:change_purchase", kwargs=keys) + f"?back={shop.pk}")
-    ready(page)
+    change_of(page, bought)
     why = page.get_by_label("Why does it change?")
     expect(why).to_be_hidden()
 
-    earlier = (timezone.localdate() - timedelta(days=12)).isoformat()
-    page.get_by_label("Came on").fill(earlier)
+    page.get_by_label("Bill date").fill(ago(12).isoformat())
 
     expect(why).to_be_visible()
 
@@ -882,7 +1529,7 @@ def test_stock_24_an_answer_picked_while_its_words_are_on_their_way_stays_picked
     page, sign_in, office, shop, products, bought
 ):
     sign_in(page.context, office)
-    new_purchase(page, shop)
+    new_purchase(page, shop, dated=ago(0))
     quantity_of(page, "5W-30 Castrol Edge").fill("10")
     amount_of(page, "5W-30 Castrol Edge").fill("10000")
     page.get_by_label("Total on the bill").fill("13000")

@@ -101,8 +101,8 @@ class ShopDiscountFactory(DjangoModelFactory):
 
 
 class PurchaseFactory(DjangoModelFactory):
-    """A purchase from a stock shop, whose goods came today, of 11,800 with a GST of 1,800, and with
-    no line yet. To choose the branch, give the workshop too."""
+    """A purchase from a stock shop, of a bill of today, of 11,800 with a GST of 1,800, and with no
+    line yet. To choose the branch, give the workshop too."""
 
     class Meta:
         model = Purchase
@@ -110,7 +110,7 @@ class PurchaseFactory(DjangoModelFactory):
     workshop = factory.SubFactory(WorkshopFactory)
     branch = factory.LazyAttribute(first_branch)
     shop = factory.SubFactory(ShopFactory, stock=True, workshop=factory.SelfAttribute("..workshop"))
-    came_on = factory.LazyFunction(timezone.localdate)
+    bill_date = factory.LazyFunction(timezone.localdate)
     total = Decimal("11800")
     bill_total = factory.SelfAttribute("total")
     gst = Decimal("1800")
@@ -118,8 +118,8 @@ class PurchaseFactory(DjangoModelFactory):
 
 
 class PurchaseLineFactory(DjangoModelFactory):
-    """A purchase's one line: 10 of a product for 10,000, on the shelf from the day they came, at a
-    cost of the purchase's whole total."""
+    """A purchase's one line: 10 of a product for 10,000, on the shelf from the day of its bill, at
+    a cost of the purchase's whole total."""
 
     class Meta:
         model = PurchaseLine
@@ -137,7 +137,7 @@ class PurchaseLineFactory(DjangoModelFactory):
         branch=factory.SelfAttribute("..branch"),
         cost=factory.SelfAttribute("..purchase.total"),
         happened_at=factory.LazyAttribute(
-            lambda goods: start_of(goods.factory_parent.purchase.came_on)
+            lambda goods: start_of(goods.factory_parent.purchase.bill_date)
         ),
     )
     amount = Decimal("10000")

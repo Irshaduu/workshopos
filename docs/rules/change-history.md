@@ -49,7 +49,7 @@ keep that for every money record, in one place.
   deleted record is kept the same way, marked as a delete, with each of its figures and nothing
   after: first a shop part (SHOP-31), then a payment to a shop with the discount saved with it, as
   one change, and a shop's discount saved alone (SHOP-62), then a purchase of stock, with each
-  line's quantity and amount (STOCK-28).
+  line's quantity and amount, and the day of the count that had its goods in it (STOCK-28).
   A cancelled bill is not deleted: it keeps its cancel on itself, and the page reads it from
   there (SETTLE-64).
   *v1: `EditLog` and `DeletionLog`, here in one table.*

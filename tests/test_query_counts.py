@@ -9,6 +9,7 @@ say here whether it shows rows.
 """
 
 import itertools
+import re
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -24,6 +25,7 @@ from test_permissions import PAGES
 
 from apps.accounts.tests.factories import DeviceCodeFactory, MembershipFactory, signed_in_device
 from apps.billing.tests.factories import BillFactory, PaymentFactory
+from apps.inventory.selectors import start_of
 from apps.inventory.tests.factories import (
     CategoryFactory,
     ProductFactory,
@@ -606,7 +608,7 @@ def stock_shop_statement_rows(name):
     def rows(member):
         shop = on_both_lists(ShopFactory(workshop=member.workshop, stock=True))
         long_ago = timezone.localdate() - timedelta(days=40)
-        PurchaseFactory(workshop=member.workshop, shop=shop, came_on=long_ago)
+        PurchaseFactory(workshop=member.workshop, shop=shop, bill_date=long_ago)
 
         def add_row():
             for many in (2, 6):
@@ -639,8 +641,9 @@ def new_purchase_rows(member):
 
 def saved_purchase_rows(name):
     """A purchase's change, or the question that deletes it, with one more product on it for each
-    row. Each was bought before, so its last price shows, and each was counted since, so the
-    question says what the count holds (STOCK-23, STOCK-48)."""
+    row. Each was bought before, so its last price shows (STOCK-23). And each was counted on the
+    bill's day, before the bill was typed: a change shows that question with its answer (STOCK-64),
+    and the delete says what the count holds (STOCK-48)."""
 
     def rows(member):
         shop = ShopFactory(workshop=member.workshop, stock=True)
@@ -652,7 +655,7 @@ def saved_purchase_rows(name):
             PurchaseLineFactory(
                 workshop=member.workshop, purchase=purchase, movement__product=product
             )
-            counted_differently(member.workshop, product, timezone.now())
+            counted_differently(member.workshop, product, start_of(timezone.localdate()))
 
         keys = {"key": purchase.pk, "change_key": uuid.uuid7()}
         return f"{reverse(name, kwargs=keys)}?back={shop.pk}", add_row
@@ -1036,11 +1039,12 @@ def test_a_page_that_is_refused_is_caught(client):
         assert_same_queries(client, "/no-such-page/", BranchFactory)
 
 
-def a_long_bill(member, lines):
-    """What New purchase sends for a bill with so many products, each counted long ago and bought
-    before, so the page has a last price and a count to read for each."""
+def a_long_bill(member, lines, days_ago=0):
+    """What New purchase sends for a bill of so many days ago with so many products, each counted
+    30 days ago and bought before, so the page has a last price and a count to read for each."""
     shop = ShopFactory(workshop=member.workshop, stock=True)
-    sent = {"came_on": timezone.localdate().isoformat(), "total": str(1000 * lines)}
+    dated = timezone.localdate() - timedelta(days=days_ago)
+    sent = {"bill_number": "", "bill_date": dated.isoformat(), "total": str(1000 * lines)}
     for product in ProductFactory.create_batch(lines, workshop=member.workshop):
         StockMovementFactory(
             workshop=member.workshop,
@@ -1052,8 +1056,7 @@ def a_long_bill(member, lines):
         row = uuid.uuid7()
         sent |= {f"row-{row}": product.pk, f"quantity-{row}": "2", f"amount-{row}": "1000"}
     keys = {"key": shop.pk, "new_key": uuid.uuid7()}
-    boxes = {"bill_number": "", "bill_date": ""}
-    return reverse("suppliers:new_purchase", kwargs=keys), sent | boxes
+    return reverse("suppliers:new_purchase", kwargs=keys), sent
 
 
 @pytest.mark.django_db
@@ -1073,6 +1076,35 @@ def test_stock_23_a_long_bill_costs_no_more_queries_than_a_short_one(client, ask
             response = client.post(address + ask, sent, headers=headers)
         assert response.status_code == answer, response.text
         counts.append(len(queries))
+
+    few, many = counts
+    assert few == many
+
+
+@pytest.mark.django_db
+def test_stock_11_a_long_bill_whose_products_were_all_counted_since_costs_no_more_queries(client):
+    """A count then asks under each row, as the bill is typed and on the page that comes back, and
+    the notice of the save names each product (STOCK-37, STOCK-48)."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+    counts = []
+    for lines in (FEW, MANY):
+        address, sent = a_long_bill(member, lines, days_ago=40)
+        found, asked = [], ""
+        for ask, headers, answer in (
+            ("?do=read", {"HX-Request": "true"}, 200),
+            ("", None, 200),
+            ("", None, 302),
+        ):
+            abouts = dict(re.findall(r'name="(count-about-[^"]+)" value="([^"]+)"', asked))
+            picked = {name.replace("about-", ""): "before" for name in abouts}
+            assert len(abouts) == (lines if answer == 302 else 0)
+            with CaptureQueriesContext(connection) as queries:
+                response = client.post(address + ask, sent | abouts | picked, headers=headers)
+            assert response.status_code == answer, response.text
+            asked = response.text if not ask else ""
+            found.append(len(queries))
+        counts.append(found)
 
     few, many = counts
     assert few == many

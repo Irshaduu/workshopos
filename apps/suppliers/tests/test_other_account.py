@@ -105,7 +105,9 @@ def test_stock_16_together_counts_every_figure_of_the_two(workshop, stock, spare
         (stock, "9000", "2500", "40"),
         (spare, "5000", "700", "9.50"),
     ):
-        balance(shop, bought, **({"came_on": ago(9)} if shop == stock else {"ordered_on": ago(2)}))
+        balance(
+            shop, bought, **({"bill_date": ago(9)} if shop == stock else {"ordered_on": ago(2)})
+        )
         balance(shop, f"-{paid}")
         ShopDiscountFactory(workshop=workshop, shop=shop, amount=Decimal(let_off))
     ShopPartFactory(workshop=workshop, shop=spare, shop_price=None, ordered_on=ago(1))

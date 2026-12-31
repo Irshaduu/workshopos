@@ -3,9 +3,9 @@
 One product on a purchase's page (STOCK-22, STOCK-23), v1's New Bill row, in a row that swipes sideways on a
 phone (static/css/long-row.css): its number, its name, its total quantity, the amount its bill prints before
 GST, and what stands beside them (suppliers/_line_price.html). What is wrong with it stands under it
-(suppliers/_row_says.html). A row says its product in a box of its own, because one product may stand on two
-rows. A box says what comes into view with it: a quantity its product, and an amount the price it makes
-(static/js/long-row.js).
+(suppliers/_row_says.html), and then what a count asks of its product (suppliers/_count_question.html). A row
+says its product in a box of its own, because one product may stand on two rows. A box says what comes into view
+with it: a quantity its product, and an amount the price it makes (static/js/long-row.js).
 {% endcomment %}
 {% with product=row.product %}
 <tbody class="long__row line" id="row-{{ row.id }}" data-long-name="{{ product.name }}">
@@ -17,5 +17,6 @@ rows. A box says what comes into view with it: a quantity its product, and an am
     <td class="line__per"><div id="per-{{ row.id }}">{% include "suppliers/_line_price.html" %}</div></td>
   </tr>
   <tr class="long__say"><td class="long__index"></td><td colspan="4"><div class="long__words" id="says-{{ row.id }}">{% include "suppliers/_row_says.html" with refused=form.errors %}</div></td></tr>
+  <tr class="line__asks"><td class="long__index"></td><td colspan="4"><div id="asks-{{ row.id }}" aria-live="polite">{% if question %}{% include "suppliers/_count_question.html" %}{% elif kept %}{% include "suppliers/_answer_kept.html" %}{% endif %}</div></td></tr>
 </tbody>
 {% endwith %}

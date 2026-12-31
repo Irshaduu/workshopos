@@ -166,7 +166,7 @@ class JobCardForm(forms.Form):
             "required": _("Type the date the car came in."),
             "invalid": _("Type a date, day first."),
         },
-        widget=forms.DateInput(format="%Y-%m-%d", attrs=box(type="date")),
+        widget=forms.DateInput(format="%Y-%m-%d", attrs=box(type="date", autocomplete="off")),
     )
     note = forms.CharField(
         label=_("Internal Note"),

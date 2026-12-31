@@ -23,7 +23,6 @@ from apps.suppliers.purchase_money import (
     is_news,
     left_to_explain,
     likely_figures,
-    price_per_unit,
     prices_for_one,
     read_gst,
     usual_gst,
@@ -275,11 +274,6 @@ def test_stock_23_the_last_price_is_said_from_2_percent_and_asked_about_from_30(
 ):
     assert is_news(*money(price, last)) is news
     assert is_far_from(*money(price, last)) is far
-
-
-def test_stock_17_the_price_per_unit_is_the_amount_over_the_quantity():
-    assert price_per_unit(*money("12400", "20")) == 620
-    assert price_per_unit(*money("100", "3")) == Decimal("33.33")
 
 
 # Every kind of bill, at random from a fixed seed.

@@ -19,7 +19,6 @@ from apps.inventory.models import WHOLE_PIECES, MovementKind, StockMovement, Uni
 from apps.inventory.selectors import (
     Placed,
     Source,
-    last_counts_on,
     products_found,
     right_after,
     shelf_of,
@@ -124,17 +123,19 @@ def test_stock_10_goods_before_a_count_move_no_number_and_right_after_it_they_do
     assert shelf_of(workshop, branch, oil).number == 22
 
 
-def test_stock_11_the_last_count_of_that_day_is_the_one_asked_about(workshop, branch, oil):
-    other = ProductFactory(workshop=workshop)
+def test_stock_11_a_shelf_says_its_last_count_when_it_was_and_how_many_were_there(
+    workshop, branch, oil
+):
+    never = ProductFactory(workshop=workshop)
     counted(oil, "5", days_ago=1, hour=9)
     last = counted(oil, "4", days_ago=1, hour=17)
-    counted(oil, "3", days_ago=0, hour=1)
-    counted(oil, "9", days_ago=1, branch=BranchFactory(workshop=workshop))
-    counted(other, "7", days_ago=2)
+    counted(oil, "9", days_ago=0, hour=0, branch=BranchFactory(workshop=workshop))
 
-    found = last_counts_on(workshop, branch, [oil.pk, other.pk], ago(1))
+    shelves = shelves_then(workshop, branch, [oil.pk, never.pk])
 
-    assert found == {oil.pk: last.happened_at}
+    shelf = shelves[oil.pk]
+    assert (shelf.counted_at, shelf.counted, shelf.counted_on) == (last.happened_at, 4, ago(1))
+    assert (shelves[never.pk].counted_at, shelves[never.pk].counted) == (None, None)
 
 
 # Changing what came in.
@@ -221,53 +222,47 @@ def test_goods_come_in_only_inside_their_purchases_transaction(workshop, branch,
             set_goods(workshop, branch, by, products={}, saved=[], goods=[])
 
 
-# What the shelf would then say (STOCK-27, STOCK-28, STOCK-48).
+# What the shelf would then say (STOCK-11, STOCK-28, STOCK-48).
 
 
 def placed(product, quantity, days_ago):
     return Placed(product.pk, D(quantity), start_of(ago(days_ago)))
 
 
-def test_stock_27_goods_before_the_last_count_leave_the_number_and_those_after_it_join(
-    workshop, branch, oil
-):
-    counted(oil, "12", days_ago=2)
-    StockMovementFactory(workshop=workshop, product=oil, used=True, quantity=D("3"))
-    grease = ProductFactory(workshop=workshop)
-
-    then = shelves_then(
-        workshop, branch, come=[placed(oil, "10", 3), placed(oil, "5", 1), placed(grease, "2", 3)]
-    )
-
-    assert (then[oil.pk].now, then[oil.pk].then) == (9, 14)
-    assert (then[oil.pk].counted_on, then[oil.pk].shown_then) == (ago(2), "14 litres")
-    # Never counted, so nothing holds it.
-    assert (then[grease.pk].now, then[grease.pk].then, then[grease.pk].counted_at) == (0, 2, None)
-
-
 def test_stock_28_what_goes_is_taken_off_only_where_no_count_holds_it(workshop, branch, by, oil):
+    grease = ProductFactory(workshop=workshop)
     first, late = goods(oil, "10", days_ago=5), goods(oil, "4", days_ago=1)
-    set_to(branch, by, first, late)
+    set_to(branch, by, first, late, goods(grease, "2", days_ago=3))
     counted(oil, "11", days_ago=3)
+    gone = [placed(oil, "10", 5), placed(oil, "4", 1), placed(grease, "2", 3)]
 
-    then = shelves_then(workshop, branch, gone=[placed(oil, "10", 5), placed(oil, "4", 1)], come=[])
+    then = shelves_then(workshop, branch, [oil.pk, grease.pk], gone=gone)
 
     assert (then[oil.pk].now, then[oil.pk].then) == (15, 11)
+    assert (then[oil.pk].shown_now, then[oil.pk].shown_then) == ("15 litres", "11 litres")
+    # Never counted, so nothing holds it.
+    assert (then[grease.pk].now, then[grease.pk].then) == (2, 0)
 
 
-def test_stock_27_the_number_foretold_is_the_number_the_shelf_then_says(workshop, branch, by, oil):
-    """Goods moved from after a count to before it, and back, with another quantity each time."""
-    counted(oil, "12", days_ago=4)
+def test_stock_11_the_number_foretold_is_the_number_the_shelf_then_says(workshop, branch, by, oil):
+    """Goods moved from after a count to before it, and back, with another quantity each time: in
+    the count they move no number, and after it they are added to what it says without them."""
+    count = counted(oil, "12", days_ago=4)
     one = goods(oil, "10", days_ago=2)
     saved = set_to(branch, by, one)
     saved = [movement for movement in saved if movement.kind == MovementKind.CAME_IN]
-    for quantity, days_ago in (("7", 6), ("9", 4), ("2.5", 3), ("2.5", 9)):
+    after_it = right_after(count.happened_at)
+    for quantity, moment in (
+        ("7", start_of(ago(6))),
+        ("9", after_it),
+        ("2.5", start_of(ago(3))),
+        ("2.5", count.happened_at),
+    ):
         gone = [Placed(oil.pk, saved[0].quantity, saved[0].happened_at)]
-        moved = replace(one, quantity=D(quantity), happened_at=start_of(ago(days_ago)))
-        come = [Placed(oil.pk, moved.quantity, moved.happened_at)]
+        shelf = shelves_then(workshop, branch, [oil.pk], gone=gone)[oil.pk]
+        foretold = shelf.then + (0 if shelf.holds(moment) else D(quantity))
 
-        foretold = shelves_then(workshop, branch, gone=gone, come=come)[oil.pk].then
-        set_to(branch, by, moved, saved=saved)
+        set_to(branch, by, replace(one, quantity=D(quantity), happened_at=moment), saved=saved)
         saved[0].refresh_from_db()
 
         assert foretold == shelf_of(workshop, branch, oil).number
@@ -343,15 +338,7 @@ def test_stock_46_goods_at_the_very_moment_of_a_count_are_in_it(workshop, branch
     count = counted(oil, "12", 3)
     goods = Placed(oil.pk, D("2"), count.happened_at)
 
-    shelf = shelves_then(workshop, branch, gone=[goods])[oil.pk]
+    shelf = shelves_then(workshop, branch, [oil.pk], gone=[goods])[oil.pk]
 
     assert (shelf.holds(count.happened_at), shelf.then) == (True, 12)
     assert not shelf.holds(right_after(count.happened_at))
-
-
-def test_stock_11_a_count_at_midnight_is_of_the_day_that_starts(workshop, branch, oil):
-    midnight = start_of(ago(2))
-    counted(oil, "12", 2, 0)
-
-    assert last_counts_on(workshop, branch, [oil.pk], ago(3)) == {}
-    assert last_counts_on(workshop, branch, [oil.pk], ago(2)) == {oil.pk: midnight}

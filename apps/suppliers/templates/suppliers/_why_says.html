@@ -1,0 +1,4 @@
+{% comment %}
+What is missing under Why does it change, on a page that came back unsaved (STOCK-28, STOCK-37). It goes once the
+box says why, or once nothing of the money or the goods changes any more.
+{% endcomment %}{% if is_tried and form.reason.errors %}<p class="field__error">{{ form.reason.errors.0 }}</p>{% endif %}

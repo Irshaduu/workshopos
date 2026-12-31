@@ -403,10 +403,17 @@ def set_goods(workshop, branch, by, *, products, saved, goods):
 
 
 def check_goods_may_move(products, saved, goods):
-    """Refuses goods that would move the shelf of a turned-off product: new goods of it, another
-    quantity or moment, or goods taken away raise ProductTurnedOff. Only what they cost may change
+    """Refuses goods that would move the shelf of a turned-off product, with ProductTurnedOff
     (STOCK-5). Its arguments are set_goods()'s, which asks it too; a purchase asks it first, before
     any question of its own."""
+    for product in goods_that_move(saved, goods):
+        if not products[product].is_active:
+            raise ProductTurnedOff(products[product])
+
+
+def goods_that_move(saved, goods):
+    """The products whose shelf these goods would move, by their keys: with new goods, another
+    quantity or moment, or goods taken away. What they cost moves nothing."""
     asked = {one.key: one for one in goods}
     kept = {movement.pk for movement in saved}
     moved = [
@@ -414,9 +421,7 @@ def check_goods_may_move(products, saved, goods):
         for movement in saved
         if not _is_the_same_place(movement, asked.get(movement.pk))
     ]
-    for product in moved + [one.product for one in goods if one.key not in kept]:
-        if not products[product].is_active:
-            raise ProductTurnedOff(products[product])
+    return moved + [one.product for one in goods if one.key not in kept]
 
 
 def _is_the_same_place(movement, one):

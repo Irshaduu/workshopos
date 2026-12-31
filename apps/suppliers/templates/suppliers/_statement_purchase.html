@@ -1,7 +1,7 @@
 {% load i18n %}
 {% comment %}
-A purchase on a stock shop's statement (STOCK-31), as its bill has it: its day, its bill's number and date, each
-product with how many and its amount, then the figures under them, and its total, to which they add up. A row
+A purchase on a stock shop's statement (STOCK-31), as its bill has it: its date and its number, each product
+with how many and its amount, then the figures under them, and its total, to which they add up. A row
 never splits (SHOP-85), so a long purchase goes on in the next one, which may stand on the next page. When the
 bill's own total is another one, it says so and why, so the shop finds its bill (STOCK-24): only what the bill
 says, never that the rest is typed already, because nobody here knows that. Never a price it is sold for, nor
@@ -12,7 +12,7 @@ what is on the shelf.
   <tr{% if not forloop.last %} class="statement-goes-on"{% endif %}>
     {% if forloop.first %}
       <td>{{ purchase.day|date:"j-M-Y" }}</td>
-      <td>{{ purchase.bill_number }}{% if purchase.bill_date %}<span class="statement-under">{{ purchase.bill_date|date:"j-M-Y" }}</span>{% endif %}</td>
+      <td>{{ purchase.bill_number }}</td>
     {% else %}
       <td></td>
       <td></td>

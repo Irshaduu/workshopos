@@ -17,7 +17,7 @@ It opens as a part's change card does (suppliers/_change_card.html).
     {% if asked_card.discount %}{% blocktranslate with method=record.shown_kind day=record.paid_on off=asked_card.discount.amount|floatformat:"-2g" %}{{ amount }} by {{ method }}, <strong>and its discount of {{ off }}</strong>, on {{ day }}.{% endblocktranslate %}
     {% elif asked_card.is_payment %}{% blocktranslate with method=record.shown_kind day=record.paid_on %}{{ amount }} by {{ method }} on {{ day }}.{% endblocktranslate %}
     {% elif asked_card.is_discount %}{% blocktranslate with day=record.given_on %}A discount of {{ amount }} on {{ day }}.{% endblocktranslate %}
-    {% elif asked_card.is_purchase %}{% if record.bill_number %}{% blocktranslate with day=record.came_on number=record.bill_number %}{{ day }}, bill {{ number }}, {{ amount }}.{% endblocktranslate %}{% else %}{% blocktranslate with day=record.came_on %}{{ day }}, {{ amount }}.{% endblocktranslate %}{% endif %}
+    {% elif asked_card.is_purchase %}{% if record.bill_number %}{% blocktranslate with day=record.bill_date number=record.bill_number %}{{ day }}, bill {{ number }}, {{ amount }}.{% endblocktranslate %}{% else %}{% blocktranslate with day=record.bill_date %}{{ day }}, {{ amount }}.{% endblocktranslate %}{% endif %}
     {% elif record.amount %}{% blocktranslate with name=record.name quantity=record.shown_quantity price=record.shop_price|floatformat:"-2g" day=record.ordered_on %}{{ name }}: {{ quantity }} x {{ price }}, ordered {{ day }}.{% endblocktranslate %}
     {% elif record.is_priced %}{% blocktranslate with name=record.name quantity=record.shown_quantity day=record.ordered_on %}{{ name }}: quantity {{ quantity }}, free, ordered {{ day }}.{% endblocktranslate %}
     {% else %}{% blocktranslate with name=record.name quantity=record.shown_quantity day=record.ordered_on %}{{ name }}: quantity {{ quantity }}, not priced, ordered {{ day }}.{% endblocktranslate %}{% endif %}
@@ -34,7 +34,7 @@ It opens as a part's change card does (suppliers/_change_card.html).
   {% if asked_card.shelves %}
     <p>{% translate "The shelf will then say:" %}</p>
     <ul class="goods">
-      {% for one in asked_card.shelves %}<li class="goods__one"><span class="goods__name">{{ one.shelf.product.name }}{% if one.may_be_given_back %}<small>{% blocktranslate with day=one.shelf.counted_on|date %}Counted on {{ day }}, after these goods came, so it stays.{% endblocktranslate %}</small>{% endif %}</span><span class="goods__amount num">{{ one.shelf.shown_then }}</span></li>{% endfor %}
+      {% for one in asked_card.shelves %}<li class="goods__one"><span class="goods__name">{{ one.shelf.product.name }}{% if one.is_held %}<small>{% blocktranslate with day=one.shelf.counted_on|date %}Counted on {{ day }}, after these goods came, so it stays.{% endblocktranslate %}</small>{% endif %}</span><span class="goods__amount num">{{ one.shelf.shown_then }}</span></li>{% endfor %}
     </ul>
     {% if asked_card.is_counted_since %}<p>{% translate "If goods went back to the shop after a count, count them again." %}</p>{% endif %}
     <p>{% translate "The delete is kept in the change history." %}</p>

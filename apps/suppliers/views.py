@@ -867,7 +867,7 @@ class AskedCard:
     def is_counted_since(self):
         """Whether a count since holds any of its goods, which may have gone back to the shop after
         it (STOCK-48)."""
-        return any(one.may_be_given_back for one in self.shelves or ())
+        return any(one.is_held for one in self.shelves or ())
 
     @property
     def amount(self):

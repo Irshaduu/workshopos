@@ -3,9 +3,10 @@
 from datetime import date
 
 import pytest
+from django.utils import timezone
 
 from apps.core import days
-from apps.core.days import DAY_IN_THE_FUTURE, DAY_LONG_PAST, wrong_day
+from apps.core.days import DAY_IN_THE_FUTURE, DAY_LONG_PAST, short_day, wrong_day
 
 TODAY = date(2026, 12, 18)
 
@@ -25,6 +26,14 @@ TODAY = date(2026, 12, 18)
 )
 def test_a_typed_day_is_never_in_the_future_or_in_a_year_nobody_meant(day, problem):
     assert wrong_day(day, TODAY) == problem
+
+
+def test_a_day_inside_a_sentence_says_its_year_only_when_it_is_another_one():
+    """A bill typed with last year's year would look like yesterday's without it (STOCK-13)."""
+    today = timezone.localdate()
+
+    assert short_day(date(today.year, 3, 9)) == "9 Mar"
+    assert short_day(date(today.year - 1, 12, 28)) == f"28 Dec {today.year - 1}"
 
 
 def test_today_is_today_in_india(monkeypatch):

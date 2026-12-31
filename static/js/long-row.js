@@ -157,7 +157,8 @@ function follow(long) {
   // for a button in a row: a mouse gives it the keyboard as it is pressed, and a page that moved then would
   // take it away from under the press.
   const use = (box, isNew) => {
-    if (box.matches("input")) {
+    // Nor for an answer to a question under a row, which is held in view (suppliers/purchases.css).
+    if (box.matches("input:not([type='radio'], [type='checkbox'])")) {
       isByHand = false;
       if (isNew) {
         setTimeout(() => box === document.activeElement && bringUp(rows, box), LOOKS[0]);

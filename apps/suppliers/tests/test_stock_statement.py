@@ -21,7 +21,8 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.core.periods import Period
-from apps.inventory.models import Unit
+from apps.inventory.models import StockMovement, Unit
+from apps.inventory.selectors import start_of
 from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers import selectors
 from apps.suppliers.models import ShopDiscount, ShopKind, ShopPayment
@@ -101,7 +102,7 @@ def bought(shop, *goods, on=None, total=None, **values):
     total its bill says, the lines' sum unless it is given."""
     lines = [(name, D(quantity), D(amount)) for name, quantity, amount in goods]
     total = sum((amount for *_rest, amount in lines), D("0")) if total is None else D(total)
-    values = {"total": total, "gst": D("0"), "came_on": on or december(3)} | values
+    values = {"total": total, "gst": D("0"), "bill_date": on or december(3)} | values
     purchase = PurchaseFactory(workshop=shop.workshop, shop=shop, **values)
     for name, quantity, amount in lines:
         PurchaseLineFactory(
@@ -147,13 +148,17 @@ def test_stock_31_its_lines_are_its_purchases_payments_and_discounts_with_what_i
     assert made.lines[1].goods is None
 
 
-def test_stock_31_a_purchase_stands_on_the_day_its_goods_came_never_its_bills_date(shop):
-    late = bought(shop, ("Castrol", "1", "900"), on=december(2), bill_date=NOVEMBER)
-    early = bought(shop, ("Castrol", "1", "700"), on=NOVEMBER, bill_date=december(2))
+def test_stock_31_a_purchase_stands_on_its_bills_date_and_no_other_day(shop):
+    """Not the day it was typed, and not the one its goods stand on in the shelf's history."""
+    late = bought(shop, ("Castrol", "1", "900"), on=december(2))
+    early = bought(shop, ("Castrol", "1", "700"), on=NOVEMBER, typed_at=timezone.now())
+    movements = StockMovement.objects.filter(product__workshop=shop.workshop)
+    movements.update(happened_at=start_of(december(9)))
 
     made = statement(shop)
 
     assert [line.record for line in made.lines] == [late]
+    assert made.lines[0].record.day == december(2)
     assert made.before.to_pay == early.total
 
 
@@ -224,7 +229,7 @@ def test_shop_3_it_holds_only_this_shops_purchases_of_this_branch(workshop, shop
         workshop=workshop,
         branch=BranchFactory(workshop=workshop),
         shop=shop,
-        came_on=december(3),
+        bill_date=december(3),
     )
     bought(ShopFactory(workshop=workshop, stock=True), ("Castrol", "1", "77"))
 
@@ -288,7 +293,6 @@ def test_stock_31_the_paper_says_every_purchase_as_its_bill_has_it_and_nothing_e
         gst=D("4104.10"),
         other_charge=D("499"),
         bill_number="KL/4521",
-        bill_date=december(3),
     )
     paid(shop, "15000", december(6), method="upi")
     bought(
@@ -298,7 +302,6 @@ def test_stock_31_the_paper_says_every_purchase_as_its_bill_has_it_and_nothing_e
         on=december(8),
         total="3750",
         discount=D("149.60"),
-        bill_date=december(7),
     )
     let_off(shop, "150", december(13))
 
@@ -307,13 +310,13 @@ def test_stock_31_the_paper_says_every_purchase_as_its_bill_has_it_and_nothing_e
     # Every word of it, so nothing that is not in this list can ever print (SHOP-80).
     assert words_of(paper[: paper.index("<tbody>")]) == (
         "Malabar Lubes 1-Dec-2026 to 15-Dec-2026, 2 purchases Statement "
-        "DATE came or paid BILL DETAILS PURCHASED PAID DISCOUNT TO PAY"
+        "DATE billed or paid BILL DETAILS PURCHASED PAID DISCOUNT TO PAY"
     )
     assert rows_of(paper) == [
         ["30-Nov-2026", "", "To pay before this period", "", "", "", "23,475.00"],
         [
             "4-Dec-2026",
-            "KL/4521 3-Dec-2026",
+            "KL/4521",
             "5W-30 Castrol Edge 20 litres, 19,600.00 BMW blue 10.5 litres, 3,200.50 "
             "GST 4,104.10 Other charge 499.00 Round off 0.40",
             "27,404.00",
@@ -324,7 +327,7 @@ def test_stock_31_the_paper_says_every_purchase_as_its_bill_has_it_and_nothing_e
         ["6-Dec-2026", "", "Payment, UPI", "", "15,000.00", "", "35,879.00"],
         [
             "8-Dec-2026",
-            "7-Dec-2026",
+            "",
             "5W-30 Castrol Edge 4 litres, 3,900.00 5W-30 Castrol Edge 1 litre, free "
             "Discount -149.60 Round off -0.40",
             "3,750.00",
@@ -366,7 +369,7 @@ def test_stock_31_its_head_counts_its_purchases(shop, many, words):
     assert days == f"Up to 15-Dec-2026, {words}"
 
 
-def test_stock_31_a_bill_with_no_number_and_no_date_leaves_its_place_empty(shop):
+def test_stock_31_a_bill_with_no_number_leaves_its_place_empty(shop):
     bought(shop, ("Castrol", "1", "900"))
 
     assert rows_of(paper_of(statement(shop)))[1][1] == ""
@@ -376,7 +379,7 @@ def test_stock_4_every_quantity_stands_with_its_unit(workshop, shop, member):
     metres = product(workshop, "Fuel hose", Unit.METRE)
     pieces = product(workshop, "Mann", Unit.PIECE)
     lines = [a_line(metres, "1", "90"), a_line(pieces, "5", "1250")]
-    save(member, shop, a_bill(*lines, came_on=december(3)))
+    save(member, shop, a_bill(*lines, bill_date=december(3)))
 
     assert goods_in(shop) == "Fuel hose 1 metre, 90.00 Mann 5 pieces, 1,250.00"
 
@@ -403,7 +406,7 @@ def test_stock_31_when_its_bill_says_another_total_the_paper_says_which_and_why(
     """The shop looks for its own bill, whose total is not what is owed for it here (STOCK-24). The
     paper says only what that bill says: whether the rest is typed already, nobody here knows."""
     oil = a_line(product(workshop, "Castrol"), "10", "10000")
-    bill = a_bill(oil, total=total, came_on=december(3))
+    bill = a_bill(oil, total=total, bill_date=december(3))
     save_answered(member, shop, bill, gst=D("1800"), why=why)
 
     (row,) = rows_of(paper_of(statement(shop, None, None, Period.ALL_TIME)))[:-1]
@@ -456,7 +459,7 @@ def test_stock_31_and_shop_80_the_paper_never_holds_what_is_the_workshops_own(wo
         usually_kept=D("777"),
         selling_price=D("6543"),
     )
-    purchase = save(member, shop, a_bill(a_line(oil, "10", "10000"), came_on=december(3)))
+    purchase = save(member, shop, a_bill(a_line(oil, "10", "10000"), bill_date=december(3)))
     type(purchase).objects.filter(pk=purchase.pk).update(typed_by=typist)
     counted(oil, "888", reason="Marked reason", said=D("999"), typed_by=typist)
     paid(shop, "2500", december(4), note="Marked note, Ramesh", typed_by=typist)

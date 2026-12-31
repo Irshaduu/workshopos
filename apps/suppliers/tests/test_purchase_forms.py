@@ -1,5 +1,5 @@
 """A purchase's form (apps/suppliers/forms.py): what a page's send holds, what a person changed, and
-which of it answers the one card (docs/rules/stock.md). What its page says with it is in
+which of it answers what the page asked (docs/rules/stock.md). What its page says with it is in
 test_purchase_pages.py."""
 
 import uuid
@@ -14,7 +14,7 @@ from apps.core.days import DAY_IN_THE_FUTURE, DAY_LONG_PAST
 from apps.inventory.models import Unit
 from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers.forms import GoodsRow, PurchaseForm, rows_sent, rows_with
-from apps.suppliers.purchase_check import NO_ANSWERS, Answers, TypedLine
+from apps.suppliers.purchase_check import NO_ANSWERS, Answers, Came, Said, TypedLine
 from apps.suppliers.tests.factories import PurchaseFactory, PurchaseLineFactory
 from apps.suppliers.tests.purchases import ago
 
@@ -30,7 +30,7 @@ def oil():
 
 def sent(**boxes):
     """The top and the total of a bill, as a page sends them."""
-    right = {"bill_number": "", "bill_date": "", "came_on": ago(0).isoformat(), "total": "900"}
+    right = {"bill_number": "", "bill_date": ago(0).isoformat(), "total": "900"}
     return right | boxes
 
 
@@ -40,7 +40,7 @@ def a_row(product, quantity="1", amount="900", line=None, last=None):
     return row, {f"quantity-{row.id}": quantity, f"amount-{row.id}": amount}
 
 
-def form_of(*rows, purchase=None, answers_card=False, is_typed=False, **boxes):
+def form_of(*rows, purchase=None, answers_card=False, **boxes):
     """The form of a page with these rows. A change's page sends what its boxes opened with too."""
     data = sent(**boxes)
     for row, typed in rows:
@@ -53,15 +53,12 @@ def form_of(*rows, purchase=None, answers_card=False, is_typed=False, **boxes):
     if purchase is not None:
         data |= {
             "initial-bill_number": purchase.bill_number,
-            "initial-bill_date": "",
-            "initial-came_on": purchase.came_on.isoformat(),
+            "initial-bill_date": purchase.bill_date.isoformat(),
             "initial-total": str(purchase.total),
             "reason": data.get("reason", ""),
         }
     lists = [row for row, _typed in rows]
-    return PurchaseForm(
-        data, rows=lists, purchase=purchase, answers_card=answers_card, is_typed=is_typed
-    )
+    return PurchaseForm(data, rows=lists, purchase=purchase, answers_card=answers_card)
 
 
 # What a page sends.
@@ -138,7 +135,20 @@ def test_stock_22_only_the_rows_with_both_boxes_are_lines(oil):
     assert form.is_valid(), form.errors
     assert form.lines() == [TypedLine(oil.pk, D("4.50"), D("4500.50"))]
     typed = form.typed()
-    assert (typed.came_on, typed.total, typed.bill_date) == (ago(0), D("4500.50"), None)
+    assert (typed.bill_date, typed.total, typed.bill_number) == (ago(0), D("4500.50"), "")
+
+
+def test_stock_37_what_is_typed_so_far_is_what_the_page_can_ask_about(oil):
+    """A quantity alone is enough for a count's question, and a number for a bill that is here."""
+    form = form_of(
+        a_row(oil, "16", ""), a_row(oil, "about 4", "400"), bill_number="45", bill_date="", total=""
+    )
+    form.is_valid()
+
+    so_far = form.typed_so_far()
+
+    assert so_far.lines == (TypedLine(oil.pk, D("16"), D("0")),)
+    assert (so_far.bill_number, so_far.bill_date, so_far.total) == ("45", None, None)
 
 
 def test_stock_23_while_it_is_typed_the_lines_are_those_that_can_be_read_already(oil):
@@ -154,22 +164,6 @@ def test_stock_4_the_figures_are_typed_as_the_bill_prints_them(oil):
     assert form.is_valid(), form.errors
     assert form.lines() == [TypedLine(oil.pk, D("16"), D("11186.44"))]
     assert form.typed().total == 13200
-
-
-def test_a_refused_page_points_at_its_first_wrong_box_in_the_pages_own_order(oil):
-    """The total stands under the rows."""
-    row = a_row(oil, "4", "")
-    form = form_of(row, total="", came_on="")
-    form.is_valid()
-
-    assert list(form.fields)[:5] == [
-        "bill_number",
-        "bill_date",
-        "came_on",
-        f"quantity-{row[0].id}",
-        f"amount-{row[0].id}",
-    ]
-    assert list(form.errors) == ["came_on", "total", f"amount-{row[0].id}"]
 
 
 @pytest.mark.parametrize("amount", ["0", "0.00", "00"])
@@ -220,7 +214,7 @@ def line(oil):
 
 def change_of(line, quantity="10", amount="10000", rows=(), **boxes):
     purchase = line.purchase
-    same = {"bill_number": "4521", "came_on": purchase.came_on.isoformat(), "total": "11800"}
+    same = {"bill_number": "4521", "bill_date": purchase.bill_date.isoformat(), "total": "11800"}
     saved = a_row(line.product, quantity, amount, line)
     return form_of(saved, *rows, purchase=purchase, **same | boxes)
 
@@ -242,7 +236,6 @@ def test_stock_29_a_figure_written_another_way_is_no_change(line):
     [
         ({"bill_number": "4522"}, {"bill_number"}),
         ({"bill_date": ago(1).isoformat()}, {"bill_date"}),
-        ({"came_on": ago(1).isoformat()}, {"came_on"}),
         ({"total": "11801"}, {"total"}),
         ({"quantity": "9"}, {"lines"}),
         ({"amount": "9000"}, {"lines"}),
@@ -255,34 +248,6 @@ def test_stock_29_it_names_just_the_boxes_this_person_changed(line, boxes, chang
     form.is_valid()
 
     assert form.changed() == changed
-
-
-def test_stock_5_a_row_of_a_turned_off_product_says_so_while_its_goods_would_move(line):
-    line.product.is_active = False
-    line.product.save()
-
-    # Another amount leaves the goods where they are.
-    assert change_of(line, amount="9000", total="10620", is_typed=True).is_valid()
-    moves = (
-        change_of(line, quantity="9", is_typed=True),
-        change_of(line, quantity="", is_typed=True),
-        change_of(line, came_on=ago(3).isoformat(), is_typed=True),
-    )
-    assert [list(form.errors) for form in moves] == [[f"quantity-{line.pk}"]] * 3
-    # What someone else changed since the page opened is not this person's.
-    opened = {f"initial-quantity-{line.pk}": "12", f"quantity-{line.pk}": "12"}
-    same = PurchaseForm(
-        change_of(line, total="11800").data | opened,
-        rows=[GoodsRow(line.pk, line.product, line)],
-        purchase=line.purchase,
-        is_typed=True,
-    )
-    assert same.is_valid(), same.errors
-    more, boxes = a_row(line.product, "1", "900")
-    typed = change_of(line, rows=[(more, boxes)], is_typed=True)
-    assert list(typed.errors) == [f"quantity-{more.id}"]
-    # The save itself is refused by its service, which first looks whether it is a repeat.
-    assert change_of(line, quantity="9").is_valid()
 
 
 def test_stock_29_the_saved_lines_come_first_wherever_a_new_row_stands(line):
@@ -313,23 +278,56 @@ def test_stock_57_a_saved_line_is_taken_off_by_its_quantity_alone(line):
     assert [(one.key, one.quantity) for one in form.lines()] == [(None, 3)]
 
 
-# What answers the one card (STOCK-24, STOCK-28, STOCK-37).
+# What answers the page and its card (STOCK-11, STOCK-24, STOCK-28, STOCK-36, STOCK-37).
 
 
-def test_stock_37_a_pages_own_send_answers_nothing_whatever_a_closed_card_still_holds(oil):
-    form = form_of(a_row(oil), gst="18 percent", why="charge", asked="a-token", twin="other")
+def test_stock_37_a_pages_own_send_answers_no_card_whatever_a_closed_one_still_holds(oil):
+    form = form_of(a_row(oil), gst="18 percent", why="charge", asked="a-token")
 
     assert form.is_valid(), form.errors
     assert form.answers() == NO_ANSWERS
 
 
 def test_stock_37_the_cards_own_send_is_its_answers(oil):
-    card = {"answered": "1", "asked": "a-token", "twin": "other", "came": "after", "why": "charge"}
+    card = {"answered": "1", "asked": "a-token", "why": "charge"}
 
     form = form_of(a_row(oil), answers_card=True, gst="180", **card)
 
     assert form.is_valid(), form.errors
-    assert form.answers() == Answers("a-token", "other", "after", D("180"), "charge")
+    assert form.answers() == Answers(asked="a-token", gst=D("180"), why="charge")
+
+
+def test_stock_37_what_the_page_asked_is_answered_with_what_it_was_about(oil):
+    """Also when the page's own button sends it, and the card's."""
+    older, other = uuid.uuid7(), ProductFactory(workshop=oil.workshop)
+    page = {
+        "another_bill": str(older),
+        f"count-{oil.pk}": "after",
+        f"count-about-{oil.pk}": "that-count",
+        # Nothing is picked, and one that is not on the page says nothing.
+        f"count-about-{other.pk}": "another-count",
+        f"count-{uuid.uuid7()}": "before",
+    }
+    rows = a_row(oil), a_row(oil), a_row(other)
+
+    for card in ({}, {"answers_card": True, "answered": "1", "asked": "a-token"}):
+        form = form_of(*rows, **page, **card)
+        form.is_valid()
+        answers = form.answers()
+        assert answers.another == older
+        assert answers.said == {
+            oil.pk: Said(Came.AFTER, "that-count"),
+            other.pk: Said("", "another-count"),
+        }
+
+
+@pytest.mark.parametrize("sent_by_hand", ["yes", "In", ""])
+def test_stock_37_an_answer_there_is_not_is_none(oil, sent_by_hand):
+    page = {f"count-{oil.pk}": sent_by_hand, f"count-about-{oil.pk}": "it", "another_bill": "x"}
+
+    answers = form_of(a_row(oil), **page).answers()
+
+    assert (answers.another, answers.said) == (None, {oil.pk: Said("", "it")})
 
 
 def test_stock_24_an_empty_gst_is_an_answer_and_means_none(oil):
@@ -370,14 +368,22 @@ def test_stock_5_a_turned_off_product_says_so_beside_the_quantity_that_was_typed
 # What the review of 2026-12-18 found.
 
 
-@pytest.mark.parametrize("box", ["came_on", "bill_date"])
-def test_stock_27_a_day_nobody_meant_is_refused_beside_its_box(oil, box):
+def test_stock_27_a_day_nobody_meant_is_refused_beside_its_box(oil):
     """A paper prints 18/12/26, and a date box then sends the year 26."""
     tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
 
     for day, problem in (("0026-12-18", DAY_LONG_PAST), (tomorrow, DAY_IN_THE_FUTURE)):
-        form = form_of(a_row(oil), **{box: day})
-        assert form.errors == {box: [problem]}
+        form = form_of(a_row(oil), bill_date=day)
+        assert form.errors == {"bill_date": [problem]}
+        assert form.typed_so_far().bill_date is None
+
+
+def test_stock_26_the_date_is_needed_and_says_what_to_do_with_a_bill_that_has_none(oil):
+    form = form_of(a_row(oil), bill_date="")
+
+    said = "Type the bill's date. No date on it? Type the day the goods came."
+    assert form.errors == {"bill_date": [said]}
+    assert "max" not in form.fields["bill_date"].widget.attrs
 
 
 def test_stock_29_a_line_taken_off_by_this_very_change_is_no_new_row_when_it_is_sent_again(line):
@@ -398,7 +404,7 @@ def test_stock_29_a_line_someone_else_took_off_is_no_change_of_this_person(line)
     purchase = line.purchase
     _row, typed = a_row(line.product, "10", "10000", line)
     opened = {f"initial-quantity-{line.pk}": "10.00", f"initial-amount-{line.pk}": "10000.00"}
-    same = {"came_on": purchase.came_on.isoformat(), "total": "11800"}
+    same = {"bill_date": purchase.bill_date.isoformat(), "total": "11800"}
 
     form = form_of(
         (GoodsRow(line.pk, line.product), typed | opened),

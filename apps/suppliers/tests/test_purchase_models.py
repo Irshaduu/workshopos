@@ -6,6 +6,8 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
 from django.db.models import Value
 from django.utils import timezone
 
@@ -71,6 +73,35 @@ def test_stock_24_what_is_typed_elsewhere_is_the_one_reason_of_its_bill(bill_tot
         )
 
 
+TWO_DAYS, ONE_DATE = "0007_purchases_of_stock", "0008_one_date_for_a_purchase"
+
+
+def test_stock_27_the_migration_to_one_date_keeps_every_day_and_goes_both_ways():
+    """With no bill date a purchase takes the day its goods came. One that has both keeps its
+    bill's. Undone, each still has a day, also one that was saved since."""
+    empty, both = (PurchaseFactory(bill_date=date(2026, 12, 18)) for _ in range(2))
+
+    def purchases_at(name):
+        """The purchases as they stand at this migration."""
+        with connection.cursor() as cursor:
+            # What was just saved is checked now, or PostgreSQL lets no column change after it.
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        executor = MigrationExecutor(connection)
+        executor.migrate([("suppliers", name)])
+        state = executor.loader.project_state([("suppliers", name)])
+        return state.apps.get_model("suppliers", "Purchase").objects
+
+    before = purchases_at(TWO_DAYS)
+    assert set(before.values_list("came_on", flat=True)) == {date(2026, 12, 18)}
+    before.filter(pk=empty.pk).update(bill_date=None, came_on=date(2026, 12, 16))
+    before.filter(pk=both.pk).update(bill_date=date(2026, 12, 15))
+
+    after = purchases_at(ONE_DATE)
+
+    dates = dict(after.values_list("pk", "bill_date"))
+    assert dates == {empty.pk: date(2026, 12, 16), both.pk: date(2026, 12, 15)}
+
+
 def test_a_purchase_and_its_goods_stay_in_one_branch():
     line = PurchaseLineFactory()
     there = BranchFactory(workshop=line.workshop)
@@ -95,24 +126,24 @@ def test_a_purchase_keeps_to_a_shop_of_its_own_workshop():
     )
 
 
-@pytest.mark.parametrize("box", ["came_on", "bill_date"])
-def test_stock_27_neither_day_is_in_the_future_india_time(box):
-    tomorrow = timezone.localdate() + timedelta(days=1)
-    purchase = Purchase(**{"came_on": timezone.localdate(), box: tomorrow})
+def test_stock_27_its_day_is_never_in_the_future_india_time():
+    purchase = Purchase(bill_date=timezone.localdate() + timedelta(days=1))
 
     with pytest.raises(ValidationError) as refused:
         purchase.clean()
 
-    assert refused.value.message_dict == {box: [DAY_IN_THE_FUTURE]}
+    assert refused.value.message_dict == {"bill_date": [DAY_IN_THE_FUTURE]}
 
 
-def test_stock_26_the_bills_number_is_tidied_and_both_boxes_may_stay_empty():
-    purchase = Purchase(came_on=timezone.localdate(), bill_number="  KL / 4521  ")
+def test_stock_26_the_bills_number_is_tidied_and_may_stay_empty_but_never_its_date():
+    purchase = Purchase(bill_date=timezone.localdate(), bill_number="  KL / 4521  ")
     purchase.clean()
     assert purchase.bill_number == "KL / 4521"
 
     purchase = PurchaseFactory()
-    assert (purchase.bill_number, purchase.bill_date) == ("", None)
+    assert purchase.bill_number == ""
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Purchase.objects.filter(pk=purchase.pk).update(bill_date=None)
 
 
 def test_stock_28_it_is_named_by_its_shop_its_bills_number_or_its_day_and_its_total():
@@ -120,7 +151,7 @@ def test_stock_28_it_is_named_by_its_shop_its_bills_number_or_its_day_and_its_to
     common = {"workshop": shop.workshop, "shop": shop, "total": Decimal("29100")}
 
     with_a_number = PurchaseFactory(bill_number="4521", **common)
-    with_none = PurchaseFactory(came_on=date(2026, 1, 5), **common)
+    with_none = PurchaseFactory(bill_date=date(2026, 1, 5), **common)
 
     assert with_a_number.change_label() == "Malabar Lubes, bill 4521, 29,100"
     assert with_none.change_label() == "Malabar Lubes, 5 Jan 2026, 29,100"
@@ -142,25 +173,23 @@ def test_a_purchase_says_the_figures_under_its_lines():
     assert purchase.figures == BillFigures(
         Decimal("11300"), Decimal("1800"), discount=Decimal("500")
     )
-    assert purchase.day == purchase.came_on
+    assert purchase.day == purchase.bill_date
 
 
-def test_stock_4_and_23_a_line_says_how_many_came_and_what_one_cost():
+def test_stock_4_a_line_says_how_many_came_with_their_unit():
     line = PurchaseLineFactory(amount=Decimal("100"), movement__quantity=Decimal("3"))
 
     assert line.shown_quantity == "3 litres"
-    assert line.price_per_unit == Decimal("33.33")
     assert str(line) == f"{line.product.name} 3 litres"
 
 
 @pytest.mark.parametrize("day", [date(1, 1, 1), date(26, 12, 18), date(1999, 12, 31)])
-@pytest.mark.parametrize("box", ["came_on", "bill_date"])
-def test_stock_27_a_year_nobody_meant_is_refused(box, day):
+def test_stock_27_a_year_nobody_meant_is_refused(day):
     """A paper prints 18/12/26, and a date box takes the year 26 as 0026."""
     purchase = PurchaseFactory()
-    setattr(purchase, box, day)
+    purchase.bill_date = day
 
     with pytest.raises(ValidationError) as refused:
         purchase.full_clean()
 
-    assert refused.value.message_dict == {box: [DAY_LONG_PAST]}
+    assert refused.value.message_dict == {"bill_date": [DAY_LONG_PAST]}

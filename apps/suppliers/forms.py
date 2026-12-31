@@ -7,7 +7,7 @@ ROLE-13).
 
 import copy
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from django import forms
@@ -18,7 +18,14 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.selectors import earliest_money_date
-from apps.core.forms import OpensOnToday, WordsField, opened_with, refuse, text_box
+from apps.core.forms import (
+    OpensOnToday,
+    WordsField,
+    key_sent,
+    opened_with,
+    refuse,
+    text_box,
+)
 from apps.core.money import MoneyFormField, PaymentMethod
 from apps.core.quantity import QuantityFormField, quantity_words
 from apps.inventory.models import Product, unit_problem
@@ -43,15 +50,21 @@ from apps.suppliers.models import (
     days_problems,
     wrong_days,
 )
-from apps.suppliers.purchase_check import Answers, TypedLine, TypedPurchase, typed_as
+from apps.suppliers.purchase_check import (
+    Answers,
+    Came,
+    Said,
+    TypedLine,
+    TypedPurchase,
+    typed_as,
+)
 from apps.suppliers.selectors import (
     LastBill,
     LinePrice,
     has_cash_purchase,
-    product_is_off_words,
     shops_to_choose,
 )
-from apps.suppliers.services import NO_GOODS, WHY_DELETED, TypedPay
+from apps.suppliers.services import NO_GOODS, WHY_DELETED, TypedPay, wrong_sums
 
 
 class ShopForm(forms.Form):
@@ -108,10 +121,11 @@ class ShopForm(forms.Form):
 REASON_MAX_LENGTH = 255
 
 
-def day_box():
-    """A part's day. The browser's own date box, which stops at today, but only the server
-    decides (SHOP-26)."""
-    return forms.DateInput(format="%Y-%m-%d", attrs={"class": "field__input", "type": "date"})
+def day_box(attrs=None):
+    """A part's day, or a bill's. The browser's own date box, and only the server decides which days
+    it takes (SHOP-26, STOCK-27). Back to a page never fills in the day of the paper before."""
+    attrs = {"class": "field__input", "type": "date", "autocomplete": "off"} | (attrs or {})
+    return forms.DateInput(format="%Y-%m-%d", attrs=attrs)
 
 
 def sum_parts(quantity, shop_price):
@@ -479,7 +493,12 @@ class PayForm(OpensOnToday, AmountsForm):
             "invalid": _("Pick the day it was paid."),
         },
         widget=forms.DateInput(
-            attrs={"type": "date", "aria-label": _("The day it was paid")}, format="%Y-%m-%d"
+            attrs={
+                "type": "date",
+                "autocomplete": "off",
+                "aria-label": _("The day it was paid"),
+            },
+            format="%Y-%m-%d",
         ),
     )
     method = forms.ChoiceField(
@@ -556,6 +575,18 @@ def amount_box(row_id):
     return f"amount-{row_id}"
 
 
+def count_boxes(product):
+    """The names of what a count's question sends about a product's goods: the answer picked, which
+    question it was picked under, and the answer that stood there already (STOCK-11, STOCK-37). By
+    the product, because it is asked once for all its rows."""
+    return f"count-{product}", f"count-about-{product}", f"count-was-{product}"
+
+
+#: What the tick on a bill that is here already sends: the older bill that this one is not
+#: (STOCK-36). A name of its own, because New product's card has an answer called another.
+ANOTHER_BILL = "another_bill"
+
+
 @dataclass(frozen=True)
 class GoodsRow:
     """One row of a purchase's page (STOCK-22): its id, the key of its line when that is saved
@@ -611,18 +642,18 @@ def bill_box(**attrs):
     )
 
 
-def why_box():
+def why_box(**attrs):
     """Why a purchase changes (STOCK-28)."""
     return forms.CharField(
         label=_("Why does it change?"),
         required=False,
         max_length=REASON_MAX_LENGTH,
         help_text=_("Kept in the change history, with every figure before and after."),
-        widget=text_box(),
+        widget=text_box(**attrs),
     )
 
 
-#: The boxes that stand on the one card alone (STOCK-37).
+#: The boxes that stand on the card about the total alone (STOCK-37).
 CARD_BOXES = ("gst", "card_reason")
 
 
@@ -632,40 +663,35 @@ class PurchaseForm(forms.Form):
     its amount, and Total on the bill. Only the rows filled are saved.
 
     On a change each box keeps the value its page opened with, so only what this person changed is
-    saved (ADR-0030), and why is asked once something of it is money or goods. What the one card
-    asked is read from the send itself: only the service knows whether it fits (STOCK-37). With
-    `answers_card` false, what a closed card still holds counts for nothing. With `is_typed` it is
-    asked only what the page says meanwhile, and saves nothing.
+    saved (ADR-0030), and why is asked once something of it is money or goods. What the page asked
+    is read from the send itself: only the service knows whether it fits (STOCK-37). With
+    `answers_card` false, what a closed card still holds counts for nothing.
     """
 
     bill_number = WordsField(
-        label=_("Bill number (optional)"),
+        label=_("Bill number"),
         required=False,
         max_length=BILL_NUMBER_MAX_LENGTH,
-        widget=text_box(spellcheck="false"),
+        widget=text_box(spellcheck="false", **{"aria-describedby": "bill-hint"}),
     )
+    # It names no last day, as other days do: a page left open past midnight would refuse the new
+    # day's bill (STOCK-27). A day in the future is the server's to refuse.
     bill_date = forms.DateField(
-        label=_("Bill date (optional)"),
-        required=False,
-        error_messages={"invalid": _("Type a date, day first.")},
-        widget=day_box(),
-    )
-    came_on = forms.DateField(
-        label=_("Came on"),
+        label=_("Bill date"),
         error_messages={
-            "required": _("Type the day the goods came."),
+            "required": _("Type the bill's date. No date on it? Type the day the goods came."),
             "invalid": _("Type a date, day first."),
         },
-        widget=day_box(),
+        widget=day_box({"aria-describedby": "bill-hint bill-asks"}),
     )
     total = MoneyFormField(
         label=_("Total on the bill"),
         allow_zero=True,
         help_text=_("This bill only, without an old balance or a payment."),
         error_messages={"required": _("Type the total of the bill.")},
-        widget=bill_box(),
+        widget=bill_box(**{"aria-describedby": "purchase-total_helptext total-says"}),
     )
-    reason = why_box()
+    reason = why_box(**{"aria-describedby": "purchase-reason_helptext why-says"})
     #: The same on the card that opens the figures under the lines again, because the page's own box
     #: cannot be reached under it. A box of its own, so what a closed card holds is never kept for
     #: another change.
@@ -681,20 +707,15 @@ class PurchaseForm(forms.Form):
         widget=bill_box(),
     )
 
-    def __init__(self, *args, rows, purchase=None, answers_card=False, is_typed=False, **kwargs):
+    def __init__(self, *args, rows, purchase=None, answers_card=False, **kwargs):
         kwargs.setdefault("auto_id", PURCHASE_IDS)
         super().__init__(*args, **kwargs)
         self.rows, self.purchase, self.answers_card = list(rows), purchase, answers_card
-        self.is_typed = is_typed
-        today = timezone.localdate()
-        for box in ("bill_date", "came_on"):
-            self.fields[box].widget.attrs["max"] = today.isoformat()
         if purchase is None:
-            self.fields["came_on"].initial = today
             del self.fields["reason"]
         else:
             saved = typed_as(purchase, ())
-            for box in ("bill_number", "bill_date", "came_on", "total"):
+            for box in ("bill_number", "bill_date", "total"):
                 self.fields[box].initial = getattr(saved, box)
                 self.fields[box].show_hidden_initial = True
         for box in CARD_BOXES:
@@ -703,9 +724,6 @@ class PurchaseForm(forms.Form):
                 del self.fields[box]
         for row in self.rows:
             self._add_row(row)
-        # In the page's own order, so a refused page gives the keyboard to its first wrong box.
-        boxes = [box(row.id) for row in self.rows for box in (quantity_box, amount_box)]
-        self.order_fields(["bill_number", "bill_date", "came_on", *boxes])
 
     def _add_row(self, row):
         words = {"name": row.product.name, "units": row.product.units}
@@ -735,15 +753,22 @@ class PurchaseForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        days = {box: cleaned.get(box) for box in ("bill_date", "came_on")}
-        for box, problem in wrong_days(days).items():
+        for box, problem in wrong_days({"bill_date": cleaned.get("bill_date")}).items():
             self.add_error(box, problem)
         for row in self.rows:
             self._clean_row(row, cleaned)
-        if not self.errors and not self.lines():
+        if self.lines():
+            for box, problem in wrong_sums(self.typed()).items():
+                self.add_error(box or None, problem)
+        elif not self._is_a_row_wrong():
             self.add_error(None, self._nothing_left())
         self._clean_gst(cleaned)
         return cleaned
+
+    def _is_a_row_wrong(self):
+        """Whether a row says itself what is wrong with it, like one that is half typed."""
+        boxes = {box(row.id) for row in self.rows for box in (quantity_box, amount_box)}
+        return not boxes.isdisjoint(self.errors)
 
     def _clean_gst(self, cleaned):
         """A GST above the products it is on is a slip, and it would go into what each one cost
@@ -766,9 +791,6 @@ class PurchaseForm(forms.Form):
         (STOCK-57)."""
         quantity, amount = quantity_box(row.id), amount_box(row.id)
         how_many, how_much = cleaned.get(quantity), cleaned.get(amount)
-        if self.is_typed and quantity not in self.errors and self._moves_what_is_off(row, how_many):
-            self._refuse_goods(quantity, product_is_off_words(row.product))
-            return
         if how_many is None:
             if how_much is not None and not self._was_there(row) and quantity not in self.errors:
                 self.add_error(quantity, _("Type how many came."))
@@ -777,18 +799,6 @@ class PurchaseForm(forms.Form):
             self.add_error(quantity, problem)
         if how_much is None and amount not in self.errors:
             self.add_error(amount, _("Type its amount. 0 is free goods."))
-
-    def _moves_what_is_off(self, row, how_many):
-        """Whether this person moves the goods of a turned-off product, which the save refuses
-        (STOCK-5): with new ones, another quantity, none any more, or another day. What someone else
-        changed meanwhile is not theirs (STOCK-29). It is asked only as they type, so the words of a
-        refused page stay while they are true. A save asks its service, which first looks whether
-        it is a repeat."""
-        if row.product.is_active:
-            return False
-        if not self._was_there(row):
-            return how_many is not None
-        return not {quantity_box(row.id), "came_on"}.isdisjoint(self.changed_data)
 
     def _refuse_goods(self, box, why):
         """Says why goods cannot move, beside their quantity. It can be read all the same, so the
@@ -830,36 +840,67 @@ class PurchaseForm(forms.Form):
 
     def typed(self):
         """What was typed, once it is valid, for the service."""
-        typed = self.cleaned_data
+        return self._typed_with(self.lines())
+
+    def typed_so_far(self):
+        """The same while it is still typed, for what the page asks at its own places (STOCK-37):
+        what cannot be read yet is missing, and a row counts as soon as its quantity is there."""
+        lines = []
+        for row in self.rows:
+            how_many, how_much = self._figures_in(row)
+            if how_many is not None:
+                key = row.line.pk if row.line is not None else None
+                lines.append(TypedLine(row.product.pk, how_many, how_much or Decimal("0"), key))
+        return self._typed_with(lines)
+
+    def _typed_with(self, lines):
+        def read(box):
+            return self.cleaned_data.get(box) if self.is_bound else self[box].initial
+
         return TypedPurchase(
-            came_on=typed["came_on"],
-            total=typed["total"],
-            lines=tuple(self.lines()),
-            bill_number=typed["bill_number"],
-            bill_date=typed["bill_date"],
+            bill_date=read("bill_date"),
+            total=read("total"),
+            lines=tuple(lines),
+            bill_number=read("bill_number") or "",
         )
 
     def changed(self):
         """The boxes this person changed since the page opened: what the service may change
         (STOCK-29), with "lines" for any quantity, amount or row."""
-        found = {"bill_number", "bill_date", "came_on", "total"} & set(self.changed_data)
+        found = {"bill_number", "bill_date", "total"} & set(self.changed_data)
         if any(box.startswith(("quantity-", "amount-")) for box in self.changed_data):
             found.add("lines")
         return found
 
     def answers(self):
-        """What the one card was answered with, and nothing when this send is the page's own
-        (STOCK-37)."""
-        if "answered" not in self.data:
-            return Answers(reopened=self.is_reopened)
-        return Answers(
-            asked=self.data.get("asked", ""),
-            twin=self.data.get("twin", ""),
-            came=self.data.get("came", ""),
-            gst=self.cleaned_data.get("gst"),
-            why=self.data.get("why", ""),
+        """What the page was answered with at its own places, and what the card about the total was,
+        nothing of that one when this send is the page's own (STOCK-37)."""
+        answers = Answers(
+            another=key_sent(self.data, ANOTHER_BILL),
+            said=self._said_of_counts(),
             reopened=self.is_reopened,
         )
+        if "answered" not in self.data:
+            return answers
+        return replace(
+            answers,
+            asked=self.data.get("asked", ""),
+            gst=self.cleaned_data.get("gst"),
+            why=self.data.get("why", ""),
+        )
+
+    def _said_of_counts(self):
+        """What was picked about each product's goods, with the question it was picked under
+        (STOCK-11). A product whose question was not on the page has none. An answer that stood
+        there already, and that nobody touched, is not this person's: someone else may have put it
+        right meanwhile (STOCK-29, ADR-0030)."""
+        found = {}
+        for product in dict.fromkeys(row.product.pk for row in self.rows):
+            picked, about, was = (self.data.get(box) for box in count_boxes(product))
+            if about is not None:
+                is_picked = picked in Came.values and picked != was
+                found[product] = Said(picked if is_picked else "", about)
+        return found
 
     @property
     def is_reopened(self):
@@ -872,8 +913,9 @@ class PurchaseForm(forms.Form):
     @property
     def why(self):
         """Why it changes: as the card that opened its figures again was answered, or in the page's
-        own box (STOCK-28)."""
-        return self.cleaned_data["card_reason" if "card_reason" in self.fields else "reason"]
+        own box (STOCK-28). "" while that box is empty, or refused."""
+        box = "card_reason" if "card_reason" in self.fields else "reason"
+        return self.cleaned_data.get(box, "")
 
     def open_on_card(self, box, value):
         """Puts one of the card's boxes on it, holding what it starts with, unless a person typed
@@ -897,11 +939,26 @@ class PurchaseForm(forms.Form):
         changed = [box for box in boxes if box in self.changed_data]
         self._refuse_goods((changed or boxes or [None])[0], why)
 
-    def goods(self, prices=None):
-        """Each row as the page shows it: its two boxes, and what stands beside them (STOCK-23,
-        STOCK-63). `prices` says what one costs on this bill, by the row's id, for each row with
-        both its figures."""
-        prices = prices or {}
+    def _answer_kept(self, product):
+        """What was picked about a product's goods, as the boxes that send it, while its question is
+        away: its quantity, or the bill's date, is typed again and cannot be read. When the same one
+        comes back, so does its answer (STOCK-37)."""
+        if (said := self._said_of_counts().get(product)) is None or not said.came:
+            return {}
+        return {box: self.data.get(box, "") for box in count_boxes(product)}
+
+    def goods(self, prices=None, counts=()):
+        """Each row as the page shows it: its two boxes, what stands beside them (STOCK-23,
+        STOCK-63), and under the last row of its product what a count asks (STOCK-11), or what was
+        answered there while the question is away. `prices` says what one costs on this bill, by the
+        row's id, for each row with both its figures, and `counts` are the questions."""
+        prices, asks = prices or {}, {}
+        last_of = {row.product.pk: row.id for row in self.rows}
+        for question in counts:
+            asks[last_of[question.product.pk]] = question
+        kept = {
+            row: self._answer_kept(product) for product, row in last_of.items() if row not in asks
+        }
         found = []
         for row in self.rows:
             quantity, amount = self[quantity_box(row.id)], self[amount_box(row.id)]
@@ -915,5 +972,5 @@ class PurchaseForm(forms.Form):
                 amount_is_empty=not str(amount.value() or "").strip(),
                 is_free=how_many is not None and how_much == 0,
             )
-            found.append((row, quantity, amount, said))
+            found.append((row, quantity, amount, said, asks.get(row.id), kept.get(row.id)))
         return found

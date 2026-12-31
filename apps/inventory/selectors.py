@@ -14,7 +14,7 @@ from collections import defaultdict, namedtuple
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from django.db.models import Case, DecimalField, F, Max, OuterRef, Q, Subquery, Sum, Value, When
+from django.db.models import Case, DecimalField, F, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce, Lower
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -153,6 +153,7 @@ def on_the_shelf(workshop, branch):
         .annotate(
             counted_at=Subquery(last_count.values("happened_at")[:1]),
             counted=Subquery(last_count.values("quantity")[:1]),
+            system_said=Subquery(last_count.values("said")[:1]),
         )
         .annotate(
             on_the_shelf=Coalesce("counted", ZERO, output_field=NUMBER)
@@ -357,9 +358,9 @@ def cost_went_up(product, steps):
 
     Before and after go by when a purchase was first typed, because that is what the person who
     typed the selling price could not know yet. Which purchase is the last goes by the day its goods
-    came. What came on one day is one purchase: one bill with two can sizes is one, and so are two
-    bills. But of one day, what was typed before the selling price and what was typed after it are
-    two. Free goods are no price (STOCK-23)."""
+    stand on. What stands on one day is one purchase: one bill with two can sizes is one, and so are
+    two bills. But of one day, what was typed before the selling price and what was typed after it
+    are two. Free goods are no price (STOCK-23)."""
     if product.selling_price is None:
         return None
     bought = defaultdict(list)
@@ -402,36 +403,20 @@ def costs_went_up(workshop, branch, products):
 
 
 # ---------------------------------------------------------------------------------------
-# Goods that come in, and the counts around them (STOCK-10, STOCK-11, STOCK-27, STOCK-46)
+# Goods that come in, and the last count of them (STOCK-10, STOCK-11, STOCK-46)
 # ---------------------------------------------------------------------------------------
 
 
 def start_of(day):
-    """The first moment of a day, India time. Goods that came on it stand there, before all that was
-    used or counted that day (STOCK-46)."""
+    """The first moment of a day, India time. The goods of a bill of that day stand there, before
+    all that was used or counted on it (STOCK-46)."""
     return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
 
 
 def right_after(moment):
-    """The next moment there is: where goods stand that came after a count of their own day
-    (STOCK-11)."""
+    """The next moment there is: where goods stand that came after a count, though their bill is
+    older (STOCK-11)."""
     return moment + A_MOMENT
-
-
-def last_counts_on(workshop, branch, products, day):
-    """When each of these products, named by its key, was last counted on that day, India time. One
-    not counted that day is not in it (STOCK-11)."""
-    counts = (
-        StockMovement.objects.for_workshop(workshop)
-        .for_branch(branch)
-        .filter(
-            product__in=products,
-            kind=MovementKind.COUNTED,
-            happened_at__gte=start_of(day),
-            happened_at__lt=start_of(day + datetime.timedelta(days=1)),
-        )
-    )
-    return dict(counts.order_by().values_list("product").annotate(last=Max("happened_at")))
 
 
 @dataclass(frozen=True)
@@ -446,14 +431,17 @@ class Placed:
 
 @dataclass(frozen=True)
 class ShelfThen:
-    """A product's shelf as a purchase would leave it: what it says now, what it would say then, and
-    when the product was last counted, None when never. A count holds, so goods that stand before it
-    move no number (STOCK-10)."""
+    """A product's shelf without some goods of it: what it says now, what it would say then, and its
+    last count, when that was, how many were there and what the system said just before it, None
+    when it was never counted. A count holds, so goods that stand before it move no number
+    (STOCK-10)."""
 
     product: Product
     now: Decimal
     then: Decimal
-    counted_at: datetime.datetime | None
+    counted_at: datetime.datetime | None = None
+    counted: Decimal | None = None
+    system_said: Decimal | None = None
 
     def holds(self, happened_at):
         """Whether the product was counted after this moment, so goods there are in the count."""
@@ -465,26 +453,54 @@ class ShelfThen:
         return timezone.localdate(self.counted_at)
 
     @property
+    def missing(self):
+        """How many fewer that count found than the system said, 0 for as many or more."""
+        return ZERO if self.system_said is None else max(self.system_said - self.counted, ZERO)
+
+    def is_counted_since(self, day):
+        """Whether that count is of this day or later, so a bill of it cannot say whether its goods
+        came before it (STOCK-11)."""
+        return self.counted_at is not None and self.counted_at >= start_of(day)
+
+    @property
+    def shown_now(self):
+        """What the shelf says, with the unit, in a sentence: 12 litres."""
+        return with_unit(self.now, self.product.unit)
+
+    @property
     def shown_then(self):
-        """What the shelf would then say, with the unit, in a sentence: 12 litres."""
+        """What it would then say, the same way."""
         return with_unit(self.then, self.product.unit)
 
 
-def shelves_then(workshop, branch, *, gone=(), come=()):
-    """What the shelf would say of each product, by its key, once the goods in `gone` are taken away
-    and those in `come` are there (STOCK-27, STOCK-28, STOCK-48). It reads the numbers as
-    on_the_shelf() does, so a page never says two numbers for one product. One query."""
-    keys = {goods.product for goods in (*gone, *come)}
+def shelves_then(workshop, branch, products, *, gone=()):
+    """What the shelf would say of each of these products, by its key, once the goods in `gone` are
+    taken away (STOCK-11, STOCK-28, STOCK-48). It reads the numbers as on_the_shelf() does, so a
+    page never says two numbers for one product. One query."""
     found = {}
-    for product in on_the_shelf(workshop, branch).filter(pk__in=keys):
-        shelf = ShelfThen(product, product.on_the_shelf, product.on_the_shelf, product.counted_at)
+    for product in on_the_shelf(workshop, branch).filter(pk__in=products):
+        now = product.on_the_shelf
+        count = product.counted_at, product.counted, product.system_said
+        shelf = ShelfThen(product, now, now, *count)
         moved = sum(
-            sign * goods.quantity
-            for sign, some in ((-1, gone), (1, come))
-            for goods in some
+            goods.quantity
+            for goods in gone
             if goods.product == product.pk and not shelf.holds(goods.happened_at)
         )
-        found[product.pk] = replace(shelf, then=shelf.now + moved)
+        found[product.pk] = replace(shelf, then=now - moved)
+    return found
+
+
+def counted_when(workshop, branch, products):
+    """When each of these products was counted, every time, by its key. One query."""
+    counts = (
+        StockMovement.objects.for_workshop(workshop)
+        .for_branch(branch)
+        .filter(product__in=products, kind=MovementKind.COUNTED)
+    )
+    found = defaultdict(list)
+    for product, moment in counts.order_by().values_list("product", "happened_at"):
+        found[product].append(moment)
     return found
 
 

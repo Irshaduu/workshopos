@@ -1,13 +1,20 @@
 {% comment %}
-The server's answer as a bill is typed (STOCK-22 to STOCK-24, STOCK-59, STOCK-60, STOCK-63): every figure on
-the page and what is wrong with a row, each put in its own place, and never a box, so nothing a person is
-typing moves. A row's price is changed part by part (innerMorph), because it may hold a button that a finger is
-on.
+The server's answer as a bill is typed (STOCK-11, STOCK-22 to STOCK-24, STOCK-36, STOCK-59, STOCK-60, STOCK-63):
+every figure on the page, what is wrong with a row and what the bill has to ask, each put in its own place, and
+never a box, so nothing a person is typing moves. A row's price, a question and the line under the total are
+changed part by part (innerMorph), because they may hold a button that a finger is on, or an answer that was just
+picked. A question that is away for a moment leaves its answer in its place (suppliers/_answer_kept.html).
 {% endcomment %}
+<div id="bill-asks" hx-swap-oob="innerMorph">{% include "suppliers/_bill_asks.html" %}</div>
 <span id="lines-typed" hx-swap-oob="innerHTML">{% include "suppliers/_lines_typed.html" %}</span>
-{% for row, quantity, amount, said in goods %}<div id="per-{{ row.id }}" hx-swap-oob="innerMorph">{% include "suppliers/_line_price.html" %}</div>
+{% for row, quantity, amount, said, question, kept in goods %}<div id="per-{{ row.id }}" hx-swap-oob="innerMorph">{% include "suppliers/_line_price.html" %}</div>
 <div id="says-{{ row.id }}" hx-swap-oob="innerHTML">{% include "suppliers/_row_says.html" %}</div>
-{% endfor %}<p id="bill-sum" hx-swap-oob="innerHTML">{% include "suppliers/_bill_sum.html" %}</p>
-<div id="bill-says" hx-swap-oob="innerHTML">{% include "suppliers/_bill_says.html" %}</div>
+<div id="asks-{{ row.id }}" hx-swap-oob="innerMorph">{% if question %}{% include "suppliers/_count_question.html" %}{% elif kept %}{% include "suppliers/_answer_kept.html" %}{% endif %}</div>
+{% endfor %}<div id="rows-say" hx-swap-oob="innerHTML">{% include "suppliers/_rows_say.html" %}</div>
+<p id="bill-sum" hx-swap-oob="innerHTML">{% include "suppliers/_bill_sum.html" %}</p>
+<div id="total-says" hx-swap-oob="innerHTML">{% include "suppliers/_total_says.html" %}</div>
+<div id="bill-says" hx-swap-oob="innerMorph">{% include "suppliers/_bill_says.html" %}</div>
+<div id="save-says" hx-swap-oob="innerMorph">{% include "suppliers/_save_says.html" %}</div>
 {% if before is not None %}<p id="bill-before" hx-swap-oob="innerHTML">{% include "suppliers/_bill_before.html" %}</p>{% endif %}
-{% if purchase %}<span id="why-needed" hx-swap-oob="innerHTML">{% if asks_why %}<span data-moves></span>{% endif %}</span>{% endif %}
+{% if purchase %}<span id="why-needed" hx-swap-oob="innerHTML">{% if asks_why %}<span data-moves></span>{% endif %}</span>
+<div id="why-says" hx-swap-oob="innerHTML">{% include "suppliers/_why_says.html" %}</div>{% endif %}

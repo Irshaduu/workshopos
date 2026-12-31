@@ -4,8 +4,8 @@
 // and each page works with no script.
 //
 // A form asks for it with data-box-list, and says with data-unsaved that it came back with what was
-// typed. Its button has data-after-boxes: Enter goes there from the last box. A card over the page,
-// inside the form, has boxes and a button of its own.
+// typed. Its button has data-after-boxes: Enter goes there from the last box, and from an answer that
+// stands after it. A card over the page, inside the form, has boxes and a button of its own.
 
 import { askBeforeLeaving } from "./leaving.js";
 
@@ -23,15 +23,24 @@ export function hasSomethingTyped(boxes, cameBack) {
 function startList(form) {
   const boxes = () => [...form.querySelectorAll("input.field__input")];
   const card = (part) => part.closest("dialog");
+  // An answer among the boxes, to a question that stands at its own place on the page. Enter on one would
+  // press the first button of the form. In Safari's engine a mouse that picks one leaves the keyboard on the
+  // question round it.
+  const isAnswer = (part) =>
+    part.matches('[type="radio"], [type="checkbox"], [role="group"]:has(:checked)') && !card(part);
 
   form.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || !boxes().includes(event.target)) {
+    if (event.key !== "Enter" || !(boxes().includes(event.target) || isAnswer(event.target))) {
       return;
     }
     event.preventDefault();
     const beside = (part) => card(part) === card(event.target);
     // Only those that show: why a purchase changes is asked only once its money does (STOCK-28).
-    const all = boxes().filter((box) => beside(box) && box.getClientRects().length > 0);
+    const showing = (part) => beside(part) && part.getClientRects().length > 0;
+    // An answer stands in the row too, in its place on the page, so the next box is the one after it.
+    const all = [...form.querySelectorAll('input, [role="group"]')].filter(
+      (part) => part === event.target || (part.matches(".field__input") && showing(part)),
+    );
     const next = nextBox(all, event.target);
     if (next) {
       next.focus();
@@ -43,9 +52,14 @@ function startList(form) {
     }
   });
 
+  // The answers that are picked, as one text. A page opens with those that are saved, like where a
+  // purchase's goods stand (STOCK-64), so another one is something to lose too.
+  const picked = () => [...form.querySelectorAll("input:checked")].map((one) => one.name + one.value).join();
+  const opened = picked();
+
   // Every send of the page goes, also one from a card over it. One that htmx takes leaves no page.
   askBeforeLeaving({
-    unsaved: () => hasSomethingTyped(boxes(), "unsaved" in form.dataset),
+    unsaved: () => hasSomethingTyped(boxes(), "unsaved" in form.dataset) || picked() !== opened,
     passes: () => true,
   });
 }

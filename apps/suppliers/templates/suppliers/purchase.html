@@ -6,9 +6,11 @@ page, from v1's New Bill and its edit, as the Stock lab chose it. What the shop'
 a row for each product (suppliers/_purchase_row.html), with the search for another one under them; and the
 foot, with Total on the bill. On a phone the rows swipe sideways (css/long-row.css, js/long-row.js). The server
 works out every figure as it is typed (suppliers/_purchase_read.html), because a script never works out money
-(ADR-0016). A save that has something to ask comes back with one
-card over the page, inside the page's own form, so its answers go with all that was typed
-(suppliers/_purchase_question.html, STOCK-37).
+(ADR-0016). What the bill still needs stands at its own place, so the browser's own bubbles are off: a bill that
+is here already under the two boxes (suppliers/_bill_asks.html), a count under its row
+(suppliers/_count_question.html), and over the button how many things are left (STOCK-37). Why the total says
+more or less is asked on a card over the page, inside the page's own form, so its answers go with all that was
+typed (suppliers/_purchase_question.html).
 Enter goes from box to box and never saves, and leaving with something typed asks first
 (static/js/box-list.js). With no script the search has a button of its own, and the page comes back whole
 with what it found.
@@ -45,18 +47,23 @@ with what it found.
   </div>
 {% endif %}
 
-<form id="purchase-form" action="{{ opened.send_address }}" method="post" data-box-list{% if not purchase %} data-new{% endif %}{% if form.is_bound %} data-unsaved{% endif %}>
+<form class="purchase-form" id="purchase-form" action="{{ opened.send_address }}" method="post" autocomplete="off" novalidate data-box-list{% if form.is_bound %} data-unsaved{% endif %}>
   {% csrf_token %}
   {% if purchase %}<input type="hidden" name="opened" value="{{ stamp }}">{% endif %}
+  {% if is_tried %}<input type="hidden" name="tried" value="1">{% endif %}
+  {% comment %}Put it right was pressed, and the page needs something else first: its question comes after that.{% endcomment %}
+  {% if form.is_reopened and not questions %}<input type="hidden" name="reopened" value="1">{% endif %}
   {% if questions %}{% include "suppliers/_purchase_question.html" %}{% endif %}
 
-  <section class="card bill-top" aria-labelledby="bill-title">
-    <h2 class="bill-top__title" id="bill-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg>{% translate "From the bill" %}</h2>
+  {% comment %}Each part of the page asks the server as something in it is typed or answered; a newer ask stops an older one.{% endcomment %}
+  <section class="card bill-top" aria-labelledby="bill-title" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
+    <h2 class="bill-top__title" id="bill-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#file-text"></use></svg><span>{% blocktranslate with name=shop.shown_name %}Bill from {{ name }}{% endblocktranslate %}</span></h2>
     <div class="bill-top__boxes">
-      {% include "components/field.html" with field=form.bill_number %}
-      {% include "components/field.html" with field=form.bill_date %}
-      {% include "components/field.html" with field=form.came_on %}
+      <div class="field"><label class="field__label" for="{{ form.bill_number.auto_id }}">{{ form.bill_number.label }}</label>{{ form.bill_number }}</div>
+      <div class="field"><label class="field__label" for="{{ form.bill_date.auto_id }}">{{ form.bill_date.label }}</label>{{ form.bill_date }}</div>
+      <p class="field__hint bill-top__hint" id="bill-hint">{% translate "Both are printed on the bill. If it has no number, leave that box empty." %}</p>
     </div>
+    <div class="bill-top__asks" id="bill-asks" aria-live="polite">{% include "suppliers/_bill_asks.html" with refused=is_tried %}</div>
   </section>
 
   <section class="panel lines" aria-labelledby="lines-title">
@@ -69,7 +76,6 @@ with what it found.
     {% endif %}
     <div class="long" data-long>
       <div class="long__scroll">
-        {% comment %}Any figure typed here, or in the foot, asks the server for them all again; a newer ask stops an older one.{% endcomment %}
         <table class="long__table lines__table" id="purchase-rows" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
           <thead><tr>
             <th class="long__index" scope="col"><span aria-hidden="true">#</span><span class="sr-only">{% translate "Row" %}</span></th>
@@ -78,15 +84,16 @@ with what it found.
             <th class="lines__amount" scope="col">{% translate "Total before GST" %} <small>{% translate "Taxable value or Amount" %}</small></th>
             <th class="lines__per" scope="col">{% translate "Price for one" %} <small>{% translate "with GST" %}</small></th>
           </tr></thead>
-          {% for row, quantity, amount, said in goods %}{% include "suppliers/_purchase_row.html" %}{% endfor %}
+          {% for row, quantity, amount, said, question, kept in goods %}{% include "suppliers/_purchase_row.html" %}{% endfor %}
         </table>
       </div>
       {% include "components/long_bar.html" %}
     </div>
+    <div class="lines__say" id="rows-say">{% include "suppliers/_rows_say.html" %}</div>
     <div class="finder">
       <div class="field">
         <label class="field__label" for="find-product">{% if is_listed or purchase %}{% translate "Another product" %}{% else %}{% translate "Find a product" %}{% endif %}</label>
-        <div class="search"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg><input class="search__input" id="find-product" name="find" type="search" maxlength="201" value="{{ search }}" placeholder="{% translate 'Name or category' %}" autocomplete="off" spellcheck="false" hx-get="{{ opened.find_address }}" hx-trigger="input delay:300ms" hx-target="#products-found" hx-swap="innerHTML" hx-sync="this:replace"></div>
+        <div class="search"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#search"></use></svg><input class="search__input" id="find-product" name="find" type="search" maxlength="201" value="{{ search }}" placeholder="{% translate 'Name or category' %}" autocomplete="off" spellcheck="false" hx-get="{{ opened.find_address }}" hx-trigger="input delay:300ms" hx-target="#products-found" hx-swap="innerHTML" hx-sync="this:replace"{% if starts_at == "search" %} autofocus{% endif %}></div>
         <noscript><button class="btn" type="submit" formaction="{{ opened.find_address }}" formnovalidate>{% translate "Find" %}</button></noscript>
       </div>
       <div id="products-found">{% if found %}{% include "suppliers/_products_found.html" %}{% endif %}</div>
@@ -95,19 +102,21 @@ with what it found.
 
   <section class="card bill-foot" aria-label="{% translate 'The total' %}">
     <p class="bill-foot__sum" id="bill-sum">{% include "suppliers/_bill_sum.html" %}</p>
-    {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
     <div class="bill-foot__row" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
       <div><label class="field__label" for="{{ form.total.auto_id }}">{{ form.total.label }}</label><p class="field__hint" id="{{ form.total.auto_id }}_helptext">{{ form.total.help_text }}</p></div>
       <div class="bill-foot__box">{% include "components/figure_box.html" with field=form.total only %}</div>
     </div>
-    {% if form.total.errors %}<p class="field__error" id="{{ form.total.auto_id }}_error">{{ form.total.errors.0 }}</p>{% endif %}
+    <div class="bill-foot__total-says" id="total-says" aria-live="polite">{% include "suppliers/_total_says.html" with refused=is_tried %}</div>
     <div class="bill-foot__says" id="bill-says" aria-live="polite">{% include "suppliers/_bill_says.html" %}</div>
     {% if not purchase %}<p class="bill-foot__before" id="bill-before">{% include "suppliers/_bill_before.html" %}</p>{% endif %}
     {% if form.reason %}
       <span id="why-needed">{% if asks_why %}<span data-moves></span>{% endif %}</span>
-      <div class="purchase-why">{% include "components/field.html" with field=form.reason %}</div>
+      <div class="purchase-why" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace"><div class="field"><label class="field__label" for="{{ form.reason.auto_id }}">{{ form.reason.label }}</label>{{ form.reason }}<div id="why-says">{% include "suppliers/_why_says.html" %}</div>{% include "components/hint.html" with field=form.reason %}</div></div>
     {% endif %}
-    <button class="btn btn--primary bill-foot__save" type="submit" data-after-boxes>{% if purchase %}{% translate "Save" %}{% else %}{% translate "Save purchase" %}{% endif %}</button>
+    <div class="bill-foot__end">
+      <div id="save-says" aria-live="polite">{% include "suppliers/_save_says.html" %}</div>
+      <button class="btn btn--primary bill-foot__save" type="submit" data-after-boxes>{% if purchase %}{% translate "Save" %}{% else %}{% translate "Save purchase" %}{% endif %}</button>
+    </div>
     {% if purchase %}
       <div class="card-delete"><a class="btn btn--danger-outline" href="{{ opened.delete_address }}" hx-get="{{ opened.delete_address }}" hx-target="#asked-card" hx-swap="innerHTML" hx-indicator="#card-progress" hx-sync="#asked-card:replace" data-card-link><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#trash"></use></svg>{% translate "Delete this purchase" %}</a></div>
     {% endif %}
