@@ -119,18 +119,19 @@ Built with the products.
 - **STOCK-13** A product's page has its figures on top, with how many are on the shelf the biggest,
   then its stock history: all that moved it, the newest first, 45 to a page. Each row has its day,
   Came in, Used or Counted, by how many, and the number after it, so a wrong number can be
-  explained, and a day it went below zero is seen. A count's row has who counted beside its day,
-  its reason, how it differs from the rows before it as they are now, and what that is worth: a
-  bill typed since, for a day before the count, may have filled the gap. Then it says both numbers,
-  because the system said another one then: "5 litres less than the system says now, worth 5,000.
-  It said 10 then." Count history does the same (STOCK-56). A row that came in names its shop,
-  "Came in from Malabar Lubes", and opens the purchase, and a row that was used names its car and
-  opens the job card, for the roles that may see them. Goods that stand on another day than their
-  bill's date (STOCK-11) say that date too: "Came in from Malabar Lubes, bill of 19 Dec". Under
-  goods that came in stands what was paid for one of them, with its share of the bill's GST and
-  less its discount (STOCK-44), or that they were free: "Paid 1,180 per litre". It says paid,
-  because on this page cost is only the average (STOCK-51). *v1, changed: a product had no page,
-  and v1's Stock History showed only what was used, this week or last week.*
+  explained, and a day it went below zero is seen. A count's row has who counted beside its day, its
+  reason, how it differs from the rows before it as they are now, and what that is worth: a bill
+  typed since, for a day before the count, may have filled the gap. Then it says both numbers,
+  because the system said another one then: "5 litres less than the system says now, worth 5,000. It
+  said 10 then." Count history does the same (STOCK-56). A row that came in names its shop, "Came in
+  from Malabar Lubes", and opens the purchase, and a row that was used names its car, "Used on BMW
+  X5", with its plate and its job card's number under it, and opens the job card, for the roles that
+  may see them. Goods that stand on another day than their bill's date (STOCK-11) say that date too:
+  "Came in from Malabar Lubes, bill of 19 Dec". Under goods that came in stands what was paid for
+  one of them, with its share of the bill's GST and less its discount (STOCK-44), or that they were
+  free: "Paid 1,180 per litre". It says paid, because on this page cost is only the average
+  (STOCK-51). *v1, changed: a product had no page, and v1's Stock History showed only what was used,
+  this week or last week.*
 
 ## Counting
 
@@ -142,7 +143,8 @@ rupees, comes with the cost.
   starts where the history stands, and what explains the difference is found first. A line under the
   box says what the number would change as it is typed: how many more or fewer, and what that is
   worth, for a role that sees what a product costs. For more than the system says, it says first to
-  type the purchase that may be missing, because a count would hide it. A count that differs needs a
+  type the purchase that may be missing, because a count would hide it; and for fewer, once a job card
+  has products, to look for one that is missing there (PART-25). A count that differs needs a
   reason, which is asked only once it differs. *New. Saving a difference in place of the number ended
   wrong in 8,040 of 20,000 made-up months with late bills. Decided 2026-12-21: Count stock, a list
   with a box for every product, was taken out, because a count is a last step and that page made it
@@ -731,14 +733,15 @@ Built with the cost.
 
 - **STOCK-50** A product has a selling price: what a customer usually pays for one of its unit,
   often the MRP. Office and owners type it on the product's card. It is above zero, or empty for a
-  thing customers do not pay for, or with no usual price. 0 is never a usual price: a part given
-  free gets its 0 on the job card, on purpose (SETTLE-55). The box has its unit in it, per litre,
-  and its help says only what is true for that unit: for a litre, that it is not the price of the
-  whole can, because the MRP on a can is the whole can's; for a piece, that it is often the MRP. The
-  product keeps who typed it last, and when, and its page says both. There is no markup box. *v1,
-  changed: v1 had a markup, a percent on the cost, 40 at first, and the job card worked a price out
-  from it. Most products sell at MRP, where a markup does not fit, and a typed price stands when the
-  cost is not known and never falls with a lucky offer.*
+  thing customers do not pay for, or with no usual price. On a job card it fills the customer price
+  (PART-23). 0 is never a usual price: a part given free gets its 0 on the job card, on purpose
+  (SETTLE-55). The box has its unit in it, per litre, and its help says only what is true for that
+  unit: for a litre, that it is not the price of the whole can, because the MRP on a can is the
+  whole can's; for a piece, that it is often the MRP. The product keeps who typed it last, and when,
+  and its page says both. There is no markup box. *v1, changed: v1 had a markup, a percent on the
+  cost, 40 at first, and the job card worked a price out from it. Most products sell at MRP, where a
+  markup does not fit, and a typed price stands when the cost is not known and never falls with a
+  lucky offer.*
 - **STOCK-51** Beside its number, the product's page shows a role that sees prices three figures,
   each with the product's own unit under it, per litre: Cost, the average of what was paid; the
   selling price; and what is left on each one, in rupees first and then as a whole percent of the
@@ -790,9 +793,10 @@ Built with each page.
 
 ## Left out for now
 
-- A job card taking stock, and so what each car and each mechanic used, the customer price filled
-  from the selling price, and the product search that puts what was used on such a car first: with
-  Parts on the job card. Until then stock only comes in and is counted.
+- A job card taking stock, and so what each car used, the customer price filled from the selling
+  price, and the product search that puts what was used on such a car first: with the products of
+  Parts on the job card (PART-21 to PART-26). Until then stock only comes in and is counted. A page of
+  what each mechanic used comes early after go-live, because it only reads.
 - Opening stock and each shop's opening balance: with Go-live tools. A purchase dated before the
   go-live day is refused then, because its goods are in the opening count and its debt in the
   opening balance. Cost went up then reads the opening stock's cost per unit too (STOCK-52). It is a

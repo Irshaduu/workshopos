@@ -79,43 +79,45 @@ checks its own line again, and its pages' marks follow it.
 - **ROLE-14** Floor sees the whole floor: every car on the live board,
   with a chip for each mechanic. *v1: `home`. ADR-0007 said "its own
   jobs"; ADR-0026 replaces that line.*
-- **ROLE-15** Floor makes and changes job cards, looks up a known plate,
-  puts a card on hold, marks it completed, and adds photos. It may not
-  undo a completion: Office does, because an undo can put a second open
-  job card on the floor for one plate. *v1: `undo_completed`.*
+- **ROLE-15** Floor makes and changes job cards, looks up a known plate, puts
+  a card on hold, marks it completed, and adds photos. With Parts on the job
+  card it also names the parts a car needs, marks one received, and takes
+  products from the shelf (PART-31). It may not undo a completion: Office
+  does, because an undo can put a second open job card on the floor for one
+  plate. *v1: `undo_completed`.*
 - **ROLE-16** Floor never sees a price: no cost, selling price, customer price,
-  transport cost, markup or suggested price, on any screen. The server keeps to it.
-  *v1: `PRICE_FIELDS`, `spare_price_hint`.*
+  job's amount or total, transport cost, markup or suggested price, on any
+  screen. The server keeps to it. *v1: `PRICE_FIELDS`, `spare_price_hint`.*
 - **ROLE-17** Floor never sees who the customer is: no name and no phone.
   The job card's note about the car is open to every role. Its box is
   called "Customer & Notes" for Office and Owners, and "Workshop Note" for
   Floor. *v1: `OFFICE_ONLY_CARD_FIELDS`.*
 - **ROLE-18** Floor's other pages: the Stock list with Low stock, and a
-  product's page, with no price and no shop's name (STOCK-34), and what each
-  mechanic used, all read only; Parts in hand, where it adds a part with no
-  price (SHOP-32); and the warranty card of a claim Office has started. Floor
-  opens no other page about stock, shops or money. *v1. v1, changed: Low Stock
-  was a page of its own (STOCK-14).*
-- **ROLE-19** Office does the daily work and the money: all that Floor
-  does, and also bills and settling, a bill's cancel within the edit window
-  (SETTLE-60), No charge, the Follow-up list, the
-  completed list with its undo, the
-  live report, the read-only job card, pending and paid bills, the
-  cashbook, salary and advances, estimates,
-  car profiles, warranty claims, master lists, old bills, the stock with its
-  products and counts, stock shops with their purchases, and spare shops with
-  Parts in hand. *v1: `office_required`. v1, changed: v1 had a page for rent
+  product's page, with no price and no shop's name (STOCK-34), both read
+  only; Parts in hand, where it adds a part with no price (SHOP-32); and the
+  warranty card of a claim Office has started. Floor opens no other page about
+  stock, shops or money. *v1. v1, changed: Low Stock was a page of its own
+  (STOCK-14). v1's page of what each mechanic used, read only for every role,
+  comes early after go-live (decided 2026-12-31).*
+- **ROLE-19** Office does the daily work and the money: all that Floor does,
+  and also bills and settling, a bill's cancel within the edit window
+  (SETTLE-60), No charge, the Follow-up list, the completed list with its
+  undo, the live report, the read-only job card, pending and paid bills, the
+  cashbook, salary and advances, estimates, car profiles, warranty claims,
+  master lists, old bills, the stock with its products and counts, stock shops
+  with their purchases, and spare shops with Parts in hand and Parts orders
+  (PART-28). *v1: `office_required`. v1, changed: v1 had a page for rent
   deposits; each rent payment is a line in the cashbook now.*
 - **ROLE-20** Office sees the paid bills of the last 7 days only; owners
   see every bill. The server keeps to it, not a hidden filter. *v1:
   `paid_bills_list`.*
 - **ROLE-21** Owners may do everything in the workshop. Only owners open:
   profit and deep analysis, owner withdrawals, the change history, the
-  discount audit, opening stock and opening balances, the go-live lock,
-  staff logins and the staff list, deleting a salary payment, undoing a
-  No charge (NOCHARGE-11), the alerts, and the guide. *v1:
-  `owner_required`. Undoing a No charge is new. v1's owners also set the
-  rent, which went with its page (ROLE-19).*
+  discount audit, opening stock and opening balances, the go-live lock, staff
+  logins and the staff list, the workshop's settings (PART-32), deleting a
+  salary payment, undoing a No charge (NOCHARGE-11), the alerts, and the
+  guide. *v1: `owner_required`. Undoing a No charge is new. v1's owners also
+  set the rent, which went with its page (ROLE-19).*
 - **ROLE-22** Only owners get alerts, so only owners see the bell. *v1.
   Built with the bell (Phase 6).*
 
@@ -182,16 +184,17 @@ checks its own line again, and its pages' marks follow it.
     PAID-16); Salary & Advance, Owner Withdrawals. v1's Pending Bills is
     the Completed tab (PAID-1), and its Deposit & Rent went into the
     Cashbook (ROLE-19)
-  - Stock and shops: Spare shops, Parts in hand (SHOP-39), Stock, Stock shops
+  - Stock and shops: Spare shops, Parts in hand (SHOP-39), Parts orders
+    (PART-28), Stock, Stock shops
   - Records: Follow-up (FOLLOW-12), Car Profiles, Warranty, Estimates; Change
     History, Master Data, Legacy Data
   - Administration: Staff list (STAFF-26), Logins and devices (SIGN-62),
-    Workshop profile (PROFILE-1)
+    Workshop profile (PROFILE-1), Settings (PART-32)
   - Insights: Analysis & Reports
   - Guide: About
 
   For Floor: Stock and shops, with Parts in hand, then v1's Stock History, the
-  page of what was used, when it is built with Parts on the job card, under a
+  page of what each mechanic used, when it is built early after go-live, under a
   name of its own (`docs/GLOSSARY.md`). Each item shows only to the roles its
   page lets in (ROLE-12), so Office never sees the owners' items. *v1, changed:
   v1 had the stock first, with a line under it; parts for cars are bought

@@ -62,8 +62,8 @@ workshopos/
 | `vehicles` | customers, vehicles, brands and models, vehicle profile |
 | `staff` | the staff list, salary, advances |
 | `suppliers` | the shops, spare shops and stock shops, as one set of records (ADR-0044): shop parts and Parts in hand, purchases of stock (ADR-0046), payments, discounts, Cash purchase, statements, opening balances |
-| `jobs` | job cards, concerns, jobs with their Done tick (ADR-0042), parts used, warranty, estimates, known plate, No charge, follow-up |
-| `billing` | invoices, settling and cancelling (ADR-0043), pay later, GST, old bills, printed documents, and the Workshop profile's page (ADR-0040) |
+| `jobs` | job cards, concerns, jobs with their Done tick (ADR-0042) and their amount (ADR-0051), a car's parts with Parts orders and the spare parts markup (ADR-0052), warranty, estimates, known plate, No charge, follow-up |
+| `billing` | bills, each settled one with its own lines (ADR-0050), settling and cancelling (ADR-0043), pay later, GST, old bills, printed documents, and the Workshop profile's page (ADR-0040) |
 | `finance` | cashbook, owner withdrawals |
 | `reports` | profit, cash tracking, deep analysis, dashboard; read-only |
 | `assistant` | the AI assistant: tools over read-only selectors (ADR-0008); read-only |
@@ -163,7 +163,8 @@ How each workshop's data stays its own: ADR-0023.
   which adds a required branch link, so a second place changes no real record
   (ADR-0028). A model with no branch link sits on a short list in
   `tests/test_tenancy.py`, with why. A row of a job card is one: it reaches its
-  branch through its card (ADR-0030).
+  branch through its card (ADR-0030). A part's line will have its own, because it
+  joins a shop part or a stock movement that has one (ADR-0052).
 - Customers, vehicles and shops belong to the workshop, so all its branches share them.
 - Unique rules include the workshop (e.g. a bill number is unique per branch
   of a workshop).
@@ -235,7 +236,9 @@ How each workshop's data stays its own: ADR-0023.
   page, and is never answered as saved.
 - **Saving what changed:** a form on a record people share keeps each box's opening
   value, and its service applies only what this person changed, in one locked
-  transaction, so nobody undoes another person's save by accident (ADR-0030).
+  transaction, so nobody undoes another person's save by accident (ADR-0030). When two
+  people change one box the later save wins, but for a box of money, which is refused
+  with what it holds now (ADR-0051).
 - **Audit:** services call `audit` whenever money is changed or deleted. Each entry, a
   `Change`, keeps a frozen copy of what changed, with who, when and why, and no link to
   the record, so it outlives the record. A service asks `money_change_refusal()`
@@ -254,11 +257,17 @@ How each workshop's data stays its own: ADR-0023.
   series of numbers. Every report, list figure and export reads the bills that are not
   cancelled, through `not_cancelled()`; a query that reads cancelled bills too says why on
   the line above (`# with cancelled: ...`), and `tests/test_queries.py` reads every query.
-  A cancelled bill keeps its number, so a branch's numbers have no gaps.
+  A cancelled bill keeps its number, so a branch's numbers have no gaps. The settle will
+  also write each bill's own lines and its total, which nothing changes after it
+  (ADR-0050).
 - **Stock** (ADR-0046): the shelf changes only through `inventory`'s services, each
   change one stock movement: Came in, Used or Counted. A purchase's line, and later a
-  job card's shelf part, point down to theirs. How many are there and what one costs are
+  job card's product, point down to theirs. How many are there and what one costs are
   worked out from the movements each time they are read, never stored.
+- **Locks:** a save that locks several rows takes them in one order, so two saves never
+  wait for each other: the job card, or a new card's counter; the shops by their keys;
+  their parts; the products by their keys; and last the bill, or its counter (ADR-0052). A
+  lock joins nothing.
 - **Notifications:** services call `notifications`; views never do. Built
   with the first alert.
 - **History:** record when things happen. Status changes that matter store
@@ -327,8 +336,9 @@ How each workshop's data stays its own: ADR-0023.
 ## Open decisions: each becomes an ADR
 
 1. Shop parts and the supplier ledger: decided in ADR-0044 (`suppliers` keeps
-   one record for a shop part, and the job card's part row points to it; a part
-   in hand is a shop part on no car, a fact the shop part keeps itself).
+   one record for a shop part, and the job card's part line points to it,
+   ADR-0052; a part in hand is a shop part on no car, a fact the shop part keeps
+   itself).
 2. Background and scheduled jobs: backups, clean-ups, push.
 3. Tenancy enforcement: decided in ADR-0023 (the workshop passed by hand;
    row-level security later).

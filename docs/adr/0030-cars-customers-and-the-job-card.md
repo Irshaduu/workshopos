@@ -1,7 +1,9 @@
 # 0030: Cars and customers as records, and a job card that keeps its visit
 
-**Status:** Accepted (2026-11-05). A car's customer leaves a cancelled card out since 2026-12-22
-(JOB-29).
+**Status:** Accepted (2026-11-05). A car's customer leaves a cancelled card out since
+2026-12-22 (JOB-29). Two lines get an exception: a box of money that someone else changed is
+refused, and the later save does not win there (ADR-0051), and a part's line has a branch link
+of its own (ADR-0052).
 
 ## Context
 

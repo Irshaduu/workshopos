@@ -65,7 +65,9 @@ Built with the shops. The check of what is to pay comes with shop parts.
   nothing to pay, or with an advance, it is allowed. What any branch has to pay counts, each
   branch's own, because turning a shop off turns it off for all of them (SHOP-3): an advance one
   branch paid never hides what another still has to pay. *v1: `spare_shop_delete`. The branches are
-  new.*
+  new. With a part and its shop (`docs/rules/parts.md`), it is refused too while a part there has no
+  price yet, because it is owed as well (SHOP-18), or is still on the way, because it must come; the
+  refusal says how many (decided 2026-12-31).*
 - **SHOP-11** Turn off and Turn on are two buttons with two addresses, never one switch, so a
   repeat changes nothing. Neither asks first, because the other undoes it, on the same page. *New,
   as for staff (STAFF-13, STAFF-14). v1 went back to its list, because an archived shop had no
@@ -117,17 +119,18 @@ Built with shop parts.
 
 - **SHOP-18** A shop part is one part really ordered or bought from a shop. It is owed from the
   day it is ordered, priced or not, so every part on a shop's page counts. A price asked from a
-  shop before ordering, for an estimate, belongs to the job card (Parts on the job card). *v1,
-  changed: v1 counted any row with a price, ordered or not.*
+  shop before ordering, for an estimate, belongs to the job card (PART-3). *v1, changed: v1 counted
+  any row with a price, ordered or not.*
 - **SHOP-19** A shop part is one record from the day it is ordered until it is on a car
-  (ADR-0044). With Parts on the job card, the card's part row points to it; until then every shop
-  part is a part in hand. *v1, changed: v1 copied the row into the job card and deleted the old
-  one, and once lost a shop's balance that way (AUD-0109).*
+  (ADR-0044), and so it stays there: the job card's line points to it (PART-4, PART-18). Until Parts
+  on the job card is built, every shop part is a part in hand. *v1, changed: v1 copied the row into
+  the job card and deleted the old one, and once lost a shop's balance that way (AUD-0109).*
 - **SHOP-20** A shop part has its shop, its name, its quantity, its shop price per unit, the day it
   was ordered, the day it was received, and Ordered for: the car it was bought for, in words, like
   BMW X5 KL07AB1234. The name is required, up to 100 characters; Ordered for may be empty, up to 255.
   It also keeps who typed it, and when. *v1: `JobCardSpareItem`, with its Ordered For note. Who
-  typed it is new.*
+  typed it is new. Its transport and its expected days come with Parts on the job card (PART-16,
+  PART-17), for a part in hand too.*
 - **SHOP-21** The quantity is required: it starts at 1, is above zero and at most 999999.99, and has
   at most 2 decimals, so 6.5 litres can be typed. Its box reads a number as a bill prints it
   (ADR-0047): a comma only where it groups the digits, like 1,000, and the zeros after the second
@@ -173,7 +176,9 @@ Built with shop parts.
 - **SHOP-29** A part is changed in a card over the page: its name, quantity, price per unit, days
   and Ordered for. Its shop never changes: a part typed at the wrong shop is deleted (SHOP-31) and
   added again at the right one, so every row of a shop's page was typed at that shop. *v1, changed:
-  v1's Edit moved a part, with its debt, to another shop (decided 2026-12-15).*
+  v1's Edit moved a part, with its debt, to another shop (decided 2026-12-15). With Parts on the job
+  card there is one exception: a part on a car may get another shop, with why (PART-13), because on a
+  settled card it can be neither deleted nor added again.*
 - **SHOP-30** A change that moves a priced part's amount, by a new price, a new quantity or a price
   emptied, is kept in the change history: each figure that moved, its price per unit and its
   amount, before and after, with who, when and why, in a box that must be filled (CHANGE-1,
@@ -213,9 +218,9 @@ Built with shop parts.
 Built with shop parts.
 
 - **SHOP-34** Parts in hand are the shop parts on no car: bought ahead, or ordered for a car, and
-  put on its job card later (Parts on the job card). The shop part keeps that fact itself, so
-  `suppliers` never reads `jobs` (ADR-0044). A part in hand may still be On the way. *v1:
-  Unassigned Spares, a part with no job card. v1, changed: the name.*
+  put on its job card later (PART-18), or taken off one again (PART-19). The shop part keeps that
+  fact itself, so `suppliers` never reads `jobs` (ADR-0044). A part in hand may still be On the way.
+  *v1: Unassigned Spares, a part with no job card. v1, changed: the name.*
 - **SHOP-35** The Parts in hand page, in v1's layout (ADR-0045), lists them in one card for each
   shop, the shops by name, each card with its shop's name, Turned off when it is, and its count,
   then a table, the newest ordered first: the part, with Ordered for under it; its quantity; for
@@ -231,7 +236,7 @@ Built with shop parts.
   (SHOP-69), the two days, and Save. They stand on two rows, and in two columns on a phone, so
   Save always shows with no sideways scroll (decided 2026-12-22). With no shop turned on there is
   nothing to choose, so the card says that instead. A shop's page has no Add a part, as in v1; with
-  Parts on the job card, a part is also ordered from its job card. *v1: Add a Purchase on
+  Parts on the job card, a part is also ordered from its job card (PART-4). *v1: Add a Purchase on
   `unassigned_hub.html`, and its words with no active shop. v1, changed: one row that scrolls
   sideways, as v1's was, is 1,296 pixels long with these boxes, so its Save was out of sight on a
   laptop too.*
@@ -244,15 +249,17 @@ Built with shop parts.
   was. *v1: the shop page's price pencil and the hub's edit and delete. v1, changed: v1 went back to
   the top of the page after each part.*
 - **SHOP-81** On its shop's page, a part that is on a car is changed only on the shop's side: its
-  shop price per unit and its two days, on an open and on a settled job card alike, because the
-  shop's paper is often checked after the car has gone. Its name and its quantity are on the customer's
-  bill too, so they change only on the job card, and a part leaves its car only there, so its card
-  has no Delete. A settled card's shop price is never emptied (SETTLE-55). A new amount asks why and
-  is kept, as any other (SHOP-30). It moves what is to pay to the shop and that car's profit; the
-  customer's price never follows it, and a settled bill reads its own copy (SETTLE-34). A part in
-  hand is changed whole (SHOP-29). *v1: `spare_shop_update_item_price` changed the cost of a part on
-  any car, and never the customer's price. v1, changed: it changed the quantity too, which a settled
-  bill prints, with no lock and no trail (decided 2026-12-15). Built with Parts on the job card.*
+  shop price per unit, its two days, its shop (PART-13), its transport and its expected days, on an
+  open and on a settled job card alike, because the shop's paper is often checked after the car has
+  gone. It is the same card that the job card opens (PART-11). Its name and its quantity are on the
+  customer's bill too, so they change only on the job card, and a part leaves its car only there, so
+  its card has no Delete. A saved shop price is never emptied on a car (PART-12). A new amount asks
+  why and is kept, as any other (SHOP-30). It moves what is to pay to the shop and that car's
+  profit; the customer's price never follows it, and a settled bill reads its own lines (SETTLE-74).
+  A part in hand is changed whole (SHOP-29). *v1: `spare_shop_update_item_price` changed the cost of
+  a part on any car, and never the customer's price. v1, changed: it changed the quantity too, which
+  a settled bill prints, with no lock and no trail (decided 2026-12-15). Built with Parts on the job
+  card.*
 - **SHOP-39** Every role finds Parts in hand in the menu, under Stock and shops, and the Spare shops
   list has a button to it, as in v1. *v1, changed: v1's Office reached it only from the button.*
 
@@ -581,17 +588,18 @@ has parts, and what that changes (STOCK-31). A shop on both lists has one for ea
 - **SHOP-80** The statement leaves the workshop, and a file that is sent can be passed on. Its job
   is a cross-check between two sides who know each other, so it prints only what that needs. Of the
   shop and of the workshop it has only the name: no logo, address, phone, email or person (decided
-  2026-12-15). The two names stay, because a shop sells to many workshops, and a paper with
-  no sender checks nothing. A car on it is only its brand and model, from its job card, like BMW X5.
+  2026-12-15). The two names stay, because a shop sells to many workshops, and a paper with no
+  sender checks nothing. A car on it is only its brand and model, from its job card, like BMW X5.
   Never printed: a plate, a VIN, a chassis code or a colour; a customer's name or phone; a customer
-  price; the number of a job card or of the workshop's own bill; who typed a line; and what a person
-  typed for the workshop itself, which is Ordered for and the note of a payment or a discount,
-  because either can hold a plate, a name or a private word. So a part in hand names no car. A test
-  fills every one of these with a marked value and looks for it on the paper; what a car brings
-  joins it with Parts on the job card, and until then no line names a car. *v1: its statement named
-  a car by its brand and model only, with no test. v1, changed: v1 also printed Ordered for, and
-  when a part was taken off a car, v1 wrote that car's plate into it (`spare_shop_unassign_item`),
-  so those plates did go to the shop; and it printed each payment's note.*
+  price, or what is left on a part; what was paid to bring one (PART-16); the number of a job card
+  or of the workshop's own bill; who typed a line; and what a person typed for the workshop itself,
+  which is Ordered for and the note of a payment or a discount, because either can hold a plate, a
+  name or a private word. So a part in hand names no car. A test fills every one of these with a
+  marked value and looks for it on the paper; what a car brings joins it with Parts on the job card,
+  and until then no line names a car. *v1: its statement named a car by its brand and model only,
+  with no test. v1, changed: v1 also printed Ordered for, and when a part was taken off a car, v1
+  wrote that car's plate into it (`spare_shop_unassign_item`), so those plates did go to the shop;
+  and it printed each payment's note.*
 
 ## Who may do what
 
@@ -618,8 +626,8 @@ Built with the shops, each permission with its page.
 - Each shop's opening balance, typed once by an owner and then locked, the oldest debt: with
   Go-live tools.
 - The stock shops' own Cash purchase (STOCK-30): Stock shops (`docs/rules/stock.md`).
-- Putting a part in hand on a car and taking it off, a part ordered from the job card, and Parts
-  transport: with Parts on the job card.
+- Putting a part in hand on a car and taking it off, a part ordered from the job card, another shop
+  for a part on a car, and Parts transport: with Parts on the job card (`docs/rules/parts.md`).
 - The shop's own bill number on a part: later. The client pays a running balance, not bill by
   bill.
 - Cheque as a method: later, because it is not common in Kerala.

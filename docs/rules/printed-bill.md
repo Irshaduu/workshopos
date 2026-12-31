@@ -148,15 +148,16 @@ customer opens on a phone, and it must look the same on every phone.
 
 ## Parts on the bill
 
-Built with Parts on the job card (Phase 6).
+Built with Parts on the job card (Phase 6), PRINT-23 with its products. Which parts a bill has:
+SETTLE-71.
 
 - **PRINT-22** Shop parts and shelf parts print in one list, in the order they were added,
   with one subtotal, and no shop name or source. *v1.*
 - **PRINT-23** A shelf product prints by its category, like Engine oil, never by its brand or
   its product name, because a brand on the bill shows where the workshop buys. A shop part
-  prints the name typed for it. A shelf part with no category prints its typed name, so a
-  charged part never prints as an empty row. *v1: `part_display_name()`,
-  `item_display_name()`.*
+  prints the name typed for it. *v1: `part_display_name()`, `item_display_name()`. v1,
+  changed: there a shelf part could have no category, and then printed its typed name; here
+  every product has one (STOCK-1).*
 - **PRINT-24** A part of quantity 1 prints no QTY and no UNIT PRICE, only its amount. Any
   other quantity, a half included, prints both: the customer's price per unit, as typed, never its
   shop price, and the amount, which is the quantity times it, rounded half up to the paisa
@@ -178,7 +179,9 @@ Built with Parts on the job card (Phase 6).
 - Every bill of a car in one PDF: with Car profiles (After), from the same sheet.
 - Estimates and the service history sheet: with their modules, under the same letterhead. The
   printed shop statement, a plain paper with no letterhead, has its own rules (SHOP-74).
-- Each job's amount on the bill: a workshop setting, with Job amounts (Phase 6).
+- Each job's amount on the bill: a workshop setting, when an owner asks for it. A settled bill
+  keeps every amount from the first day (SETTLE-74), so nothing is lost by waiting (decided
+  2026-12-31).
 - Tax on the bill, its title for a workshop with a GSTIN, and the GSTIN on the letterhead:
   GST (Phase 9).
 - Malayalam on the paper: with Malayalam (ADR-0015). The bill's font holds English letters.
