@@ -36,6 +36,8 @@ def test_sign_3_40_role_33_an_owner_signs_in_with_the_emailed_code_and_out_throu
     page.get_by_label("6-digit code").fill(code_in(mailoutbox[-1]))
     page.get_by_role("button", name="Sign in").click()
     expect(page.get_by_role("heading", name="Live board")).to_be_visible()
+    # The menu's script comes with the page's last things, after its heading.
+    page.wait_for_load_state()
 
     # The tab bar's last tab opens the menu, and Escape or its close button closes it.
     opener = page.get_by_role("button", name="Manage")
