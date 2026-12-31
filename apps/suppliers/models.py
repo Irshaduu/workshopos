@@ -471,11 +471,11 @@ class Purchase(BranchModel):
     It has one day, its bill's date. Where its goods stand on the shelf is their stock movements' to
     say: at the start of that day, unless a count since then says otherwise (STOCK-11, ADR-0048).
 
-    Its total is what is owed for it. That is its bill's own total, unless the bill has parts for a
-    car on it or takes off goods given back, which are typed elsewhere (STOCK-24), so both are kept:
-    the paper can always be compared, and is known when it is typed again (STOCK-36). The figures
-    between its lines and its total are its GST, its other charge and its discount (BillFigures);
-    the round-off is worked out from them, never stored (STOCK-49).
+    Its total is what is owed for it. That is its bill's own total, less any parts for a car on it,
+    which are owed in Spare shops (STOCK-24), so both are kept: the paper can always be compared,
+    and is known when it is typed again (STOCK-36). The figures between its lines and its total are
+    its GST, its other charge and its discount (BillFigures), and a bill may have all three
+    (STOCK-25, ADR-0049); the round-off is worked out from them, never stored (STOCK-49).
     """
 
     #: The name of its day's column: its day in the money (STOCK-17).
@@ -536,15 +536,11 @@ class Purchase(BranchModel):
                 name="suppliers_purchase_discount_not_negative",
                 violation_error_message=NOT_NEGATIVE,
             ),
-            # The bill says more than its lines and their GST, or less: never both (STOCK-24).
+            # What its bill has for a car is owed in Spare shops, and nothing is owed on top of the
+            # paper (STOCK-25).
             models.CheckConstraint(
-                condition=Q(other_charge=0) | Q(discount=0),
-                name="suppliers_purchase_more_or_less",
-            ),
-            # What is typed elsewhere is all that was left to explain, so nothing else is kept.
-            models.CheckConstraint(
-                condition=Q(total=F("bill_total")) | Q(other_charge=0, discount=0),
-                name="suppliers_purchase_one_reason",
+                condition=Q(total__lte=F("bill_total")),
+                name="suppliers_purchase_total_within_its_bill",
             ),
         ]
 
@@ -575,8 +571,8 @@ class Purchase(BranchModel):
     @property
     def figures(self):
         """What it keeps under its lines."""
-        elsewhere = self.bill_total - self.total
-        return BillFigures(self.total, self.gst, self.other_charge, self.discount, elsewhere)
+        car_parts = self.bill_total - self.total
+        return BillFigures(self.total, self.gst, self.other_charge, self.discount, car_parts)
 
 
 class PurchaseLine(BranchModel):

@@ -25,10 +25,10 @@ the count (ADR-0046), and the stock shops, on the same shop records: a purchase 
 shop's bill, and puts its goods on the shelf and its total in what is to pay. Each purchase has its
 paid mark, and a stock shop has the same plain statement. Each product has its cost per unit, the
 average of what was really paid, and its selling price, with what is left on each one and a mark when
-its cost went up. The screens of the stock and the shops were then looked at again one by one, and are
-made clearer in small steps: one look for every form is built, the stock's own pages, paying a
-shop, and the rows and the one date of New purchase. Parts on the job card comes after them. The read-only Job card
-view comes after go-live, with Car profiles, and the Live report with Overview.
+its cost went up. The screens of the stock and the shops were then looked at again one by one, and
+made clearer: one look for every form, the stock's own pages, paying a shop, and New purchase, with
+its rows, its one date and what else its bill prints (ADR-0049). Parts on the job card comes next. The
+read-only Job card view comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -251,7 +251,7 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     paid, walked from its movements each time it is read; its selling price, with
     what is left on each one; Cost went up, when it is bought dearer and the
     selling price stayed; and what a count found, in rupees
-- [~] The stock and the shops made clearer, after a look at each of their screens
+- [x] The stock and the shops made clearer, after a look at each of their screens
   - built: one look for every box to type in, on every form: the rupee sign or the unit
     inside it, a hint under its whole row that keeps every fact, and the box in use a
     little warm (`docs/DESIGN.md`)
@@ -268,6 +268,10 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     never added to it, because a person says whether they came before it, also when a date is put
     right; a bill that is here already is said as its number is typed; and each question stands at
     its own place, with how many are left over the button
+  - built: what else a bill prints under its products, a charge and a discount, typed as printed,
+    in boxes that open only when the total asks for them; the page finds how the bill adds up; a
+    discount makes that bill's goods cheaper (ADR-0049); and money that is in the account already,
+    typed into a bill by mistake, is named
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received

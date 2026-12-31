@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}
+What the box of the GST holds (STOCK-59): the page's own figure, with where it comes from and that it can be changed; and
+which figures of the paper it wants.
+{% endcomment %}<span>{% if foot.rate and not foot.is_gst_typed %}{% blocktranslate with rate=foot.rate %}Worked out at {{ rate }}%. If the bill says another GST, type it: CGST and SGST together, or IGST, not on parts for a car.{% endblocktranslate %}{% else %}{% translate "CGST and SGST together, or IGST, not on parts for a car." %}{% endif %}</span>

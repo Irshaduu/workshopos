@@ -1,11 +1,12 @@
 """What a person typed from a shop's bill, and what its save has to ask (docs/rules/stock.md,
-STOCK-11, STOCK-24, STOCK-36, STOCK-37, STOCK-59 and STOCK-64).
+STOCK-11, STOCK-24, STOCK-36, STOCK-37 and STOCK-64).
 
 A usual purchase is saved with no question at all. Any other says what it needs while it is typed,
-each thing at its own place on the page: a bill that is here already, and goods whose product was
-counted since the bill's day. Why the total says more or less comes on a card, once the rest is
-answered. check_purchase() works it all out: the page shows it, and the service asks it again under
-its locks, so both always answer the same. It only reads (ADR-0005).
+each thing at its own place on the page: a bill that is here already, goods whose product was
+counted since the bill's day, and what its total leaves to explain (purchase_foot.py). The page
+asks ask_on_the_page() and read_bill(), and the service check_purchase(), under its locks. The three
+stand on the same functions, twin_of(), _places() and foot_of(), so they always answer the same. It
+only reads (ADR-0005).
 """
 
 import datetime
@@ -34,19 +35,8 @@ from apps.inventory.selectors import (
     start_of,
 )
 from apps.suppliers.models import Purchase
-from apps.suppliers.purchase_money import (
-    WHY_LESS,
-    WHY_MORE,
-    ZERO,
-    BillFigures,
-    WhyLeft,
-    explained_by,
-    left_to_explain,
-    likely_figures,
-    prices_for_one,
-    read_gst,
-    usual_gst,
-)
+from apps.suppliers.purchase_foot import BillFoot, foot_of
+from apps.suppliers.purchase_money import ZERO, BillFigures, prices_for_one
 from apps.suppliers.selectors import PURCHASES_NEWEST_FIRST, lines_of
 
 
@@ -64,12 +54,20 @@ class TypedLine:
 @dataclass(frozen=True)
 class TypedPurchase:
     """What a person typed from a shop's bill (STOCK-19, STOCK-26). Its date and its total are None
-    while they are still missing, as the page reads it."""
+    while they are still missing, as the page reads it.
+
+    Under its products (STOCK-24): the charge and the discount as the bill prints them, 0 for none;
+    the GST that a person typed, 0 when they said that the bill adds none, and None while the page
+    works it out (STOCK-59); and the amount that was ticked as parts for a car, 0 for none."""
 
     bill_date: datetime.date | None
     total: Decimal | None
     lines: tuple[TypedLine, ...]
     bill_number: str = ""
+    charge: Decimal = ZERO
+    discount: Decimal = ZERO
+    gst: Decimal | None = None
+    car_parts: Decimal = ZERO
 
     @property
     def lines_sum(self):
@@ -85,15 +83,35 @@ class TypedPurchase:
 
 
 def typed_as(purchase, lines):
-    """A saved purchase as a person would type it, so it compares with what was typed."""
-    return TypedPurchase(
+    """A saved purchase as a person would type it, so it compares with what was typed, and says the
+    figures it keeps. Its GST is one that a person typed only where the page would now work out
+    another one (as_it_counts())."""
+    typed = TypedPurchase(
         bill_date=purchase.bill_date,
         total=purchase.bill_total,
         lines=tuple(
             TypedLine(line.product.pk, line.quantity, line.amount, line.pk) for line in lines
         ),
         bill_number=purchase.bill_number,
+        charge=purchase.other_charge,
+        discount=purchase.discount,
+        gst=purchase.gst,
+        car_parts=purchase.figures.car_parts,
     )
+    return as_it_counts(purchase.workshop, purchase.branch, purchase.shop, typed, purchase)
+
+
+def as_it_counts(workshop, branch, shop, typed, purchase=None):
+    """The same bill with only what counts of it, so two that are one bill compare as one: its GST
+    is left to the page when a person typed the very one that the page works out, and a tick on
+    parts for a car goes when it is for another amount than is left, because it only waits
+    (STOCK-37). While something is left, nothing of it goes."""
+    if typed.gst is None and not typed.car_parts:
+        return typed
+    foot = foot_of(workshop, branch, shop, typed, purchase)
+    gst = None if typed.gst == foot.own.gst else typed.gst
+    car_parts = typed.car_parts if foot.is_open or foot.has_car_parts else ZERO
+    return replace(typed, gst=gst, car_parts=car_parts)
 
 
 class Came(models.TextChoices):
@@ -117,88 +135,15 @@ class Said:
 
 @dataclass(frozen=True)
 class Answers:
-    """What a person answered on a purchase's page (STOCK-37). At their own places: `another`, the
-    key of the older bill that this one is said not to be, and `said`, what was picked about each
-    product's goods, by its key.
-
-    On the card about the total: `asked` is what that card said, so an answer never counts for a
-    question nobody saw, and `reopened` says a person opened the question of a saved purchase's
-    figures again (STOCK-28)."""
+    """What a person answered on a purchase's page (STOCK-37): `another`, the key of the older bill
+    that this one is said not to be, and `said`, what was picked about each product's goods, by its
+    key. What the total leaves to explain is no answer but a figure of the bill (STOCK-24)."""
 
     another: uuid.UUID | None = None
     said: Mapping[uuid.UUID, Said] = field(default_factory=dict)
-    asked: str = ""
-    #: The GST in the question's box, 0 for an empty one. None when the card asked nothing of it.
-    gst: Decimal | None = None
-    why: str = ""
-    reopened: bool = False
-
-    @property
-    def saves_nothing(self):
-        """Whether the card's answer is that something is typed wrong: it needs no other, and
-        nothing can make it save (STOCK-37)."""
-        return self.why == WhyLeft.WRONG
 
 
 NO_ANSWERS = Answers()
-
-
-def figures_of(typed, answers=NO_ANSWERS):
-    """The figures a purchase keeps under its lines, from what was typed and answered; None while
-    the bill says more or less and nobody has said why (STOCK-24, STOCK-59)."""
-    lines = typed.lines_sum
-    gst = read_gst(lines, typed.total)
-    if gst is not None and not answers.reopened:
-        return BillFigures(typed.total, gst)
-    gst = answers.gst or ZERO
-    left = left_to_explain(lines, gst, typed.total)
-    if not left:
-        return BillFigures(typed.total, gst)
-    if answers.why == WhyLeft.WRONG or answers.why not in why_left(left):
-        return None
-    return explained_by(lines, gst, typed.total, answers.why)
-
-
-def why_left(left):
-    """The answers that fit what is left: for a bill that says more, or one that says less."""
-    return WHY_MORE if left > 0 else WHY_LESS
-
-
-@dataclass(frozen=True)
-class LeftQuestion:
-    """Why the bill says more or less than its products and their GST (STOCK-24): their sum, the GST
-    in the question's box, and what is then left, 0 when the box explains it all."""
-
-    lines: Decimal
-    gst: Decimal
-    total: Decimal
-
-    @property
-    def left(self):
-        return left_to_explain(self.lines, self.gst, self.total)
-
-    @property
-    def is_more(self):
-        return self.left > 0
-
-    @property
-    def amount(self):
-        """How much is left, with no minus: the words say more or less."""
-        return abs(self.left)
-
-    @property
-    def explained(self):
-        """What the products and their GST come to."""
-        return self.lines + self.gst
-
-    @property
-    def usual(self):
-        """18% of the products, for the words beside the box."""
-        return usual_gst(self.lines)
-
-    @property
-    def choices(self):
-        return [WhyLeft(why) for why in why_left(self.left)] if self.left else []
 
 
 @dataclass(frozen=True)
@@ -254,42 +199,6 @@ def twin_of(workshop, branch, shop, typed, *, but=None, another=None):
     purchase = purchases.select_related("typed_by").get(pk=found)
     lines = lines_of(workshop, branch, purchase)
     return Twin(purchase, lines, same_number=closest[0], is_another=found == another)
-
-
-def last_bill_had_gst(workshop, branch, shop, but=None):
-    """Whether this shop's last bill had GST under its products: its newest purchase, by its bill's
-    date and then by when it was typed (STOCK-59). None when it has no bill yet, so nothing
-    says it either way. One of free goods alone says nothing about GST, but one that a credit paid
-    whole does, and `but`, the purchase being changed, is not its own last one."""
-    last = (
-        Purchase.objects.for_workshop(workshop)
-        .for_branch(branch)
-        .filter(shop=shop)
-        .exclude(total=0, gst=0, discount=0)
-        .exclude(pk=but.pk if but is not None else None)
-        .order_by(*PURCHASES_NEWEST_FIRST)
-        .values_list("gst", flat=True)
-        .first()
-    )
-    return None if last is None else last > 0
-
-
-class HadGst(models.TextChoices):
-    """Where this shop had GST under the products before, so one is likely on this bill too
-    (STOCK-24, STOCK-59), with what the page says when the bill adds none."""
-
-    THIS_BILL = "this_bill", _("No GST is added here. This bill had it before.")
-    LAST_BILL = "last_bill", _("No GST is added here. The last bill had it.")
-
-
-def had_gst_before(workshop, branch, shop, purchase):
-    """Where GST was before: on the purchase being changed, as it is saved, or on the shop's last
-    bill; None when on neither."""
-    if purchase is not None and purchase.gst > 0:
-        return HadGst.THIS_BILL
-    if last_bill_had_gst(workshop, branch, shop, but=purchase):
-        return HadGst.LAST_BILL
-    return None
 
 
 @dataclass(frozen=True)
@@ -381,49 +290,27 @@ def _two_places(figure):
 
 @dataclass(frozen=True)
 class Questions:
-    """All that a purchase has to ask (STOCK-37). Each at its own place on the page: whether its
-    bill is here already, and whether its goods came before their product was counted. And on a
-    card, once those are answered, why the bill says more or less. A usual purchase has none of
-    them."""
+    """All that a purchase has to ask, each at its own place on the page (STOCK-37): whether its
+    bill is here already, whether its goods came before their product was counted, and at its foot
+    what the total leaves to explain. A usual purchase has none of them."""
 
     twin: Twin | None = None
     counts: list = field(default_factory=list)
-    left: LeftQuestion | None = None
+    foot: BillFoot | None = None
 
     @property
-    def open_on_the_page(self):
-        """How many of those at their own places have no answer yet."""
+    def still_open(self):
+        """How many of them have no answer yet. At 0 the purchase may be saved."""
         is_twin_open = self.twin is not None and not self.twin.is_another
-        return is_twin_open + sum(one.is_open for one in self.counts)
-
-    @property
-    def token(self):
-        """What the card about the total says, in a few letters, so an answer counts only for the
-        card a person saw. Each figure is written with its two decimals, so 0 and 0.00 are one
-        card; "" when there is no card."""
-        if self.left is None:
-            return ""
-        return _mark(map(_two_places, (self.left.lines, self.left.gst, self.left.total)))
-
-    def answered_by(self, answers):
-        """Whether nothing is left to ask, so the purchase may be saved. An answer that says not to
-        save never does, whatever is left to ask by now."""
-        if answers.saves_nothing or self.open_on_the_page:
-            return False
-        return self.left is None or (answers.asked == self.token and self._says_why(answers))
-
-    def _says_why(self, answers):
-        """Whether the question about the total has both its answers: the GST in its box, which the
-        card always sends, and why, while something is left to explain."""
-        if answers.gst is None:
-            return False
-        return not self.left.left or answers.why in self.left.choices
+        is_total_open = self.foot is not None and self.foot.is_open
+        return is_twin_open + sum(one.is_open for one in self.counts) + is_total_open
 
 
 @dataclass(frozen=True)
 class PurchaseCheck:
-    """What a save would do, worked out before it: its figures, None while the question about them
-    is open, the moment each line's goods take on the shelf, and all that has to be asked."""
+    """What a save would do, worked out before it: its figures, None while its total leaves
+    something to explain, the moment each line's goods take on the shelf, and all that has to be
+    asked."""
 
     figures: BillFigures | None
     moments: list
@@ -431,13 +318,12 @@ class PurchaseCheck:
 
 
 def check_purchase(workshop, branch, shop, typed, answers=NO_ANSWERS, *, purchase=None, lines=()):
-    """What a save of this purchase would do and has to ask (STOCK-37). New purchase and a change
-    both ask it, and the service asks it again under its locks, so all answer the same. For a
-    change, `purchase` and `lines` are the purchase as it is saved now."""
-    figures, left = _figures_to_keep(workshop, branch, shop, typed, answers, purchase, lines)
+    """What a save of this purchase would do and has to ask (STOCK-37): the service asks it, for a
+    new one and for a change, whose `purchase` and `lines` are the purchase as it is saved now."""
+    foot = foot_of(workshop, branch, shop, typed, purchase)
     moments, counts = _places(workshop, branch, typed, answers, purchase, lines)
     twin = twin_of(workshop, branch, shop, typed, but=purchase, another=answers.another)
-    return PurchaseCheck(figures, moments, Questions(twin, counts, left))
+    return PurchaseCheck(foot.figures, moments, Questions(twin, counts, foot))
 
 
 def moments_of(workshop, branch, typed, answers, purchase, lines):
@@ -453,34 +339,12 @@ def answers_move_goods(workshop, branch, typed, answers, purchase, lines):
 
 
 def ask_on_the_page(workshop, branch, shop, typed, answers=NO_ANSWERS, *, purchase=None, lines=()):
-    """What check_purchase() asks at its own places, for a bill that is still being typed: its date,
-    its total or an amount may be missing, and a line needs only its product and how many."""
+    """What check_purchase() asks over the total, for a bill that is still being typed: its date,
+    its total or an amount may be missing, and a line needs only its product and how many. What the
+    total leaves is read_bill()'s, because that needs the amounts."""
     _moments, counts = _places(workshop, branch, typed, answers, purchase, lines)
     twin = twin_of(workshop, branch, shop, typed, but=purchase, another=answers.another)
     return Questions(twin, counts)
-
-
-def _figures_to_keep(workshop, branch, shop, typed, answers, purchase, lines):
-    """The figures under the lines, and the question about them, None when there is none. A saved
-    purchase keeps its own until an amount or its total changes, or a person opens the question
-    again (STOCK-28)."""
-    stays = purchase is not None and (typed.lines_sum, typed.total) == (
-        sum((line.amount for line in lines), ZERO),
-        purchase.bill_total,
-    )
-    if stays and not answers.reopened:
-        return purchase.figures, None
-    reopened = answers.reopened and purchase is not None
-    if not reopened and (gst := read_gst(typed.lines_sum, typed.total)) is not None:
-        return BillFigures(typed.total, gst), None
-    gst = answers.gst
-    if gst is None:
-        # The question opens on what the purchase keeps, or on the usual GST when this shop's bills
-        # have it under their products, so it is only about what is left (STOCK-24).
-        had_it = had_gst_before(workshop, branch, shop, purchase)
-        gst = purchase.gst if stays else usual_gst(typed.lines_sum) if had_it else ZERO
-    question = LeftQuestion(typed.lines_sum, gst, typed.total)
-    return figures_of(typed, replace(answers, gst=gst, reopened=True)), question
 
 
 # ---------------------------------------------------------------------------------------
@@ -670,7 +534,7 @@ def _stands_as_said(goods, said, counts):
 
 
 # ---------------------------------------------------------------------------------------
-# What the page says as a bill is typed (STOCK-23, STOCK-24, STOCK-26, STOCK-59)
+# What the page says as a bill is typed (STOCK-23, STOCK-24, STOCK-26)
 # ---------------------------------------------------------------------------------------
 
 #: A bill dated further back than this may have its year typed wrong (STOCK-26).
@@ -689,80 +553,39 @@ def months_back(typed, purchase=None):
 
 @dataclass(frozen=True)
 class BillReading:
-    """What a purchase's page says as its bill is typed: how many lines have both their boxes, what
-    they come to, what one of each line's goods costs, and what the total then says, worked out by
-    the server, because a script never works out money (ADR-0016). `figures` is None, and `question`
-    says what is left, while the page would ask; both are None until there is a total."""
+    """What a purchase's page says as its bill is typed: how many lines have both their boxes, how
+    many products they are, what they come to, what one of each line's goods costs, and what stands
+    under them, worked out by the server, because a script never works out money (ADR-0016)."""
 
     count: int
+    products: int
     lines: Decimal
     #: What one of each line's goods costs on this bill, with GST, in the lines' order (STOCK-23).
     prices: list = field(default_factory=list)
-    figures: BillFigures | None = None
-    question: LeftQuestion | None = None
-    #: Where GST was before, when this bill adds none, so the total before GST may have been typed:
-    #: a mark in amber, never a question (STOCK-59).
-    missing_gst: HadGst | None = None
+    #: None while there is no line, or a total for free goods alone, which no bill has (STOCK-25).
+    foot: BillFoot | None = None
 
     @property
-    def gst(self):
-        """The GST under the products: read, kept, or the one the question would start with."""
-        return self.question.gst if self.question else self.figures.gst if self.figures else ZERO
-
-    @property
-    def is_usual_gst(self):
-        """Whether it is the usual 18%, so the line may say so."""
-        return bool(self.gst) and self.gst == usual_gst(self.lines)
-
-    @property
-    def round_off(self):
-        return self.figures.round_off(self.lines) if self.figures else ZERO
-
-    @property
-    def says_something(self):
-        """Whether the line under the total names a figure. Nothing, when the two are the same."""
-        return bool(
-            self.missing_gst
-            or self.question
-            or self.gst
-            or self.round_off
-            or (self.figures and _has_more_than_gst(self.figures))
-        )
+    def is_free(self):
+        """Whether nothing is owed for goods that have their amounts, as when a credit paid the bill
+        whole: then they cost nothing, and are no price (STOCK-23)."""
+        figures = self.foot.figures if self.foot is not None else None
+        return figures is not None and not figures.total
 
 
-def _has_more_than_gst(figures):
-    """Whether a bill has something besides its lines, their GST and its round-off (STOCK-24)."""
-    return bool(figures.other_charge or figures.discount or figures.elsewhere)
-
-
-def read_bill(workshop, branch, shop, lines, total, *, purchase=None, saved=()):
-    """What the page says of these lines, with this total, None while it cannot be read. For a
-    change, `purchase` and `saved` are the purchase and its lines as they are saved now."""
-    amounts = [line.amount for line in lines]
-    reading = BillReading(len(lines), sum(amounts, ZERO))
+def read_bill(workshop, branch, shop, typed, lines, *, purchase=None, before=None):
+    """What the page says of a bill as it is typed, with these lines of it, which have both their
+    boxes. For a change, `purchase` is the purchase as it is saved; for a new one, `before` is what
+    was to pay to this shop before it."""
+    typed = replace(typed, lines=tuple(lines))
+    goods = [line.product for line in lines]
+    reading = BillReading(len(lines), len(set(goods)), typed.lines_sum)
     if not lines:
         return reading
-    figures = question = missing = None
-    if total is not None and (reading.lines or not total):
-        typed = TypedPurchase(bill_date=None, total=total, lines=tuple(lines))
-        figures, question = _figures_to_keep(
-            workshop, branch, shop, typed, NO_ANSWERS, purchase, saved
-        )
-        plain = figures is not None and not (figures.gst or _has_more_than_gst(figures))
-        if plain and reading.lines > 0:
-            missing = had_gst_before(workshop, branch, shop, purchase)
-    counted = figures
-    if counted is None:
-        has_gst = _has_gst(workshop, branch, shop, purchase)
-        counted = likely_figures(reading.lines, total, has_gst)
-    prices = prices_for_one([line.quantity for line in lines], amounts, counted)
-    return replace(reading, prices=prices, figures=figures, question=question, missing_gst=missing)
-
-
-def _has_gst(workshop, branch, shop, purchase):
-    """Whether this bill has GST under its products, as far as anything says, as the question about
-    its total asks it (STOCK-24): this very one had some before its change, or else the shop's last
-    one. None at a shop's first bill (STOCK-23)."""
-    if purchase is not None and purchase.gst > 0:
-        return True
-    return last_bill_had_gst(workshop, branch, shop, but=purchase)
+    foot = replace(foot_of(workshop, branch, shop, typed, purchase), before=before)
+    # Until the total says what is owed, what the typed figures make is the nearest to it.
+    owed = foot.figures.total if foot.figures else max(foot.reading.explained, ZERO)
+    prices = prices_for_one(
+        [line.quantity for line in lines], [line.amount for line in lines], owed
+    )
+    return replace(reading, prices=prices, foot=foot)

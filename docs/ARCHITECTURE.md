@@ -143,7 +143,7 @@ jobs/
 - **A file that grows too long is split by what it is about,** and each part keeps the
   layer's name at its end or says what it holds: `suppliers` has `purchase_views.py`
   beside `views.py`, what both share in `shop_pages.py`, and the rules of a purchase that
-  only read in `purchase_check.py` and `purchase_money.py`.
+  only read in `purchase_check.py`, `purchase_foot.py` and `purchase_money.py`.
 - **No business logic in signals.** Every change happens through an explicit
   service call.
 - **No CSS or JS inside templates.** It lives in static files, which allows a

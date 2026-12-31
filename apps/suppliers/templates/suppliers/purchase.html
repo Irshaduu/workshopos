@@ -4,13 +4,12 @@
 New purchase, and a purchase's change (docs/rules/stock.md, STOCK-19 to STOCK-28, STOCK-55, STOCK-57): one
 page, from v1's New Bill and its edit, as the Stock lab chose it. What the shop's bill prints at its top;
 a row for each product (suppliers/_purchase_row.html), with the search for another one under them; and the
-foot, with Total on the bill. On a phone the rows swipe sideways (css/long-row.css, js/long-row.js). The server
-works out every figure as it is typed (suppliers/_purchase_read.html), because a script never works out money
-(ADR-0016). What the bill still needs stands at its own place, so the browser's own bubbles are off: a bill that
-is here already under the two boxes (suppliers/_bill_asks.html), a count under its row
-(suppliers/_count_question.html), and over the button how many things are left (STOCK-37). Why the total says
-more or less is asked on a card over the page, inside the page's own form, so its answers go with all that was
-typed (suppliers/_purchase_question.html).
+foot, with the total and what else the bill prints. On a phone the rows swipe sideways (css/long-row.css,
+js/long-row.js). The server works out every figure as it is typed (suppliers/_purchase_read.html), because a
+script never works out money (ADR-0016). What the bill still needs stands at its own place, so the browser's own
+bubbles are off: a bill that is here already under the two boxes (suppliers/_bill_asks.html), a count under its
+row (suppliers/_count_question.html), what the total leaves to explain under that total (suppliers/_bill_says.html
+and _bill_left.html), and over the button how many things are left (STOCK-37).
 Enter goes from box to box and never saves, and leaving with something typed asks first
 (static/js/box-list.js). With no script the search has a button of its own, and the page comes back whole
 with what it found.
@@ -29,6 +28,7 @@ with what it found.
   <script src="{% static 'js/long-row.js' %}" type="module"></script>
   <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>
   <script src="{% static 'suppliers/purchase.js' %}" type="module"></script>
+  <script src="{% static 'js/ask-again.js' %}" type="module"></script>
   {% if perms.inventory.save_product %}<script src="{% static 'inventory/unit.js' %}" type="module"></script>{% endif %}
 {% endblock %}
 
@@ -38,7 +38,7 @@ with what it found.
 <div class="page-top"><a class="back" href="{{ opened.back_address }}">{{ shop.shown_name }}</a></div>
 <div class="page-head"><div class="page-head__text">
   <h1 class="list-title list-title--sign"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#truck"></use></svg>{% if purchase %}{% translate "Change the purchase" %}{% else %}{% translate "New purchase" %}{% endif %}</h1>
-  <p class="page-head__line">{% if purchase %}{% translate "Wrong shop? Delete it, then type it at the right one." %}{% else %}{% translate "Type it from the shop's bill. If the bill has not come, get it first." %}{% endif %}</p>
+  <p class="page-head__line">{% if purchase %}{% translate "Wrong shop? Delete it, then type it at the right one. Goods given back? Change them here only when no later bill takes them off." %}{% else %}{% translate "Type it from the shop's bill. If the bill has not come, get it first." %}{% endif %}</p>
 </div></div>
 {% if changed_first %}
   <div class="notice notice--warning" role="alert">
@@ -47,13 +47,10 @@ with what it found.
   </div>
 {% endif %}
 
-<form class="purchase-form" id="purchase-form" action="{{ opened.send_address }}" method="post" autocomplete="off" novalidate data-box-list{% if form.is_bound %} data-unsaved{% endif %}>
+<form class="purchase-form" id="purchase-form" action="{{ opened.send_address }}" method="post" autocomplete="off" novalidate data-box-list data-ask-again=".bill-foot__row"{% if form.is_bound %} data-unsaved{% endif %}>
   {% csrf_token %}
   {% if purchase %}<input type="hidden" name="opened" value="{{ stamp }}">{% endif %}
   {% if is_tried %}<input type="hidden" name="tried" value="1">{% endif %}
-  {% comment %}Put it right was pressed, and the page needs something else first: its question comes after that.{% endcomment %}
-  {% if form.is_reopened and not questions %}<input type="hidden" name="reopened" value="1">{% endif %}
-  {% if questions %}{% include "suppliers/_purchase_question.html" %}{% endif %}
 
   {% comment %}Each part of the page asks the server as something in it is typed or answered; a newer ask stops an older one.{% endcomment %}
   <section class="card bill-top" aria-labelledby="bill-title" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
@@ -102,12 +99,14 @@ with what it found.
 
   <section class="card bill-foot" aria-label="{% translate 'The total' %}">
     <p class="bill-foot__sum" id="bill-sum">{% include "suppliers/_bill_sum.html" %}</p>
-    <div class="bill-foot__row" hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
+    {% comment %}A little longer than the rest, so a total that is half typed is not judged yet.{% endcomment %}
+    <div class="bill-foot__row" hx-post="{{ opened.read_address }}" hx-trigger="input delay:600ms" hx-swap="none" hx-sync="closest form:replace">
       <div><label class="field__label" for="{{ form.total.auto_id }}">{{ form.total.label }}</label><p class="field__hint" id="{{ form.total.auto_id }}_helptext">{{ form.total.help_text }}</p></div>
       <div class="bill-foot__box">{% include "components/figure_box.html" with field=form.total only %}</div>
     </div>
-    <div class="bill-foot__total-says" id="total-says" aria-live="polite">{% include "suppliers/_total_says.html" with refused=is_tried %}</div>
-    <div class="bill-foot__says" id="bill-says" aria-live="polite">{% include "suppliers/_bill_says.html" %}</div>
+    <div class="bill-foot__total-says" id="total-says" aria-live="polite">{% include "suppliers/_box_says.html" with box=form.total name="total" refused=is_tried %}</div>
+    <div class="bill-foot__says" id="bill-says" aria-live="polite" aria-atomic="true">{% include "suppliers/_bill_says.html" %}</div>
+    {% include "suppliers/_bill_left.html" %}
     {% if not purchase %}<p class="bill-foot__before" id="bill-before">{% include "suppliers/_bill_before.html" %}</p>{% endif %}
     {% if form.reason %}
       <span id="why-needed">{% if asks_why %}<span data-moves></span>{% endif %}</span>

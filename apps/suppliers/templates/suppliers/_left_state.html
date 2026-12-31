@@ -1,0 +1,5 @@
+{% comment %}
+How the boxes under the total stand, for the page's styles and its script (STOCK-24, STOCK-59): whether they are needed,
+whether its total says less, whether the bill adds up, the GST that the page works out, for its box, and what the boxes
+of the foot held when all of it was worked out, so an older answer never passes for the true one (suppliers/purchase.js).
+{% endcomment %}<span{% if shows_boxes %} data-needed{% endif %}{% if foot.left < 0 %} data-less{% endif %}{% if not is_unread %}{% if not foot or foot.is_calm %} data-calm{% endif %}{% endif %} data-own-gst="{{ form.own_gst }}" data-of="{{ foot_held }}"></span>

@@ -1,0 +1,6 @@
+{% comment %}
+What is wrong with one box at the bill's foot, under it (STOCK-24, STOCK-37). As the bill is typed it waits, out of
+sight, until the person has left the box, and an empty one is said only on a page that came back unsaved. It names
+what the box held, so it is never beside another figure (suppliers/purchase.js). `box` is the field, and `name` what
+the script calls it.
+{% endcomment %}{% if box.errors %}{% if box.data and not refused %}<p class="field__error bill-foot__waits" data-wrong="{{ name }}" data-of="{{ box.data }}">{{ box.errors.0 }}</p>{% elif is_tried %}<p class="field__error" data-wrong="{{ name }}" data-of="{{ box.data|default:'' }}">{{ box.errors.0 }}</p>{% endif %}{% endif %}

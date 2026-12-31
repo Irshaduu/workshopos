@@ -21,6 +21,7 @@ from apps.audit.models import Change, ChangedRecord
 from apps.audit.services import PastTheWindow
 from apps.core.money import PaymentMethod
 from apps.core.tests.postgresql import wait_for_a_lock
+from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers.models import Shop, ShopDiscount, ShopPayment
 from apps.suppliers.selectors import money_of
 from apps.suppliers.services import (
@@ -42,6 +43,8 @@ from apps.suppliers.tests.factories import (
     ShopPartFactory,
     ShopPaymentFactory,
 )
+from apps.suppliers.tests.purchases import a_bill, a_line, saved_lines
+from apps.suppliers.tests.purchases import save as save_purchase
 from apps.workshops.models import Branch
 from apps.workshops.services import KeyUsed
 from apps.workshops.tests.factories import BranchFactory
@@ -124,6 +127,19 @@ def all_done(threads):
     for thread in threads:
         thread.join(timeout=20)
     assert not any(thread.is_alive() for thread in threads), "A send still waits for a lock."
+
+
+def test_shop_58_a_discount_with_a_payment_moves_no_cost(office):
+    """Only what the shop's own bill takes off makes its goods cheaper (STOCK-33)."""
+    workshop = office.workshop
+    shop, oil = ShopFactory(workshop=workshop, stock=True), ProductFactory(workshop=workshop)
+    (line,) = saved_lines(save_purchase(office, shop, a_bill(a_line(oil), total="11800")))
+
+    pays(office, shop, "10000", discount="1800")
+
+    assert money(office, shop).to_pay == 0
+    line.movement.refresh_from_db()
+    assert line.movement.cost == 11800
 
 
 def payments(shop):

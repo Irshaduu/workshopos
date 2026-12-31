@@ -846,9 +846,9 @@ class HistoryRow:
 
     @property
     def shown_paid(self):
-        """What was paid for one of the goods that came in, with its share of the bill's GST, to the
-        paisa; 0 for free goods (STOCK-44). Never called cost there: that is the average
-        (STOCK-51)."""
+        """What was paid for one of the goods that came in, with its share of the bill's GST and of
+        its discount, to the paisa; 0 for free goods (STOCK-44). Never called cost there: that is
+        the average (STOCK-51)."""
         return rounded(self.movement.cost / self.movement.quantity)
 
     @property

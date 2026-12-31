@@ -19,6 +19,7 @@ from apps.suppliers.models import (
     BILL_NUMBER_MAX_LENGTH,
     NAME_MAX_LENGTH,
     Purchase,
+    PurchaseLine,
     Shop,
 )
 from apps.suppliers.purchase_money import BillFigures
@@ -30,7 +31,8 @@ pytestmark = pytest.mark.django_db
 
 @pytest.mark.parametrize("column", ["bill_total", "total", "gst", "other_charge", "discount"])
 def test_stock_25_postgresql_holds_every_figure_at_zero_or_more(column):
-    purchase = PurchaseFactory(**{column: Decimal("0")})
+    # With nothing owed, so no other rule of its row stands in the way.
+    purchase = PurchaseFactory(**{"total": Decimal("0"), column: Decimal("0")})
     # A plain amount never gets so far: the column itself refuses it first.
     below = {column: Value(Decimal("-0.01"))}
 
@@ -48,48 +50,45 @@ def test_stock_20_a_line_may_be_free_and_never_below_zero():
     )
 
 
-def test_stock_24_a_bill_says_more_or_less_and_never_both():
-    PurchaseFactory(other_charge=Decimal("200"))
-    PurchaseFactory(discount=Decimal("500"))
+def test_stock_25_a_charge_a_discount_and_parts_for_a_car_may_stand_on_one_bill():
+    figures = {"other_charge": Decimal("250"), "discount": Decimal("1000")}
+    purchase = PurchaseFactory(bill_total=Decimal("14160"), **figures)
+
+    purchase.refresh_from_db()
+
+    kept = purchase.figures
+    assert (kept.other_charge, kept.discount) == (250, 1000)
+    assert (kept.total, kept.car_parts, kept.bill_total) == (11800, 2360, 14160)
+
+
+def test_stock_25_what_is_owed_is_never_more_than_the_papers_total():
+    purchase = PurchaseFactory()
 
     refused_by_postgresql(
-        lambda: PurchaseFactory(other_charge=Decimal("200"), discount=Decimal("500")),
-        "more_or_less",
+        lambda: Purchase.objects.filter(pk=purchase.pk).update(bill_total=Decimal("11799.99")),
+        "total_within_its_bill",
     )
 
 
-@pytest.mark.parametrize("bill_total", ["14160", "11300"])
-def test_stock_24_what_is_typed_elsewhere_is_the_one_reason_of_its_bill(bill_total):
-    """Parts for a car, or goods given back: its total is not its bill's, and nothing else is."""
-    purchase = PurchaseFactory(bill_total=Decimal(bill_total))
-    purchase.refresh_from_db()
-    elsewhere = Decimal(bill_total) - 11800
-    assert (purchase.figures.elsewhere, purchase.figures.total) == (elsewhere, 11800)
-
-    for more in ("other_charge", "discount"):
-        refused_by_postgresql(
-            lambda more=more: Purchase.objects.filter(pk=purchase.pk).update(**{more: 1}),
-            "one_reason",
-        )
+def purchases_at(name):
+    """The purchases as they stand at this migration, once the database went there."""
+    with connection.cursor() as cursor:
+        # What was just saved is checked now, or PostgreSQL lets no column change after it.
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    executor = MigrationExecutor(connection)
+    executor.migrate([("suppliers", name)])
+    state = executor.loader.project_state([("suppliers", name)])
+    return state.apps.get_model("suppliers", "Purchase").objects
 
 
 TWO_DAYS, ONE_DATE = "0007_purchases_of_stock", "0008_one_date_for_a_purchase"
+UNDER_ITS_PRODUCTS = "0009_what_a_bill_has_under_its_products"
 
 
 def test_stock_27_the_migration_to_one_date_keeps_every_day_and_goes_both_ways():
     """With no bill date a purchase takes the day its goods came. One that has both keeps its
     bill's. Undone, each still has a day, also one that was saved since."""
     empty, both = (PurchaseFactory(bill_date=date(2026, 12, 18)) for _ in range(2))
-
-    def purchases_at(name):
-        """The purchases as they stand at this migration."""
-        with connection.cursor() as cursor:
-            # What was just saved is checked now, or PostgreSQL lets no column change after it.
-            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-        executor = MigrationExecutor(connection)
-        executor.migrate([("suppliers", name)])
-        state = executor.loader.project_state([("suppliers", name)])
-        return state.apps.get_model("suppliers", "Purchase").objects
 
     before = purchases_at(TWO_DAYS)
     assert set(before.values_list("came_on", flat=True)) == {date(2026, 12, 18)}
@@ -100,6 +99,52 @@ def test_stock_27_the_migration_to_one_date_keeps_every_day_and_goes_both_ways()
 
     dates = dict(after.values_list("pk", "bill_date"))
     assert dates == {empty.pk: date(2026, 12, 16), both.pk: date(2026, 12, 15)}
+
+
+def costs_in(purchase):
+    """What the goods of a purchase cost on the shelf, in the order of its lines."""
+    lines = PurchaseLine.objects.filter(purchase=purchase.pk).order_by("pk")
+    return list(lines.values_list("movement__cost", flat=True))
+
+
+def with_goods(costs):
+    """A purchase of 7,500 and 2,500 of goods, with the costs its older rule gave them."""
+    purchase = PurchaseFactory()
+    place = {"workshop": purchase.workshop, "branch": purchase.branch}
+    for amount, cost in zip(("7500", "2500"), costs, strict=True):
+        movement = StockMovementFactory(cost=Decimal(cost), **place)
+        PurchaseLineFactory(purchase=purchase, movement=movement, amount=Decimal(amount), **place)
+    return purchase
+
+
+def test_stock_33_the_migration_makes_the_goods_of_a_discount_cheaper_and_goes_both_ways():
+    """Goods given back become a discount, so the paper's own total is owed; and what a bill took
+    off comes off the cost of its goods. A purchase with no discount is not touched."""
+    # Made first, with today's columns: a later migration may add one.
+    usual, credit, given_back = (with_goods(["8850", "2950"]) for _ in range(3))
+    before = purchases_at(ONE_DATE)
+    # A quarter and three quarters of it both round up, and the larger line gives the paisa back.
+    paid = Decimal("10620.02")
+    taken_off = {"total": paid, "bill_total": paid, "discount": Decimal("1179.98")}
+    before.filter(pk=credit.pk).update(**taken_off)
+    before.filter(pk=given_back.pk).update(bill_total=Decimal("11210"))
+
+    after = purchases_at(UNDER_ITS_PRODUCTS)
+
+    assert costs_in(usual) == [8850, 2950]
+    assert costs_in(credit) == [Decimal("7965.01"), Decimal("2655.01")]
+    assert after.values_list("total", "bill_total", "discount").get(pk=given_back.pk) == (
+        11210,
+        11210,
+        590,
+    )
+    assert costs_in(given_back) == [Decimal("8407.50"), Decimal("2802.50")]
+
+    purchases_at(ONE_DATE)
+
+    assert costs_in(credit) == costs_in(given_back) == [8850, 2950]
+    purchases_at(UNDER_ITS_PRODUCTS)
+    assert costs_in(credit) == [Decimal("7965.01"), Decimal("2655.01")]
 
 
 def test_a_purchase_and_its_goods_stay_in_one_branch():

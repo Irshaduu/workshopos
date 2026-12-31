@@ -5,14 +5,12 @@ A part's form holds only what its role may change: Floor's has no price box at a
 ROLE-13).
 """
 
-import copy
 import uuid
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -56,8 +54,8 @@ from apps.suppliers.purchase_check import (
     Said,
     TypedLine,
     TypedPurchase,
-    typed_as,
 )
+from apps.suppliers.purchase_money import ZERO
 from apps.suppliers.selectors import (
     LastBill,
     LinePrice,
@@ -642,30 +640,50 @@ def bill_box(**attrs):
     )
 
 
-def why_box(**attrs):
-    """Why a purchase changes (STOCK-28)."""
-    return forms.CharField(
-        label=_("Why does it change?"),
+#: Beside the box of the GST, the figure that the page worked out and put in it, so a send says
+#: whether a person typed another one there; and the mark of the page's script that they typed one,
+#: which may be the page's very figure (STOCK-59).
+OWN_GST, GST_TYPED = "gst_own", "gst_typed"
+#: The tick on parts for a car, which sends the amount it was set for. While another amount is left
+#: that one waits, under a name of its own (STOCK-24, STOCK-37).
+CAR_PARTS, CAR_PARTS_KEPT = "car_parts", "car_parts_kept"
+
+
+def plain_amount(amount):
+    """An amount as the page itself sends one, like 2360.00; "" for none."""
+    return f"{amount:.2f}" if amount else ""
+
+
+class TakenOffField(MoneyFormField):
+    """The box for a discount. Many papers print one with a minus, and it takes off either way."""
+
+    def to_python(self, value):
+        return super().to_python(
+            value.strip().removeprefix("-") if isinstance(value, str) else value
+        )
+
+
+def foot_box(label, *named_by, kind=MoneyFormField):
+    """A box for what else a bill prints under its products, as it prints it (STOCK-24). An empty
+    one says that the bill has none. `named_by` are the ids of the words about it."""
+    return kind(
+        label=label,
+        allow_zero=True,
+        zero_is_empty=True,
         required=False,
-        max_length=REASON_MAX_LENGTH,
-        help_text=_("Kept in the change history, with every figure before and after."),
-        widget=text_box(**attrs),
+        widget=bill_box(**{"aria-describedby": " ".join(named_by)}),
     )
 
 
-#: The boxes that stand on the card about the total alone (STOCK-37).
-CARD_BOXES = ("gst", "card_reason")
-
-
 class PurchaseForm(forms.Form):
-    """New purchase's page, and a purchase's change when it is given the purchase (STOCK-19 to
-    STOCK-28): what the shop's bill prints at its top, a row for each product with its quantity and
-    its amount, and Total on the bill. Only the rows filled are saved.
+    """New purchase's page, and a purchase's change when it is given that purchase as it is `saved`
+    (STOCK-19 to STOCK-28): what the shop's bill prints at its top, a row for each product with its
+    quantity and its amount, the bill's total, and what else it prints under its products. Only the
+    rows filled are saved.
 
     On a change each box keeps the value its page opened with, so only what this person changed is
     saved (ADR-0030), and why is asked once something of it is money or goods. What the page asked
-    is read from the send itself: only the service knows whether it fits (STOCK-37). With
-    `answers_card` false, what a closed card still holds counts for nothing.
+    is read from the send itself: only the service knows whether it fits (STOCK-37).
     """
 
     bill_number = WordsField(
@@ -685,43 +703,37 @@ class PurchaseForm(forms.Form):
         widget=day_box({"aria-describedby": "bill-hint bill-asks"}),
     )
     total = MoneyFormField(
-        label=_("Total on the bill"),
+        label=_("Total to pay on this bill"),
         allow_zero=True,
-        help_text=_("This bill only, without an old balance or a payment."),
+        help_text=_("With GST and transport, after any amount taken off. Without the old balance."),
         error_messages={"required": _("Type the total of the bill.")},
         widget=bill_box(**{"aria-describedby": "purchase-total_helptext total-says"}),
     )
-    reason = why_box(**{"aria-describedby": "purchase-reason_helptext why-says"})
-    #: The same on the card that opens the figures under the lines again, because the page's own box
-    #: cannot be reached under it. A box of its own, so what a closed card holds is never kept for
-    #: another change.
-    card_reason = why_box()
-    # Empty is an answer too: the bill adds none. A bill may have parts for a car on it as well,
-    # with a GST of their own, so the box asks for that of these products.
-    gst = MoneyFormField(
-        label=_("GST on these products"),
-        help_text=_("Empty when the bill adds none."),
-        allow_zero=True,
-        zero_is_empty=True,
+    charge = foot_box(_("Transport or another charge"), "left-hint", "charge-says")
+    discount = foot_box(_("Discount"), "left-hint", "discount-says", kind=TakenOffField)
+    # A bill may have parts for a car on it as well, with a GST of their own, so its box asks for
+    # that of these products.
+    gst = foot_box(_("GST on these products"), "gst-help", "gst-says")
+    reason = forms.CharField(
+        label=_("Why does it change?"),
         required=False,
-        widget=bill_box(),
+        max_length=REASON_MAX_LENGTH,
+        help_text=_("Kept in the change history, with every figure before and after."),
+        widget=text_box(**{"aria-describedby": "purchase-reason_helptext why-says"}),
     )
 
-    def __init__(self, *args, rows, purchase=None, answers_card=False, **kwargs):
+    def __init__(self, *args, rows, saved=None, **kwargs):
         kwargs.setdefault("auto_id", PURCHASE_IDS)
         super().__init__(*args, **kwargs)
-        self.rows, self.purchase, self.answers_card = list(rows), purchase, answers_card
-        if purchase is None:
+        self.rows, self.saved = list(rows), saved
+        #: What the page works out as the GST, as its box shows it (show_own_gst()).
+        self.own_gst = ""
+        if saved is None:
             del self.fields["reason"]
         else:
-            saved = typed_as(purchase, ())
-            for box in ("bill_number", "bill_date", "total"):
+            for box in ("bill_number", "bill_date", "total", "charge", "discount", "gst"):
                 self.fields[box].initial = getattr(saved, box)
                 self.fields[box].show_hidden_initial = True
-        for box in CARD_BOXES:
-            if not (answers_card and box in self.data):
-                # It is on the card alone, and a box never sent would refuse the whole form.
-                del self.fields[box]
         for row in self.rows:
             self._add_row(row)
 
@@ -762,28 +774,12 @@ class PurchaseForm(forms.Form):
                 self.add_error(box or None, problem)
         elif not self._is_a_row_wrong():
             self.add_error(None, self._nothing_left())
-        self._clean_gst(cleaned)
         return cleaned
 
     def _is_a_row_wrong(self):
         """Whether a row says itself what is wrong with it, like one that is half typed."""
         boxes = {box(row.id) for row in self.rows for box in (quantity_box, amount_box)}
         return not boxes.isdisjoint(self.errors)
-
-    def _clean_gst(self, cleaned):
-        """A GST above the products it is on is a slip, and it would go into what each one cost
-        (STOCK-24). It names no rate, because the law can change them."""
-        gst = cleaned.get("gst")
-        # An answer that saves nothing needs no other (STOCK-37), like "Something is typed wrong".
-        if self.errors or gst is None or self.answers().saves_nothing:
-            return
-        goods = sum((line.amount for line in self.lines()), Decimal("0"))
-        if gst > goods:
-            self.add_error(
-                "gst",
-                _("This is more than the products themselves, %(goods)s. Type only their GST.")
-                % {"goods": floatformat(goods, "-2g")},
-            )
 
     def _clean_row(self, row, cleaned):
         """A row has both its boxes or neither (STOCK-22), and a piece is a whole number (STOCK-4).
@@ -809,7 +805,7 @@ class PurchaseForm(forms.Form):
             self.cleaned_data[box] = how_many
 
     def _nothing_left(self):
-        if self.purchase is None:
+        if self.saved is None:
             return NO_GOODS
         return _("A purchase keeps at least one product. To take off its last one, delete it.")
 
@@ -862,32 +858,116 @@ class PurchaseForm(forms.Form):
             total=read("total"),
             lines=tuple(lines),
             bill_number=read("bill_number") or "",
+            charge=read("charge") or ZERO,
+            discount=read("discount") or ZERO,
+            gst=self._typed_gst(),
+            car_parts=self._ticked(),
         )
+
+    @property
+    def _holds_own_gst(self):
+        """Whether the box of the GST holds just what the page put there, and nobody typed in it.
+        The two texts are compared, as the page's script does (suppliers/purchase.js); with no
+        script there is no other mark."""
+        if self.is_bound:
+            is_own = self.data.get("gst", "") == self.data.get(OWN_GST, "")
+            return is_own and not self.data.get(GST_TYPED)
+        return self.saved is None or self.saved.gst is None
+
+    def _typed_gst(self):
+        """The GST that a person typed, 0 when they emptied its box; None while the page works it
+        out, or when it cannot be read."""
+        if self._holds_own_gst:
+            return None
+        return self.cleaned_data.get("gst") if self.is_bound else self.saved.gst
+
+    @property
+    def gst_typed(self):
+        """The mark that a person typed the GST, for the page to send again; "" for none."""
+        return "" if self._holds_own_gst else "1"
+
+    def show_own_gst(self, gst):
+        """Puts the GST that the page works out in its box, while a person typed no other there
+        (STOCK-59). A box that opens holds a plain number, ready to type over."""
+        self.own_gst = self.fields["gst"].prepare_value(gst)
+        if not self._holds_own_gst:
+            return
+        if self.is_bound:
+            self.data = self.data.copy()
+            self.data["gst"] = self.data[OWN_GST] = self.own_gst
+        else:
+            self.initial["gst"] = gst
+
+    @property
+    def opened_own_gst(self):
+        """The GST that the page worked out itself as a change's page opened, for the page to
+        send."""
+        return self.data.get(f"initial-{OWN_GST}", "") if self.is_bound else self.own_gst
+
+    @property
+    def _is_gst_changed(self):
+        """Whether another GST counts than when a change's page opened. The page's own is one GST,
+        though its figure follows the amounts and the total; and a figure that a person typed over
+        it is theirs, also when the page opened with that very one (STOCK-59). Whether that moves
+        anything is the service's to say (moves_money())."""
+        opened, opened_own = map(self._amount_sent, ("initial-gst", f"initial-{OWN_GST}"))
+        return self._typed_gst() != (None if opened == opened_own else opened)
+
+    def _ticked(self):
+        """The amount that was ticked as parts for a car, now or while another one was left; 0 for
+        none (STOCK-24)."""
+        if not self.is_bound:
+            return ZERO if self.saved is None else self.saved.car_parts
+        return self._amount_sent(CAR_PARTS) or self._amount_sent(CAR_PARTS_KEPT)
+
+    @property
+    def opened_car_parts(self):
+        """The amount that was ticked as a change's page opened, "" for none, for the page to
+        send."""
+        if self.is_bound:
+            return self.data.get(f"initial-{CAR_PARTS}", "")
+        return plain_amount(self.saved.car_parts) if self.saved is not None else ""
+
+    def held(self, car_parts):
+        """What the boxes of the foot hold, as one text, with the amount of the tick on parts for a
+        car: the page's script compares it with the boxes, to know whether what the page says is
+        about them (suppliers/purchase.js). The page's own GST is a word of its own, because an
+        emptied box is an answer too."""
+        boxes = [str(self[box].value() or "") for box in ("total", "charge", "discount")]
+        gst = "own" if self._holds_own_gst else str(self["gst"].value() or "")
+        return "|".join([*boxes, gst, car_parts])
+
+    def _amount_sent(self, name):
+        """An amount that the page itself put in a send, not a person; 0 for none, or for one that
+        no page of ours sent."""
+        try:
+            return MoneyFormField(allow_zero=True).clean(self.data.get(name) or "0")
+        except ValidationError:
+            return ZERO
+
+    @property
+    def holds_more(self):
+        """Whether a person typed something in the boxes under the total, also a thing that cannot
+        be read, so they stay in view (STOCK-24)."""
+        typed = any(str(self[box].value() or "").strip() for box in ("charge", "discount"))
+        return typed or not self._holds_own_gst
 
     def changed(self):
         """The boxes this person changed since the page opened: what the service may change
         (STOCK-29), with "lines" for any quantity, amount or row."""
-        found = {"bill_number", "bill_date", "total"} & set(self.changed_data)
+        boxes = {"bill_number", "bill_date", "total", "charge", "discount"}
+        found = boxes & set(self.changed_data)
+        if self._is_gst_changed:
+            found.add("gst")
         if any(box.startswith(("quantity-", "amount-")) for box in self.changed_data):
             found.add("lines")
+        if self._ticked() != self._amount_sent(f"initial-{CAR_PARTS}"):
+            found.add(CAR_PARTS)
         return found
 
     def answers(self):
-        """What the page was answered with at its own places, and what the card about the total was,
-        nothing of that one when this send is the page's own (STOCK-37)."""
-        answers = Answers(
-            another=key_sent(self.data, ANOTHER_BILL),
-            said=self._said_of_counts(),
-            reopened=self.is_reopened,
-        )
-        if "answered" not in self.data:
-            return answers
-        return replace(
-            answers,
-            asked=self.data.get("asked", ""),
-            gst=self.cleaned_data.get("gst"),
-            why=self.data.get("why", ""),
-        )
+        """What the page was answered with, at its own places (STOCK-37)."""
+        return Answers(another=key_sent(self.data, ANOTHER_BILL), said=self._said_of_counts())
 
     def _said_of_counts(self):
         """What was picked about each product's goods, with the question it was picked under
@@ -903,35 +983,13 @@ class PurchaseForm(forms.Form):
         return found
 
     @property
-    def is_reopened(self):
-        """Whether this person opened the question of the figures under the lines again, with Put it
-        right, or answers the card that opened (STOCK-28)."""
-        if self.purchase is None:
-            return False
-        return "reopened" in self.data or (self.answers_card and "still_reopened" in self.data)
-
-    @property
     def why(self):
-        """Why it changes: as the card that opened its figures again was answered, or in the page's
-        own box (STOCK-28). "" while that box is empty, or refused."""
-        box = "card_reason" if "card_reason" in self.fields else "reason"
-        return self.cleaned_data.get(box, "")
-
-    def open_on_card(self, box, value):
-        """Puts one of the card's boxes on it, holding what it starts with, unless a person typed
-        there already."""
-        if box not in self.fields:
-            self.fields[box] = copy.deepcopy(self.base_fields[box])
-            self.data = self.data.copy()
-            self.data[box] = value
+        """Why it changes; "" while that box is empty, or refused (STOCK-28)."""
+        return self.cleaned_data.get("reason", "")
 
     def refuse(self, refusal):
-        """Shows why the service refused, beside the box it is about: why it changes is the card's
-        own box while that is open (STOCK-28)."""
-        if "card_reason" in self.fields and "reason" in getattr(refusal, "error_dict", {}):
-            self.add_error("card_reason", refusal.error_dict["reason"])
-        else:
-            refuse(self, refusal)
+        """Shows why the service refused, beside the box it is about."""
+        refuse(self, refusal)
 
     def refuse_product(self, product, why):
         """Shows why a product's goods cannot move, beside the quantity this person typed for it."""
@@ -947,11 +1005,12 @@ class PurchaseForm(forms.Form):
             return {}
         return {box: self.data.get(box, "") for box in count_boxes(product)}
 
-    def goods(self, prices=None, counts=()):
+    def goods(self, prices=None, counts=(), *, is_free=False):
         """Each row as the page shows it: its two boxes, what stands beside them (STOCK-23,
         STOCK-63), and under the last row of its product what a count asks (STOCK-11), or what was
         answered there while the question is away. `prices` says what one costs on this bill, by the
-        row's id, for each row with both its figures, and `counts` are the questions."""
+        row's id, for each row with both its figures, `counts` are the questions, and `is_free` says
+        that nothing is owed for the bill, so all of it costs nothing."""
         prices, asks = prices or {}, {}
         last_of = {row.product.pk: row.id for row in self.rows}
         for question in counts:
@@ -970,7 +1029,7 @@ class PurchaseForm(forms.Form):
                 row.last,
                 row.here,
                 amount_is_empty=not str(amount.value() or "").strip(),
-                is_free=how_many is not None and how_much == 0,
+                is_free=how_many is not None and (how_much == 0 or is_free and row.id in prices),
             )
             found.append((row, quantity, amount, said, asks.get(row.id), kept.get(row.id)))
         return found

@@ -22,6 +22,13 @@ from apps.suppliers.selectors import lines_of, purchase_stamp
 from apps.suppliers.services import Asks, add_purchase, change_purchase
 from apps.workshops.models import Branch
 
+#: What the page says of a usual bill's total (STOCK-59).
+MATCHES_AT_18 = "Matches the bill. GST 18% is added."
+#: What the boxes under the total start with, while the page cannot say what is left (STOCK-24).
+CHECK_FIRST = (
+    "First check the amounts and the total: is a product missing, or a figure typed wrong?"
+)
+
 
 def branch_of(workshop):
     return Branch.objects.for_workshop(workshop).first()
@@ -36,15 +43,17 @@ def a_line(product, quantity="10", amount="10000", key=None):
     return TypedLine(product.pk, Decimal(quantity), Decimal(amount), key)
 
 
-def a_bill(*lines, total=None, bill_date=None, number=""):
+def a_bill(*lines, total=None, bill_date=None, number="", **under):
     """A bill as a person types it, of today unless its date is given: its lines, and a total that
-    is the lines' sum unless it is given."""
+    is the lines' sum unless it is given. `under` is what it has under them: its charge, its
+    discount, a GST that a person typed, and the amount ticked as parts for a car (STOCK-24)."""
     total = sum((line.amount for line in lines), Decimal("0")) if total is None else total
     return TypedPurchase(
         bill_date=bill_date or timezone.localdate(),
         total=Decimal(total),
         lines=lines,
         bill_number=number,
+        **{box: Decimal(amount) for box, amount in under.items()},
     )
 
 
@@ -83,26 +92,19 @@ def asked(send):
     raise AssertionError("It was saved with no question.")
 
 
-def answered(questions, *, another=False, came="", **card):
-    """What a person answers to these questions: at their own places, that it is `another` bill, and
-    whether the goods of every product that was counted `came` before that; and on the card about
-    the total its GST and why."""
-    if questions.left is not None:
-        # As the card's box holds it: what the question started with, unless another was typed.
-        card["gst"] = questions.left.gst
+def answered(questions, *, another=False, came=""):
+    """What a person answers to these questions: that it is `another` bill, and whether the goods of
+    every product that was counted `came` before that."""
     return Answers(
         another=questions.twin.purchase.pk if another else None,
         said={one.product.pk: Said(came, one.about) for one in questions.counts},
-        asked=questions.token,
-        **card,
     )
 
 
 def save_answered(member, shop, bill, key=None, **answers):
     """Saves a purchase that asks, with the answers to its own questions."""
     key = key or uuid.uuid7()
-    first = Answers(gst=answers.get("gst"))
-    questions = asked(lambda: save(member, shop, bill, first, key))
+    questions = asked(lambda: save(member, shop, bill, key=key))
     return save(member, shop, bill, answered(questions, **answers), key)
 
 
@@ -126,12 +128,10 @@ def change(member, purchase, changed, typed, answers=None, *, opened=None, **mor
     )
 
 
-def change_answered(member, purchase, changed, typed, *, reopened=False, gst=None, **answers):
+def change_answered(member, purchase, changed, typed, **answers):
     """The same for a change that asks first, with the answers to its own questions."""
-    first = Answers(gst=gst, reopened=reopened)
-    questions = asked(lambda: change(member, purchase, changed, typed, first))
-    given = answered(questions, gst=gst, reopened=reopened, **answers)
-    return change(member, purchase, changed, typed, given)
+    questions = asked(lambda: change(member, purchase, changed, typed))
+    return change(member, purchase, changed, typed, answered(questions, **answers))
 
 
 def its_question(member, purchase, product, typed=None):
@@ -213,9 +213,33 @@ def fill(sent, product, quantity, amount):
     }
 
 
-def question_in(html):
-    """The card about the total of a save that asks, on its page (STOCK-24)."""
-    return part_of(html, 'id="ask"', "</dialog>")
+def says_in(html):
+    """What a page, or an answer as its bill is typed, says of the total under it (STOCK-24)."""
+    return words_of(part_of(html, 'id="bill-says"', "</div>"))
+
+
+def shows_boxes(html):
+    """Whether the boxes under the total stand open, with what else the bill prints (STOCK-24)."""
+    return "data-needed" in part_of(html, 'id="left-state"', "</span>")
+
+
+def is_calm(html):
+    """Whether those boxes stand in calm sand, because the bill adds up."""
+    return "data-calm" in part_of(html, 'id="left-state"', "</span>")
+
+
+def box_in(html, name):
+    """What a box of a page holds, by its name; "" for an empty one."""
+    tag = re.search(rf'<input [^>]*name="{name}"[^>]*>', html)[0]
+    held = re.search(r' value="([^"]*)"', tag)
+    return held[1] if held else ""
+
+
+def tick_in(html):
+    """The tick on parts for a car: the amount it is for, and whether it is set; None when the page
+    offers none (STOCK-24)."""
+    tag = re.search(r'<input type="checkbox" name="car_parts" value="([^"]*)"( checked)?>', html)
+    return (tag[1], bool(tag[2])) if tag else None
 
 
 def under_the_date(html):

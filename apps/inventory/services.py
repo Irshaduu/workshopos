@@ -355,8 +355,8 @@ def lock_products(workshop, keys):
 @dataclass(frozen=True)
 class GoodsIn:
     """The goods of one line of a purchase, for the shelf: the key their stock movement has, how
-    many of which product, from which moment, and what they cost, with their share of the bill's GST
-    (STOCK-44)."""
+    many of which product, from which moment, and what they cost, their share of what is owed for
+    the bill (STOCK-44)."""
 
     key: uuid.UUID
     product: uuid.UUID

@@ -89,8 +89,8 @@ def test_stock_58_the_card_warns_and_says_what_the_system_says(client, oil):
         "Use this only as the last step, when the shelf and the system do not match. "
         "First check the shop's bills and this product's history. If a purchase is missing or "
         "wrong, fix it there. Then its money is right too. "
-        "Count only what nothing explains, like what the workshop used itself, a spill, or "
-        "something missing. "
+        "Count only what nothing explains, like what the workshop used itself, a spill, "
+        "something missing, or goods given back to a shop. "
         "Your number replaces the system's. The owners see every difference."
     )
     assert "The system says 10 litres ." in words_of(card)

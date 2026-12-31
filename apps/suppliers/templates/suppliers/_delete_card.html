@@ -29,7 +29,7 @@ It opens as a part's change card does (suppliers/_change_card.html).
     {% if not asked_card.shelves %}{% translate "The delete is kept in the change history." %}{% endif %}
   </p>
   {% if asked_card.is_purchase %}{% with figures=record.figures %}
-    {% if figures.car_parts %}<p>{% blocktranslate with parts=figures.car_parts|floatformat:"-2g" %}Its bill has parts for a car too, {{ parts }}. Check them in Spare shops.{% endblocktranslate %}</p>{% elif figures.given_back %}<p>{% blocktranslate with back=figures.given_back|floatformat:"-2g" %}Its bill takes off {{ back }} for goods given back. Check the purchase they came with.{% endblocktranslate %}</p>{% endif %}
+    {% if figures.car_parts %}<p>{% blocktranslate with parts=figures.car_parts|floatformat:"-2g" %}Its bill has parts for a car too, {{ parts }}. Check them in Spare shops.{% endblocktranslate %}</p>{% endif %}
   {% endwith %}{% endif %}
   {% if asked_card.shelves %}
     <p>{% translate "The shelf will then say:" %}</p>

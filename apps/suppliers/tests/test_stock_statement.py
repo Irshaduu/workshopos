@@ -26,7 +26,7 @@ from apps.inventory.selectors import start_of
 from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers import selectors
 from apps.suppliers.models import ShopDiscount, ShopKind, ShopPayment
-from apps.suppliers.purchase_money import BillFigures, WhyLeft
+from apps.suppliers.purchase_money import BillFigures
 from apps.suppliers.selectors import (
     GOODS_IN_A_ROW,
     ShopMoney,
@@ -46,7 +46,6 @@ from apps.suppliers.tests.purchases import (
     branch_of,
     counted,
     save,
-    save_answered,
 )
 from apps.suppliers.tests.statements import (
     FIRST,
@@ -384,35 +383,32 @@ def test_stock_4_every_quantity_stands_with_its_unit(workshop, shop, member):
     assert goods_in(shop) == "Fuel hose 1 metre, 90.00 Mann 5 pieces, 1,250.00"
 
 
-@pytest.mark.parametrize(
-    ("total", "why", "said"),
-    [
-        (
-            "14160",
-            WhyLeft.CAR,
-            "The bill says 14,160.00: 2,360.00 of it is for car parts, with any GST on them.",
-        ),
-        (
-            "9440",
-            WhyLeft.BACK,
-            "The bill says 9,440.00: it takes off 2,360.00 for goods given back, with any GST on "
-            "them.",
-        ),
-    ],
-)
 def test_stock_31_when_its_bill_says_another_total_the_paper_says_which_and_why(
-    workshop, shop, member, total, why, said
+    workshop, shop, member
 ):
     """The shop looks for its own bill, whose total is not what is owed for it here (STOCK-24). The
     paper says only what that bill says: whether the rest is typed already, nobody here knows."""
     oil = a_line(product(workshop, "Castrol"), "10", "10000")
-    bill = a_bill(oil, total=total, bill_date=december(3))
-    save_answered(member, shop, bill, gst=D("1800"), why=why)
+    save(member, shop, a_bill(oil, total="14160", bill_date=december(3), car_parts="2360"))
 
     (row,) = rows_of(paper_of(statement(shop, None, None, Period.ALL_TIME)))[:-1]
 
+    said = "The bill says 14,160.00: 2,360.00 of it is for car parts, with any GST on them."
     assert row[2] == f"Castrol 10 litres, 10,000.00 GST 1,800.00 {said}"
     assert row[3] == "11,800.00"
+
+
+def test_stock_66_what_a_bill_takes_off_for_goods_given_back_is_its_discount(
+    workshop, shop, member
+):
+    """The paper has the bill's own total, and names nothing that the shop's bill does not."""
+    oil = a_line(product(workshop, "Castrol"), "10", "10000")
+    save(member, shop, a_bill(oil, total="9440", bill_date=december(3), discount="2360"))
+
+    (row,) = rows_of(paper_of(statement(shop, None, None, Period.ALL_TIME)))[:-1]
+
+    assert row[2] == "Castrol 10 litres, 10,000.00 GST 1,800.00 Discount -2,360.00"
+    assert row[3] == "9,440.00"
 
 
 def test_stock_49_what_stands_under_a_purchase_adds_up_to_what_is_owed(shop):
@@ -421,6 +417,7 @@ def test_stock_49_what_stands_under_a_purchase_adds_up_to_what_is_owed(shop):
         BillFigures(D("11800"), D("1800.40")),
         BillFigures(D("12299"), D("1800"), other_charge=D("500")),
         BillFigures(D("11160"), D("1800"), discount=D("640.25")),
+        BillFigures(D("10915"), D("1665"), D("250"), D("1000")),
         BillFigures(D("9999.60")),
     ):
         purchase = bought(

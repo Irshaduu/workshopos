@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}
+Parts for a car on the same bill, for a total that is more (STOCK-24): they are owed in Spare shops. The tick counts for
+the very amount it was set for, so another amount is a new tick, with an id of its own, and the older one waits here
+until its amount is left again (STOCK-37).
+{% endcomment %}{% if offers_the_tick %}<label class="choice" id="car-{{ car_parts }}"><input type="checkbox" name="car_parts" value="{{ car_parts }}"{% if foot.has_car_parts %} checked{% endif %}><span>{% translate "Parts for a car, on the same bill" %}<small>{% blocktranslate with left=foot.left|floatformat:"-2g" %}Not owed here. They belong in Spare shops: {{ left }}.{% endblocktranslate %}</small></span></label>{% endif %}{% if car_parts_kept %}<input type="hidden" name="car_parts_kept" value="{{ car_parts_kept }}">{% endif %}

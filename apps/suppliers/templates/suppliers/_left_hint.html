@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}
+What goes in the two boxes, and what never does (STOCK-24, STOCK-65). What a discount may be, and what no charge is, are
+said once one of them is likely: goods given back go one way, so nobody takes them off twice (STOCK-66), and a car's
+part typed as a charge would be owed here and in Spare shops.
+{% endcomment %}{% translate "Type it as the bill prints it." %}{% if foot.left < 0 or foot.reading.discount %} {% translate "A credit note's amount goes in Discount. So does what the bill takes off for goods given back: then count the product, and leave the purchase it came with as its own bill says." %}{% endif %}{% if foot.left > 0 or foot.reading.charge %} {% translate "Parts for a car are no charge: they have a tick of their own." %}{% endif %} {% translate "Never an old balance, a payment or an advance: those are in the account already." %}

@@ -5,7 +5,7 @@
 //
 // A form asks for it with data-box-list, and says with data-unsaved that it came back with what was
 // typed. Its button has data-after-boxes: Enter goes there from the last box, and from an answer that
-// stands after it. A card over the page, inside the form, has boxes and a button of its own.
+// stands after it.
 
 import { askBeforeLeaving } from "./leaving.js";
 
@@ -22,33 +22,31 @@ export function hasSomethingTyped(boxes, cameBack) {
 
 function startList(form) {
   const boxes = () => [...form.querySelectorAll("input.field__input")];
-  const card = (part) => part.closest("dialog");
   // An answer among the boxes, to a question that stands at its own place on the page. Enter on one would
   // press the first button of the form. In Safari's engine a mouse that picks one leaves the keyboard on the
   // question round it.
-  const isAnswer = (part) =>
-    part.matches('[type="radio"], [type="checkbox"], [role="group"]:has(:checked)') && !card(part);
+  const isAnswer = (part) => part.matches('[type="radio"], [type="checkbox"], [role="group"]:has(:checked)');
 
   form.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || !(boxes().includes(event.target) || isAnswer(event.target))) {
       return;
     }
     event.preventDefault();
-    const beside = (part) => card(part) === card(event.target);
-    // Only those that show: why a purchase changes is asked only once its money does (STOCK-28).
-    const showing = (part) => beside(part) && part.getClientRects().length > 0;
-    // An answer stands in the row too, in its place on the page, so the next box is the one after it.
-    const all = [...form.querySelectorAll('input, [role="group"]')].filter(
-      (part) => part === event.target || (part.matches(".field__input") && showing(part)),
-    );
-    const next = nextBox(all, event.target);
+    // Only those that show: what else a bill prints, and why a purchase changes, stand on the page out of
+    // sight until they are needed (STOCK-24, STOCK-28).
+    const showing = (box) => box.matches(".field__input") && box.getClientRects().length > 0;
+    // An answer stands in the row too, in its place on the page, so the next box is the one after it. The
+    // question round it may have boxes of its own, before its answer.
+    const from = event.target.matches("input") ? event.target : event.target.querySelector(":checked");
+    const all = [...form.querySelectorAll("input")].filter((part) => part === from || showing(part));
+    const next = nextBox(all, from);
     if (next) {
       next.focus();
       next.select();
       // Clear of what floats over the page, which Safari's own move to a box does not see.
       next.scrollIntoView({ block: "nearest" });
     } else {
-      [...form.querySelectorAll("[data-after-boxes]")].find(beside).focus();
+      form.querySelector("[data-after-boxes]").focus();
     }
   });
 

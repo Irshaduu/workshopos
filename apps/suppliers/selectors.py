@@ -334,12 +334,13 @@ def money_of(workshop, branch, shop):
     return _money_by("shop", *_rows_of(workshop, branch, shop=shop)).get(shop.pk, ShopMoney())
 
 
-def money_up_to(workshop, branch, shop, day):
+def money_up_to(workshop, branch, shop, day, *, but=None):
     """A shop's figures at the end of a day: what New purchase compares with the old balance on the
     paper, whatever its date (STOCK-60). For today it is the same as money_of(), because nothing has
-    a day in the future."""
+    a day in the future. `but` is a purchase that is left out: the one that is being changed."""
     rows = (_by_day(some, "lte", day) for some in _rows_of(workshop, branch, shop=shop))
-    return _money_by("shop", *rows).get(shop.pk, ShopMoney())
+    money = _money_by("shop", *rows).get(shop.pk, ShopMoney())
+    return money if but is None or but.day > day else _less(money, but)
 
 
 #: The figure of a shop that each of its records counts in, and the column that holds it (SHOP-40).
@@ -357,14 +358,18 @@ def _counted(record):
     return figure, getattr(record, column) or ZERO
 
 
-def money_without(workshop, branch, *records):
-    """A shop's figures as they would be without these records of it, for the question before they
-    are deleted: a part, a purchase, or a payment with its discount (SHOP-31, SHOP-62, STOCK-28)."""
-    money = money_of(workshop, branch, records[0].shop)
+def _less(money, *records):
+    """A shop's figures without what these records of it count."""
     for record in records:
         figure, amount = _counted(record)
         money = replace(money, **{figure: getattr(money, figure) - amount})
     return money
+
+
+def money_without(workshop, branch, *records):
+    """A shop's figures as they would be without these records of it, for the question before they
+    are deleted: a part, a purchase, or a payment with its discount (SHOP-31, SHOP-62, STOCK-28)."""
+    return _less(money_of(workshop, branch, records[0].shop), *records)
 
 
 def money_with(money, record):
@@ -1155,8 +1160,9 @@ def product_is_off_words(product):
 @dataclass(frozen=True)
 class LastBill:
     """What the last bill that had a product says of it: how many came, the amount the paper prints
-    for them before GST, and what they cost with their share of its GST. One product on two of its
-    lines, as in two can sizes, counts together, and its free goods are no price (STOCK-23)."""
+    for them before GST, and what they cost, with the bill's GST and less its discount. One product
+    on two of its lines, as in two can sizes, counts together, and goods that cost nothing are no
+    price (STOCK-23)."""
 
     quantity: Decimal
     amount: Decimal
@@ -1218,8 +1224,9 @@ class LinePrice:
     last: LastBill | None = None
     here: LastBill | None = None
     amount_is_empty: bool = False
-    #: Goods the bill gives for nothing, with 0 as their amount. They are no price. One that only
-    #: rounds to 0 is, as when a line's two figures were typed in each other's box.
+    #: Goods that cost nothing: the bill gives them with 0 as their amount, or a credit paid it
+    #: whole. They are no price. One that only rounds to 0 is, as when a line's two figures were
+    #: typed in each other's box.
     is_free: bool = False
 
     @property
@@ -1423,7 +1430,7 @@ def purchase_stamp(purchase, lines):
 
 def purchase_figures(purchase, lines, counted_on):
     """The figures of a purchase as the change history keeps them (STOCK-28, CHANGE-4): its date,
-    its total, the figures under its lines and what of its bill is typed elsewhere, None for one its
+    its total, the figures under its lines and the parts for a car on its bill, None for one its
     bill does not have; and of each line how many, their amount, and the day of the count that holds
     them, None for none (counts_that_hold()). With its total they say what its paper says."""
     figures = purchase.figures
@@ -1434,7 +1441,6 @@ def purchase_figures(purchase, lines, counted_on):
         "other_charge": figures.other_charge or None,
         "discount": figures.discount or None,
         "car_parts": figures.car_parts or None,
-        "given_back": figures.given_back or None,
     }
     for line in lines:
         name = line.product.name
