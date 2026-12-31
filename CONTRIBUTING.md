@@ -320,6 +320,9 @@ reads it first.
   browser shows: a script, a card over the page, a second tap. A rule is still tested at
   its service. Each runs in Chrome's and Safari's engines, on its own:
   `uv run pytest tests/e2e --browser chromium --browser webkit`.
+- **A browser test never leans on the machine's speed.** A moment that must stay short, like the
+  one between two clicks, is the page's own time: `page.clock` holds it, and lets just so much of
+  it pass. A fixed wait is only for something that has to be over by then.
 - **The new job card's page has a size limit** (`tests/e2e/test_speed.py`). A change that
   passes it makes the page lighter, or raises the limit and says why in its pull request.
 - **Every page is measured for accessibility** (`tests/e2e/test_accessibility.py`), in
