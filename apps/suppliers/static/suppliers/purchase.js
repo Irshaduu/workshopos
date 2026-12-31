@@ -71,6 +71,9 @@ function sayOnceLeft(form) {
   document.addEventListener("mousedown", () => {
     isPressed = true;
     clearTimeout(later);
+    // The press takes the keyboard away only after this. Safari sends no focusin for a date box that a script
+    // gave it to, like the one a page came back for, so its part is marked here at the latest.
+    use(document.activeElement.closest(PARTS));
   });
   // A Mac's right-hand press ends with its menu, and with no word that the button was let go.
   for (const isOver of ["mouseup", "contextmenu"]) {
