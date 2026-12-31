@@ -1,6 +1,8 @@
 # 0024: Per-workshop settings: each beside the rule that uses it
 
-**Status:** Accepted (2026-10-26)
+**Status:** Accepted (2026-10-26). One setting does not start from v1's value:
+the spare parts markup starts empty, so no workshop's prices are filled by a
+number it did not choose (ADR-0052).
 
 ## Context
 

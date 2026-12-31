@@ -1,7 +1,8 @@
 # 0032: Settle bill: the bill's shape, and who may date or change money
 
 **Status:** Accepted (2026-11-18). Cancel bill is built by ADR-0043, and a cancelled bill reads
-its total from its own payments and discount.
+its total from its own payments and discount. ADR-0050 replaces two lines: a settled bill keeps
+its lines and its total, and Change job card is never built.
 
 ## Context
 

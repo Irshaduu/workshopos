@@ -183,10 +183,14 @@ reads it first.
 - **A save changes only what the person changed.** A form on a record people share keeps
   each box's opening value (`show_hidden_initial`), and its service applies only
   `changed_data`, in one locked transaction (ADR-0030). A change to money is the one
-  exception: it is refused whole when its record changed since the box opened (below).
+  exception: it is refused whole when its record changed since the box opened (below). On an
+  open job card only the box of money that moved is refused, beside it, with what it holds now
+  (JOB-79, ADR-0051).
 - **A row of a job card builds on `WorkshopModel`, with `SameWorkshop` on its link.** It
   reaches its branch through its card, and sits on the short list in
-  `tests/test_tenancy.py` (ADR-0030).
+  `tests/test_tenancy.py` (ADR-0030). A part's line is the exception: it builds on
+  `BranchModel`, with `SameBranch` on each link, because a shop part and a stock movement have
+  a branch of their own (ADR-0052).
 - **A page reached from the tab bar or the menu adds its line in
   `apps/accounts/menu.py`**, in the same pull request. A page that is not
   built has no line (ROLE-32).
@@ -233,16 +237,18 @@ reads it first.
   same text, and whether it is more than 0.
 - **Every amount and date on a screen takes a style from `docs/DESIGN.md`**
   (Numbers and dates). No formatting code of our own.
-- **A service that changes money or stock runs in one transaction** and
-  locks the rows it reads to decide (`transaction.atomic`,
-  `select_for_update`).
+- **A service that changes money or stock runs in one transaction** and locks
+  the rows it reads to decide (`transaction.atomic`, `select_for_update`), in
+  the one order of `docs/ARCHITECTURE.md` (Locks), so two saves never wait for
+  each other.
 - **A locking query joins nothing:** no `select_for_update()` with
   `select_related()`. A save that waited for the lock would get the row as it is
   now beside the linked row as it was, or no row at all when the link changed.
   Read the links after the lock. A test reads every query (`tests/test_queries.py`).
 - **A balance or total is worked out from its rows when it is read.** It is
-  stored only when measured slowness needs it, with a test that it equals
-  its rows.
+  stored only when measured slowness needs it, with a test that it equals its
+  rows. A settled bill's total and its lines are the exception: they are
+  written once, as a record of what was agreed, and never change (ADR-0050).
 - **Stock changes only through `inventory`'s services** (ADR-0046), each change one
   stock movement. A purchase's line in `suppliers`, and a job card's shelf part, point
   down to theirs, and write it in the same transaction.

@@ -14,9 +14,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 ## The follow-up of a visit
 
 - **FOLLOW-1** A visit leaves a follow-up when its card ended, settled or No charge, with a
-  job not done (JOB-68, JOB-69): work found and not done, because the customer refused it,
-  put it off, or only had the car checked. The follow-up is those jobs, as the card keeps
-  them. *New (ADR-0042).*
+  job not done (JOB-68, JOB-69), marked Later or not (JOB-75): work found and not done,
+  because the customer refused it, put it off, or only had the car checked. The follow-up is
+  those jobs, as the card keeps them. *New (ADR-0042).*
 - **FOLLOW-2** A car's follow-up is its last visit's: its newest card that ended settled or No
   charge, the one that came in last, and of one day the one made last. A cancelled card is
   not a visit (JOB-49). A job not done on an older visit is not shown again, so a job still
@@ -45,7 +45,8 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   done, so it prints on the bill, and closes the follow-up (FOLLOW-3). The job keeps which visit
   it came from, whatever its words become. Office types the labour charge as the
   owners say (JOB-31): no amount is ever added for it. *New: the owners name the amount each
-  time, and may decide not to charge.*
+  time, and may decide not to charge. With Job amounts, the inspection has an amount of its own,
+  empty until Office types it, and 0 when it is not charged (JOB-73).*
 - **FOLLOW-7** Do not show again hides the note for good, keeping who and when (FOLLOW-3). It
   asks first, on a card over the page, which says that the note leaves the car's job cards for
   good and that the jobs not done stay on their card. Its buttons are Keep it and Do not show
@@ -94,6 +95,7 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 - A car's whole list of work left, from every visit: Car profiles (After).
 - Copying the jobs not done onto the new card with one tap: if real use asks. Until then they
   are typed again, as the customer agrees.
-- Approval on each job, Agreed or Later, and a WhatsApp approval link: Estimates (After), on
-  top of the Done tick (ADR-0042).
+- The customer's yes to each job, with a WhatsApp approval link: Estimates (After), on top of
+  the Done tick (ADR-0042). Later, for a job that the customer puts off, comes with Job amounts
+  (JOB-75).
 - Reminders by WhatsApp: WhatsApp messages (After).

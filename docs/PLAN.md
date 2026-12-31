@@ -27,8 +27,10 @@ paid mark, and a stock shop has the same plain statement. Each product has its c
 average of what was really paid, and its selling price, with what is left on each one and a mark when
 its cost went up. The screens of the stock and the shops were then looked at again one by one, and
 made clearer: one look for every form, the stock's own pages, paying a shop, and New purchase, with
-its rows, its one date and what else its bill prints (ADR-0049). Parts on the job card comes next. The
-read-only Job card view comes after go-live, with Car profiles, and the Live report with Overview.
+its rows, its one date and what else its bill prints (ADR-0049). Next come an amount on each job and
+the parts on the job card, and on its bill: their rules and their decisions are written (ADR-0050 to
+ADR-0052). The read-only Job card view comes after go-live, with Car profiles, and the Live report
+with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -184,8 +186,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
       and on the job card its hold and Copy VIN, with their steps in the
       history: on hold and back, and completed and back; a delivered step
       only if the client asks (v1 had none)
-- [x] The rule for rounding money, half up as in v1 (ADR-0029), built with a
-      shop part's amount, its quantity times its price per unit
+- [x] The rule for rounding money, half up (ADR-0029), built with a shop
+      part's amount, its quantity times its price per unit
 - [x] The rest of billing: printed bill, pending and paid bills (from the first, plain Paid
       bills of SETTLE-53), discount audit
   - built: the printed bill as one PDF made by the server, the same on
@@ -272,11 +274,18 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     in boxes that open only when the total asks for them; the page finds how the bill adds up; a
     discount makes that bill's goods cheaper (ADR-0049); and money that is in the account already,
     typed into a bill by mistake, is named
-- [ ] Parts on the job card, and on its bill, with Change job card
-      (`docs/rules/settle-bill.md`), and the history's part ordered and
-      received
-- [ ] Job amounts, with Parts on the job card, and an ADR first, because
-      they replace the one labour charge (`docs/MODULES.md`)
+- [ ] A settled bill that keeps its own lines and its total, and compares all
+      that it showed before it is settled (ADR-0050); a settled job card is
+      never changed, so v1's Unlock is not built
+- [ ] Suggestions as you type, its first part: our own list of names under a
+      box, with a product's category first, so that jobs and parts are typed in
+      the same words from their first day
+- [ ] Job amounts, with Later and the card's total (ADR-0051), in place of the
+      one labour charge
+- [ ] Parts on the job card, and on its bill (ADR-0052, `docs/rules/parts.md`):
+      the spare parts markup in Settings; the spare parts, with the history's
+      part ordered and received; a part and its shop; the products, taken from
+      the shelf; and Parts orders
 - [ ] What Office sees, once the shops and parts are built, with an ADR
       first, because it changes ROLE-1 (`docs/MODULES.md`)
 - [ ] Cashbook
@@ -287,7 +296,9 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [ ] Decide (ADR): how background and scheduled jobs run (backups,
       clean-ups, push), with push, the first one
 - [ ] Go-live tools: old bills, opening stock, opening balances, and Cash
-      purchase made with the workshop (SHOP-68)
+      purchase made with the workshop (SHOP-68). The job cards of the cars that
+      are there are typed first, or a part is owed twice and a product taken
+      twice (`docs/rules/parts.md`)
 - [ ] Module switches, if the client does not use a go-live module: the
       on/off choice per workshop, one check for menus, pages and
       assistant tools, the modules each one needs, and "module off" in

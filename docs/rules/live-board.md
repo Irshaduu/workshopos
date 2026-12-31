@@ -30,7 +30,9 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   today are on top, and a car where nothing happens sinks. A change is the card being made,
   a save that changed a box, a concern or a job, and a hold or its end. A save that changed
   nothing moves nothing. *v1: last saved first (`-updated_at`). v1's pages of 45 could show
-  a car twice, or not at all, while people worked; the board has no pages (BOARD-4).*
+  a car twice, or not at all, while people worked; the board has no pages (BOARD-4). With
+  Parts on the job card, a part that is changed there, or received on Parts orders, is a
+  change too. What is put right on a shop's own page is none.*
 - **BOARD-4** The whole floor is one page. *v1, changed: v1 showed 45 cards to a page, and
   the groups and the chips need the whole floor.*
 - **BOARD-5** The head has the board's search (BOARD-31), and New, which starts a card, for a
@@ -73,12 +75,15 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
   the page opens. It holds Car concerns, then Jobs, each with its count, and each only when
   it has rows. With neither, it says No concerns or jobs yet. *v1, changed: v1 said "No
   tasks or spare parts recorded yet", and called the lists Customer concerns and Job
-  performed (JOB-57). Products and Spare parts come with Parts on the job card (Phase 6).*
+  performed (JOB-57). Spare Parts and then Products come with Parts on the job card (PART-30,
+  Phase 6).*
 - **BOARD-14** A concern shows its status by a mark and a word: Fixed a green tick, Working
   an amber clock, Pending a red dot. A job shows its tick the same way: Done a green tick,
   Not done a grey circle (JOB-68). The rows keep the order they were added in (JOB-38). The
   word is for a screen reader. *v1, changed: v1's rows had no set order, and no words for a
-  screen reader, and every job was a green tick.*
+  screen reader, and every job was a green tick. With Job amounts, a job put off for later is
+  no row and in no count: one grey line under the jobs names it, as on Floor's job card
+  (JOB-75).*
 - **BOARD-15** Each section shows at most 25 rows, then "+N more on the job card". Its
   heading keeps the true count. *v1: `HOME_SECTION_ROW_CAP`.*
 
@@ -168,8 +173,8 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 
 ## Left out for now
 
-- Products and Spare parts in the drawer, and a shop's name under its part: Parts on the
-  job card (Phase 6).
+- Spare Parts and Products in the drawer, with a part's shop (PART-30): Parts on the job card
+  (Phase 6).
 - The count of cars completed today and the floor's other figures, the mechanics free now,
   Parts here, and each mechanic's cars by state: the Live report (After), which reads the
   same list of the floor as this board.

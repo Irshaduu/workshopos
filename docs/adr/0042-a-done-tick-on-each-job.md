@@ -1,7 +1,8 @@
 # 0042: A Done tick on each job
 
 **Status:** Accepted (2026-12-12). It changes the job card's simple model of 2026-12-11, where
-jobs had no tick.
+jobs had no tick. Its line that only a done job carries an amount is replaced by ADR-0051, which
+also says who may untick a job that has one.
 
 ## Context
 

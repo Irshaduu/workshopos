@@ -34,12 +34,18 @@ keep that for every money record, in one place.
 - **CHANGE-3** A change is kept in the same transaction as what it changed, so a save that
   fails keeps nothing, and nothing changes without its change kept. *v1: `EditLog.record`.*
 - **CHANGE-4** Only the figures that moved are kept, each as it was saved: an amount with
-  its paise, a date as a date, and a quantity as a number, with its unit in words. A figure
-  of one line of a record, like how many of a product a purchase brought, names that line,
-  frozen as the record's own name is (CHANGE-2). A save that moves nothing keeps nothing.
-  *v1: `EditLog.change`, "Stored RAW".*
+  its paise, a date as a date, a quantity as a number, with its unit in words, a shop by its
+  name (CHANGE-22) and a setting's number as it was typed (CHANGE-18). A figure of one line
+  of a record, like how many of a product a purchase brought, names that line, frozen as the
+  record's own name is (CHANGE-2). A save that moves nothing keeps nothing. *v1:
+  `EditLog.change`, "Stored RAW".*
 - **CHANGE-5** Every change says why, in a box that must be filled, up to 255 characters.
   *New: v1 kept no reason for an edit.*
+- **CHANGE-22** A part on a car that gets another shop (PART-13) keeps one change, under the
+  part, with why: both shops by their names, frozen in words, and its price per unit and its
+  amount, before and after. It is kept also when the price did not move, or is not typed yet,
+  because the part left one shop's account for another's. *New (decided 2026-12-31). Built with
+  a part and its shop (`docs/rules/parts.md`).*
 - **CHANGE-6** A change is never changed or removed by anyone, in the app or in the Django
   admin. *v1: "Immutable".*
 - **CHANGE-7** Recording money the first time is not a change: settling a bill keeps none,
@@ -74,11 +80,12 @@ keep that for every money record, in one place.
   Each change that moves its amount, and each delete, is kept like any other change (SHOP-30,
   SHOP-31). A payment to a shop and a shop's discount keep the window (SHOP-61), and so does a part
   paid on the spot, because its price is also what was paid (SHOP-71). At Cash purchase each part's
-  delete asks its day too (CHANGE-21). A purchase of stock is the same (STOCK-28), and one paid on
-  the spot keeps the window too (STOCK-30). *New (decided 2026-12-15): parts are priced, and checked
-  against the shop's paper, days later. v1 changed a part with no window, and kept no trail of a
-  changed price; it held a bill for stock to Office's 24 hours. Built with shop parts, and for
-  purchases with Stock shops; one paid on the spot comes with their own Cash purchase.*
+  delete asks its day too (CHANGE-21). Another shop for a part on a car has no window either
+  (PART-13). A purchase of stock is the same (STOCK-28), and one paid on the spot keeps the window
+  too (STOCK-30). *New (decided 2026-12-15): parts are priced, and checked against the shop's paper,
+  days later. v1 changed a part with no window, and kept no trail of a changed price; it held a bill
+  for stock to Office's 24 hours. Built with shop parts, and for purchases with Stock shops; one
+  paid on the spot comes with their own Cash purchase.*
 
 ## Money dates and the back-date limit
 
@@ -103,30 +110,33 @@ keep that for every money record, in one place.
   window too: "Dated 14 Dec 2026. Office can type or delete money only up to 3 days back. Ask an
   owner." It holds for a payment to a shop, with its discount, for a discount saved alone (SHOP-61),
   and for a part at Cash purchase, with a price or without one: its day there is a money day from
-  the moment it is typed (SHOP-70), so a price emptied first is no way round it. A change that keeps
-  the day, like such a part's new price, asks only the window. It is judged on the day of the
-  delete, not of the typing (CHANGE-17): what was typed for the last day allowed can no longer be
-  typed again tomorrow. *New (decided 2026-12-28): Office could delete a payment of 15,000 that an
-  owner had typed that morning for a day 10 days back, and then not type it again, so 40,000 stood
-  to pay where 25,000 was right.*
+  the moment it is typed (SHOP-70), so a price emptied first is no way round it. With the bill's own
+  lines (Phase 6) it holds for Cancel bill too, because the job card is settled again on that day
+  (SETTLE-60). A change that keeps the day, like such a part's new price, asks only the window. It
+  is judged on the day of the delete, not of the typing (CHANGE-17): what was typed for the last day
+  allowed can no longer be typed again tomorrow. *New (decided 2026-12-28): Office could delete a
+  payment of 15,000 that an owner had typed that morning for a day 10 days back, and then not type
+  it again, so 40,000 stood to pay where 25,000 was right.*
 - **CHANGE-20** A money day opens on the day its page was made. Left open past midnight, the page
   still holds the day before, and may call it Today, though nobody chose it. So the settle box,
-  Change payments, Record a payment with its question, and Add a part also send the day their page
-  calls today, and a send with that day in it, after that day is over, saves nothing: the box comes
-  back at today, with a line that says why and everything else as it was typed. The day before can
-  then be picked. A day that is saved already is never asked about: the one a change opened with
-  (SETTLE-54), or that of a send that was saved and is sent again (SETTLE-25, SHOP-33, SHOP-54).
-  *New (decided 2026-12-22): 40,000 paid on the morning of the 22nd was filed under the 21st, and on
-  1 April the bill would have taken a number of the year that ended.*
+  Change payments, Record a payment with its question, Add a part, and with Parts on the job card a
+  part's Ordered today and Received today (PART-20), also send the day their page calls today, and a
+  send with that day in it, after that day is over, saves nothing: the box comes back at today, with
+  a line that says why and everything else as it was typed. The day before can then be picked. A day
+  that is saved already is never asked about: the one a change opened with (SETTLE-54), or that of a
+  send that was saved and is sent again (SETTLE-25, SHOP-33, SHOP-54). *New (decided 2026-12-22):
+  40,000 paid on the morning of the 22nd was filed under the 21st, and on 1 April the bill would
+  have taken a number of the year that ended.*
 
 ## The settings
 
 - **CHANGE-18** The 24 hours and the 3 days are each workshop's own settings, the edit
   window and the back-date limit, beside these rules (ADR-0024). A workshop that never chose
   its own uses v1's values. A new value acts from the next action, never on what is saved.
-  Only an owner changes one, and the change is kept (CHANGE-1): built with the first way to
-  change a setting, a settings screen or a command the developer runs for the owners.
-  *New (ADR-0024).*
+  Only an owner changes one, and the change is kept (CHANGE-1), with why, in the branch that
+  the page was open in, because a setting is the whole workshop's. It is built with the first
+  way to change a setting: the page Settings, which starts with the spare parts markup alone
+  (PART-32). *New (ADR-0024).*
 
 ## Left out for now
 
@@ -135,5 +145,5 @@ keep that for every money record, in one place.
 - The alerts: a change Office may make goes to the bell; one only an owner may make, or a
   date past the limit, goes to the other owners' phones. *v1: `notify_changed`,
   `notify_dated_back`.* With the bell (Phase 6).
-- A settings screen: only if the owners want one (`docs/MODULES.md`). Until then the
-  developer changes a value for them.
+- The edit window and the back-date limit on the page Settings (PART-32): only if the owners
+  want them there. Until then the developer changes a value for them.

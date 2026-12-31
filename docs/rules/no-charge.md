@@ -39,7 +39,11 @@ job's Done tick (ADR-0042). It builds the job card's No charge state (JOB-3). Wo
   stays for the car's next visit. Its two buttons say Keep job card and No charge. A GET on
   its address shows the job card with the question open, so it works with no script. *New,
   like Cancel (JOB-50). A typed reason, not a list of kinds: staff should not stop to sort a
-  visit into a kind, and the reports can read the words later.*
+  visit into a kind, and the reports can read the words later. With Job amounts and the parts
+  (Phase 6), the question also names each done job and each part that has no price yet, because
+  a card comes to 0 while nobody has priced it. What was bought or used for the car stays as it
+  is: the shop is owed, and the shelf gave. A part that is not ordered stays on the card, as the
+  record of what was found.*
 - **NOCHARGE-6** No charge on a card still open completes it first, in the same step: it keeps
   a Completed step, then its No charge step (JOB-39), each with who acted and the lead
   mechanic then (JOB-40), and a hold ends with its Off hold step (BOARD-26). *New, like a
@@ -62,8 +66,8 @@ job's Done tick (ADR-0042). It builds the job card's No charge state (JOB-3). Wo
   loses none of them. A close of its follow-up is forgotten, because a card back on the
   Completed list is no visit: when it ends again, what it leaves not done is a new follow-up
   (FOLLOW-3). Office may not, because the owners decide what is free. *New:
-  No charge shows on every card that comes to 0, and a card Floor makes starts with a labour
-  charge of 0 (JOB-54), so a slip is likelier than with Cancel, which is never undone
+  No charge shows on every card that comes to 0, and a card Floor makes comes to 0 until
+  Office prices it (JOB-54), so a slip is likelier than with Cancel, which is never undone
   (JOB-51).*
 - **NOCHARGE-12** An undo is refused while the visit's inspection job is on a later card that is
   not cancelled (FOLLOW-6), and the refusal names that card, so a check is never charged twice.

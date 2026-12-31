@@ -5,6 +5,7 @@ v1's code (`JobCard`, `JobCardConcern` and `JobCardLabourItem` in
 `workshop/models.py`, `JobCardForm` in `workshop/forms.py`,
 `workshop/views/jobcard.py`, `workshop/vehicle_ids.py`, `workshop/mileage.py`,
 `jobcard_form.html`, and their tests). Why the records have this shape: ADR-0030.
+An amount on each job: ADR-0051. A car's parts have rules of their own, `docs/rules/parts.md`.
 Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 - Each rule has an ID. A test names the ID of the rule it protects.
@@ -17,7 +18,8 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 - **JOB-1** A job card is one visit of one car. It holds the car, the customer if
   there is one, the car's concerns, the jobs, each done or not (JOB-68), and one labour
-  charge. *v1. Parts come with Parts on the job card (Phase 6).*
+  charge. *v1. Phase 6 brings an amount on each job, in place of the one charge (JOB-73),
+  then the car's parts (`docs/rules/parts.md`).*
 - **JOB-2** A job card belongs to one branch. A card of another workshop or another
   branch is never found: its pages answer "Not found" (ROLE-10). *New (ADR-0028).*
 - **JOB-3** A job card is Open, Completed (COMPLETED-1), Settled (SETTLE-23), No charge
@@ -176,13 +178,65 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 ## The labour charge
 
 - **JOB-31** A job card has one labour charge for all its work, typed once, under the
-  jobs. No job line has a price. *v1: `labour_amount`, "quoted as a whole". Job amounts
-  (Phase 6, `docs/MODULES.md`) replace it: an amount on each job, and the labour charge
-  worked out from them.*
+  jobs. No job line has a price. *v1: `labour_amount`, "quoted as a whole". True until Job
+  amounts are built: then JOB-73 and JOB-74 take its place (ADR-0051).*
 - **JOB-32** The labour charge is a money column that may be zero, and its box follows
   ADR-0029 and ADR-0047: an empty box means 0, a comma is taken only where a bill prints
   one, a negative amount is refused in plain words, and a saved amount shows ready to type
-  over. *v1, changed: ADR-0029.*
+  over. *v1, changed: ADR-0029. True until Job amounts are built: then JOB-73 takes its
+  place, where an empty box is not priced yet.*
+
+## An amount on each job, and the card's total
+
+Built with Job amounts (Phase 6), which take the place of the one labour charge (ADR-0051).
+
+- **JOB-73** Each job has an amount at the end of its row, typed by Office or an owner, before
+  the work or after it: the quote first, and the charge once the job is done. An empty box is
+  a job not priced yet, and it stops the settle once the job is done (SETTLE-55). A 0 is typed
+  on purpose, for a job whose labour sits on another job, like brake discs changed with their
+  pads. An amount needs its job's words. Its box follows ADR-0029 and ADR-0047. *New (the
+  client's request). v1 had an amount on each job until 2026-08-04, then one labour charge.*
+- **JOB-74** The labour charge is the amounts of the done jobs added up (JOB-69), and nobody
+  types it. It stands under the jobs and says how many of them are done, "Labour charge, 4 of
+  5 jobs done", because it is less than the sum of the Jobs tile while work goes on (JOB-76).
+  *v1, changed: typed there.*
+- **JOB-75** Later says that the customer does not want a job now. Office or an owner sets it
+  with one tap, beside Done, and takes it back with one tap. Such a job has no Done tick,
+  counts in no total, is never on the bill, and is not asked for at the settle (SETTLE-10).
+  Its amount stays in its box. Its row turns to sand, and a chip that says Later, with a
+  clock, stands where Done stood, because a job is never both: a done job has no Later, and
+  PostgreSQL holds that. The row keeps who put it off, and when. For Floor the Later jobs are
+  one grey line under the others, "Later: Rear shock absorber replacement", so nobody writes
+  one a second time. When the card ends, such a job is a job not done, so the car's next card
+  shows it (FOLLOW-1). *New.*
+- **JOB-76** At its foot, a card shows Office and owners its total on three tiles: Jobs, every
+  job that is not Later, done or not; Parts, every part, bought or not yet; and Total, the two
+  together. It is the figure for the call with the customer, so it follows what is typed, and
+  not only what is saved; the server works it out (ADR-0016). Under Jobs stands how many they
+  are, and how many are for later. Under Parts stands what is in it, "2 spare parts, no
+  products", because a total said before the oil and the filter are on the card is too low.
+  When a price is missing, a line says so: "Too low: 1 job has no amount, and 4 parts have no
+  customer price yet." Beside it stands Fill empty prices (PART-34). A card with no job and no
+  part shows none of this. The bill comes to less while a job is not done or a part is not
+  ordered (SETTLE-1, SETTLE-71). *New. The Parts tile comes with the parts.*
+- **JOB-77** Floor ticks and unticks any job, priced or not, because a bill never shows work
+  that was not done (JOB-69). Floor never takes a job with an amount off the card: when its
+  words are emptied, that is refused beside it, and the page says to ask the office. *New:
+  ADR-0042 left it open.*
+- **JOB-78** The card keeps a step (JOB-39) when a saved amount of a job changes, or what a
+  part comes to for the customer: when another price is typed, when how many moves it, and
+  when it goes with its row. The step says what it is about, what it came to before and now,
+  who and when. No reason is asked, because the bill is not final yet. A first price leaves
+  none, as in the change history (CHANGE-7). *New: an amount made lower in place of a discount
+  left no trace, and the discount audit showed nothing.*
+- **JOB-79** A box of money that this person changed, and that someone else changed since the
+  page opened, is refused beside it: "Office made this 14,900 while your page was open. Check
+  it, then save again." Nothing is saved, and what was typed stays (JOB-44). The next save
+  takes it, because the person has seen the other figure. It is so for a job's amount, a
+  customer price and a shop price typed in a row. Every other box keeps JOB-43. *New.*
+- **JOB-80** A job typed again with an amount is the job it repeats (JOB-37). Its amount goes
+  there when that job has none, and is refused beside it when that job has another. When that
+  job is Later it stays so, and the notice says it. *New.*
 
 ## Concerns and jobs
 
@@ -204,8 +258,10 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   the next, so there are no Add buttons. An untouched open row is never saved. A status
   or a tick alone is not typing, and an open row's status stays grey. With no script, one
   open row comes back after each save. *v1's Old Bills, chosen in the lab.*
-- **JOB-36** Emptying a saved row's words and saving removes that row. *v1: its blank
-  rows, worked out again on every submit. Now the server decides.*
+- **JOB-36** Emptying a saved row's words and saving removes that row. When a job had an
+  amount, the notice says what went: "Front brake pad replacement, 1,800, was taken off."
+  *v1: its blank rows, worked out again on every submit. Now the server decides. The notice
+  comes with Job amounts.*
 - **JOB-37** The same words twice on one card, whatever the capitals, are one row, and
   PostgreSQL holds this. A new row that repeats one is left out with no error, so a slow
   network can never add lines twice. A job typed again with its Done tick ticks the one it
@@ -233,8 +289,11 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   same transaction as the change: Car in when the card is made, each change of a
   concern's status, On hold and Off hold (BOARD-28), Completed and Completion undone
   (COMPLETED-19), No charge and No charge undone (NOCHARGE-6, NOCHARGE-11), Settled and Bill
-  cancelled (SETTLE-23, SETTLE-59), and Cancelled (JOB-51). It cannot be filled in later. A job's tick is not a step (ADR-0042). *New. Part ordered and received
-  come with parts (Phase 6).*
+  cancelled (SETTLE-23, SETTLE-59), and Cancelled (JOB-51). It cannot be filled in later. A
+  job's tick is not a step (ADR-0042). *New. Phase 6 adds a price that changed (JOB-78), and
+  Part ordered and Part received, each with the part's name, when they are marked on the job
+  card or on Parts orders. The two days are the part's own, so a day put right on the part's
+  card is no step (PART-11).*
 - **JOB-40** A step also keeps who acted, by login, and the lead mechanic at that
   moment, because a shared Floor login says only its own name, like Floor tablet
   (ROLE-3). *New.*
@@ -252,8 +311,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   answers "Not found". *New.*
 - **JOB-43** A save changes only what this person changed since opening the page, in
   one locked transaction. So a tablet left open all morning can never put back Office's
-  fix or a concern's old status. When two people change one box, the later save wins. A
-  row someone else removed stays removed (JOB-71). *New: v1 saved every box on the page.*
+  fix or a concern's old status. When two people change one box, the later save wins, but
+  for a box of money, with Job amounts (JOB-79). A row someone else removed stays removed
+  (JOB-71). *New: v1 saved every box on the page.*
 - **JOB-71** What a person typed on a row that someone else removed, before the save or while
   it waited, is not saved, and never lost in silence: a notice names the row and the words
   typed there, or says that the change to it was not saved, for a status or a tick. A save
@@ -276,7 +336,14 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   itself where it can. An iPhone's never does, so there they still lose what was typed. Only
   a save that goes ends the unsaved state: one that did not, with no internet, keeps
   everything (`docs/DESIGN.md`, Screen states). *v1: `jc-dirty`. v1, changed: v1 had only the
-  browser's question, so an iPhone never asked.*
+  browser's question, so an iPhone never asked. With the parts, Save takes the place of the
+  word Unsaved (JOB-81).*
+- **JOB-81** While something is typed and not saved, Save stands in the pinned head, on every
+  screen, in place of the word Unsaved, so a long card is saved from anywhere on it. The button
+  at the page's end stays (JOB-46). After a save the page keeps its place, and the notice
+  stands over it, under the head. In the lists Enter goes to the next box, and never saves.
+  *v1, changed: v1 had a round Save button over the page. Built with the parts, when the form
+  is long enough to need it.*
 - **JOB-48** An empty box is white with a red bar on its left until it is filled, and a
   filled box is soft grey, in colour only, so nothing moves, and it never blocks a save.
   The customer's name and number and the note have none, because they are empty on most
@@ -286,12 +353,13 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 ## Cancelling
 
-- **JOB-49** A job card is never deleted. A card that should not exist is cancelled: the
-  car left before anyone looked at it, or the card was made by mistake. It keeps its number
-  and everything on it, and nothing is emptied first, because the owners check what it held
-  (JOB-64). A visit where someone looked at the car, and the customer pays nothing, ends as
-  No charge instead (NOCHARGE-1, NOCHARGE-2). *v1, changed: v1 deleted a card with no
-  parts, no labour and no payment, and kept a copy in its Deletion History.*
+- **JOB-49** A job card is never deleted. A card that should not exist is cancelled: the car
+  left before anyone looked at it, or the card was made by mistake. It keeps its number and
+  everything on it, and nothing is emptied first, because the owners check what it held
+  (JOB-64); only a part that was bought, or a product, has to leave it (JOB-52). A visit where
+  someone looked at the car, and the customer pays nothing, ends as No charge instead
+  (NOCHARGE-1, NOCHARGE-2). *v1, changed: v1 deleted a card with no parts, no labour and no
+  payment, and kept a copy in its Deletion History.*
 - **JOB-50** Only Office and owners cancel, from the job card's menu (JOB-65). It asks
   first, on a card over the page, with a reason that must be typed, up to 255 characters.
   Its words say what Cancel is for: a card made by mistake, or a car that left before
@@ -304,13 +372,15 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   Cancelled, with the reason, who and when. Every box is locked and looks it, and a send
   is refused. It cannot be brought back: if a card was cancelled by mistake, a new card
   takes a new number. *New.*
-- **JOB-52** A card with parts cannot be cancelled until they are moved, and a settled
-  card can never be (SETTLE-37). *v1: its delete guard. The parts half comes with parts
-  (Phase 6).*
+- **JOB-52** A card with a part that was bought, or with a product, cannot be cancelled until
+  they are taken off it, because a shop is owed and the shelf gave: the refusal names them
+  (PART-14, PART-19, PART-21). A part that is not ordered holds nothing back. A settled card
+  can never be cancelled (SETTLE-37). *v1: its delete guard. The parts half comes with the
+  parts (Phase 6).*
 - **JOB-64** When a card is cancelled, the owners get an alert. It says what the card held,
-  its concerns, its jobs and its labour charge, so a cancelled card with work on it stands
-  out. *v1: `RECORD_DELETED`. v1, changed: v1's alert named only the card. Built with the bell
-  (Phase 6).*
+  its concerns, its jobs with what they came to, and the parts it asked for, so a cancelled
+  card with work on it stands out. *v1: `RECORD_DELETED`. v1, changed: v1's alert named only
+  the card. Built with the bell (Phase 6).*
 
 ## Who may do what
 
@@ -319,9 +389,10 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 - **JOB-54** Floor's form has no customer boxes and no labour box. They are left out,
   never hidden, so they are nowhere in Floor's page, and a send that names them changes
   nothing (ROLE-13, ROLE-16, ROLE-17). A new card from Floor has no customer and a
-  labour charge of 0, and Office prices it after. *v1, changed: v1 sent the boxes hidden
-  and put the saved values back on the server, after a Floor login turned a 5,000 rupee
-  bill into 1 rupee.*
+  labour charge of 0, and Office prices it after. With Job amounts the same is true of each
+  job's amount, Later and the card's total (JOB-73 to JOB-76), and with the parts of every
+  shop and price (PART-31). *v1, changed: v1 sent the boxes hidden and put the saved values
+  back on the server, after a Floor login turned a 5,000 rupee bill into 1 rupee.*
 - **JOB-55** Floor's section is called Workshop Note, with the note alone. For Office and
   owners it is called Customer & Notes. *v1, ROLE-17.*
 - **JOB-56** A role that may not save, like a read-only one added later, does not open
@@ -331,8 +402,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 ## The screen
 
 - **JOB-57** The page is v1's job card, in its order: Car Details, the customer section,
-  Car Concerns, Jobs with the labour charge, then the button. Parts come in their place in
-  Phase 6. *v1, chosen in the lab (`docs/design/`). v1, changed: v1's lists were called
+  Car Concerns, Jobs with the labour charge, then the button. In Phase 6 Spare Parts and then
+  Products come right below the jobs (PART-6), and the card's total before the button
+  (JOB-76). *v1, chosen in the lab (`docs/design/`). v1, changed: v1's lists were called
   Customer Concerns and Job Performed (JOB-33, JOB-34).*
 - **JOB-58** The head stays pinned while the page scrolls, in one row. It says New Job Card,
   or the car with its colour dot, its plate and its number, and the card's menu (JOB-65) is
@@ -378,8 +450,8 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
 
 ## Left out for now
 
-- Parts, one plain list with no link to a job: Parts on the job card (Phase 6). An amount
-  on each job: Job amounts (Phase 6).
+- An amount on each job (JOB-73 to JOB-80), then the car's parts (`docs/rules/parts.md`): the
+  next steps of Phase 6.
 - The Profile button: Car profiles (After). A button comes with its page (ROLE-32).
 - Suggestions as you type, and the concerns list: Phase 6. Photos: After. Warranty cards,
   v1's second kind of card: After.
@@ -395,9 +467,8 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   No charge cards with no job left to do, are on no list: decided with Pending and paid bills
   (2026-12-12). The owners' alert for each one leads to it (JOB-64, NOCHARGE-10), and Car
   profiles (After) lists every visit of a car.
-- The pinned round Save button: with parts (Phase 6), when the form is long enough to need
-  it.
 - The light that runs around the button, the squash on a tap, and the flash on a new row:
   polish, for after go-live if the owners miss them. v1 flashed a row because its Add button
   was far from the new row, and there is no Add button now.
-- v1's warning about clearing a part's name: with parts (Phase 6).
+- Each job's price as it was on the last bill of the same model, in grey, and who did each job:
+  After (Suggested job amounts and Done by, `docs/MODULES.md`).
