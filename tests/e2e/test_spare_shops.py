@@ -411,13 +411,14 @@ def test_shop_56_and_89_the_line_follows_the_typing_and_add_a_discount_opens_its
     expect(line.locator(".pay__after")).to_be_visible()
     page.unroute("**/what-is-left/**")
 
-    # An ask that fails goes again by itself, on a weak network and while the server starts again.
+    # An ask that fails goes again by itself, some seconds later (static/js/ask-again.js), on a weak
+    # network and while the server starts again.
     page.route("**/what-is-left/**", lambda route: route.abort(), times=1)
     amount.fill("15000")
-    expect(row).to_contain_text("47,000 to pay. After this, 31,500 is left.")
+    expect(row).to_contain_text("47,000 to pay. After this, 31,500 is left.", timeout=15_000)
     page.route("**/what-is-left/**", lambda route: route.fulfill(status=502), times=1)
     amount.fill("16000")
-    expect(row).to_contain_text("47,000 to pay. After this, 30,500 is left.")
+    expect(row).to_contain_text("47,000 to pay. After this, 30,500 is left.", timeout=15_000)
 
     # With the amount emptied it saves a discount alone, and its button says so.
     amount.fill("")

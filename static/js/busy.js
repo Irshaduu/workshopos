@@ -189,16 +189,29 @@ function startSending() {
   });
 
   // A form that htmx sends, like New product's card on a purchase, stays as it is when its send
-  // fails, and htmx says nothing by itself. An error after the answer came is not this one, and a
-  // refused form answers 422 with its own words in it (ADR-0016).
-  document.addEventListener("htmx:error", ({ target, detail }) => {
-    if (target.matches?.("form") && !detail.ctx?.response) {
-      notice.show(target, "silent");
+  // fails, and so does a page whose button htmx sends, like a product that was found for it; and
+  // htmx says nothing by itself. An error after the answer came is not this one, and a refused form
+  // answers 422 with its own words in it (ADR-0016). What was sent is asked for by its own name,
+  // because a button may be gone from the page by then. A page that is on its way stops what it
+  // asked for in Safari's engine, which is no failure.
+  function say(sent, answer) {
+    if (sent?.matches("form, button") && !document.querySelector('[data-sending="sent"]')) {
+      notice.show(sent, answer);
+    }
+  }
+  document.addEventListener("htmx:before:request", ({ target }) => {
+    if (target.matches?.("form, button")) {
+      notice.hide();
     }
   });
-  document.addEventListener("htmx:response:error", ({ target, detail }) => {
-    if (target.matches?.("form") && detail.ctx.response.status !== 422) {
-      notice.show(target, "broken");
+  document.addEventListener("htmx:error", ({ detail }) => {
+    if (!detail.ctx?.response) {
+      say(detail.ctx?.sourceElement, "silent");
+    }
+  });
+  document.addEventListener("htmx:response:error", ({ detail }) => {
+    if (detail.ctx.response.status !== 422) {
+      say(detail.ctx.sourceElement, "broken");
     }
   });
 
