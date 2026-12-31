@@ -166,7 +166,14 @@ function follow(long) {
       bringItIn();
     }
   };
-  rows.addEventListener("focusin", (event) => use(event.target, true));
+  // A mouse gives a box the keyboard as it is pressed. So it is in view already, and it may be pressed once
+  // more, to pick its whole figure: the row keeps still until something is typed. A finger has let go by then.
+  let isPressed = false;
+  document.addEventListener("pointerdown", () => (isPressed = true), true);
+  for (const isOver of ["pointerup", "pointercancel", "contextmenu"]) {
+    document.addEventListener(isOver, () => (isPressed = false), true);
+  }
+  rows.addEventListener("focusin", (event) => isPressed || use(event.target, true));
   rows.addEventListener("input", (event) => use(event.target, false));
   use(document.activeElement, true);
   // As the page opens, and then for a row that came, a price that made its column wider, or a box that
