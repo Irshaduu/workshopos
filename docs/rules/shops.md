@@ -428,11 +428,13 @@ Built with payments.
   saved again, and nobody was named.*
 - **SHOP-58** A discount is its own record: its amount, above zero; its day, a money day like a
   payment's; and its note. It lowers what is to pay as a payment does, but moves no cash, and it
-  never changes a part's cost. *v1: `SpareShopDiscount`.*
+  never changes what a part or a product cost. A discount that a stock shop's own bill prints is
+  typed with that bill, and makes its goods cheaper (STOCK-24, STOCK-33). *v1: `SpareShopDiscount`.*
 - **SHOP-59** On the statement a discount is a line of its own (SHOP-83), and in the shop's payments
   it stands with the payment it was saved with (SHOP-47). The reports count it as income on its day,
-  as v1 did, unless the accountant says otherwise, and with it the discounts on the stock shops' own
-  bills (STOCK-24). *v1: "Discounts from shops" on the Profit page. Built with the reports (After).*
+  as v1 did, unless the accountant says otherwise. A discount on a stock shop's own bill is not
+  income too, because that bill's goods cost less by it (STOCK-33). *v1: "Discounts from shops" on
+  the Profit page. Built with the reports (After).*
 
 ## Deleting a payment or a discount
 

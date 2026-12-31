@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
@@ -46,13 +47,14 @@ from apps.suppliers.models import (
 from apps.suppliers.purchase_check import (
     NO_ANSWERS,
     answers_move_goods,
+    as_it_counts,
     check_purchase,
-    figures_of,
     moments_of,
     stands_as_answered,
     typed_as,
 )
-from apps.suppliers.purchase_money import costs_of
+from apps.suppliers.purchase_foot import foot_of
+from apps.suppliers.purchase_money import costs_of, is_above_the_bill
 from apps.suppliers.selectors import (
     MONEY_RECORDS,
     ZERO,
@@ -552,14 +554,20 @@ FREE_GOODS_ALONE = gettext_lazy(
 )
 TOO_MUCH = gettext_lazy("These amounts come to too much. Check each one.")
 WHY_PURCHASE_CHANGES = gettext_lazy("Type why it changes.")
-#: What a change of a purchase calls money: its date, its total and its lines (STOCK-28). The bill's
-#: number is none.
-MONEY_OF_A_PURCHASE = {"bill_date", "total", "lines"}
+GST_TOO_MUCH = gettext_lazy(
+    "This is more than the products themselves, %(goods)s. Type only their GST."
+)
+DISCOUNT_TOO_MUCH = gettext_lazy("This is more than the products with their GST. Check it.")
+#: What its bill adds up from, and a change of a purchase calls money too, with its date (STOCK-28).
+#: The bill's number is none.
+FIGURES_OF_A_BILL = {"lines", "total", "charge", "discount", "gst", "car_parts"}
+MONEY_OF_A_PURCHASE = {"bill_date", *FIGURES_OF_A_BILL}
 
 
 class Asks(Exception):
     """A save of a purchase has something to ask before anything is saved (STOCK-37). It carries
-    what the save would do, with each question, so the page can show them."""
+    what the save would do, with each question; the page asks its own answer for them, which is the
+    same (purchase_check.py)."""
 
     def __init__(self, check):
         super().__init__("A purchase asks before it is saved.")
@@ -583,19 +591,30 @@ def check_typed(typed):
         raise ValidationError(problems)
     if not typed.lines:
         raise ValidationError(NO_GOODS)
-    for box, problem in wrong_sums(typed).items():
-        raise ValidationError({box: [problem]} if box else problem)
+    if wrong := wrong_sums(typed):
+        # What is wrong with the bill as a whole stands alone.
+        raise ValidationError(wrong.get("", wrong))
 
 
 def wrong_sums(typed):
-    """What is wrong with the figures of a bill together, though each is right alone: a total for
-    free goods alone (STOCK-25), or amounts too large for a money column. In words, by the box it is
-    about, "" for the bill as a whole. The page asks the same as a person types."""
-    if not typed.lines_sum and typed.total:
-        return {"total": FREE_GOODS_ALONE}
+    """What is wrong with the figures of a bill together, though each is right alone: a figure for
+    free goods alone (STOCK-25), amounts too large for a money column, and two slips, a GST above
+    what it is on and a discount above all that it is taken from (STOCK-24, STOCK-59). In words, by
+    the box it is about, "" for the bill as a whole. The page asks the same as a person types."""
+    if not typed.lines_sum:
+        # Beside each box that holds something, because that is the one to empty.
+        boxes = "total", "charge", "discount", "gst"
+        return {box: FREE_GOODS_ALONE for box in boxes if getattr(typed, box)}
     if typed.lines_sum > BIGGEST_AMOUNT:
         return {"": TOO_MUCH}
-    return {}
+    wrong, gst = {}, typed.gst
+    if gst is not None and gst > typed.lines_sum + typed.charge:
+        # It names no rate, because the law can change them.
+        wrong["gst"] = GST_TOO_MUCH % {"goods": floatformat(typed.lines_sum, "-2g")}
+        gst = None
+    if is_above_the_bill(typed.lines_sum, typed.charge, typed.discount, gst):
+        wrong["discount"] = DISCOUNT_TOO_MUCH
+    return wrong
 
 
 def add_purchase(workshop, branch, shop_key, key, by, typed, answers=NO_ANSWERS):
@@ -603,8 +622,9 @@ def add_purchase(workshop, branch, shop_key, key, by, typed, answers=NO_ANSWERS)
     many times it is sent (STOCK-19, STOCK-20, STOCK-29). It answers with the purchase saved.
 
     A usual one is saved with no question. One with something to ask raises Asks, unless `answers`
-    are those of the very questions a person saw (STOCK-37); the check runs under the locks, so an
-    older bill or a count saved a moment ago is asked about too. A send under a used key that
+    are those of the very questions a person saw (STOCK-37), and what is typed explains its total
+    (STOCK-24); the check runs under the locks, so an older bill or a count saved a moment ago is
+    asked about too. A send under a used key that
     holds something else raises KeyUsed, and so does one whose purchase was deleted since. A
     turned-off shop raises ShopTurnedOff, and a turned-off product ProductTurnedOff (STOCK-5). A
     spare shop is not found: what it sells is typed as parts (SHOP-1).
@@ -626,7 +646,7 @@ def add_purchase(workshop, branch, shop_key, key, by, typed, answers=NO_ANSWERS)
         products = lock_products(workshop, {line.product for line in typed.lines})
         check = check_purchase(workshop, branch, shop, typed, answers)
         check_goods_may_move(products, (), _goods_of((), typed, check.moments))
-        if not check.questions.answered_by(answers):
+        if check.questions.still_open:
             raise Asks(check)
         purchase = Purchase(
             id=key,
@@ -675,12 +695,12 @@ def change_purchase(
             raise Http404
         lines = lines_of(workshop, branch, purchase)
         saved = typed_as(purchase, lines)
-        wanted = _with_changes(saved, typed, changed)
+        wanted = _with_changes(purchase, saved, typed, changed)
         kept = kept_change(workshop, branch, change_key)
         if kept is not None:
             if kept.record_key != purchase.pk:
                 raise Http404
-            is_again = _is_saved_as(purchase, lines, wanted, answers, is_change=True)
+            is_again = _is_saved_as(purchase, lines, wanted, answers)
             if not is_again or kept.reason != tidy_spaces(reason):
                 raise PurchaseChanged(purchase)
             return purchase
@@ -689,18 +709,14 @@ def change_purchase(
             # What an old page holds is judged with none of someone else's figures (STOCK-29).
             check_typed(wanted)
         moves_goods = answers_move_goods(workshop, branch, wanted, answers, purchase, lines)
-        stays_as_it_is = wanted == saved and not moves_goods
-        if stays_as_it_is and _keeps_its_figures(purchase, wanted, answers):
+        if wanted == saved and not moves_goods:
             return purchase
         if not purchase.shop.is_active:
             raise ShopTurnedOff(purchase.shop)
-        moves = moves_goods or any(
-            getattr(wanted, box) != getattr(saved, box) for box in MONEY_OF_A_PURCHASE
-        )
-        if (moves or answers.reopened) and is_old_page:
+        moves = moves_goods or _moves_money(saved, wanted)
+        if moves and is_old_page:
             raise PurchaseChanged(purchase)
-        if moves and (answers.asked or not answers.reopened):
-            # Put it right, just pressed, opens a card that asks why itself (STOCK-28).
+        if moves:
             _needs_why(reason)
         products = lock_products(
             workshop,
@@ -715,7 +731,7 @@ def change_purchase(
         # Before anything is asked, because no answer can save it.
         there = [line.movement for line in lines]
         check_goods_may_move(products, there, _goods_of(lines, wanted, check.moments))
-        if not check.questions.answered_by(answers):
+        if check.questions.still_open:
             raise Asks(check)
         before = _kept_figures(purchase, lines)
         purchase.bill_number, purchase.bill_date = wanted.bill_number, wanted.bill_date
@@ -749,10 +765,27 @@ def change_purchase(
     return purchase
 
 
-def _with_changes(saved, typed, changed):
+def _with_changes(purchase, saved, typed, changed):
     """A saved purchase as this person wants it: only what they changed, over what it holds now
-    (STOCK-29)."""
-    return replace(saved, **{box: getattr(typed, box) for box in changed})
+    (STOCK-29). `saved` is it as a person would type it. With another figure the page reads the bill
+    again (STOCK-28), so its GST is then what the page holds: another bill of this shop, saved
+    meanwhile, may have changed which one is likely."""
+    if not changed.isdisjoint(FIGURES_OF_A_BILL):
+        changed = changed | {"gst"}
+    wanted = replace(saved, **{box: getattr(typed, box) for box in changed})
+    return as_it_counts(purchase.workshop, purchase.branch, purchase.shop, wanted, purchase)
+
+
+def _moves_money(saved, wanted):
+    return any(getattr(wanted, box) != getattr(saved, box) for box in MONEY_OF_A_PURCHASE)
+
+
+def moves_money(purchase, lines, typed, changed):
+    """Whether these boxes of a change, as they are typed, move something of its purchase that is
+    money or goods, so it asks why (STOCK-28): just as change_purchase() finds it. A figure that was
+    put back moves nothing."""
+    saved = typed_as(purchase, lines)
+    return _moves_money(saved, _with_changes(purchase, saved, typed, changed))
 
 
 def turned_off_goods(
@@ -765,7 +798,7 @@ def turned_off_goods(
     if all(product.is_active for product in products):
         return []
     if purchase is not None:
-        typed = _with_changes(typed_as(purchase, lines), typed, changed)
+        typed = _with_changes(purchase, typed_as(purchase, lines), typed, changed)
     if typed.bill_date is None:
         today = timezone.localdate()
         typed = replace(typed, bill_date=purchase.bill_date if purchase is not None else today)
@@ -775,36 +808,25 @@ def turned_off_goods(
     return [one for one in products if not one.is_active and one.pk in moved]
 
 
-def _keeps_its_figures(purchase, wanted, answers):
-    """Whether a send that changes no box leaves the figures under the lines as they are: nobody
-    opened their question again, or the card was answered as the purchase has it already, as when
-    such a send is sent twice (STOCK-28, STOCK-29)."""
-    if not answers.reopened:
-        return True
-    return answers.gst is not None and figures_of(wanted, answers) == purchase.figures
-
-
 def _needs_why(reason):
     if not tidy_spaces(reason):
         raise ValidationError({"reason": [WHY_PURCHASE_CHANGES]})
 
 
-def _is_saved_as(purchase, lines, typed, answers, *, is_change=False):
+def _is_saved_as(purchase, lines, typed, answers):
     """Whether a saved purchase holds just what this send does, so it is a double tap (STOCK-29):
-    the same boxes, and the same answers. The total may have been answered about, so it is the
-    figures that are compared. A change keeps its own figures while the card asked nothing of them,
-    so there the same total says it."""
+    the same boxes, the same figures under the lines, and the same answers. The figures are
+    compared as the purchase keeps them, because one GST may be the page's own or typed."""
+    place = purchase.workshop, purchase.branch
     if _boxes_of(typed_as(purchase, lines)) != _boxes_of(typed):
         return False
-    if not stands_as_answered(purchase.workshop, purchase.branch, lines, answers):
+    if foot_of(*place, purchase.shop, typed, purchase).figures != purchase.figures:
         return False
-    if is_change and answers.gst is None:
-        return typed.total == purchase.bill_total
-    return figures_of(typed, answers) == purchase.figures
+    return stands_as_answered(*place, lines, answers)
 
 
 def _boxes_of(typed):
-    """What was typed but its total, with each line's key left out: a new line has none yet."""
+    """What was typed over its total, with each line's key left out: a new line has none yet."""
     lines = tuple((line.product, line.quantity, line.amount) for line in typed.lines)
     return kept_as_typed(typed.bill_number), typed.bill_date, lines
 
@@ -824,11 +846,10 @@ def _kept_figures(purchase, lines):
 
 def _set_lines(purchase, saved, typed, check, products, by):
     """Makes a purchase's lines, and its goods on the shelf, just what was typed, in the purchase's
-    own save (STOCK-57, ADR-0046). Each line's goods cost its amount with its share of the bill's
-    GST, other charge and round-off (STOCK-44). A new line and its stock movement have one key, each
-    in its own table."""
+    own save (STOCK-57, ADR-0046). Each line's goods cost its share of what is owed for the
+    purchase (STOCK-44). A new line and its stock movement have one key, each in its own table."""
     workshop, branch = purchase.workshop, purchase.branch
-    costs = costs_of([line.amount for line in typed.lines], check.figures)
+    costs = costs_of([line.amount for line in typed.lines], purchase.total)
     goods = _goods_of(saved, typed, check.moments, costs)
     there = {line.pk: line for line in saved}
     # A line points down to its movement, so it goes first.

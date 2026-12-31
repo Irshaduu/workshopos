@@ -123,7 +123,7 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   and again when the page is sent. After a press the words come only when it is over, with
   the second one of a double-click, because they move what stands under them, and a button
   that moves away is never pressed. Once the row holds something else, they go. The bill's
-  date over the rows and its total under them do the same.
+  date over the rows, and its total and the boxes under them, do the same.
 - A page that asks before it is left with something typed, those lists and the job
   card, asks on our own card, Not saved yet, with Stay here and Leave without saving
   (`templates/components/leave_card.html`, `static/js/leaving.js`): for a tap on a
@@ -132,20 +132,23 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   does, and no page can stop them, so there they still lose what was typed.
 - A long page asks a question at its own place, as soon as it is known, never on a card
   that hides the figures it is about (STOCK-37): on New purchase, a count under its
-  product's row, and a bill that is here already under the two boxes that found it. It
+  product's row, a bill that is here already under the two boxes that found it, and what
+  the bill's total leaves to explain under that total. It
   stands in soft amber with its answers in it (`.ask-here`), and turns calm sand once it
   is answered, so what is left shows at one look. An answer goes with what it was about:
   about anything else the question stands open again, with nothing picked. A save with
   something still open saves nothing: the page comes back at the first thing that needs
   the person, and over its button it says how many are left, fewer as they are done. A
-  question that comes above the box in use never moves that box, because the page
-  scrolls by as much (`holdStill()`, `suppliers/purchase.js`), and in its first half
-  second a question takes no press, because one may be on its way to what stood there
-  (`.ask-here__ways`, `suppliers/purchases.css`). Only what the whole bill leaves to
-  explain, its total, is asked on a card over the page, once the rest is answered. The
-  card stands inside the page's own form, so its answers go with everything that was
-  typed, and closing it loses nothing. It knows what it asked, so an answer never counts
-  for a question nobody saw.
+  question that comes above the box in use, or a line above a tick that was just pressed,
+  never moves it, because the page scrolls by as much (`holdStill()`,
+  `suppliers/purchase.js`), and in its first half second a question takes no press, because
+  one may be on its way to what stood there (`.ask-here__ways`, `suppliers/purchases.css`).
+- Boxes that most papers do not need, like the two under a purchase's total, stand on the
+  page out of sight, and open where the figure that needs them stands (`.bill-left`). They
+  start with what to check first, because a product that was left out looks just like a
+  charge. They stay while one of them holds something or a person is at one, so none goes
+  from under a hand, and they are drawn once: only the words round them change as a person
+  types.
 - A card that asks before a save shows what does not match and says what to check,
   and it sends a person who typed wrong to the box first, because a slip is the
   likeliest reason. Its buttons say what is right or what they do, never only Yes
@@ -189,13 +192,14 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   Safari stops at the caret. Add a part shows its errors so too. It has more
   boxes than a page has room for in one row, so they stand on two rows, and in
   two columns on a phone, and its Save always shows (SHOP-37).
-- A line that the server works out while someone types, like what is left to pay
-  after a payment (SHOP-89), stands on a flat sand tile under its boxes. When a
-  person acts on its figure and the line does not name what it was worked out
-  from, what an older figure gave goes out of sight, for a screen reader too, until
-  the answer is here. So on a slow network, or with none, it never passes for the
-  true one. Fading it is not enough: pale words are hard to read, and a screen
-  reader still reads them as true.
+- What the server works out while someone types, like the price for one on New purchase's
+  rows, what it says of the total, and what is left to pay after a payment (SHOP-89), which
+  stands on a flat sand tile under its boxes: when a person acts on its figure and the line
+  does not name what it was worked out from, what an older figure gave goes out of sight, for
+  a screen reader too, until the answer is here, and its place stays. So on a slow network, or
+  with none, it never passes for the true one. Fading it is not enough: pale words are hard to
+  read, and a screen reader still reads them as true. An ask that failed goes again by itself
+  (`static/js/ask-again.js`).
 - The day money moved is a chip, not a box, because it is almost always today:
   Today in grey, any other day in amber. The browser's own date box lies on
   it, see-through, so a tap opens the device's picker. The tag `date_chip`
@@ -344,8 +348,10 @@ The components, in `static/css/components.css`:
   notice says so (`templates/components/not_sent.html`): at the top of the screen
   on a page, under the button in a card. It says so in other words when the
   server answers that it cannot work. A card closed while the server is asked sends
-  nothing. The price is one short trip more for each save. The browser's own `navigator.onLine` cannot tell: with the Wi-Fi on and no
-  internet behind it, it says there is one.
+  nothing. What htmx sends by itself, like New product's card or a product that was
+  found on New purchase, says so with the same notice when it fails, and stays as it is.
+  The price is one short trip more for each save. The browser's own `navigator.onLine`
+  cannot tell: with the Wi-Fi on and no internet behind it, it says there is one.
 - Server error, not found, permission denied and offline: a page of its
   own (`.state-page`). The first three are `templates/500.html`,
   `404.html` and `403.html`.

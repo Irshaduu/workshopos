@@ -1,7 +1,7 @@
 /* Purchases of stock (docs/rules/stock.md), as the Stock lab chose them from v1's Restock Bills and New
    Bill (ADR-0045), in flat warm tints on white cards: a stock shop's purchase history, the page where a
-   purchase is typed, what it asks at its own places, and the card about its total. A page's head and the
-   panel: page-parts.css. Every size is a token. */
+   purchase is typed, and what it asks at its own places. A page's head and the panel: page-parts.css. Every
+   size is a token. */
 
 @layer page {
   /* ---------- A stock shop's purchases, each a row that opens (STOCK-17) ---------- */
@@ -298,15 +298,17 @@
   }
 
   /* A date box says a year digit by digit as it is typed, so what is wrong with it waits until the two
-     boxes are left, and what is wrong with the total until that box is (.is-in-use, suppliers/purchase.js);
-     and then the box has the edge of every wrong one. */
+     boxes are left, and what is wrong with a box at the foot until that one is (.is-in-use,
+     suppliers/purchase.js); and then the box has the edge of every wrong one. */
   .bill-top:is(:focus-within, .is-in-use) .bill-top__waits,
-  .bill-foot__row:is(:focus-within, .is-in-use) ~ .bill-foot__total-says .bill-foot__waits {
+  .bill-foot__row:is(:focus-within, .is-in-use) ~ .bill-foot__total-says .bill-foot__waits,
+  .bill-left .field:is(:focus-within, .is-in-use) .bill-foot__waits {
     display: none;
   }
 
   .bill-top:not(:focus-within, .is-in-use):has([data-wrong="date"]:not([hidden])) [type="date"],
-  .bill-foot:has([data-wrong="total"]:not([hidden])) .bill-foot__row:not(:focus-within, .is-in-use) .figure-box {
+  .bill-foot:has([data-wrong="total"]:not([hidden])) .bill-foot__row:not(:focus-within, .is-in-use) .figure-box,
+  .bill-left .field:not(:focus-within, .is-in-use):has([data-wrong]:not([hidden])) .figure-box {
     border-color: var(--color-danger);
     box-shadow: inset 0 0 0 1px var(--color-danger);
   }
@@ -317,10 +319,16 @@
     scroll-margin-block: var(--space-12);
   }
 
-  /* ---------- What the bill has to ask, each thing at its own place (STOCK-11, STOCK-36, STOCK-37) ---------- */
+  /* The total also with what the page says of it, which may be what to type in its place. */
+  .bill-foot__row .field__input {
+    scroll-margin-bottom: var(--bill-says-room);
+  }
+
+  /* ---------- What the bill has to ask, each thing at its own place (STOCK-11, STOCK-24, STOCK-36, STOCK-37) ---------- */
   /* Soft amber, and calm sand once it is answered. Its words and what it does stand in the question, so the
-     colour is never alone. */
-  .ask-here {
+     colour is never alone. The boxes under the total are one too, calm once the bill adds up. */
+  .ask-here,
+  .bill-left {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
@@ -348,7 +356,8 @@
     align-self: center;
   }
 
-  .ask-here:has(:checked) {
+  .ask-here:has(:checked),
+  .bill-left:has([data-calm]) {
     border-color: var(--color-border);
     background: var(--color-neutral-soft);
   }
@@ -357,11 +366,18 @@
     color: var(--color-text);
   }
 
-  .ask-here__facts {
+  .ask-here__facts,
+  .bill-left__first,
+  .bill-left__ends {
     overflow-wrap: anywhere;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     text-wrap: pretty;
+  }
+
+  /* What to do first, so it is darker than the help round it. */
+  .bill-left__first {
+    color: var(--color-text);
   }
 
   .ask-here__facts .num {
@@ -378,7 +394,9 @@
   /* A question comes where a press may be on its way to something else, like the next row's box, and an
      answer nobody gave would be a wrong number in silence. So in its first half second it takes no press. As
      a wait before the move, and not as its length, it is there with reduced motion too (base.css). */
-  .ask-here__ways > * {
+  .ask-here__ways > *,
+  .bill-left > *,
+  .bill-left .choice {
     animation: ask-here-comes 1ms 0.5s backwards;
   }
 
@@ -388,8 +406,14 @@
     }
   }
 
-  .ask-here .choice:not(:has(:checked)) {
+  :is(.ask-here, .bill-left) .choice:not(:has(:checked)) {
+    border-color: var(--color-border-control-on-sand);
     background: var(--color-surface);
+  }
+
+  /* A box's usual edge is a hair under the 3 to 1 it needs on the amber and on the sand (tokens.css). */
+  .bill-left .figure-box:not(:has([aria-invalid="true"])) {
+    border-color: var(--color-border-control-on-sand);
   }
 
   /* Under a product's row it is held at the left, as what is wrong with the row is, so a swipe never takes
@@ -706,8 +730,8 @@
     flex: 1 1 var(--stock-box-width);
   }
 
-  /* Beside its box and not under it, so in a narrow column: its lines are made as long as each other. */
-  .bill-foot__row .field__hint {
+  /* In a narrow column, beside its box or under the GST's: its lines are made as long as each other. */
+  :is(.bill-foot__row, .bill-left__gst) .field__hint {
     text-wrap: balance;
   }
 
@@ -717,46 +741,136 @@
     max-width: 100%;
   }
 
-  .bill-foot__says {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2) var(--space-3);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    text-align: right;
+  .bill-foot__box .field__input {
+    font-size: var(--text-lg);
   }
 
-  /* With nothing to say they take no room. */
+  /* On a phone the total's box stands under its name, as wide as the card, or its line of help would break
+     into short pieces beside it. */
+  @media (max-width: 30rem) {
+    .bill-foot__row > div:first-child,
+    .bill-foot__box {
+      flex: 1 1 100%;
+      width: auto;
+    }
+  }
+
+  /* With nothing to say they take no room. The two that say something as a person types stay on the page all
+     the same, so a screen reader hears their first words too. */
   .bill-foot__says:not(:has(*)),
-  .bill-foot__total-says:not(:has(*)),
+  .bill-foot__total-says:not(:has(*)) {
+    position: absolute;
+  }
+
   .bill-foot__before:not(:has(*)) {
     display: none;
   }
 
-  .bill-foot__says .num {
-    display: inline-block;
-  }
-
-  /* What a person should look at again, with its sign. */
-  .bill-foot__mark {
+  /* How the bill adds up to its total: in green that it does, or in amber what to look at, each with its
+     sign, so colour is never alone (STOCK-24). */
+  .bill-foot__good,
+  .bill-foot__look {
     display: flex;
     align-items: baseline;
-    gap: var(--space-1);
-    color: var(--color-warning-text);
-    font-weight: var(--weight-bold);
+    gap: var(--space-2);
+    text-wrap: pretty;
   }
 
-  .bill-foot__mark .icon {
+  .bill-foot__good {
+    color: var(--color-success-text);
+  }
+
+  .bill-foot__look {
+    color: var(--color-warning-text);
+  }
+
+  :is(.bill-foot__good, .bill-foot__look) .icon {
     flex: none;
-    align-self: center;
+    align-self: start;
+    margin-top: 0.15em;
+  }
+
+  .bill-foot__says .num {
+    white-space: nowrap;
+  }
+
+  /* By how much the total is more or less: where it has no room beside the first figure, it goes to the next
+     line whole. */
+  .bill-foot__look strong:not(:first-child) {
+    display: inline-block;
   }
 
   .bill-foot__before {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-    text-align: right;
+  }
+
+  /* Worked out from other figures than the boxes hold now: its answer is on its way, or there is no
+     internet (suppliers/purchase.js), and a green line would call another bill right. It goes out of sight,
+     for a screen reader too, and its place stays. A second after the first new key, so a figure that is
+     typed at once shows nothing of it. The products' own sum follows only the rows. */
+  .bill-foot.is-old :is(#bill-says, #left-first, #left-ends, #gst-help) > *,
+  .bill-foot.is-old #left-car small,
+  .purchase-form:has(.line.is-old) #bill-sum > * {
+    visibility: hidden;
+    transition: visibility 0s 1s;
+  }
+
+  /* The price of each row follows the total and its boxes too, and goes a second later: a total takes more
+     than one to type and to ask about, and every price would blink on every bill. What is offered beside a
+     row follows its own quantity alone, so it stays, also under a finger. */
+  .purchase-form:has(.bill-foot.is-old) .line__price {
+    visibility: hidden;
+    transition: visibility 0s 2s;
+  }
+
+  /* ---------- What else a bill prints under its products (STOCK-24, STOCK-59) ---------- */
+  /* A usual bill never shows them: they stand open while the total asks for a look, while one of them holds
+     something, and while a person is at one, so none goes away from under a hand. */
+  .bill-left:not(:has([data-needed])):not(:focus-within, .is-in-use) {
+    display: none;
+  }
+
+  .bill-left {
+    align-items: start;
+    gap: var(--space-3) var(--space-4);
+    scroll-margin-block: var(--bill-says-room) var(--space-12);
+  }
+
+  .bill-left:focus-visible {
+    outline-offset: 2px;
+  }
+
+  /* The charge and the discount, with the one line about both under them. */
+  .bill-left__two {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .bill-left .field {
+    min-width: 0;
+  }
+
+  .bill-left__hint,
+  .bill-left__wide {
+    grid-column: 1 / -1;
+  }
+
+  .bill-left__wide:not(:has(.choice, span)) {
+    display: none;
+  }
+
+  @media (min-width: 30rem) {
+    .bill-left__two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-1) var(--space-3);
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .bill-left {
+      grid-template-columns: minmax(0, 1fr) var(--bill-gst-width);
+    }
   }
 
   /* The button, and over it how many things the page still needs. */
@@ -794,32 +908,7 @@
     border-top: 1px solid var(--color-border);
   }
 
-  /* ---------- The card about the total (STOCK-24, STOCK-37) ---------- */
-  /* A plain block, never a grid: in a grid Safari keeps all of a legend's words on one line, past
-     the card's edge. */
-  .ask {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .ask > * + * {
-    margin-top: var(--space-2);
-  }
-
-  .ask__title {
-    padding: 0;
-    overflow-wrap: anywhere;
-    color: var(--color-warning-text);
-    font-weight: var(--weight-bold);
-  }
-
-  .ask__choices {
-    display: grid;
-    gap: var(--space-2);
-  }
-
+  /* ---------- An answer to a question ---------- */
   .choice {
     display: flex;
     align-items: center;
@@ -864,10 +953,5 @@
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     font-weight: var(--weight-normal);
-  }
-
-  /* With no script the card stands at the top of the form, on the page's own width. */
-  #ask:not(:modal) {
-    max-width: none;
   }
 }

@@ -40,7 +40,7 @@ from apps.jobs.tests.factories import (
 )
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.suppliers.models import ShopKind
-from apps.suppliers.purchase_money import usual_gst
+from apps.suppliers.purchase_money import USUAL_GST, gst_of
 from apps.suppliers.services import add_cash_purchase
 from apps.suppliers.tests.factories import (
     PurchaseFactory,
@@ -538,20 +538,24 @@ def part_card_rows(member):
 
 def bought_goods(shop, *products):
     """A purchase from a stock shop, with a line for each product and one of it free, as its page
-    shows it: its bill's number and its date, GST and a transport charge under the lines, and a
-    crore with paise, so the accessibility test measures the figures a big workshop has
-    (STOCK-17)."""
+    shows it: its bill's number and its date, and under the lines all that a bill may have, a
+    transport charge, a credit, GST, and parts for a car, which are owed elsewhere (STOCK-24). So a
+    change of it opens with every box, and with a crore with paise the accessibility test measures
+    the figures a big workshop has (STOCK-17)."""
     common = {"workshop": shop.workshop}
-    amount, charge = Decimal("11248650.55"), Decimal("1250.50")
+    amount, charge, credit = Decimal("11248650.55"), Decimal("1250.50"), Decimal("98500.50")
     lines = amount * len(products)
-    gst = usual_gst(lines)
+    gst = gst_of(lines + charge, USUAL_GST)
+    total = (lines + charge + gst - credit).quantize(Decimal("1"))
     purchase = PurchaseFactory(
         shop=shop,
         bill_number="INV/26-27/004521",
         bill_date=timezone.localdate(),
-        total=(lines + gst + charge).quantize(Decimal("1")),
+        total=total,
+        bill_total=total + Decimal("1048650"),
         gst=gst,
         other_charge=charge,
+        discount=credit,
         **common,
     )
     for product in products:
@@ -1044,7 +1048,8 @@ def a_long_bill(member, lines, days_ago=0):
     30 days ago and bought before, so the page has a last price and a count to read for each."""
     shop = ShopFactory(workshop=member.workshop, stock=True)
     dated = timezone.localdate() - timedelta(days=days_ago)
-    sent = {"bill_number": "", "bill_date": dated.isoformat(), "total": str(1000 * lines)}
+    sent = dict.fromkeys(("bill_number", "charge", "discount", "gst"), "")
+    sent |= {"bill_date": dated.isoformat(), "total": str(1000 * lines)}
     for product in ProductFactory.create_batch(lines, workshop=member.workshop):
         StockMovementFactory(
             workshop=member.workshop,

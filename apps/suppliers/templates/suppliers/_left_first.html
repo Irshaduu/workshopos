@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}
+What to do before anything is typed in the boxes under the total (STOCK-24): a product that was left out, or a figure
+typed wrong, is found first. Only while the page cannot say what is left: not when it names a box that the total does
+not need, or money of the shop's account.
+{% endcomment %}{% if not is_unread %}{% if foot.says == "more" or foot.says == "less" %}<span>{% translate "First check the amounts and the total: is a product missing, or a figure typed wrong?" %}</span>{% endif %}{% endif %}

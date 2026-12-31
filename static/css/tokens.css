@@ -227,9 +227,12 @@
     --line-price-wide: 12rem;
     /* How far a row's offer and the line under it reach into its room, so the row keeps its height. */
     --line-offer-reach: 5px;
-    /* A purchase of stock: how wide a box of its bill's top gets, and on a shop's page the columns of a
-       line's quantity and of its amount. */
+    /* A purchase of stock: how wide a box of its bill's top gets, how wide the box of its GST under the
+       total, and the room that a page which comes back there keeps for the words over it; and on a shop's page
+       the columns of a line's quantity and of its amount. */
     --bill-box-width: 18rem;
+    --bill-gst-width: 13rem;
+    --bill-says-room: 8rem;
     --goods-many-width: 16rem;
     --goods-amount-width: 7rem;
     /* The sign-in page (v1): its column, and its tall boxes and button,

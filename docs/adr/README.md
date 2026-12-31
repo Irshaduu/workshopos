@@ -50,9 +50,10 @@ costs.
 | [0043](0043-cancel-bill-and-one-sales-register.md) | Cancel bill, and one sales register | Accepted |
 | [0044](0044-one-set-of-shop-records.md) | One set of shop records, and one record for a shop part | Accepted |
 | [0045](0045-each-lab-starts-from-v1s-layout.md) | Each lab starts from v1's layout, in our look | Accepted |
-| [0046](0046-the-purchase-and-the-shelf.md) | Stock: the purchase in suppliers, the shelf in inventory, and a cost worked out from the shelf's own movements | Accepted; goods before their bill wait until a workshop asks (STOCK-20); its line on a movement's day is replaced by 0048 |
+| [0046](0046-the-purchase-and-the-shelf.md) | Stock: the purchase in suppliers, the shelf in inventory, and a cost worked out from the shelf's own movements | Accepted; goods before their bill wait until a workshop asks (STOCK-20); its line on a movement's day is replaced by 0048, and the one on what goods cost by 0049 |
 | [0047](0047-a-number-is-typed-as-the-bill-prints-it.md) | A number is typed as the bill prints it: a comma where it groups, and a quantity's zeros | Accepted |
 | [0048](0048-one-date-for-a-purchase.md) | One date for a purchase, its bill's, and where its goods stand on the shelf | Accepted |
+| [0049](0049-what-a-shops-bill-has-under-its-products.md) | What a shop's bill has under its products, and what a discount does to a cost | Accepted |
 
 ## Rules
 

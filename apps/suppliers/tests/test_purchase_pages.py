@@ -1,7 +1,7 @@
 """The wiring of New purchase (apps/suppliers/purchase_views.py): the page, what a send answers
-with, what it asks at its own places and on the card about its total, and what the page asks for as
-a bill is typed. The rules themselves are tested at their service and check; a purchase's change,
-its delete and the history in test_purchase_change_pages.py.
+with, what it asks at its own places, and what the page asks for as a bill is typed. The rules
+themselves are tested at their service and check; a purchase's change, its delete and the history in
+test_purchase_change_pages.py.
 
 Who may open each page, and a shop of another workshop: tests/test_permissions.py. Enter, leaving,
 the search and the cards in a real browser: tests/e2e/test_purchases.py.
@@ -11,6 +11,7 @@ import json
 import re
 import uuid
 from decimal import Decimal
+from urllib.parse import urlencode
 
 import pytest
 from django.urls import reverse
@@ -27,28 +28,33 @@ from apps.inventory.models import Product, StockMovement, Unit
 from apps.inventory.selectors import shelf_of, start_of
 from apps.inventory.tests.factories import CategoryFactory, ProductFactory, StockMovementFactory
 from apps.suppliers.models import Purchase
-from apps.suppliers.purchase_money import WhyLeft
 from apps.suppliers.selectors import FOUND_MOST
 from apps.suppliers.services import delete_purchase
 from apps.suppliers.tests.factories import ShopFactory, ShopPaymentFactory
 from apps.suppliers.tests.purchases import (
+    CHECK_FIRST,
+    MATCHES_AT_18,
     a_bill,
     a_line,
     a_row_in,
     ago,
     as_sent,
+    box_in,
     branch_of,
     content,
     counted,
     counts_in,
     fill,
+    is_calm,
     needs_in,
     part_of,
-    question_in,
     save,
     save_answered,
     saved_lines,
+    says_in,
+    shows_boxes,
     starts_at,
+    tick_in,
     under_the_date,
     words_of,
 )
@@ -108,11 +114,6 @@ def typed(office, shop, *lines, total, key=None, **boxes):
     return office.post(address, sent), sent
 
 
-def answered(office, page, **answers):
-    """Sends the page again with its card's own button, and these answers."""
-    return sent_again(office, page, answered="1", **answers)
-
-
 def sent_again(office, page, **boxes):
     """Sends a page that came back, with these boxes and answers over what it holds."""
     address, sent = as_sent(page)
@@ -121,6 +122,23 @@ def sent_again(office, page, **boxes):
 
 def number_of(product):
     return shelf_of(product.workshop, branch_of(product.workshop), product).number
+
+
+def part_says(html, box):
+    """What one part of a page or of an answer says, by its id."""
+    mark = html.index(f' id="{box}"')
+    tag = html[html.rindex("<", 0, mark) + 1 : mark].split()[0]
+    return words_of(html[html.index(">", mark) + 1 : html.index(f"</{tag}>", mark)])
+
+
+def state_of(html):
+    """How the boxes under the total stand, as the page's styles and its script read it."""
+    return part_of(html, 'id="left-state"', "</span>")
+
+
+def own_gst(html):
+    """The GST that the page works out, for its box."""
+    return re.search(r'data-own-gst="([^"]*)"', state_of(html))[1]
 
 
 # The page (STOCK-19, STOCK-20, STOCK-22, STOCK-23).
@@ -205,7 +223,8 @@ def test_stock_20_it_tells_office_to_get_the_bill_first(office, shop):
     page = words_of(content(office.get(new_address(shop))))
 
     assert "Type it from the shop's bill. If the bill has not come, get it first." in page
-    assert "Total on the bill This bill only, without an old balance or a payment." in page
+    total = "With GST and transport, after any amount taken off. Without the old balance."
+    assert f"Total to pay on this bill {total}" in page
     assert "Not priced" not in page
 
 
@@ -314,7 +333,9 @@ def test_stock_22_a_refused_bill_says_why_and_keeps_what_was_typed(
     assert needs_in(page.text) == "Not saved yet. One thing above needs you."
     assert not Purchase.objects.exists()
     _address, again = as_sent(page)
-    kept = {name: value for name, value in sent.items() if name != "csrfmiddlewaretoken"}
+    # But for what the page itself puts there: its token, and the GST that it works out.
+    own = {"csrfmiddlewaretoken", "gst", "gst_own"}
+    kept = {name: value for name, value in sent.items() if name not in own}
     assert {name: again[name] for name in kept} == kept
 
 
@@ -555,132 +576,466 @@ def test_stock_26_the_card_names_the_shop_and_the_hint_stands_under_both_boxes(o
     )
 
 
-# The card about the total (STOCK-24, STOCK-37).
+# What the total says, and what else the bill prints under its products (STOCK-24, STOCK-59).
 
 
-def test_stock_24_a_bill_that_says_more_asks_why_and_keeps_the_answer(office, shop, oil):
+def test_stock_24_a_usual_bill_never_shows_the_boxes_under_its_total(office, shop, oil):
+    page = office.get(new_address(shop))
+    assert not shows_boxes(page.text)
+    # They are on the page all the same, empty, so none is ever drawn again while it is typed in.
+    assert [box_in(page.text, box) for box in ("charge", "discount", "gst")] == ["", "", ""]
+
+    for total in ("11800", "10500"):
+        answer = read(office, shop, (oil, "10", "10000"), total=total)
+        assert not shows_boxes(answer.text)
+
+
+def test_stock_24_a_total_that_is_more_opens_them_and_a_charge_explains_it(office, shop, oil):
     key = uuid.uuid7()
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="10500", key=key)
+    page, _sent = typed(office, shop, (oil, "10", "10000"), total="12095", key=key)
 
-    card = words_of(question_in(content(page)))
-    assert "The products come to 10,000. The bill says 10,500: 500 more. Why?" in card
-    assert "Another charge, like transport Kept with this purchase: 500." in card
-    assert "GST on these products" in card
-    assert "18% of them is 1,800. Empty when the bill adds none." in card
+    assert says_in(page.text) == "The products with GST are 11,800 . This total is 295 more."
+    assert shows_boxes(page.text)
+    # The page's own GST stands in its box, ready to type over, with where it comes from.
+    assert box_in(page.text, "gst") == box_in(page.text, "gst_own") == "1800"
+    assert part_says(page.text, "gst-help") == (
+        "Worked out at 18%. If the bill says another GST, type it: CGST and SGST together, or "
+        "IGST, not on parts for a car."
+    )
+    assert part_says(page.text, "left-hint") == (
+        "Type it as the bill prints it. Parts for a car are no charge: they have a tick of their "
+        "own. Never an old balance, a payment or an advance: those are in the account already."
+    )
+    # What to do first stands over the boxes, and a payment is no word of a total that is more.
+    assert part_says(page.text, "left-first") == CHECK_FIRST
+    assert page.text.index(' id="left-first"') < page.text.index('class="bill-left__two"')
+    assert part_says(page.text, "left-ends") == ""
+    assert needs_in(page.text) == "Not saved yet. One thing above needs you."
+    assert starts_at(page.text) == "bill-left"
     assert not Purchase.objects.exists()
 
-    answer = answered(office, page, why="charge")
+    answer = sent_again(office, page, charge="250")
 
     purchase = Purchase.objects.get(pk=key)
     assert answer.url == f"{page_of(shop)}#purchase-{key}"
-    assert (purchase.total, purchase.other_charge, purchase.gst) == (D("10500"), D("500"), 0)
+    assert (purchase.total, purchase.other_charge, purchase.gst) == (D("12095"), 250, 1845)
 
 
-def test_stock_24_a_bill_that_says_less_offers_its_own_answers(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="9500")
+def test_stock_24_a_total_that_is_less_says_what_a_discount_may_be(office, shop, oil):
+    """A credit note, or goods given back, which go one way (STOCK-66)."""
+    answer = read(office, shop, (oil, "10", "10000"), total="10620")
 
-    card = words_of(question_in(content(page)))
-    assert "The products come to 10,000. The bill says 9,500: 500 less. Why?" in card
-    kept = "Kept with this purchase: 500. Not for goods given back."
-    assert f"A discount or a credit on the bill {kept}" in card
-    assert "Goods given back to the shop are taken off Put them right on the purchase" in card
-    assert "Another charge" not in card
+    # A shop's first bill whose total is above its amounts has a GST.
+    assert says_in(answer.text) == "The products with GST are 11,800 . This total is 1,180 less."
+    assert part_says(answer.text, "left-hint") == (
+        "Type it as the bill prints it. A credit note's amount goes in Discount. So does what the "
+        "bill takes off for goods given back: then count the product, and leave the purchase it "
+        "came with as its own bill says. Never an old balance, a payment or an advance: those are "
+        "in the account already."
+    )
+    assert part_says(answer.text, "left-first") == CHECK_FIRST
+    payment = "A payment is typed in Record a payment, not here."
+    assert part_says(answer.text, "left-ends") == payment
+    # A total that is less has no parts for a car on top of it.
+    assert tick_in(answer.text) is None
+
+    boxes = {"total": "10620", "discount": "1,180.00"}
+    answer = read(office, shop, (oil, "10", "10000"), **boxes)
+    assert says_in(answer.text) == MATCHES_AT_18
+    assert part_says(answer.text, "left-first") == part_says(answer.text, "left-ends") == ""
+    # They stay while one of them holds something, calm now, and the price for one is lower.
+    assert shows_boxes(answer.text) and is_calm(answer.text)
+    assert row_says(answer, oil) == "1,062 per litre 10 litres, not 10 cans?"
 
 
 @pytest.mark.parametrize(
-    ("total", "why", "to_do"),
+    ("total", "boxes", "says"),
     [
-        ("10500", "car", "Now type the parts for a car in Spare shops: 500."),
+        ("11800", {}, MATCHES_AT_18),
+        # The paise that a shop rounds are no word of the page (STOCK-49).
+        ("11800.40", {}, MATCHES_AT_18),
+        ("10500", {}, "Matches the bill. GST 5% is added."),
+        ("12800", {"gst": "2,800.00"}, "Matches the bill. GST is added: 2,800 ."),
+        ("10250", {"charge": "250", "gst": ""}, "Matches the bill. No GST is added."),
+        ("9500", {}, "The products are 10,000 . This total is 500 less."),
+        ("12400", {"charge": "250"}, "The products with GST and the charge are 12,095 . 305 more"),
+        ("10100", {"discount": "1180"}, "The products with GST, less the discount, are 10,408 ."),
         (
-            "9500",
-            "back",
-            "Now change the purchase the goods given back came with: fewer of them, and 500 less "
-            "in its total.",
+            "10600",
+            {"charge": "250", "discount": "1000"},
+            "The products with GST, with the charge and less the discount, are 10,870 .",
         ),
+        ("9500", {"charge": "250"}, "The products and the charge are 10,250 . 750 less"),
+        ("8000", {"discount": "1000"}, "The products, less the discount, are 9,000 ."),
+        (
+            "8300",
+            {"charge": "250", "discount": "1000"},
+            "The products, with the charge and less the discount, are 9,250 .",
+        ),
+        ("11800", {"discount": "271"}, "This total matches without the discount. Empty its box"),
+        ("11800", {"charge": "250"}, "This total matches without the charge. Empty its box, or"),
+        (
+            "11800",
+            {"charge": "250", "discount": "271"},
+            "This total matches without the charge and the discount. Empty their boxes, or check",
+        ),
+        ("", {}, ""),
+        ("about 11,800", {}, ""),
     ],
 )
-def test_stock_24_an_answer_that_leaves_something_to_do_says_it(
-    office, shop, oil, total, why, to_do
+def test_stock_24_the_line_under_the_total_says_how_the_bill_adds_up(
+    office, shop, oil, total, boxes, says
 ):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total=total)
+    own = {"gst": "1800", "gst_own": "1800"}
 
-    answer = answered(office, page, why=why)
+    said = says_in(read(office, shop, (oil, "10", "10000"), total=total, **own | boxes).text)
 
-    # Either way this purchase is owed for its own products alone.
-    assert Purchase.objects.get().total == D("10000")
+    # Each figure stands beside its words, and only the start of a long sentence is written here.
+    for words in re.split(r"(?<= \.) (?=\d)", says):
+        assert words in said
+    assert bool(said) == bool(says)
+
+
+def test_stock_59_a_bill_with_no_gst_where_one_is_likely_is_marked(office, member, shop, oil):
+    """At a shop's first bill, and when one of its last bills had it. It stops no save."""
+    way_out = (
+        "Type each amount before GST, and the total with GST. If the bill has no GST, or only "
+        "amounts with GST, save it as it is."
+    )
+
+    def says():
+        answer = read(office, shop, (oil, "4", "4000"), total="4000")
+        assert "bill-foot__look" in answer.text
+        assert not shows_boxes(answer.text)
+        return says_in(answer.text)
+
+    assert says() == f"No GST is added. {way_out}"
+    save(member, shop, a_bill(a_line(oil), total="11800", bill_date=ago(9)))
+    assert says() == f"No GST is added. The last bill had it. {way_out}"
+    save(member, shop, a_bill(a_line(oil), total="10000", bill_date=ago(2)))
+    assert says() == f"No GST is added. An earlier bill had it. {way_out}"
+
+    _answer, _sent = typed(office, shop, (oil, "4", "4000"), total="4000")
+    assert Purchase.objects.count() == 3
+
+
+def test_stock_24_a_gst_the_bill_prints_is_typed_over_the_pages_own(office, shop, oil):
+    page, _sent = typed(office, shop, (oil, "10", "10000"), total="12800")
+
+    # 28% of 10,000 explains it all.
+    sent_again(office, page, gst="2,800.00")
+
+    purchase = Purchase.objects.get()
+    assert (purchase.total, purchase.gst, purchase.other_charge) == (D("12800"), 2800, 0)
+
+
+def test_stock_59_a_typed_gst_stays_while_the_rest_is_typed_and_the_pages_own_follows(
+    office, shop, oil
+):
+    """The answer never draws the box again: it hands the page's script the figure for it."""
+    own = {"gst": "1800", "gst_own": "1800"}
+
+    answer = read(office, shop, (oil, "10", "10000"), total="10620", discount="1000", **own)
+    assert own_gst(answer.text) == "1620"
+    assert 'name="gst"' not in answer.text
+
+    typed_one = {"gst": "2800", "gst_own": "1800"}
+    answer = read(office, shop, (oil, "10", "10000"), total="12900", **typed_one)
+    assert says_in(answer.text) == "The products with GST are 12,800 . This total is 100 more."
+    assert part_says(answer.text, "gst-help") == (
+        "CGST and SGST together, or IGST, not on parts for a car."
+    )
+    # On the whole page, which comes back without the script, the box itself holds each.
+    page, _sent = typed(office, shop, (oil, "10", "10000"), total="12900", **typed_one)
+    assert (box_in(page.text, "gst"), box_in(page.text, "gst_own")) == ("2800", "1800")
+
+
+def test_stock_24_a_gst_above_the_products_and_a_discount_above_all_are_slips(office, shop, oil):
+    page, _sent = typed(office, shop, (oil, "10", "1000"), total="1500")
+
+    again = sent_again(office, page, gst="50000", discount="49500")
+
+    slip = "This is more than the products themselves, 1,000. Type only their GST."
+    assert part_says(again.text, "gst-says") == slip
+    assert box_in(again.text, "gst") == "50000"
+    # A GST that is wrong itself explains no discount.
+    slip = "This is more than the products with their GST. Check it."
+    assert part_says(again.text, "discount-says") == slip
+    assert needs_in(again.text) == "Not saved yet. 2 things above need you."
+    assert starts_at(again.text) == "purchase-discount"
+    assert not Purchase.objects.exists()
+
+
+def test_stock_24_a_discount_is_typed_with_the_minus_that_its_paper_has(office, shop, oil):
+    key = uuid.uuid7()
+
+    typed(office, shop, (oil, "10", "10000"), key=key, total="10620", discount="-1,180.00")
+
+    assert Purchase.objects.get(pk=key).discount == 1180
+
+
+@pytest.mark.parametrize("box", ["charge", "discount", "gst"])
+def test_stock_24_a_box_that_holds_no_number_says_so_once_it_is_left(office, shop, oil, box):
+    """And it stops the save, also when the rest matches the bill."""
+    boxes = {"total": "11800", box: "2,95"}
+
+    answer = read(office, shop, (oil, "10", "10000"), **boxes)
+    says = part_of(answer.text, f'id="{box}-says"', "</div>")
+    assert f'class="field__error bill-foot__waits" data-wrong="{box}" data-of="2,95"' in says
+    assert shows_boxes(answer.text)
+    # Nothing is said of the total from what a box does not hold (STOCK-37).
+    assert (says_in(answer.text), is_calm(answer.text)) == ("", False)
+    less = read(office, shop, (oil, "10", "10000"), **boxes | {"total": "10620"}).text
+    assert [part_says(less, part) for part in ("bill-says", "left-first", "left-ends")] == [""] * 3
+
+    page, _sent = typed(office, shop, (oil, "10", "10000"), **boxes)
+    assert part_says(page.text, f"{box}-says") == "Type it in numbers, like 10600 or 10,600.50."
+    assert "bill-foot__waits" not in part_of(page.text, f'id="{box}-says"', "</div>")
+    assert needs_in(page.text) == "Not saved yet. One thing above needs you."
+    assert starts_at(page.text) == f"purchase-{box}"
+    assert not Purchase.objects.exists()
+
+
+def test_stock_22_the_search_works_beside_a_figure_that_cannot_be_read(office, shop, oil):
+    """With no script the whole page is sent for it, and nothing on it is judged yet."""
+    _address, sent = as_sent(office.get(new_address(shop)))
+    sent = fill(sent, oil, "10", "10000")
+
+    for ways in ({"do": "find"}, {"do": "add"}):
+        boxes = {"find": "castrol", "add": oil.pk, "gst": "18%", "total": "11800"}
+        page = office.post(f"{new_address(shop)}?{urlencode(ways)}", sent | boxes)
+        assert page.status_code == 200
+        assert box_in(page.text, "gst") == "18%"
+        # Nor is anything said of the total, which was worked out without it.
+        assert says_in(page.text) == ""
+
+
+def test_stock_37_a_row_half_typed_is_one_thing_with_what_the_total_then_leaves(
+    office, shop, oil, grease
+):
+    rows = (oil, "10", "5000"), (grease, "", "5000")
+
+    page, _sent = typed(office, shop, *rows, total="11800")
+
+    assert needs_in(page.text) == "Not saved yet. One thing above needs you."
+
+
+def test_stock_59_a_gst_at_a_shop_that_had_none_leaves_the_boxes_open_under_a_green_line(
+    office, member, shop, oil
+):
+    """A transport of 500 on 10,000 looks like a GST of 5%, and is typed in its own box."""
+    save(member, shop, a_bill(a_line(oil, "1", "900"), bill_date=ago(9)))
+
+    answer = read(office, shop, (oil, "10", "10000"), total="10500")
+    assert says_in(answer.text) == "Matches the bill. GST 5% is added."
+    assert shows_boxes(answer.text) and is_calm(answer.text)
+
+    answer = read(office, shop, (oil, "10", "10000"), total="10500", charge="500")
+    assert says_in(answer.text) == "Matches the bill. No GST is added."
+
+
+def test_stock_23_goods_of_a_bill_that_a_credit_paid_whole_say_free_goods(office, shop, oil):
+    answer = read(office, shop, (oil, "10", "10000"), total="0", discount="11800")
+
+    assert says_in(answer.text) == MATCHES_AT_18
+    assert row_says(answer, oil).startswith("Free goods")
+
+
+# Parts for a car on the same bill (STOCK-24).
+
+
+def test_stock_24_parts_for_a_car_are_ticked_and_owed_in_spare_shops(office, member, shop, oil):
+    """The notice says to see that they stand there once: a part is often typed when ordered."""
+    save(member, shop, a_bill(a_line(oil, "1", "1000"), total="1180", bill_date=ago(9)))
+    page, _sent = typed(office, shop, (oil, "10", "10000"), total="14160")
+    assert says_in(page.text).endswith("This total is 2,360 more.")
+    assert tick_in(page.text) == ("2360.00", False)
+    said = "Parts for a car, on the same bill Not owed here. They belong in Spare shops: 2,360."
+    assert part_says(page.text, "left-car") == said
+
+    answer = sent_again(office, page, car_parts="2360.00")
+
+    # This purchase is owed for its own products alone, and the page opens where that is said.
+    assert Purchase.objects.get(bill_total=D("14160")).total == D("11800")
     said = notices_of(answer)
-    assert said[0].startswith("Purchase of 10,000 from Malabar Lubes saved.")
-    assert said[1:] == [to_do]
-    # Where the page opens, so it is seen (STOCK-17).
+    assert said[0].startswith("Purchase of 11,800 from Malabar Lubes saved.")
+    assert said[1:] == [
+        "Parts for a car on this bill: 2,360. See that they stand in Spare shops once, with their "
+        "price."
+    ]
     assert "#" not in answer.url
 
 
-def test_stock_24_something_typed_wrong_saves_nothing_and_keeps_the_page(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="10500")
+def test_stock_37_a_tick_counts_for_its_own_amount_and_waits_while_another_is_left(
+    office, member, shop, oil
+):
+    """The total is typed again digit by digit, and comes back to what it was."""
+    save(member, shop, a_bill(a_line(oil, "1", "1000"), total="1180", bill_date=ago(9)))
 
-    again = answered(office, page, why="wrong")
+    def ticks(total, **tick):
+        answer = read(office, shop, (oil, "10", "10000"), total=total, **tick)
+        waits = re.search(r'name="car_parts_kept" value="([^"]*)"', answer.text)
+        return tick_in(answer.text), waits and waits[1]
 
-    assert not Purchase.objects.exists()
-    assert 'id="ask"' not in again.text
-    assert notices_of(again) == ["Nothing is saved yet. Check each amount and the total."]
-    _address, kept = as_sent(again)
-    amount = next(value for name, value in kept.items() if name.startswith("amount-"))
-    assert (kept["total"], amount) == ("10500", "10000")
+    assert ticks("14160", car_parts="2360.00") == (("2360.00", True), None)
+    assert ticks("141", car_parts="2360.00") == (None, "2360.00")
+    assert ticks("14160", car_parts_kept="2360.00") == (("2360.00", True), None)
+    # Another amount is asked about again, and an answer to it is a new one.
+    assert ticks("14260", car_parts="2360.00") == (("2460.00", False), "2360.00")
+    newer = {"car_parts": "2460.00", "car_parts_kept": "2360.00"}
+    assert ticks("14260", **newer) == (("2460.00", True), None)
 
-
-def test_stock_24_a_gst_the_bill_prints_is_typed_on_the_card(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="12800")
-
-    # 28% of 10,000 explains it all, so no answer is needed beside it.
-    asked = answered(office, page, gst="2800")
-    assert "Nothing is left to explain." in words_of(question_in(content(asked)))
-    answered(office, asked)
-
-    purchase = Purchase.objects.get()
-    assert (purchase.total, purchase.gst, purchase.other_charge) == (D("12800"), D("2800"), 0)
-
-
-def test_stock_24_a_gst_above_the_products_is_a_slip_and_saves_nothing(office, shop, oil):
-    """It would go into what each litre cost: 50,000 on 1,000 of oil."""
-    page, _sent = typed(office, shop, (oil, "10", "1000"), total="1500")
-
-    again = answered(office, page, gst="50000", why="discount")
-
-    card = question_in(again.text)
-    assert "This is more than the products themselves, 1,000. Type only their GST." in card
-    assert 'name="gst" value="50000"' in card
-    assert not Purchase.objects.exists()
+    said = read(office, shop, (oil, "10", "10000"), total="14160", car_parts="2360.00").text
+    assert 'data-of="14160|||own|2360.00"' in state_of(said)
+    assert shows_boxes(said)
+    parts = "Parts for a car: 2,360 , which belong in Spare shops."
+    assert (says_in(said), part_says(said, "left-first")) == (f"{MATCHES_AT_18} {parts}", "")
 
 
-def test_stock_37_something_typed_wrong_closes_the_card_whatever_the_gst_says(office, shop, oil):
-    """1,000 of oil typed as 100, so its true GST of 180 is above it: just when a person goes back
-    to check, and that answer saves nothing and needs no other."""
-    page, _sent = typed(office, shop, (oil, "10", "100"), total="1180")
+def test_stock_24_a_box_that_the_total_does_not_need_offers_no_tick_until_it_was_tried(
+    office, shop, oil
+):
+    """A scheme that is in the amounts already was typed as a discount: ticked as parts for a car,
+    the bill would add up, and owe too little. A bill with both is saved from the page that came
+    back."""
+    boxes = {"total": "11800", "discount": "271"}
 
-    back = answered(office, page, gst="180", why="wrong")
+    answer = read(office, shop, (oil, "10", "10000"), **boxes)
+    assert says_in(answer.text).startswith("This total matches without the discount.")
+    assert tick_in(answer.text) is None
+    # That is the one thing to do.
+    assert part_says(answer.text, "left-first") == part_says(answer.text, "left-ends") == ""
 
-    assert "Nothing is saved yet. Check each amount and the total." in " ".join(notices_of(back))
-    assert not Purchase.objects.exists()
-
-
-def test_stock_37_something_typed_wrong_needs_no_gst_that_can_be_read(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="10500")
-
-    closed = answered(office, page, gst="18%", why="wrong")
-
-    assert 'id="ask"' not in closed.text
-    assert "Nothing is saved yet. Check each amount and the total." in notices_of(closed)
-    assert starts_at(closed.text) == "purchase-total"
+    page, _sent = typed(office, shop, (oil, "10", "10000"), **boxes)
+    assert tick_in(page.text) == ("271.00", False)
 
 
-def test_stock_24_a_gst_as_big_as_the_products_is_taken(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "1000"), total="2500")
+def test_stock_24_free_goods_alone_match_and_say_nothing_of_a_gst(office, shop, oil):
+    assert says_in(read(office, shop, (oil, "4", "0"), total="0").text) == "Matches the bill."
 
-    # The card asks again about what the new GST leaves, and then it is saved.
-    asked = answered(office, page, gst="1000", why="charge")
-    answered(office, asked, why="charge")
 
-    assert Purchase.objects.get().gst == D("1000")
+def test_stock_59_with_no_product_left_the_pages_own_gst_goes_too(office, shop, oil):
+    """Kept, it would pass for one that a person typed."""
+    page, _sent = typed(office, shop, total="11800", gst="1800", gst_own="1800")
+
+    assert (box_in(page.text, "gst"), box_in(page.text, "gst_own")) == ("", "")
+
+
+def test_stock_24_a_tick_that_waits_holds_no_box_open(office, shop, oil):
+    answer = read(office, shop, (oil, "10", "10000"), total="11800", car_parts_kept="2360.00")
+
+    assert not shows_boxes(answer.text)
+
+
+# Money that is in the shop's account already (STOCK-65).
+
+
+def test_stock_65_an_old_balance_typed_into_the_bill_is_named_and_stops_no_save(
+    office, member, shop, oil
+):
+    """The total itself is typed again, so no box opens for it: typed there, with the total as it
+    is, the old balance would be owed twice."""
+    save(member, shop, a_bill(a_line(oil, "4", "3389.83"), total="4000", bill_date=ago(9)))
+    named = (
+        "4,000 more than the products with GST. That is the old balance. Type this bill's total "
+        "alone: 11,800 ."
+    )
+    answer = read(office, shop, (oil, "10", "10000"), total="15800")
+    assert says_in(answer.text) == named
+    assert not shows_boxes(answer.text)
+    page, _sent = typed(office, shop, (oil, "10", "10000"), total="15800")
+    assert says_in(page.text) == named
+    assert needs_in(page.text) == "Not saved yet. One thing above needs you."
+    assert starts_at(page.text) == "purchase-total"
+    # A true charge of that very sum is typed here, once the page came back.
+    assert shows_boxes(page.text)
+
+    # Typed as a charge the bill adds up, and the words stay: a green line would call it right.
+    boxes = {"total": "15800", "charge": "4000"}
+    answer = read(office, shop, (oil, "10", "10000"), **boxes)
+    assert says_in(answer.text) == named
+    assert not is_calm(answer.text)
+    sent_again(office, page, charge="4000")
+    assert Purchase.objects.get(bill_total=D("15800")).other_charge == 4000
+
+
+def test_stock_65_an_advance_that_the_bill_takes_off_is_named(office, member, shop, oil):
+    save(member, shop, a_bill(a_line(oil, "1", "1000"), total="1180", bill_date=ago(9)))
+    ShopPaymentFactory(workshop=member.workshop, shop=shop, amount=D("5180"))
+
+    answer = read(office, shop, (oil, "10", "10000"), total="7800")
+
+    assert says_in(answer.text) == (
+        "4,000 less than the products with GST. That is the advance you paid. Type the total "
+        "before it is taken off: 11,800 ."
+    )
+    assert not shows_boxes(answer.text)
+
+
+def test_stock_65_at_a_shop_with_no_gst_the_advance_speaks_of_none(office, member, shop, oil):
+    save(member, shop, a_bill(a_line(oil, "4", "4000"), bill_date=ago(9)))
+    ShopPaymentFactory(workshop=member.workshop, shop=shop, amount=D("8000"))
+
+    said = says_in(read(office, shop, (oil, "10", "10000"), total="6000").text)
+
+    assert said.startswith("4,000 less than the products. That is the advance you paid.")
+
+
+@pytest.mark.parametrize(
+    ("balance", "boxes", "says"),
+    [
+        pytest.param(
+            "4000",
+            {"total": "16095", "charge": "250"},
+            "4,000 more than this bill comes to. That is the old balance. Type this bill's total "
+            "alone: 12,095 .",
+            id="beside a transport",
+        ),
+        pytest.param(
+            "4000",
+            {"total": "14000", "gst": "0"},
+            "4,000 more than the products. That is the old balance. Type this bill's total alone: "
+            "10,000 .",
+            id="with no GST",
+        ),
+        pytest.param(
+            "4000",
+            {"total": "11800", "charge": "4000"},
+            "This total matches without the charge. That is the old balance. Empty its box.",
+            id="in its box alone",
+        ),
+        pytest.param(
+            "-4000",
+            {"total": "11800", "discount": "4000"},
+            "This total matches without the discount. That is the advance you paid. Empty its box.",
+            id="an advance in its box alone",
+        ),
+        pytest.param(
+            "-20000",
+            {"total": "0"},
+            "11,800 less than the products with GST. That is the advance you paid. Type the total "
+            "before it is taken off.",
+            id="an advance that pays it whole",
+        ),
+    ],
+)
+def test_stock_65_each_way_it_was_typed_says_what_to_put_right(
+    office, member, shop, oil, balance, boxes, says
+):
+    save(member, shop, a_bill(a_line(oil, "1", "1000"), total="1180", bill_date=ago(9)))
+    left = D("1180") - D(balance)
+    if left > 0:
+        ShopPaymentFactory(workshop=member.workshop, shop=shop, amount=left)
+    else:
+        more = a_bill(a_line(oil, "1", str(-left)), bill_date=ago(8), gst="0")
+        save(member, shop, more)
+
+    answer = read(office, shop, (oil, "10", "10000"), **{"gst_own": "1800", "gst": "1800"} | boxes)
+
+    assert says_in(answer.text) == says
+    assert not is_calm(answer.text)
+    # The page knows what it is, so it sends nobody to look for something else.
+    assert part_says(answer.text, "left-first") == part_says(answer.text, "left-ends") == ""
 
 
 def test_stock_22_the_product_search_reads_no_more_than_the_stock_lists_does(office, shop, oil):
@@ -693,60 +1048,6 @@ def test_stock_22_the_product_search_reads_no_more_than_the_stock_lists_does(off
     assert "x" * longest not in found
 
 
-def test_stock_24_the_gst_box_emptied_says_the_bill_adds_none(office, member, shop, oil):
-    """The question starts with the usual GST when this shop's last bill had it (STOCK-24)."""
-    save(member, shop, a_bill(a_line(oil, "1", "1000"), total="1180", bill_date=ago(9)))
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="10500")
-    card = question_in(content(page))
-    assert 'name="gst" value="1800"' in card
-    assert "The bill says 10,500: 1,300 less. Why?" in words_of(card)
-
-    asked = answered(office, page, gst="")
-    assert "The bill says 10,500: 500 more. Why?" in words_of(question_in(content(asked)))
-    answered(office, asked, why="charge")
-
-    purchase = Purchase.objects.get(total=D("10500"))
-    assert (purchase.gst, purchase.other_charge) == (0, D("500"))
-
-
-def test_stock_24_a_gst_nobody_can_read_brings_the_card_back_with_its_words(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="12800")
-
-    again = answered(office, page, gst="28 percent", why="charge")
-
-    card = question_in(content(again))
-    assert 'id="purchase-gst_error"' in card
-    assert 'value="28 percent"' in card
-    # Its help is there each time the card comes.
-    assert "18% of them is 1,800. Empty when the bill adds none." in words_of(card)
-    assert not Purchase.objects.exists()
-
-
-def test_stock_37_a_card_with_no_answer_comes_again_and_says_so(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="10500")
-    assert "Nothing is saved yet. Answer each question here." not in words_of(content(page))
-
-    again = answered(office, page)
-
-    card = words_of(question_in(content(again)))
-    assert "Nothing is saved yet. Answer each question here." in card
-    assert not Purchase.objects.exists()
-
-
-def test_stock_37_what_a_closed_card_still_holds_answers_nothing(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="10500")
-    address, sent = as_sent(page)
-
-    # The card was closed with an answer chosen and a GST half typed, and the page's own button
-    # sent the page.
-    again = office.post(address, sent | {"why": "charge", "gst": "18 percent"})
-
-    card = question_in(content(again))
-    assert "Nothing is saved yet" not in words_of(card)
-    assert "18 percent" not in card
-    assert not Purchase.objects.exists()
-
-
 # A bill that is here already (STOCK-36).
 
 
@@ -756,8 +1057,8 @@ def test_stock_36_one_bill_is_never_saved_twice_unless_it_is_said_to_be_another(
     """The older one is shown as its paper has it, to be held beside this paper: its own date, and
     its own total, though it has parts for a car that are not owed here."""
     first_day = first_day_of_this_financial_year()
-    bill = a_bill(a_line(oil), total="14160", number="B-4521", bill_date=first_day)
-    older = save_answered(member, shop, bill, gst=D("1800"), why=WhyLeft.CAR)
+    paper = {"total": "14160", "number": "B-4521", "bill_date": first_day}
+    older = save(member, shop, a_bill(a_line(oil), **paper, car_parts="2360"))
     assert older.total == D("11800")
     page, _sent = typed(office, shop, (grease, "2", "900"), total="900", bill_number="b 4521")
 
@@ -971,20 +1272,6 @@ def test_stock_29_a_double_tap_saves_one_and_answers_both_the_same(office, shop,
     assert (Purchase.objects.count(), number_of(oil)) == (1, 10)
 
 
-def test_stock_29_a_card_that_was_saved_is_never_said_to_be_typed_wrong(office, shop, oil):
-    """The card was answered, and that answer was lost on the way. Then Something is typed wrong is
-    picked."""
-    key = uuid.uuid7()
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="10500", key=key)
-    answered(office, page, gst="", why="charge")
-
-    again = answered(office, page, gst="", why="wrong")
-
-    assert again.status_code == 302
-    assert "this page had already saved a purchase" in notices_of(again)[-1]
-    assert Purchase.objects.count() == 1
-
-
 def test_stock_29_an_old_page_sent_again_with_something_else_saves_nothing(office, shop, oil):
     key = uuid.uuid7()
     _first, sent = typed(office, shop, (oil, "10", "10000"), total="11800", key=key)
@@ -997,6 +1284,18 @@ def test_stock_29_an_old_page_sent_again_with_something_else_saves_nothing(offic
         "then type this one on New purchase again if it is not there."
     )
     assert Purchase.objects.get().total == D("11800")
+
+
+def test_stock_29_a_page_that_saved_says_so_whatever_is_wrong_on_it_now(office, shop, oil):
+    """Its answer was lost on the way."""
+    key = uuid.uuid7()
+    _first, sent = typed(office, shop, (oil, "10", "10000"), total="11800", key=key)
+
+    again = office.post(new_address(shop, key), sent | {"gst": "18 percent"})
+
+    assert again.status_code == 302
+    assert "this page had already saved a purchase" in notices_of(again)[-1]
+    assert Purchase.objects.count() == 1
 
 
 def test_stock_29_a_page_whose_purchase_was_deleted_since_never_saves_it_again(
@@ -1065,11 +1364,7 @@ def read(office, shop, *lines, total="", **boxes):
 
 
 def said_in(answer, box):
-    """What one part of the answer says, by its id."""
-    mark = answer.text.index(f'id="{box}"')
-    tag = answer.text[answer.text.rindex("<", 0, mark) + 1 : mark].strip()
-    start = answer.text.index(">", mark) + 1
-    return words_of(answer.text[start : answer.text.index(f"</{tag}>", start)])
+    return part_says(answer.text, box)
 
 
 def row_says(answer, product):
@@ -1095,9 +1390,17 @@ def test_stock_23_the_server_works_out_each_price_and_the_sum_as_they_are_typed(
     # Never bought before: with nothing to compare with, it asks about the number.
     assert row_says(answer, grease) == "393.33 per litre 3 litres, not 3 cans?"
     assert said_in(answer, "lines-typed") == "2 typed"
-    assert said_in(answer, "bill-sum") == "2 lines Rs 5,200"
-    assert said_in(answer, "bill-says") == "GST 18%: 936."
+    assert said_in(answer, "bill-sum") == "2 products, before GST Rs 5,200"
+    assert says_in(answer.text) == MATCHES_AT_18
     assert Purchase.objects.count() == 1
+
+
+def test_stock_24_the_sum_counts_products_and_not_rows(office, shop, oil):
+    """One oil in two can sizes is one product, as its bill has it on two lines."""
+    answer = read(office, shop, (oil, "4", "4000"), (oil, "7", "6900"))
+
+    assert said_in(answer, "lines-typed") == "2 typed"
+    assert said_in(answer, "bill-sum") == "1 product, before GST Rs 10,900"
 
 
 def test_stock_23_the_same_price_as_the_last_bill_says_it_once(office, member, shop, oil):
@@ -1157,36 +1460,6 @@ def test_stock_23_a_price_far_from_the_last_one_has_a_mark_and_never_stops_a_sav
     assert row_says(answer, oil) == "Far from the last price: 100 per litre? last bill was 1,000"
     typed(office, shop, (oil, "10", "1000"), total="1000")
     assert Purchase.objects.count() == 2
-
-
-@pytest.mark.parametrize(
-    ("total", "says"),
-    [
-        ("11800", "GST 18%: 1,800."),
-        ("11800.40", "GST 18%: 1,800. Round off: 0.40."),
-        ("9999.60", "Round off: -0.40."),
-        ("10000", ""),
-        ("10500", "500 more."),
-        ("9500", "500 less."),
-        ("", ""),
-        ("about 11,800", ""),
-    ],
-)
-def test_stock_59_the_line_under_the_total_says_what_the_bill_has_besides(
-    office, shop, oil, total, says
-):
-    answer = read(office, shop, (oil, "10", "10000"), total=total)
-
-    assert said_in(answer, "bill-says") == says
-
-
-def test_stock_59_a_bill_with_no_gst_after_one_that_had_it_is_marked(office, member, shop, oil):
-    save(member, shop, a_bill(a_line(oil, "10", "10000"), total="11800", bill_date=ago(2)))
-
-    answer = read(office, shop, (oil, "4", "4000"), total="4000")
-
-    assert said_in(answer, "bill-says") == "No GST is added here. The last bill had it."
-    assert "bill-foot__mark" in answer.text
 
 
 def test_stock_60_what_was_to_pay_before_this_bill_follows_its_date(office, member, shop, oil):
@@ -1270,24 +1543,6 @@ def test_stock_22_a_row_that_is_right_or_empty_says_nothing_is_wrong(office, mem
     answer = read(office, shop, (oil, "4", "4000"), (oil, "", ""), total="4000")
 
     assert "data-wrong" not in answer.text
-
-
-def test_stock_24_the_cards_words_follow_the_gst_as_it_is_typed(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="13000")
-    _address, sent = as_sent(page)
-    ask = ask_of(page, 'class="field ask__gst"')
-
-    answer = office.post(ask, sent | {"gst": "2800"}, headers=FROM_HTMX)
-
-    said = "The products and their GST come to 12,800. The bill says 13,000: 200 more. Why?"
-    assert said in words_of(answer.text)
-    assert "Kept with this purchase: 200." in words_of(answer.text)
-    # The card has a new mark of what it says, so an answer to its old words never counts.
-    assert 'name="asked"' in answer.text
-    assert sent["asked"] not in answer.text
-    # A GST nobody can read yet leaves the card as it is.
-    half = office.post(ask, sent | {"gst": "28x"}, headers=FROM_HTMX)
-    assert (half.status_code, half.content) == (204, b"")
 
 
 # The search for another product (STOCK-22).
@@ -1570,27 +1825,25 @@ def test_stock_29_back_to_the_page_of_a_deleted_purchase_opens_one_that_can_be_s
     assert Purchase.objects.get().total == D("9000")
 
 
-def test_stock_37_a_count_saved_while_the_card_is_open_is_asked_before_anything_is_saved(
+def test_stock_37_a_count_saved_while_the_page_is_open_is_asked_before_anything_is_saved(
     office, shop, oil
 ):
-    """The card about the total was answered. It would lie over the question, so it goes."""
+    """What the total had besides its products was typed. Meanwhile someone counted the oil."""
     page, _sent = typed(
         office, shop, (oil, "10", "10000"), total="13000", bill_date=ago(1).isoformat()
     )
-    assert "13,000: 3,000 more. Why?" in words_of(question_in(page.text))
+    assert says_in(page.text).endswith("This total is 1,200 more.")
     counted(oil, "12", days_ago=0, hour=0)
 
-    again = answered(office, page, why="charge")
+    again = sent_again(office, page, charge="1200")
 
     assert not Purchase.objects.exists()
-    assert 'id="ask"' not in again.text
     title = f"Counted on {day_and_month(0)}, 12:00 AM: 12 litres. Did these 10 come before that?"
     assert counts_in(again.text) == {title: None}
-    # Then its own answer brings the card back, and both are saved.
-    card = sent_again(office, again, **{f"count-{oil.pk}": "before"})
-    assert counts_in(card.text) == {title: "before"}
-    answered(office, card, why="charge")
-    assert Purchase.objects.get().other_charge == D("3000")
+    assert needs_in(again.text) == "Not saved yet. One thing above needs you."
+    # What was typed stays, and with that answer all of it is saved.
+    sent_again(office, again, **{f"count-{oil.pk}": "before"})
+    assert Purchase.objects.get().other_charge == D("1200")
     assert number_of(oil) == 12
 
 
@@ -1648,35 +1901,28 @@ def test_stock_37_a_page_that_misses_one_answer_keeps_the_others(office, member,
     older = save(member, shop, a_bill(a_line(oil), number="4521", bill_date=ago(1)))
     counted(oil, "20", days_ago=1)
     boxes = {"bill_number": "4521", "bill_date": ago(1).isoformat()}
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="10500", **boxes)
-    assert needs_in(page.text) == "Not saved yet. 2 things above need you."
+    page, _sent = typed(office, shop, (oil, "10", "10000"), total="10400", **boxes)
+    assert needs_in(page.text) == "Not saved yet. 3 things above need you."
 
     again = sent_again(office, page, another_bill=str(older.pk))
     assert " checked" in part_of(again.text, 'id="bill-asks"', "</section>")
-    assert needs_in(again.text) == "Not saved yet. One thing above needs you."
+    assert needs_in(again.text) == "Not saved yet. 2 things above need you."
 
-    # With both answered the card about the total comes, and what was picked stays in the page.
-    card = sent_again(office, again, **{f"count-{oil.pk}": "after"})
-    assert list(counts_in(card.text).values()) == ["after"]
-    assert "500 more. Why?" in words_of(question_in(card.text))
-    assert needs_in(card.text) == ""
+    # With both answered the page starts at its total, and what was picked stays.
+    last = sent_again(office, again, **{f"count-{oil.pk}": "after"})
+    assert list(counts_in(last.text).values()) == ["after"]
+    assert says_in(last.text) == "The products are 10,000 . This total is 400 more."
+    assert needs_in(last.text) == "Not saved yet. One thing above needs you."
+    assert starts_at(last.text) == "bill-left"
 
 
 def test_stock_24_a_bill_with_parts_for_a_car_says_so_on_the_shops_page(office, shop, oil):
     page, _sent = typed(office, shop, (oil, "10", "10000"), total="12360")
 
-    answer = answered(office, page, why="car")
+    # The bill adds no GST, so all of the rest is the car's.
+    answer = sent_again(office, page, gst="", car_parts="2360.00")
 
     words = words_of(content(office.get(answer.url.partition("#")[0])))
     assert "Rs 10,000" in words
     said = "The bill says 12,360, with 2,360 for parts for a car, which belong in Spare shops."
     assert said in words
-
-
-def test_stock_24_a_bill_less_goods_given_back_says_so_on_the_shops_page(office, shop, oil):
-    page, _sent = typed(office, shop, (oil, "10", "10000"), total="9500")
-
-    answer = answered(office, page, why="back")
-
-    said = "The bill says 9,500, because it takes off 500 for goods given back."
-    assert said in words_of(content(office.get(answer.url.partition("#")[0])))

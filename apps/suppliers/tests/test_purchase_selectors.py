@@ -250,6 +250,17 @@ def test_stock_23_one_product_on_two_lines_of_a_bill_counts_together(
     assert last.amount_for(D("24")) == D("15452.54")
 
 
+def test_stock_23_a_last_bill_that_a_credit_paid_whole_is_passed_over(
+    member, workshop, branch, shop, products
+):
+    """Its goods cost nothing, and the next right bill would look far from that."""
+    oil, *_others = products
+    save(member, shop, a_bill(a_line(oil), total="11800", bill_date=ago(9)))
+    save(member, shop, a_bill(a_line(oil), total="0", discount="11800", bill_date=ago(2)))
+
+    assert last_bills(workshop, branch, [oil.pk])[oil.pk].price_for_one == D("1180.00")
+
+
 def test_stock_23_free_goods_are_no_price(member, workshop, branch, shop, products):
     oil = products[0]
     bought(member, shop, oil, days=9, amount="900")
@@ -643,9 +654,11 @@ def test_stock_29_the_stamp_changes_with_the_money_the_goods_and_their_place_and
     for box, value in (
         ("bill_number", "4521"),
         ("bill_date", ago(1)),
-        ("total", D("23601")),
         ("bill_total", D("23602")),
+        ("total", D("23601")),
         ("gst", D("3601")),
+        ("other_charge", D("5")),
+        ("discount", D("5")),
     ):
         Purchase.objects.filter(pk=purchase.pk).update(**{box: value})
         stamps.append(stamp())

@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %}
+Where a payment goes, under the boxes of a total that is less, while the page cannot say what is left (STOCK-24).
+{% endcomment %}{% if foot.says == "less" and not is_unread %}<span>{% translate "A payment is typed in Record a payment, not here." %}</span>{% endif %}

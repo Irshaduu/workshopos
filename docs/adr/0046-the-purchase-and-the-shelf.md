@@ -3,7 +3,8 @@
 **Status:** Accepted (2026-12-17). It closes open decision 8 of `docs/ARCHITECTURE.md`, stock costing
 and purchases. Goods on the shelf before their bill wait until a workshop asks (`docs/rules/stock.md`,
 STOCK-20): until then every Came in movement has its cost. A purchase has one day, its bill's date, and a
-movement's day may be another (ADR-0048).
+movement's day may be another (ADR-0048). What goods cost follows what is owed for their purchase, so a
+discount on the bill lowers it (ADR-0049).
 
 ## Context
 

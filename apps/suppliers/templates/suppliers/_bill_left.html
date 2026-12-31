@@ -1,0 +1,20 @@
+{% load i18n static %}{% comment %}
+What else a bill may print under its products (STOCK-24): a charge and a discount, the GST that the page works out or a
+person types, and for a total that is more a tick on parts for a car. It is on every purchase's page, and stands out of
+sight until the total asks for a look or one of its boxes holds something (purchases.css, by _left_state.html), so a
+usual bill never shows it. Its first line is what to check before anything is typed here. The boxes are drawn with the
+page and never again, so none loses what is being typed in it: only the words round them change as the bill is typed
+(suppliers/_purchase_read.html). The line over it says what it is about.
+{% endcomment %}<div class="bill-left" id="bill-left" role="group" aria-label="{% translate 'What else the bill prints' %}" aria-describedby="bill-says left-first" tabindex="-1"{% if starts_at == "foot" %} autofocus{% endif %} hx-post="{{ opened.read_address }}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="closest form:replace">
+  <span id="left-state" hidden>{% include "suppliers/_left_state.html" %}</span>
+  {% if purchase %}<input type="hidden" name="initial-gst_own" value="{{ form.opened_own_gst }}"><input type="hidden" name="initial-car_parts" value="{{ form.opened_car_parts }}">{% endif %}
+  <p class="bill-left__wide bill-left__first" id="left-first">{% include "suppliers/_left_first.html" %}</p>
+  <div class="bill-left__two">
+    <div class="field"><label class="field__label" for="{{ form.charge.auto_id }}">{{ form.charge.label }}</label>{% include "components/figure_box.html" with field=form.charge only %}<div id="charge-says" aria-live="polite">{% include "suppliers/_box_says.html" with box=form.charge name="charge" refused=is_tried %}</div></div>
+    <div class="field"><label class="field__label" for="{{ form.discount.auto_id }}">{{ form.discount.label }}</label>{% include "components/figure_box.html" with field=form.discount only %}<div id="discount-says" aria-live="polite">{% include "suppliers/_box_says.html" with box=form.discount name="discount" refused=is_tried %}</div></div>
+    <p class="field__hint bill-left__hint" id="left-hint">{% include "suppliers/_left_hint.html" %}</p>
+  </div>
+  <div class="field bill-left__gst"><label class="field__label" for="{{ form.gst.auto_id }}">{{ form.gst.label }}</label>{% include "components/figure_box.html" with field=form.gst only %}<input type="hidden" name="gst_own" value="{{ form.own_gst }}"><input type="hidden" name="gst_typed" value="{{ form.gst_typed }}"><div id="gst-says" aria-live="polite">{% include "suppliers/_box_says.html" with box=form.gst name="gst" refused=is_tried %}</div><p class="field__hint" id="gst-help">{% include "suppliers/_gst_help.html" %}</p></div>
+  <div class="bill-left__wide" id="left-car">{% include "suppliers/_left_car.html" %}</div>
+  <p class="bill-left__wide bill-left__ends" id="left-ends">{% include "suppliers/_left_ends.html" %}</p>
+</div>

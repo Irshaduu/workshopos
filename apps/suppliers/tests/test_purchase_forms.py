@@ -1,6 +1,6 @@
-"""A purchase's form (apps/suppliers/forms.py): what a page's send holds, what a person changed, and
-which of it answers what the page asked (docs/rules/stock.md). What its page says with it is in
-test_purchase_pages.py."""
+"""A purchase's form (apps/suppliers/forms.py): what a page's send holds, what stands under its
+products, what a person changed, and which of it answers what the page asked (docs/rules/stock.md).
+What its page says with it is in test_purchase_pages.py."""
 
 import uuid
 from datetime import timedelta
@@ -14,7 +14,7 @@ from apps.core.days import DAY_IN_THE_FUTURE, DAY_LONG_PAST
 from apps.inventory.models import Unit
 from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers.forms import GoodsRow, PurchaseForm, rows_sent, rows_with
-from apps.suppliers.purchase_check import NO_ANSWERS, Answers, Came, Said, TypedLine
+from apps.suppliers.purchase_check import Came, Said, TypedLine, typed_as
 from apps.suppliers.tests.factories import PurchaseFactory, PurchaseLineFactory
 from apps.suppliers.tests.purchases import ago
 
@@ -29,9 +29,9 @@ def oil():
 
 
 def sent(**boxes):
-    """The top and the total of a bill, as a page sends them."""
+    """The top and the foot of a bill, as a page sends them."""
     right = {"bill_number": "", "bill_date": ago(0).isoformat(), "total": "900"}
-    return right | boxes
+    return right | dict.fromkeys(("charge", "discount", "gst", "gst_own"), "") | boxes
 
 
 def a_row(product, quantity="1", amount="900", line=None, last=None):
@@ -40,7 +40,7 @@ def a_row(product, quantity="1", amount="900", line=None, last=None):
     return row, {f"quantity-{row.id}": quantity, f"amount-{row.id}": amount}
 
 
-def form_of(*rows, purchase=None, answers_card=False, **boxes):
+def form_of(*rows, purchase=None, **boxes):
     """The form of a page with these rows. A change's page sends what its boxes opened with too."""
     data = sent(**boxes)
     for row, typed in rows:
@@ -50,15 +50,25 @@ def form_of(*rows, purchase=None, answers_card=False, **boxes):
                 f"initial-quantity-{row.id}": str(row.line.quantity),
                 f"initial-amount-{row.id}": str(row.line.amount),
             }
+    saved = None
     if purchase is not None:
+        saved = typed_as(purchase, [row.line for row, _typed in rows if row.line])
+        # The page puts its own GST in that box, and a person may type another over it.
+        opened = {"gst": "1800", "gst_own": "1800"}
+        data |= {box: held for box, held in opened.items() if box not in boxes}
         data |= {
             "initial-bill_number": purchase.bill_number,
             "initial-bill_date": purchase.bill_date.isoformat(),
             "initial-total": str(purchase.total),
+            "initial-charge": "",
+            "initial-discount": "",
+            "initial-gst": "1800",
+            "initial-gst_own": "1800",
+            "initial-car_parts": "",
             "reason": data.get("reason", ""),
         }
-    lists = [row for row, _typed in rows]
-    return PurchaseForm(data, rows=lists, purchase=purchase, answers_card=answers_card)
+        data |= {box: held for box, held in boxes.items() if box.startswith("initial-")}
+    return PurchaseForm(data, rows=[row for row, _typed in rows], saved=saved)
 
 
 # What a page sends.
@@ -241,6 +251,13 @@ def test_stock_29_a_figure_written_another_way_is_no_change(line):
         ({"amount": "9000"}, {"lines"}),
         ({"quantity": ""}, {"lines"}),
         ({"bill_number": " 4521 "}, set()),
+        ({"charge": "250"}, {"charge"}),
+        ({"discount": "500"}, {"discount"}),
+        ({"gst": "2800"}, {"gst"}),
+        ({"gst": ""}, {"gst"}),
+        ({"car_parts": "200.00"}, {"car_parts"}),
+        # 0 in a box is an empty one.
+        ({"charge": "0", "discount": "0.00"}, set()),
     ],
 )
 def test_stock_29_it_names_just_the_boxes_this_person_changed(line, boxes, changed):
@@ -250,13 +267,37 @@ def test_stock_29_it_names_just_the_boxes_this_person_changed(line, boxes, chang
     assert form.changed() == changed
 
 
+@pytest.mark.parametrize(
+    ("opened", "now", "is_changed"),
+    [
+        # Each is what the box holds, and what the page itself works out.
+        pytest.param(("1800", "1800"), ("2160", "2160"), False, id="it follows the amounts"),
+        pytest.param(("1800", "1800"), ("1800", "2160"), True, id="typed as the page opened"),
+        pytest.param(("", ""), ("0.00", "1800"), True, id="none, and it had none"),
+        # It is the same sum here, and the service then says that nothing moves.
+        pytest.param(("1800", "1800"), ("1,800.00", "1800"), True, id="its own, typed"),
+        pytest.param(("2800", "1800"), ("2800", "2160"), False, id="a typed one stays"),
+        pytest.param(("2800", "1800"), ("1800", "1800"), True, id="back to its own"),
+    ],
+)
+def test_stock_59_a_gst_that_a_person_typed_is_their_word_and_the_pages_own_is_none(
+    line, opened, now, is_changed
+):
+    names = "initial-gst", "initial-gst_own", "gst", "gst_own"
+
+    form = change_of(line, **dict(zip(names, (*opened, *now), strict=True)))
+    form.is_valid()
+
+    assert ("gst" in form.changed()) == is_changed
+
+
 def test_stock_29_the_saved_lines_come_first_wherever_a_new_row_stands(line):
     """As the purchase keeps them, so a change that is sent twice reads the same."""
     new, boxes = a_row(line.product, "4", "4000")
     saved = GoodsRow(line.pk, line.product, line)
     boxes |= {f"quantity-{line.pk}": "10", f"amount-{line.pk}": "10000"}
 
-    form = PurchaseForm(sent() | boxes, rows=[new, saved], purchase=line.purchase)
+    form = PurchaseForm(sent() | boxes, rows=[new, saved], saved=typed_as(line.purchase, [line]))
     form.is_valid()
 
     assert [one.quantity for one in form.lines()] == [10, 4]
@@ -278,27 +319,105 @@ def test_stock_57_a_saved_line_is_taken_off_by_its_quantity_alone(line):
     assert [(one.key, one.quantity) for one in form.lines()] == [(None, 3)]
 
 
-# What answers the page and its card (STOCK-11, STOCK-24, STOCK-28, STOCK-36, STOCK-37).
+# What stands under the products (STOCK-24, STOCK-59).
 
 
-def test_stock_37_a_pages_own_send_answers_no_card_whatever_a_closed_one_still_holds(oil):
-    form = form_of(a_row(oil), gst="18 percent", why="charge", asked="a-token")
-
+def test_stock_24_an_empty_box_says_that_the_bill_has_none_of_it(oil):
+    form = form_of(a_row(oil))
     assert form.is_valid(), form.errors
-    assert form.answers() == NO_ANSWERS
+
+    typed = form.typed()
+
+    assert (typed.charge, typed.discount, typed.gst, typed.car_parts) == (0, 0, None, 0)
+    assert not form.holds_more
 
 
-def test_stock_37_the_cards_own_send_is_its_answers(oil):
-    card = {"answered": "1", "asked": "a-token", "why": "charge"}
+def test_stock_24_each_is_read_as_the_bill_prints_it(oil):
+    form = form_of(
+        a_row(oil), charge="250", discount="1,180.00", gst="1,028.61", car_parts="2360.00"
+    )
+    form.is_valid()
 
-    form = form_of(a_row(oil), answers_card=True, gst="180", **card)
+    typed = form.typed_so_far()
 
-    assert form.is_valid(), form.errors
-    assert form.answers() == Answers(asked="a-token", gst=D("180"), why="charge")
+    assert (typed.charge, typed.discount) == (250, 1180)
+    assert (typed.gst, typed.car_parts) == (D("1028.61"), 2360)
+    assert form.holds_more
+
+
+@pytest.mark.parametrize("box", ["charge", "discount", "gst"])
+def test_stock_24_a_box_that_holds_no_number_says_so_and_stays_in_view(oil, box):
+    for typed in ("2,95", "--1000", "18%"):
+        form = form_of(a_row(oil), **{box: typed})
+
+        assert list(form.errors) == [box]
+        assert form.holds_more
+
+
+def test_stock_59_a_gst_is_typed_only_when_it_is_not_the_pages_own(oil):
+    """The page puts its own in the box, and sends that beside it."""
+
+    def gst(held, own, **mark):
+        form = form_of(a_row(oil), gst=held, gst_own=own, **mark)
+        form.is_valid()
+        return form.typed_so_far().gst, form.holds_more
+
+    assert gst("162", "162") == (None, False)
+    assert gst("161.99", "162") == (D("161.99"), True)
+    # Emptied, it says that the bill adds none.
+    assert gst("", "162") == (0, True)
+    assert gst("", "") == (None, False)
+    assert gst("45", "") == (45, True)
+    # The page's script marks what a person typed, which may be the page's very figure.
+    assert gst("162", "162", gst_typed="1") == (162, True)
+
+
+def test_stock_59_the_box_holds_the_pages_own_gst_until_another_is_typed(oil):
+    own = form_of(a_row(oil), gst="162", gst_own="162")
+    own.show_own_gst(D("171.90"))
+    assert (own["gst"].value(), own.own_gst) == ("171.90", "171.90")
+
+    theirs = form_of(a_row(oil), gst="45", gst_own="162")
+    theirs.show_own_gst(D("171.90"))
+    assert (theirs["gst"].value(), theirs.own_gst) == ("45", "171.90")
+    assert (own.gst_typed, theirs.gst_typed) == ("", "1")
+    # With no GST that the page would add, the box is empty.
+    own.show_own_gst(D("0"))
+    assert (own["gst"].value(), own.own_gst) == ("", "")
+
+
+def test_stock_37_a_tick_for_another_amount_waits_and_a_newer_one_counts_before_it(oil):
+    def ticked(**boxes):
+        form = form_of(a_row(oil), **boxes)
+        form.is_valid()
+        return form.typed_so_far().car_parts
+
+    assert ticked(car_parts_kept="2360.00") == 2360
+    assert ticked(car_parts="500.00", car_parts_kept="2360.00") == 500
+    # One that no page of ours sent is none.
+    for sent_by_hand in ("on", "NaN", "-5", "1e9"):
+        assert ticked(car_parts=sent_by_hand) == 0
+
+
+def test_stock_24_what_the_foot_holds_is_one_text_for_the_pages_script(oil):
+    """As it was typed, with a word for the page's own GST: the script compares it with the
+    boxes, and an emptied one says that the bill adds none."""
+    boxes = {"total": "11,800.00", "charge": "250", "discount": ""}
+
+    own = form_of(a_row(oil), gst="162", gst_own="162", **boxes)
+    theirs = form_of(a_row(oil), gst="45 ", gst_own="162", **boxes)
+
+    emptied = form_of(a_row(oil), gst="", gst_own="162", **boxes)
+
+    assert own.held("") == "11,800.00|250||own|"
+    assert theirs.held("2360.00") == "11,800.00|250||45 |2360.00"
+    assert emptied.held("") == "11,800.00|250|||"
+
+
+# What answers the page (STOCK-11, STOCK-36, STOCK-37).
 
 
 def test_stock_37_what_the_page_asked_is_answered_with_what_it_was_about(oil):
-    """Also when the page's own button sends it, and the card's."""
     older, other = uuid.uuid7(), ProductFactory(workshop=oil.workshop)
     page = {
         "another_bill": str(older),
@@ -310,15 +429,13 @@ def test_stock_37_what_the_page_asked_is_answered_with_what_it_was_about(oil):
     }
     rows = a_row(oil), a_row(oil), a_row(other)
 
-    for card in ({}, {"answers_card": True, "answered": "1", "asked": "a-token"}):
-        form = form_of(*rows, **page, **card)
-        form.is_valid()
-        answers = form.answers()
-        assert answers.another == older
-        assert answers.said == {
-            oil.pk: Said(Came.AFTER, "that-count"),
-            other.pk: Said("", "another-count"),
-        }
+    answers = form_of(*rows, **page).answers()
+
+    assert answers.another == older
+    assert answers.said == {
+        oil.pk: Said(Came.AFTER, "that-count"),
+        other.pk: Said("", "another-count"),
+    }
 
 
 @pytest.mark.parametrize("sent_by_hand", ["yes", "In", ""])
@@ -328,30 +445,6 @@ def test_stock_37_an_answer_there_is_not_is_none(oil, sent_by_hand):
     answers = form_of(a_row(oil), **page).answers()
 
     assert (answers.another, answers.said) == (None, {oil.pk: Said("", "it")})
-
-
-def test_stock_24_an_empty_gst_is_an_answer_and_means_none(oil):
-    card = {"answered": "1", "asked": "a-token"}
-
-    emptied = form_of(a_row(oil), answers_card=True, gst="", **card)
-    without = form_of(a_row(oil), answers_card=True, **card)
-
-    assert (emptied.is_valid(), without.is_valid()) == (True, True)
-    # A card with no question about the total has no GST box, and says nothing of one.
-    assert (emptied.answers().gst, without.answers().gst) == (0, None)
-
-
-def test_stock_28_the_figures_are_opened_again_by_their_button_or_on_their_own_card(line):
-    opened = change_of(line, reopened="1")
-    on_the_card = {"answered": "1", "still_reopened": "1"}
-    answered = change_of(line, answers_card=True, **on_the_card)
-    closed = change_of(line, still_reopened="1")
-
-    assert (opened.is_reopened, answered.is_reopened, closed.is_reopened) == (True, True, False)
-
-
-def test_stock_28_a_new_purchase_has_no_figures_to_open_again(oil):
-    assert not form_of(a_row(oil), reopened="1").is_reopened
 
 
 def test_stock_5_a_turned_off_product_says_so_beside_the_quantity_that_was_typed(line):
@@ -415,13 +508,3 @@ def test_stock_29_a_line_someone_else_took_off_is_no_change_of_this_person(line)
 
     assert form.is_valid(), form.errors
     assert form.changed() == {"bill_number"}
-
-
-def test_stock_37_a_reason_typed_on_a_closed_card_is_never_kept_for_another_change(line):
-    """The card has a reason box of its own. Closed, it is still in the page."""
-    closed = change_of(line, quantity="9", card_reason="It was transport")
-    on_the_card = {"answered": "1", "still_reopened": "1", "card_reason": "It was transport"}
-    answered = change_of(line, answers_card=True, **on_the_card)
-
-    assert (closed.is_valid(), answered.is_valid()) == (True, True)
-    assert (closed.why, answered.why) == ("", "It was transport")

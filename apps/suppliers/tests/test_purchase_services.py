@@ -26,7 +26,7 @@ from apps.inventory.tests.factories import ProductFactory, StockMovementFactory
 from apps.suppliers import services
 from apps.suppliers.models import Purchase, PurchaseLine, Shop, ShopPayment
 from apps.suppliers.purchase_check import Answers, Came, typed_as
-from apps.suppliers.purchase_money import BillFigures, WhyLeft
+from apps.suppliers.purchase_money import BillFigures
 from apps.suppliers.selectors import money_of, to_pay_everywhere
 from apps.suppliers.services import (
     FREE_GOODS_ALONE,
@@ -113,7 +113,7 @@ def stands_right(movement, day):
 def agrees(purchase):
     """What must hold for every purchase, after each save (ADR-0046, ADR-0048): each line and its
     movement are one fact in one branch, the goods stand at the start of the bill's day or where an
-    answer about a count put them, and they cost what is owed for them, with the discount on top."""
+    answer about a count put them, and they cost what is owed for them (STOCK-44)."""
     purchase.refresh_from_db()
     lines = saved_lines(purchase)
     assert lines
@@ -122,7 +122,7 @@ def agrees(purchase):
         assert (line.branch, line.workshop) == (purchase.branch, purchase.workshop)
         assert (movement.branch, movement.kind) == (purchase.branch, MovementKind.CAME_IN)
         assert stands_right(movement, purchase.bill_date)
-    assert sum(line.movement.cost for line in lines) == purchase.total + purchase.discount
+    assert sum(line.movement.cost for line in lines) == purchase.total
     assert abs(purchase.figures.round_off(sum(line.amount for line in lines))) < 1
     with connection.cursor() as cursor:
         cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
@@ -192,6 +192,21 @@ def test_stock_46_the_goods_stand_at_the_start_of_their_bills_day(member, shop, 
             id="a total for free goods alone",
         ),
         pytest.param(
+            lambda oil: a_bill(a_line(oil, "1", "0"), total="0", charge="50", discount="50"),
+            {"charge": [FREE_GOODS_ALONE], "discount": [FREE_GOODS_ALONE]},
+            id="any other figure for them",
+        ),
+        pytest.param(
+            lambda oil: a_bill(a_line(oil, "10", "1000"), total="51000", gst="50000"),
+            {"gst": ["This is more than the products themselves, 1,000. Type only their GST."]},
+            id="a GST above what it is on",
+        ),
+        pytest.param(
+            lambda oil: a_bill(a_line(oil, "10", "1000"), total="0", discount="1181"),
+            {"discount": ["This is more than the products with their GST. Check it."]},
+            id="a discount above all that it is taken from",
+        ),
+        pytest.param(
             lambda oil: a_bill(*[a_line(oil, "1", "9999999999.99")] * 2, total="1"),
             [TOO_MUCH],
             id="amounts too large together",
@@ -211,6 +226,15 @@ def test_a_bill_no_purchase_may_have_is_refused_in_plain_words(member, shop, oil
     assert said == refusal
     assert not Purchase.objects.exists()
     assert not StockMovement.objects.exists()
+
+
+def test_stock_59_a_gst_is_a_slip_only_above_the_products_and_the_charge(oil):
+    def wrong(gst, **under):
+        bill = a_bill(a_line(oil, "10", "1000"), total="5000", gst=gst, **under)
+        return list(services.wrong_sums(bill))
+
+    assert (wrong("1000"), wrong("1000.01")) == ([], ["gst"])
+    assert (wrong("1250", charge="250"), wrong("1250.01", charge="250")) == ([], ["gst"])
 
 
 def test_stock_4_half_a_piece_never_comes_in(member, shop, workshop):
@@ -265,12 +289,21 @@ def test_stock_29_a_purchase_sent_twice_is_saved_once(member, shop, oil):
     assert (Purchase.objects.count(), number_of(oil)) == (1, 10)
 
 
-def test_stock_29_an_answered_purchase_sent_twice_is_saved_once(member, shop, oil):
-    key, bill = uuid.uuid7(), a_bill(a_line(oil), total="14160")
-    answers = {"gst": D("1800"), "why": WhyLeft.CAR}
-    first = save_answered(member, shop, bill, key=key, **answers)
+@pytest.mark.parametrize(
+    ("total", "under"),
+    [
+        pytest.param("14160", {"car_parts": "2360"}, id="parts for a car"),
+        pytest.param("10620", {"discount": "1180"}, id="a credit"),
+        pytest.param("12800", {"gst": "2800"}, id="a GST typed by hand"),
+    ],
+)
+def test_stock_29_a_purchase_with_more_under_its_products_is_saved_once(
+    member, shop, oil, total, under
+):
+    key, bill = uuid.uuid7(), a_bill(a_line(oil), total=total, **under)
+    first = save(member, shop, bill, key=key)
 
-    assert save(member, shop, bill, Answers(asked="any card", **answers), key) == first
+    assert save(member, shop, bill, key=key) == first
     assert Purchase.objects.count() == 1
 
 
@@ -285,6 +318,9 @@ def test_stock_29_an_answered_purchase_sent_twice_is_saved_once(member, shop, oi
         ),
         pytest.param(
             lambda oil: a_bill(a_line(oil), a_line(oil, "1", "0"), total="11800"), id="a line more"
+        ),
+        pytest.param(
+            lambda oil: a_bill(a_line(oil), total="11800", gst="0", charge="1800"), id="a charge"
         ),
     ],
 )
@@ -368,34 +404,74 @@ def test_stock_37_nothing_is_saved_while_a_question_is_open(member, shop, oil):
 
 
 @pytest.mark.parametrize(
-    ("total", "why", "kept", "owed"),
+    ("total", "under", "figures"),
     [
-        ("12000", WhyLeft.CHARGE, {"other_charge": D("200")}, "12000"),
-        ("11300", WhyLeft.DISCOUNT, {"discount": D("500")}, "11300"),
-        # Owed in Spare shops, and taken off the purchase the goods came with.
-        ("14160", WhyLeft.CAR, {"elsewhere": D("2360")}, "11800"),
-        ("11300", WhyLeft.BACK, {"elsewhere": D("-500")}, "11800"),
+        pytest.param(
+            "12095",
+            {"charge": "250"},
+            BillFigures(D("12095"), D("1845"), other_charge=D("250")),
+            id="transport, with its GST",
+        ),
+        # Every amount taken off makes its goods cheaper, whatever it is for (STOCK-33).
+        pytest.param(
+            "10620",
+            {"discount": "1000"},
+            BillFigures(D("10620"), D("1620"), discount=D("1000")),
+            id="a discount before the GST",
+        ),
+        pytest.param(
+            "10620",
+            {"discount": "1180"},
+            BillFigures(D("10620"), D("1800"), discount=D("1180")),
+            id="a credit note after it",
+        ),
+        # Owed in Spare shops, so it is no part of what is owed here.
+        pytest.param(
+            "14160",
+            {"car_parts": "2360"},
+            BillFigures(D("11800"), D("1800"), car_parts=D("2360")),
+            id="parts for a car",
+        ),
+        pytest.param(
+            "13275",
+            {"charge": "250", "discount": "1000", "gst": "1845", "car_parts": "2180"},
+            BillFigures(D("11095"), D("1845"), D("250"), D("1000"), D("2180")),
+            id="all of them",
+        ),
+        pytest.param(
+            "0",
+            {"discount": "11800"},
+            BillFigures(D("0"), D("1800"), discount=D("11800")),
+            id="a credit that pays the bill whole",
+        ),
     ],
 )
-def test_stock_24_each_answer_is_owed_and_costed_right(member, shop, oil, total, why, kept, owed):
-    bill = a_bill(a_line(oil), total=total)
+def test_stock_24_what_a_bill_prints_is_owed_and_costed_right(
+    member, shop, oil, total, under, figures
+):
+    purchase = agrees(save(member, shop, a_bill(a_line(oil), total=total, **under)))
 
-    purchase = agrees(save_answered(member, shop, bill, gst=D("1800"), why=why))
-
-    assert purchase.figures == BillFigures(D(owed), D("1800"), **kept)
+    assert purchase.figures == figures
     assert purchase.bill_total == D(total)
-    assert to_pay(shop) == D(owed)
-    # A discount never changes a cost (STOCK-33).
+    assert to_pay(shop) == figures.total
     (line,) = saved_lines(purchase)
-    assert line.movement.cost == (12000 if why == WhyLeft.CHARGE else 11800)
+    assert line.movement.cost == figures.total
+
+
+def test_stock_44_the_biggest_bill_there_may_be_is_saved(member, shop, oil, grease):
+    """Its amounts with their GST came to more than a money column holds, and to an error page."""
+    lines = a_line(oil, "10", "9000000000"), a_line(grease, "1", "900000000")
+
+    bill = a_bill(*lines, total="9999999999.99", discount="1682000000.01", gst="1782000000")
+
+    purchase = agrees(save(member, shop, bill))
+    assert to_pay(shop) == purchase.total == D("9999999999.99")
 
 
 def test_stock_24_a_credit_on_a_bill_typed_late_is_no_payment_of_office(member, shop, oil):
     """Office may date money only 3 days back, and a bill is typed later than that: its credit stays
     with it, and is in no figure of the shop's payments."""
-    bill = a_bill(a_line(oil), total="11300", bill_date=ago(20))
-
-    save_answered(member, shop, bill, gst=D("1800"), why=WhyLeft.DISCOUNT)
+    save(member, shop, a_bill(a_line(oil), total="11300", discount="500", bill_date=ago(20)))
 
     money = money_of(shop.workshop, branch_of(shop.workshop), shop)
     assert (money.purchased, money.discount, money.paid) == (11300, 0, 0)
@@ -555,6 +631,9 @@ def test_stock_28_the_bills_number_asks_no_reason_and_keeps_nothing(member, shop
         (["lines"], lambda line: a_bill(a_line(line.product, "9", key=line.pk))),
         (["total"], lambda line: a_bill(total="11800")),
         (["bill_date"], lambda line: a_bill(total="0", bill_date=ago(2))),
+        (["charge"], lambda line: a_bill(total="0", charge="50")),
+        (["discount"], lambda line: a_bill(total="0", discount="50")),
+        (["gst"], lambda line: a_bill(total="0", gst="50")),
     ],
 )
 def test_stock_28_a_change_of_money_goods_or_the_date_needs_its_reason(
@@ -570,6 +649,64 @@ def test_stock_28_a_change_of_money_goods_or_the_date_needs_its_reason(
     assert (number_of(oil), to_pay(shop)) == (10, 10000)
 
 
+def test_stock_28_the_gst_of_a_change_is_the_one_that_its_page_says(member, shop, oil):
+    """No bill of this shop had one, and a colleague saves its first bill with a GST while a change
+    is open. The page then counts with 18%, and so does the save."""
+    save(member, shop, a_bill(a_line(oil, "1", "900"), bill_date=ago(9)))
+    purchase = save(member, shop, a_bill(a_line(oil), total="12360", car_parts="2360"))
+    (line,) = saved_lines(purchase)
+    save(member, shop, a_bill(a_line(oil), total="11800", number="9"))
+
+    bill = a_bill(a_line(oil, "9", "9000", line.pk), total="12980", car_parts="2360")
+    changed = change(member, purchase, ["lines", "total"], bill)
+
+    assert (changed.total, changed.gst) == (D("10620"), D("1620"))
+
+
+def test_stock_28_parts_for_a_car_that_are_none_need_their_reason(member, shop, oil):
+    purchase = save(member, shop, a_bill(a_line(oil), total="14160", car_parts="2360"))
+
+    with pytest.raises(ValidationError) as refused:
+        change(member, purchase, ["car_parts"], a_bill(total="0"), reason=" ")
+
+    assert refused.value.message_dict == {"reason": [WHY_PURCHASE_CHANGES]}
+
+
+@pytest.mark.parametrize(
+    ("changed", "bill"),
+    [
+        (["charge", "gst"], {"charge": "295", "gst": "1800"}),
+        (["gst"], {"gst": "1845.50"}),
+        (["car_parts", "charge", "gst"], {"car_parts": "295", "charge": "0", "gst": "1800"}),
+    ],
+)
+def test_stock_29_a_figure_under_the_lines_from_an_old_page_is_refused_whole(
+    member, shop, oil, changed, bill
+):
+    """Someone else put its discount right meanwhile."""
+    purchase = save(member, shop, a_bill(a_line(oil), total="12095", charge="250"))
+    opened = stamp_of(purchase)
+    change(member, purchase, ["discount", "total"], a_bill(total="11095", discount="1000"))
+
+    with pytest.raises(PurchaseChanged):
+        change(member, purchase, changed, a_bill(total="0", **bill), opened=opened)
+
+
+def test_stock_29_a_charge_and_a_discount_that_moved_together_make_an_old_page_too(
+    member, shop, oil
+):
+    """The total and the GST stay the same then."""
+    bill = a_bill(a_line(oil), total="10915", charge="250", discount="1000")
+    purchase = save(member, shop, bill)
+    opened = stamp_of(purchase)
+    both = a_bill(total="0", charge="350", discount="1100")
+    changed = change(member, purchase, ["charge", "discount"], both)
+    assert (changed.total, changed.gst) == (10915, 1665)
+
+    with pytest.raises(PurchaseChanged):
+        change(member, purchase, ["charge"], a_bill(total="0", charge="250"), opened=opened)
+
+
 def test_stock_28_a_new_date_moves_the_goods_and_is_kept(member, shop, oil):
     purchase = save(member, shop, a_bill(a_line(oil), total="11800"))
 
@@ -582,15 +719,20 @@ def test_stock_28_a_new_date_moves_the_goods_and_is_kept(member, shop, oil):
 
 
 def test_stock_28_the_figures_under_the_lines_may_be_put_right_alone(member, shop, oil):
-    purchase = save(member, shop, a_bill(a_line(oil), total="11800"))
-    again = {"reopened": True, "gst": D("500"), "why": WhyLeft.CHARGE}
+    """What was typed as a discount was transport with a GST of 5%, on a bill of three figures."""
+    bill = a_bill(a_line(oil), total="11050", charge="250", discount="1000")
+    purchase = save(member, shop, bill)
+    assert purchase.gst == 1800
 
-    changed = agrees(change_answered(member, purchase, [], a_bill(total="0"), **again))
+    typed = a_bill(total="0", charge="550", gst="500")
+    changed = agrees(change(member, purchase, ["charge", "discount", "gst"], typed))
 
-    assert changed.figures == BillFigures(D("11800"), D("500"), other_charge=D("1300"))
+    assert changed.figures == BillFigures(D("11050"), D("500"), other_charge=D("550"))
     kept = Change.objects.get()
-    assert figures_before(kept) == {"gst": 1800, "other_charge": None}
-    assert figures_after(kept) == {"gst": 500, "other_charge": 1300}
+    assert figures_before(kept) == {"gst": 1800, "other_charge": 250, "discount": 1000}
+    assert figures_after(kept) == {"gst": 500, "other_charge": 550, "discount": None}
+    # It cost what is owed for it before and after, so nothing of the shelf moved.
+    assert saved_lines(changed)[0].movement.cost == 11050
 
 
 def test_stock_28_office_changes_one_typed_long_ago_past_every_edit_window(member, shop, oil):
@@ -1004,8 +1146,9 @@ def delete(member, purchase, key=None, reason="Typed at the wrong shop"):
 
 
 def test_stock_28_a_delete_takes_its_goods_away_and_is_kept_whole(member, shop, oil, grease):
-    bill = a_bill(a_line(oil), a_line(grease, "2", "500"), total="12000", number="4521")
-    purchase = save_answered(member, shop, bill, why=WhyLeft.CHARGE)
+    lines = a_line(oil), a_line(grease, "2", "500")
+    bill = a_bill(*lines, total="12000", number="4521", charge="1500")
+    purchase = save(member, shop, bill)
     keys = [line.pk for line in saved_lines(purchase)]
     key = uuid.uuid7()
 
@@ -1171,21 +1314,22 @@ def test_stock_29_the_same_bill_with_another_answer_is_never_called_saved(member
     assert number_of(oil) == 20
 
 
-def test_stock_29_a_change_with_another_answer_is_never_called_saved(member, shop, oil):
-    """What the bill says less was a discount. An old card then says it was goods given back, which
-    would be owed whole."""
+def test_stock_29_a_change_with_another_figure_is_never_called_saved(member, shop, oil):
+    """What the bill says more was transport. An old page then says it was parts for a car, which
+    are not owed here."""
     purchase = save(member, shop, a_bill(a_line(oil)))
-    bill, key, stamp = a_bill(a_line(oil), total="9500"), uuid.uuid7(), stamp_of(purchase)
+    bill, key, stamp = a_bill(a_line(oil), total="10400"), uuid.uuid7(), stamp_of(purchase)
+    transport = replace(bill, charge=D("400"))
+    car = replace(bill, car_parts=D("400"))
 
-    questions = asked(lambda: change(member, purchase, {"total"}, bill, opened=stamp))
-    discount, back = (answered(questions, why=why) for why in (WhyLeft.DISCOUNT, WhyLeft.BACK))
+    assert asked(lambda: change(member, purchase, {"total"}, bill, opened=stamp)).foot.is_open
     for _tap in range(2):
-        change(member, purchase, {"total"}, bill, discount, opened=stamp, key=key)
+        change(member, purchase, {"total", "charge"}, transport, opened=stamp, key=key)
 
     with pytest.raises(PurchaseChanged):
-        change(member, purchase, {"total"}, bill, back, opened=stamp, key=key)
+        change(member, purchase, {"total", "car_parts", "charge"}, car, opened=stamp, key=key)
     purchase.refresh_from_db()
-    assert (purchase.total, purchase.discount) == (D("9500"), D("500"))
+    assert (purchase.total, purchase.other_charge) == (D("10400"), D("400"))
 
 
 def test_stock_64_a_product_put_on_a_change_is_asked_about_and_the_same_send_twice_is_one(
@@ -1238,24 +1382,19 @@ def test_stock_28_why_is_asked_before_any_question(member, shop, oil):
     purchase = save(member, shop, a_bill(a_line(oil)))
 
     with pytest.raises(ValidationError) as refused:
-        change(member, purchase, {"total"}, a_bill(total="10500"), reason=" ")
+        change(member, purchase, {"total"}, a_bill(total="10400"), reason=" ")
 
     assert "reason" in refused.value.message_dict
 
 
-def test_stock_29_a_question_answered_as_it_is_kept_is_done_when_it_is_sent_again(
-    member, shop, oil
-):
-    """Put it right, with the same figures, and the bill's number beside it. The number keeps no
-    entry, so the second tap has none to know the first by."""
+def test_stock_29_a_number_that_asks_is_done_when_its_answer_is_sent_again(member, shop, oil):
+    """The number keeps no entry, so the second tap has none to know the first by."""
     save(member, shop, a_bill(a_line(oil, "9", "9000"), number="101"))
     purchase = save(member, shop, a_bill(a_line(oil), total="11800"))
     stamp, bill = stamp_of(purchase), a_bill(a_line(oil), total="11800", number="101")
     more = {"opened": stamp, "key": uuid.uuid7(), "reason": ""}
-    again = Answers(gst=D("1800"), reopened=True)
-    questions = asked(lambda: change(member, purchase, {"bill_number"}, bill, again, **more))
-    assert questions.twin
-    answers = answered(questions, another=True, reopened=True)
+    questions = asked(lambda: change(member, purchase, {"bill_number"}, bill, **more))
+    answers = answered(questions, another=True)
 
     for _tap in range(2):
         change(member, purchase, {"bill_number"}, bill, answers, **more)
@@ -1265,29 +1404,30 @@ def test_stock_29_a_question_answered_as_it_is_kept_is_done_when_it_is_sent_agai
     assert not Change.objects.exists()
 
 
-def test_stock_28_a_question_opened_again_always_comes_first(member, shop, oil):
-    """Nothing is answered yet, so nothing is taken for granted: not even that it has no GST."""
-    purchase = save(member, shop, a_bill(a_line(oil)))
+def test_stock_28_the_very_gst_that_the_page_works_out_is_no_change(member, shop, oil):
+    """The paper's own GST typed over the page's, which is the same figure."""
+    purchase = save(member, shop, a_bill(a_line(oil), total="10620", discount="1180"))
 
-    again = Answers(reopened=True)
+    change(member, purchase, {"gst"}, a_bill(total="0", gst="1800"), reason="")
 
-    questions = asked(lambda: change(member, purchase, set(), a_bill(a_line(oil)), again))
-
-    assert questions.left.gst == 0
+    assert not Change.objects.exists()
+    # A paisa away it is another one, and asks why.
+    with pytest.raises(ValidationError):
+        change(member, purchase, {"gst"}, a_bill(total="0", gst="1799.99"), reason="")
 
 
 # What the check of those fixes found, the same night.
 
 
-def test_stock_28_parts_for_a_car_answered_by_mistake_are_put_right_as_a_charge(member, shop, oil):
-    """The paper's own total is kept, so its question opens on all that was left."""
-    bill = a_bill(a_line(oil), total="12000")
-    purchase = save_answered(member, shop, bill, gst=D("1800"), why=WhyLeft.CAR)
-    again = {"reopened": True, "gst": D("1800"), "why": WhyLeft.CHARGE}
+def test_stock_28_parts_for_a_car_ticked_by_mistake_are_put_right_as_a_charge(member, shop, oil):
+    """The paper's own total is kept, so all of it is explained again."""
+    save(member, shop, a_bill(a_line(oil), total="11800", bill_date=ago(9)))
+    purchase = save(member, shop, a_bill(a_line(oil), total="12000", car_parts="200"))
+    assert to_pay(shop) == 23600
 
-    agrees(change_answered(member, purchase, [], a_bill(total="0"), **again))
+    agrees(change(member, purchase, ["charge", "car_parts"], a_bill(total="0", charge="200")))
 
-    assert to_pay(shop) == 12000
+    assert to_pay(shop) == 23800
     kept = Change.objects.get()
     assert figures_before(kept) == {"total": 11800, "other_charge": None, "car_parts": 200}
     assert figures_after(kept) == {"total": 12000, "other_charge": 200, "car_parts": None}
@@ -1295,12 +1435,13 @@ def test_stock_28_parts_for_a_car_answered_by_mistake_are_put_right_as_a_charge(
 
 def test_stock_28_another_total_on_the_paper_alone_is_kept_too(member, shop, oil):
     """The parts for a car on it cost 100 more than was read. What is owed here stays."""
-    bill = a_bill(a_line(oil), total="14160")
-    purchase = save_answered(member, shop, bill, gst=D("1800"), why=WhyLeft.CAR)
-    (line,) = saved_lines(purchase)
-    more = a_bill(a_line(oil, key=line.pk), total="14260")
+    purchase = save(member, shop, a_bill(a_line(oil), total="14160", car_parts="2360"))
+    # The tick is for another amount now, so it is asked for again.
+    questions = asked(lambda: change(member, purchase, ["total"], a_bill(total="14260")))
+    assert questions.foot.left == 2460
 
-    changed = agrees(change_answered(member, purchase, ["total"], more, why=WhyLeft.CAR))
+    more = a_bill(total="14260", car_parts="2460")
+    changed = agrees(change(member, purchase, ["total", "car_parts"], more))
 
     assert (changed.total, changed.bill_total, to_pay(shop)) == (11800, 14260, 11800)
     kept = Change.objects.get()

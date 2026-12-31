@@ -119,18 +119,18 @@ Built with the products.
 - **STOCK-13** A product's page has its figures on top, with how many are on the shelf the biggest,
   then its stock history: all that moved it, the newest first, 45 to a page. Each row has its day,
   Came in, Used or Counted, by how many, and the number after it, so a wrong number can be
-  explained, and a day it went below zero is seen. A count's row has who counted beside its day, its
-  reason, how it differs from the rows before it as they are now, and what that is worth: a bill
-  typed since, for a day before the count, may have filled the gap. Then it says both numbers,
-  because the system said another one then: "5 litres less than the system says now, worth 5,000. It
-  said 10 then." Count history does the same (STOCK-56). A row that came in names its shop, "Came in
-  from Malabar Lubes", and opens the purchase, and a row that was used names its car and opens the
-  job card, for the roles that may see them. Goods that stand on another day than their bill's date
-  (STOCK-11) say that date too: "Came in from Malabar Lubes, bill of 19 Dec". Under goods that came
-  in stands what was paid for one of them, with its share of the bill's GST (STOCK-44), or that they
-  were free: "Paid 1,180 per litre". It says paid, because on this page cost is only the average
-  (STOCK-51). *v1, changed: a product had no page, and v1's Stock History showed only what was used,
-  this week or last week.*
+  explained, and a day it went below zero is seen. A count's row has who counted beside its day,
+  its reason, how it differs from the rows before it as they are now, and what that is worth: a
+  bill typed since, for a day before the count, may have filled the gap. Then it says both numbers,
+  because the system said another one then: "5 litres less than the system says now, worth 5,000.
+  It said 10 then." Count history does the same (STOCK-56). A row that came in names its shop,
+  "Came in from Malabar Lubes", and opens the purchase, and a row that was used names its car and
+  opens the job card, for the roles that may see them. Goods that stand on another day than their
+  bill's date (STOCK-11) say that date too: "Came in from Malabar Lubes, bill of 19 Dec". Under
+  goods that came in stands what was paid for one of them, with its share of the bill's GST and
+  less its discount (STOCK-44), or that they were free: "Paid 1,180 per litre". It says paid,
+  because on this page cost is only the average (STOCK-51). *v1, changed: a product had no page,
+  and v1's Stock History showed only what was used, this week or last week.*
 
 ## Counting
 
@@ -148,17 +148,18 @@ rupees, comes with the cost.
   with a box for every product, was taken out, because a count is a last step and that page made it
   easy to type over many numbers at once.*
 - **STOCK-58** A count is never a button on a page. It is a row of a product's three dots, after a
-  thin line and in amber, the colour of a row to take care with, like Turn off. Its card opens with a
-  warning before anyone types: "Use this only as the last step, when the shelf and the system do not
-  match." Then three lines, each led by a few words that tell it alone: "First check the shop's bills
-  and this product's history. If a purchase is missing or wrong, fix it there. Then its money is
-  right too." "Count only what nothing explains, like what the workshop used itself, a spill, or
-  something missing." "Your number replaces the system's. The owners see every difference." *New
-  (decided 2026-12-17): a new person who finds a wrong number would otherwise count it, where the
-  missing purchase is the answer: the count holds (STOCK-10), and the bill typed after it would add
-  the same goods again. Red stays for a row that ends or cancels something. Its words were decided
-  on 2026-12-21: a count puts only the number right, where a purchase put right puts the shop's
-  account and the cost right too.*
+  thin line and in amber, the colour of a row to take care with, like Turn off. Its card opens with
+  a warning before anyone types: "Use this only as the last step, when the shelf and the system do
+  not match." Then three lines, each led by a few words that tell it alone: "First check the shop's
+  bills and this product's history. If a purchase is missing or wrong, fix it there. Then its money
+  is right too." "Count only what nothing explains, like what the workshop used itself, a spill,
+  something missing, or goods given back to a shop." "Your number replaces the system's. The owners
+  see every difference." *New (decided 2026-12-17): a new person who finds a wrong number would
+  otherwise count it, where the missing purchase is the answer: the count holds (STOCK-10), and the
+  bill typed after it would add the same goods again. Red stays for a row that ends or cancels
+  something. Its words were decided on 2026-12-21: a count puts only the number right, where a
+  purchase put right puts the shop's account and the cost right too. Goods given back are named
+  since 2026-12-31 (STOCK-66).*
 - **STOCK-10** A count holds. Goods that came before it are already in it, so a purchase typed
   later for them never moves the number. *New: 2 litres are there, 10 come on the 12th, 12 are
   counted on the 15th, and the bill for the 10 is typed on the 16th. Adding them would say 22.*
@@ -254,24 +255,24 @@ Built with the purchases, then the paid marks and STOCK-16 with the statement.
   Products, the different products ever bought there, Total purchased, Total paid and To pay. Under
   Record a payment stands its purchase history: the purchases of the period by their bill's date,
   the newest first, 45 to a page, with Statement and New purchase at its head. Each is one row that
-  opens. Closed, it shows its date, the number on its bill, how many products, its paid mark and
-  its total. Open, it shows its lines, each with its quantity and its amount, as the paper has
-  them, and with no price for one, because New purchase and the product's page say that with GST
-  (STOCK-23); then what the bill has under them, its GST, its other charge, its discount and its
-  round-off, who typed it, and Change. After a save the page comes back at that purchase, open and
-  lit (SHOP-38); only when its notice says more than that it is saved, like what a count did to a
-  number (STOCK-48) or what is still to do in Spare shops (STOCK-24), does it open at its top,
-  where the notice stands. A new one dated outside the page's period, like December's bill typed in
-  January, shows for all time. A purchase has an address of its own too, which opens its shop's
-  page there, in a period that holds it (STOCK-13). *v1: its Restock Bills panel, one row each, the
-  lines one tap below. v1, changed: v1 hid the bills behind a button and showed the shop's
-  catalogue on the page.*
+  opens. Closed, it shows its date, the number on its bill, how many products, its paid mark and its
+  total. Open, it shows its lines, each with its quantity and its amount, as the paper has them, and
+  with no price for one, because New purchase and the product's page say that with GST (STOCK-23);
+  then what the bill has under them, its GST, its other charge, its discount and its round-off, who
+  typed it, and Change. After a save the page comes back at that purchase, open and lit (SHOP-38);
+  only when its notice says more than that it is saved, like what a count did to a number (STOCK-48)
+  or what to check in Spare shops (STOCK-24), does it open at its top, where the notice stands. A
+  new one dated outside the page's period, like December's bill typed in January, shows for all
+  time. A purchase has an address of its own too, which opens its shop's page there, in a period
+  that holds it (STOCK-13). *v1: its Restock Bills panel, one row each, the lines one tap below. v1,
+  changed: v1 hid the bills behind a button and showed the shop's catalogue on the page.*
 - **STOCK-62** Payments and discounts cover a stock shop's purchases as they cover a spare shop's
   parts, the oldest first (SHOP-63 to SHOP-65): by their bill's date, then by when they were typed,
   so a bill typed late stands in its own place. Each purchase is Paid, Part paid with what is left,
   or Not paid, by what is owed for it, never by what its paper says (STOCK-24), and Free when its
-  total is 0. The line under Record a payment says so: "Payments cover the oldest purchases first."
-  *v1: the marks of its restock bills, in the same order. New: Free.*
+  total is 0, as when a credit took all of its bill. The line under Record a payment says so:
+  "Payments cover the oldest purchases first." *v1: the marks of its restock bills, in the same
+  order. New: Free.*
 - **STOCK-18** The products a shop sells fill themselves from its purchases, so nobody keeps a list.
   Which shops sell a product shows in the product's own rows (STOCK-13). *v1, changed: a hand-made
   catalogue for each shop, with add, turn off, turn on and remove.*
@@ -318,28 +319,29 @@ Built with the purchases.
 - **STOCK-23** The amount is the line's, as the bill prints it before GST, never the price of one.
   Beside it stands the price for one that it makes, with GST: what one of the goods costs on this
   bill, its line's cost (STOCK-44) over its quantity, like "1,060 per litre". So a product has one
-  price here and on its own page (STOCK-13), whatever its bill prints. Under it stands "last bill was
-  1,007.81", what one cost on the last bill that had this product, from any shop, its lines there
-  together, and only where the two differ by 2% or more. A purchase that is being changed is never its
-  own last bill. From 30% away the price turns amber and asks, "105 per litre?", because the price of
-  one may have been typed as the amount, or cans as litres. It stops no save, so a true offer is saved
-  as it is. Free goods, with 0 as their amount, are no price: they say "Free goods", and a last bill
-  of them is passed over. Where no bill had a product kept in litres before, there is nothing to
+  price here and on its own page (STOCK-13), whatever its bill prints. Under it stands "last bill
+  was 1,007.81", what one cost on the last bill that had this product, from any shop, its lines
+  there together, and only where the two differ by 2% or more. A purchase that is being changed is
+  never its own last bill. From 30% away the price turns amber and asks, "105 per litre?", because
+  the price of one may have been typed as the amount, or cans as litres. It stops no save, so a true
+  offer is saved as it is. Free goods, with 0 as their amount, are no price: they say "Free goods",
+  and a last bill of them is passed over. So do the goods of a bill that a credit paid whole,
+  because they cost nothing. Where no bill had a product kept in litres before, there is nothing to
   compare with, so the line asks once more with the number typed: "2 litres, not 2 cans?" Until the
-  total is typed, the price counts with the usual GST, at a shop's first bill too, unless this shop's
-  last bill had none under its products; on a change, the GST this purchase had itself comes first, as
-  in the question about its total (STOCK-24). Then it follows the total (STOCK-59), its round-off too;
-  and while the total still leaves something to explain (STOCK-24), it counts as before it, but with
-  no GST at a first bill whose total is no higher than its amounts. A row that is empty and not in use
-  says no last price, so the column holds only what is being checked. The server works all of it out,
-  because a script never works out money (ADR-0016), and a price worked out from other figures than
-  its row holds now goes out of sight until the next answer; an error is none. *v1: its price for one,
-  beside the line's. The last price and the mark are new. Decided 2026-12-22 to 24: the price was the
-  bill's own, before GST, so one oil said 699.15 here and 825 on its own page. Amber stood at half the
-  last price and at double; on the second bills of the real papers it then saw 21 of 37 slips in a
-  quantity, and from 30% it sees 34, with no false mark on the 24. The price of it: at a shop's first
-  bill with no GST the price is too high until the total is typed, and at 5% GST until that GST is
-  typed.*
+  total is typed, the price counts with the usual GST, at a shop's first bill too, unless none of
+  this shop's last 5 bills had any under its products; on a change, the GST this purchase had itself
+  comes first (STOCK-59). Then it follows the total, its round-off too, and what the boxes under it
+  hold; and while the total still leaves something to explain (STOCK-24), it counts as before it,
+  but with no GST at a first bill whose total is no higher than what is typed. A row that is empty
+  and not in use says no last price, so the column holds only what is being checked. The server
+  works all of it out, because a script never works out money (ADR-0016), and a price worked out
+  from other figures than its row, the total or the boxes under it hold now goes out of sight until
+  the next answer; an error is none. *v1: its price for one, beside the line's. The last price and
+  the mark are new. Decided 2026-12-22 to 24: the price was the bill's own, before GST, so one oil
+  said 699.15 here and 825 on its own page. Amber stood at half the last price and at double; on the
+  second bills of the real papers it then saw 21 of 37 slips in a quantity, and from 30% it sees 34,
+  with no false mark on the 24. The price of it: at a shop's first bill with no GST the price is too
+  high until the total is typed, and so it is on a bill of 5%.*
 - **STOCK-63** With a quantity typed and its amount still empty, the row offers the amount before GST
   that this shop's own last bill of the product makes for that quantity, rounded half up to the paisa:
   a button, "Fill 20,603.39", with what one cost on that bill under it. Pressed when the paper says
@@ -350,62 +352,130 @@ Built with the purchases.
   page's script alone; with none, each amount is typed. *New (decided 2026-12-28). On the 24 real
   bills it was offered 15 times: 11 were the paper's own figure, one was a paisa away, and 3 had
   another price, which the total found each time.*
-- **STOCK-24** Total on the bill, one box under the lines, is always typed. It is the last line of
-  the paper in the person's hand, it says what is to pay, and it finds a line typed wrong. A line of
-  help says what it is: "This bill only, without an old balance or a payment." The page reads the
-  GST from it (STOCK-59). When that leaves a rupee or more, the page says how much is left and asks
-  why. Its question has a box for the GST on these products, filled with the 18% when this shop's
-  last bill had GST under its products, or this purchase had it before a change, so it asks only
-  about what is left. Emptied, the box says the bill adds none, and the question's words follow it
-  as it is typed. A GST above the products themselves is refused as a slip, because it would go into
-  what each one cost (STOCK-25, STOCK-44), unless the answer is one that saves nothing. Its answers:
-  - more: a charge besides the GST, like transport, kept as the bill's other charge (STOCK-25); or
-    parts for a car on the same bill, which are typed in Spare shops with their GST (SHOP-22), so
-    only the rest of the total is owed here;
-  - less: a discount or a credit on the bill, kept with the purchase; or goods given back, which are
-    put right on the purchase they came with (STOCK-48), so this one is owed whole;
-  - or something typed wrong, and the page stays open.
+- **STOCK-24** Total to pay on this bill, one box under the lines, is always typed. It is the
+  bill's own total on the paper in the person's hand, above any old balance: it says what is to
+  pay, and it finds a line typed wrong. Over it stands what the lines come to, by products and not
+  by rows: "1 product, before GST 10,900". A line of help says what it is: "With GST and transport,
+  after any amount taken off. Without the old balance." The page works out from it how the bill
+  adds up (STOCK-59), and says in green that it does: "Matches the bill." When a rupee or more is
+  left, it says both figures in amber, and never asks why, because what else a bill prints is
+  usual: "The products with GST are 11,800. This total is 1,180 less." Then what else it may print
+  opens under that line. Its first line is what to do before anything is typed there, because a
+  product that was left out looks just like a charge: "First check the amounts and the total: is a
+  product missing, or a figure typed wrong?" Under it stand:
+  - two boxes, Transport or another charge, and Discount, each typed as the bill prints it, a
+    discount also with the minus that many papers put before it. A credit note's amount goes in
+    Discount, and so does what the bill takes off for goods given back (STOCK-66). Parts for a car
+    are no charge, and a line under the boxes says so;
+  - the GST on these products, which holds what the page worked out (STOCK-59);
+  - for a total that says more, a tick, "Parts for a car, on the same bill". They are typed in
+    Spare shops with their GST (SHOP-22), so only the rest of the total is owed here, and the tick
+    says how much they are: "Not owed here. They belong in Spare shops: 2,360." It counts for that
+    amount alone. When the total does not need one of the two boxes, emptying that box is the way
+    out, so no tick is offered until a save came back.
 
-  An answer that leaves something to type somewhere else says so after the save, with its amount:
-  the parts in Spare shops, or the goods given back on their own purchase. The bill's own total is
-  then kept beside what is owed, and the purchase says both, so it can be compared with the paper at
-  any time, and its change opens on what the paper says. A change of such an amount says what it was
-  and what it is, because it may be typed there already, and so does the question of a delete. What
-  is left is counted from whole rupees when the total is one, as shops round: products of 7,627.10
-  with a GST of 1,372.88 and a total of 8,500 are 500 less, not 499.98. Two of these on one bill
-  make one difference, which is right for what is owed. *New. v1 had no place for a tax at the
-  bottom: lines of 10,000 with a tax of 1,800 under them were owed as 10,000 until the collector
-  came. A discount on the bill is not the one of Record a payment (SHOP-58): that is money with a
-  day of its own, which Office may not date far back, nor delete a week later (CHANGE-15, SHOP-61),
-  while a bill is typed late and put right at any time. The reports add the two together (SHOP-59).*
-- **STOCK-59** The page reads the GST by itself, from the figures a person types anyway. An amount
-  is typed as the paper prints it, with its GST or without. When the total is 18% above the lines,
-  give or take less than a rupee, the GST stands under them: the page says so under the total, and
-  asks nothing, like "GST 18%: 1,372.88. Round off: 0.02." When the two are the same, give or take
-  as little, the GST is inside the amounts, or the bill has none, and the page names only a
-  round-off. But when this shop's last bill had GST under its products, the page says so in amber,
-  because the total before GST may have been typed: "No GST is added here. The last bill had it." On
-  a change the purchase's own GST from before counts first: "This bill had it before." It is a mark,
-  never a question. The last bill is the newest by its date. One of free goods alone says nothing
-  about GST, but one that a credit paid whole does. When both fit, as on a bill of a few rupees, the
-  nearer one is taken. The GST is twice 9% of the lines, each half rounded half up, as CGST and SGST
-  are printed; a shop that rounds it line by line may be some paise away, and the round-off takes
-  them. Another rate is typed in the question's box. *New. Tried on 24 real bills of five shops
-  (2026-12-18): when every total that is not the lines' sum asked, 17 asked; now 3 do, each for a
-  credit on the bill. The amber mark found the total before GST, typed by mistake, at 13 of 17, all
-  but each shop's first bill.*
-- **STOCK-25** The GST under the products and the other charge are kept as two figures of their own,
-  and both are owed. Each line's cost takes its share of them by its amount, rounded half up to the
-  paisa; the paise left over go to the largest line, and a free line takes none. Neither is saved
-  while no line has an amount above zero, so a bill of free goods alone has a total of 0. *New. They
-  stand apart because with GST a registered workshop claims the tax back, so only that figure leaves
-  the cost then.*
+  Last, for a total that says less, comes "A payment is typed in Record a payment, not here." This
+  line and the first one are there only while the page cannot say what is left: not once the bill
+  adds up, nor when it names a box that the total does not need, or money of the account (STOCK-65).
+  A usual bill shows none of it. Once open the boxes stay while one of them holds something, and
+  none loses what is being typed in it: only the words round it change. From a total that says less,
+  Enter goes on at the discount. Nothing is saved while something is left to explain (STOCK-37), or
+  while one of the boxes holds no number. A discount above the products with their GST and the
+  charge is refused as a slip, because what is owed here never goes below nothing. A figure that is
+  in the amounts already, like the scheme some shops print, is found by the total too: "This total
+  matches without the discount. Empty its box, or type the total after the discount."
+
+  The bill's own total is kept beside what is owed, so a purchase with parts for a car says both,
+  and can be compared with the paper at any time: its change opens on what the paper says, 14,160,
+  and not on the 11,800 owed. The green line says where the rest goes: "Parts for a car: 2,360,
+  which belong in Spare shops." A part is often typed there on the day it is ordered, and would be
+  typed twice, so no words here say to type it, and the notice after the save says to look: "Parts
+  for a car on this bill: 2,360. See that they stand in Spare shops once, with their price." A
+  change of that amount says what it was and what it is, and the question of a delete names it too,
+  each with "Check them in Spare shops." What is left is counted from whole rupees when the total is
+  one, as shops round: products of 7,627.10 with a GST of 1,372.88 and a total of 8,500 are 500
+  less, not 499.98. *New. v1 had no place for a tax at the bottom: lines of 10,000 with a tax of
+  1,800 under them were owed as 10,000 until the collector came. A discount on the bill is not the
+  one of Record a payment (SHOP-58): that is money with a day of its own, which Office may not date
+  far back, nor delete a week later (CHANGE-15, SHOP-61), while a bill is typed late and put right
+  at any time. Decided 2026-12-28: before, a card asked why the bill says more or less, and its
+  answer took all that was left as one figure after the GST, so freight of 250 was kept as 295, and
+  one bill could not have a charge and a discount (ADR-0049). The boxes are not always open on New
+  purchase, because 7 of 24 real bills print a scheme that is in the amounts already. Decided
+  2026-12-31: what to check stands first, because under all the boxes it opened below the screen, on
+  a laptop and on a phone.*
+- **STOCK-59** The page reads the GST by itself, from the figures a person types anyway. It tries
+  each way a bill can add up: with no GST under the products, at 18% and at 5%; with GST on its
+  charge or not; and with its discount taken off before the GST or after it, as a credit note is.
+  The way that makes the total, give or take less than a rupee, is the bill's, and of several, as on
+  a bill of a few rupees, the nearest one. So nobody is asked before or after. The page says the
+  rate and never the figure, because each shop rounds in its own way: "Matches the bill. GST 18% is
+  added." It says no round-off either. The GST is twice half of the rate, each half rounded half up,
+  as CGST and SGST are printed; a shop that rounds it line by line may be some paise away, and the
+  round-off takes them.
+
+  When no way makes the total, the page counts with 18% if one of this shop's last 5 bills had GST
+  under its products, or if this purchase had it before a change; at a shop's first bill if the
+  total is above what is typed; whenever the discount is above the products and the charge, because
+  a bill never comes to less than nothing; and else with none. Of the ways at that rate the one
+  nearest to the total counts. So beside a bill's own discount from before the GST, the tick on
+  parts for a car says a little less than they cost, until the paper's GST is typed. The GST box
+  then holds that figure, and says where it comes from: "Worked out at 18%. If the bill says
+  another GST, type it: CGST and SGST together, or IGST, not on parts for a car." What a person
+  types there counts as it is until they change it, also when an amount or the total is typed
+  again, because it is the paper's, and the page says it by its figure: "GST is added: 2,800."
+  Emptied, the box says that the bill adds none. One above the products and the charge themselves
+  is refused as a slip.
+
+  When a bill adds no GST where one is likely, at a shop's first bill or when one of its last 5 had
+  it, the page says so in amber, because the total before GST may have been typed: "No GST is
+  added. The last bill had it. Type each amount before GST, and the total with GST. If the bill has
+  no GST, or only amounts with GST, save it as it is." When it was not the last one, it says "An
+  earlier bill had it." On a change the purchase's own GST from before counts first: "This bill had
+  it before." It is a mark, never a question. The other way round, a GST that the total says at a
+  shop whose last 5 bills had none leaves the boxes open under the green line: a transport may be
+  5% or 18% of the amounts by chance, like 100 on 2,000, and typed in its own box it is one. A
+  chance that is not found keeps the GST that the page read, with what is owed and what the goods
+  cost right, until it is put right on the purchase's change (STOCK-28). The last bills are the
+  newest by their date. One of free goods alone says nothing about GST, but one that a credit paid
+  whole does. *New. Tried on 24 real bills of five shops: 21 say all by themselves, and the other 3
+  once their credit is typed, each with the paper's GST to 2 paise. Before, it read 18% alone, and
+  looked at the last bill alone, so after one slip that was saved the mark was gone (decided
+  2026-12-23 and 28). The price of the 5: a shop that truly stops adding GST shows the mark on its
+  next 5 bills.*
+- **STOCK-65** Money that is in the shop's account already is no part of a bill: an old balance, a
+  payment or an advance. A line under the two boxes says so. When a bill's total has the very figure
+  of To pay before this bill in it (STOCK-60), and the bill adds up without it, the page names it:
+  "4,000 more than the products with GST. That is the old balance. Type this bill's total alone:
+  11,800." Of an advance: "4,000 less than the products with GST. That is the advance you paid. Type
+  the total before it is taken off: 11,800." When it paid the bill whole, a total of 0 says nothing
+  of what the bill was, so no figure is said. It is the total itself that is typed again, so the
+  boxes stay shut until a save came back, and that page starts at the total: typed as a charge, the
+  old balance would be owed twice. The page goes on saying so while a box holds that figure too,
+  though the bill then adds up, also with parts for a car ticked, or a green line would call it
+  right. There it stops no save, because a true charge may be the same sum, and one without which
+  the bill does not add up is never named. Beside the right total it says to empty that box. At a
+  shop whose last bills had no GST, an old balance that is 5% or 18% of the amounts is named too,
+  and not called a GST, unless a person typed it as one. On a change it is all the same, with what
+  was to pay before that purchase. *New (decided 2026-12-28). Many shops print the old balance under
+  the bill's own total, 7 of the 24 real bills among them. Typed as another charge it would be owed
+  twice, and an advance typed as a discount would be taken off twice.*
+- **STOCK-25** The GST, the other charge and the discount of a bill are kept as three figures of
+  their own. They may stand together, also beside parts for a car, and what is owed for a purchase
+  is never more than its bill's total: PostgreSQL holds that. Each line's cost takes its share of
+  what is owed by its amount (STOCK-44), rounded half up to the paisa; the paise left over go to the
+  largest line, and a free line takes none. None of them is saved while no line has an amount above
+  zero, so a bill of free goods alone has a total of 0. *New. The GST stands apart because with GST
+  a registered workshop claims the tax back, so only that figure leaves the cost then. Before
+  2026-12-31 a purchase had a charge or a discount, never both, and neither beside parts for a car
+  (ADR-0049).*
 - **STOCK-49** What is left under one rupee is the bill's round-off, because shops round a bill to
   the whole rupee. It asks nothing, and it is never a discount. What is owed for a purchase is its
-  total, so it is right to the paisa. The round-off is worked out from it each time it is read, never
-  stored, because it may be below zero (ADR-0029), and it shows with a minus when it takes off, as
-  the bill prints it. *New. Every one of the 24 real bills had a whole total, 10 of them rounded.
-  Without this, lines of 10,000.03 paid with 10,000 would leave 0.03 to pay for ever.*
+  total, so it is right to the paisa. The round-off is worked out from it each time it is read,
+  never stored, because it may be below zero (ADR-0029). On its shop's page and on the statement it
+  shows with a minus when it takes off, as the bill prints it. *New. Every one of the 24 real bills
+  had a whole total, 10 of them rounded. Without this, lines of 10,000.03 paid with 10,000 would
+  leave 0.03 to pay for ever.*
 - **STOCK-60** Under the total, New purchase says what was to pay to this shop before the bill: "To
   pay before this bill: 22,150." Many shops print the old balance on each bill, so the two are
   compared at one look, and a bill or a payment nobody typed is found that day. It is what was to
@@ -439,17 +509,18 @@ Built with the purchases.
   the total, a figure under the lines, the bill's date or an answer about a count (STOCK-64) asks
   why, once, and is kept in the change history with every figure that moved, before and after. Of
   an answer about a count, that is the day of the count that has the goods in it. The bill's number
-  is no money: it changes with no reason, and keeps nothing. The figures under the lines stay as
-  they were kept until an amount or the total changes, and then the page reads the bill again
-  (STOCK-59). The line that names them under the total has a button, Put it right, that opens the
-  question again, because an answer may have been wrong. Why it changes is then asked on that card.
-  A delete asks why, says what will then be to pay, lists what the shelf will then say of each
-  product, and is kept whole (SHOP-31). Whoever may change a purchase may do it at any time,
-  because it is checked against the shop's paper days later (CHANGE-19). The change history names
-  it by its shop, its bill's number or its date, and its total. Its shop never changes: it is
-  deleted and typed again (SHOP-29). Goods given back to the shop are put right here too. *v1: a
-  changed total or day was kept, and the owners told. v1, changed: the reason, and a changed
-  quantity, are new, and v1 let Office change a bill only within 24 hours of typing it.*
+  is no money: it changes with no reason, and keeps nothing. All that a bill may have under its
+  lines stands open in its boxes here, the empty ones too, so a figure that the page read wrongly
+  is put right as well (STOCK-24, STOCK-59). What was put back as it was is no change. Those
+  figures stay as they were kept until one of them, an amount or the total changes, and then the
+  page reads the bill again (STOCK-59). A delete asks why, says what will then be to pay, lists
+  what the shelf will then say of each product, and is kept whole (SHOP-31). Whoever may change a
+  purchase may do it at any time, because it is checked against the shop's paper days later
+  (CHANGE-19). The change history names it by its shop, its bill's number or its date, and its
+  total. Its shop never changes: it is deleted and typed again (SHOP-29). Goods given back to the
+  shop are put right here only when no bill takes them off (STOCK-66). *v1: a changed total or day
+  was kept, and the owners told. v1, changed: the reason, and a changed quantity, are new, and v1
+  let Office change a bill only within 24 hours of typing it.*
 - **STOCK-57** On a change, a line is taken off by emptying its quantity, and another product gets a
   new row, so a wrong product is put right with the two. The last line is never taken off: the
   purchase is deleted instead. *v1: 0 took a line off. v1, changed: v1 could leave a bill with no
@@ -457,14 +528,25 @@ Built with the purchases.
 - **STOCK-48** A purchase changed or deleted after its product was counted moves no number, because
   the count holds (STOCK-10). That is right for a quantity typed wrong, and wrong for goods that
   came, or went back to the shop, after the count. So the notice after such a change says it for
-  each product, and what to do then: "5W-30 Castrol Edge stays at 20 litres, because the count of
-  21 Dec had these goods in it. If goods went back to the shop after that, count it again.", and of
+  each product, and what to do then: "5W-30 Castrol Edge stays at 20 litres, because the count of 21
+  Dec had these goods in it. If goods went back to the shop after that, count it again.", and of
   more goods: "If some came after that, count it again." The notice after a new purchase says it of
-  goods that were counted already, with "stays at 20 litres, as it was counted." while nothing
-  moved the shelf since. Where an answer put goods after a count, or back into one, the notice says
-  the number they made: "5W-30 Castrol Edge is 36 litres now." The question of a delete says which
+  goods that were counted already, with "stays at 20 litres, as it was counted." while nothing moved
+  the shelf since. Where an answer put goods after a count, or back into one, the notice says the
+  number they made: "5W-30 Castrol Edge is 36 litres now." The question of a delete says which
   numbers stay, in its list. *New. Decided 2026-12-23: said after the save, where the page stopped
   before it.*
+- **STOCK-66** Goods given back to a shop go one way, so nobody takes them off twice. When a bill
+  takes them off, what it takes off is typed in Discount on that bill, the product is counted, and
+  the purchase it came with is not changed too. Only when no later bill takes them off is that
+  purchase changed: fewer goods, and less in its total. When it was changed already, and then a
+  bill takes them off too, it is put back as its own bill says. The line under the two boxes says
+  the first (STOCK-24), the page of a change says the second over its boxes, and the count's card
+  names goods given back (STOCK-58). As every amount in Discount, it makes that bill's goods
+  cheaper (STOCK-33), so they look a little cheaper than they were; the count's loss evens it out
+  in the profit. *New (decided 2026-12-28). Before, the question of the bill sent a person to the
+  older purchase, while its discount took the same amount: who did both took it off twice, and less
+  was to pay than the shop's own book said.*
 - **STOCK-64** On a change the goods keep their side of the last count: those that were in it stay
   in it, and those that came after it stay after it. Where a person answered the question of
   STOCK-11, it stands under the row again with that answer, calm, so a wrong one is put right
@@ -501,42 +583,44 @@ Built with the purchases.
 Built with the purchases.
 
 - **STOCK-36** A bill that is here already is said under its two boxes as soon as its number is
-  typed, before the rest is typed for nothing: "Bill B-2312 is here already." At the same shop it
-  is one with the same number in one financial year, because many shops start their numbers again
-  each April; or one with the same date and the same total, because a number may be typed wrong,
-  like 4521 for 4512. Two numbers are the same when their letters and digits are, whatever the
-  signs between them, so INV/6530 and inv 6530 are one. While the date is empty, the number is
-  looked for in this financial year. The older bill is shown with its date, its total, its goods,
-  who typed it and when, and there are two ways on. Open that one opens it on its shop's page:
-  there the person stops, or changes it, when the shop changed the bill (STOCK-28). The tick "It is
-  another bill" lets this one be saved, and counts for that older bill alone. Two papers are
-  compared, so a total here is the one on the bill, whatever is owed for the purchase (STOCK-24);
-  only a purchase put right for goods that went back later has another total than its paper, so its
-  number alone finds it. Of several older ones that fit, one with the same number is shown first,
-  of those the one with the same date or total, then the newest. A change asks the same way, but
-  only about what it brings in: a number it had not in that year, or a date and a total it had not
-  together. There both are saved already, so the words say to delete one of the two. *New (decided
-  2026-12-15). A shop added a product to a bill and printed its number again: saved as another
-  bill, its first products would be owed twice. Made simpler on 2026-12-23 and 28: with a date on
-  every purchase the same total needs the same day, where it was looked for within 60 days and a
-  shop that brings the same refill each week was asked about; and three answers became two.*
+  typed, before the rest is typed for nothing: "Bill B-2312 is here already." At the same shop it is
+  one with the same number in one financial year, because many shops start their numbers again each
+  April; or one with the same date and the same total, because a number may be typed wrong, like
+  4521 for 4512. Two numbers are the same when their letters and digits are, whatever the signs
+  between them, so INV/6530 and inv 6530 are one. While the date is empty, the number is looked for
+  in this financial year. The older bill is shown with its date, its total, its goods, who typed it
+  and when, and there are two ways on. Open that one opens it on its shop's page: there the person
+  stops, or changes it, when the shop changed the bill (STOCK-28). The tick "It is another bill"
+  lets this one be saved, and counts for that older bill alone. Two papers are compared, so a total
+  here is the one on the bill, whatever is owed for the purchase (STOCK-24); only a purchase put
+  right for goods that no bill took off (STOCK-66) has another total than its paper, so its number
+  alone finds it. Of several older ones that fit, one with the same number is shown first, of those
+  the one with the same date or total, then the newest. A change asks the same way, but only about
+  what it brings in: a number it had not in that year, or a date and a total it had not together.
+  There both are saved already, so the words say to delete one of the two. *New (decided
+  2026-12-15). A shop added a product to a bill and printed its number again: saved as another bill,
+  its first products would be owed twice. Made simpler on 2026-12-23 and 28: with a date on every
+  purchase the same total needs the same day, where it was looked for within 60 days and a shop that
+  brings the same refill each week was asked about; and three answers became two.*
 - **STOCK-37** What a purchase has to ask is asked at its own place while it is typed, never on a
-  card that hides the figures: a bill that is here already under its two boxes (STOCK-36), and a
-  count under its product's row (STOCK-11). What is wrong with a box is said beside it once the
-  person has left it, and what is missing only when the page is sent, because nobody is told off
-  while they type. A question stands in soft amber, and turns calm once it is answered. It pushes
-  the rows under it down, so in its first half second it takes no press: that one was on its way to
-  something else, and would answer in silence. An answer goes with what it was about: that older
-  bill, or that count and how many goods were asked about. When one of these is another by now, the
-  question stands open again with nothing picked. While its quantity or the date is typed again the
-  question is away, and it comes back with its answer. Save, with something still open, saves
-  nothing: the page comes back with everything that was typed, at the first thing that needs the
-  person, and over the button it says how many are left, "Not saved yet. One thing above needs
-  you.", and counts them down as they are done. A usual purchase asks nothing at all. Only what the
-  total leaves to explain is asked on a card over the page (STOCK-24), after the rest is answered.
-  Its answers count only for the figures it was asked about, one that saves nothing needs no other,
-  and a card that was closed answers nothing. *New. Decided 2026-12-23: until then every question
-  stood on that one card, over the figures it was about.*
+  card that hides the figures: a bill that is here already under its two boxes (STOCK-36), a count
+  under its product's row (STOCK-11), and what the total leaves to explain under that total
+  (STOCK-24). What is wrong with a box is said beside it once the person has left it, and what is
+  missing only when the page is sent, because nobody is told off while they type. A question stands
+  in soft amber, and turns calm once it is answered. It pushes what stands under it down, so in its
+  first half second it takes no press: that one was on its way to something else, and would answer
+  in silence. An answer goes with what it was about: that older bill, that count and how many goods
+  were asked about, or the amount that was ticked as parts for a car. When one of these is another
+  by now, the question stands open again with nothing picked. While its quantity, the date or the
+  total is typed again the question is away, and it comes back with its answer. What the page says
+  of the total goes out of sight while it was worked out from other figures than the boxes hold
+  now, or while a box under it cannot be read, and an ask that failed goes again by itself. Save,
+  with something still open, saves nothing: the page comes back with everything that was typed, at
+  the first thing that needs the person, and over the button it says how many are left, "Not saved
+  yet. One thing above needs you.", and counts them down as they are done. A row or a box that is
+  wrong and what the total leaves because of it are one thing. A usual purchase asks nothing at
+  all. *New. Decided 2026-12-23: until then every question stood on one card, over the figures it
+  was about.*
 
 ## Cash purchase
 
@@ -560,14 +644,15 @@ Built with the paid marks.
   Each purchase stands on its bill's date: its bill's number in the place of the day a part was
   received, its products with their quantity, unit and amount, or free, the GST on them, the other
   charge, the discount and the round-off that its bill has, and its total in Purchased, to which
-  they add up. A row never splits over two pages (SHOP-85), so a purchase of more than 10 lines goes
+  they add up. What a bill takes off for goods given back is its discount, like any other
+  (STOCK-66). A row never splits over two pages (SHOP-85), so a purchase of more than 10 lines goes
   on in a second row, which may stand on the next page: in one row, a long first one would leave
   page 1 with the shop's name alone. In the statement's limit a purchase counts as its own lines.
-  When the bill's own total is another one, the paper says so and why, because the shop looks for
-  its bill (STOCK-24): "The bill says 14,160.00: 2,360.00 of it is for car parts, with any GST on
-  them", or that it takes off goods given back. It says only what the bill says, never that the rest
-  is typed already, because nobody here knows that. A bill put right because goods went back later
-  says nothing of it, because its first total is not kept (STOCK-28). The paper names no car at all.
+  When the bill has parts for a car too, its own total is another one, and the paper says so,
+  because the shop looks for its bill (STOCK-24): "The bill says 14,160.00: 2,360.00 of it is for
+  car parts, with any GST on them." It says only what the bill says, never that the rest is typed
+  already, because nobody here knows that. A purchase put right for goods that no bill took off says
+  nothing of it, because its first total is not kept (STOCK-28). The paper names no car at all.
   Never on it, besides SHOP-80's list: what a product is sold for, what is left on it, how many are
   on the shelf, or a count. *New: v1 had no statement for these shops. Measured on 2026-12-19: the
   heaviest 1,000 lines, each a purchase of one product with all its figures, took 92 pages, 385 MB
@@ -615,14 +700,24 @@ Built with the cost.
   stock, the first count of all, carries a cost per unit of its own, which an owner can put right
   until the go-live lock (Go-live tools). *New. What the workshop used itself shows as a loss at the
   next count.*
-- **STOCK-44** What goods cost is their line's amount plus its share of the bill's GST and of its
-  other charge (STOCK-25), and of its round-off (STOCK-49). So the costs of a purchase add up to its
-  total, and its discount on top when it has one. `suppliers` works them out and hands each to its
-  stock movement, in the same save. *New.*
-- **STOCK-33** A shop's discount never changes a cost, nor does one on the bill itself (STOCK-24),
-  and a cost that moves changes only the profit, never a customer's bill (SETTLE-34). *v1. For the
-  accountant, with SHOP-59: AS 2 takes a discount printed on the bill itself off the cost, where ours
-  counts it as income on its day. Over time the profit is the same; the month differs.*
+- **STOCK-44** What goods cost is their line's share, by its amount, of what is owed for the
+  purchase: so with the bill's GST and its other charge, less its discount, and with its round-off
+  (STOCK-25, STOCK-33, STOCK-49). So the costs of a purchase add up to its total, and no cost is
+  above it. `suppliers` works them out and hands each to its stock movement, in the same save.
+  *New.*
+- **STOCK-33** Every amount that a shop's bill takes off makes that bill's goods cheaper, whatever
+  it is for: an offer, a price put right, a credit note, or goods given back (STOCK-24, STOCK-66).
+  A discount that the shop gives with a payment never changes a cost (SHOP-58). A cost that moves
+  changes only the profit, never a customer's bill (SETTLE-34). *v1, changed: it shared a bill's
+  discount into its lines at first, and took that out on 2026-09-29, because the cost then matched
+  no paper, the price it suggested fell too, and a discount typed late changed the cost of goods
+  used already. No price is worked out from a cost here (STOCK-50); the other two are the price of
+  this rule. AS 2 takes a discount on a bill off the cost, as here. Decided 2026-12-28, one rule
+  and never two, and it was picked on 2026-12-29: a shop's credit notes turned out to be its offer
+  on the oil bought before, taken off a later bill. So the oil of the bill with the credit is the
+  cheaper one, and not the oil the offer was earned on. Cost went up (STOCK-52) may then light once
+  though the shop's price did not move, and Keep clears it; and with an offer on every second bill
+  it may not light though the price went up. Over time the profit is the same (ADR-0049).*
 - **STOCK-45** Nothing worked out is stored: not the number, not the cost per unit, not a use's
   cost, not what the shelf is worth. A bill typed late, a line put right, a new day and a delete need
   no code of their own, because the next read walks the movements as they are. *v1, changed: v1 stored
@@ -723,12 +818,12 @@ Built with each page.
   alone (STOCK-60), where the old balance on the paper holds both. Until then the shop's page says the
   two together (STOCK-16). Later, if such shops turn out to be common.
 - A record of its own for goods given back, with its day, its quantity and its money: after go-live,
-  with GST, because the tax needs it too. Until then STOCK-28 and STOCK-48.
+  with GST, because the tax needs it too. Until then STOCK-66.
 - The owners' alert for a count that differs and for a changed purchase: with the bell (Phase 6).
 - How much of a product each shop sold, in quantity and rupees, as v1's card showed: later, if
   asked.
-- Reading another rate of GST than 18% by itself, like 5%: its amount is typed in the question's box
-  (STOCK-24). Later, if a workshop buys such goods often; no old record changes.
+- Reading a third rate of GST by itself, besides 18% and 5%, or two rates on one bill: that GST is
+  typed in its box (STOCK-59). Later, if a workshop buys such goods often; no old record changes.
 - A helper for packs, like 2 x 5 litres; joining two products typed under two names; a list to order
   from a shop; bar codes; use-by dates; stock moved between two places: later, if asked.
 - Selling stock with no car: any money from a customer is a bill on a job card.

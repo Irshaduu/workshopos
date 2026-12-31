@@ -281,8 +281,8 @@ class StockMovement(BranchModel):
         verbose_name=_("typed by"),
     )
     typed_at = models.DateTimeField(_("typed at"), default=timezone.now, editable=False)
-    #: What the goods that came in cost, with their share of a tax on the bill. `suppliers` works
-    #: it out and hands it down, in the same save (STOCK-44). 0 is free goods.
+    #: What the goods that came in cost: their share of what is owed for their bill. `suppliers`
+    #: works it out and hands it down, in the same save (STOCK-44). 0 is goods that cost nothing.
     cost = MoneyField(_("cost"), allow_zero=True, null=True, blank=True)
     #: For a count: what the system said just before it, and why it differs (STOCK-12).
     said = models.DecimalField(
