@@ -49,7 +49,7 @@ def test_stock_3_and_6_a_product_is_added_on_a_card_and_its_row_is_lit(
     page.get_by_label("More for the stock").click()
     page.get_by_role("link", name="New product").click()
     expect(card).to_be_visible()
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     expect(card.get_by_label("Category")).to_be_focused()
     expect(page.get_by_role("link", name="New product")).to_be_hidden()
 
@@ -61,10 +61,10 @@ def test_stock_3_and_6_a_product_is_added_on_a_card_and_its_row_is_lit(
     card.get_by_label("Usually kept").fill("20")
     card.get_by_role("button", name="Add product").click()
     asks = card.get_by_text("Bosch 1 is already there, in Category 1.")
-    assert card.evaluate("dialog => dialog.matches(':modal')")
     # It stands at the end of a tall card, and still it is in view at once, with both its answers.
     expect(asks).to_be_in_viewport(ratio=1)
     expect(card.get_by_role("button", name="No, it is another product")).to_be_in_viewport(ratio=1)
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
 
     # Enter in a box asks again, and never answers.
     card.get_by_label("Usually kept").fill("30")
@@ -242,7 +242,7 @@ def test_stock_52_one_whose_cost_went_up_is_opened_and_its_price_changed_at_its_
     # Its card opens over the page with the keyboard in the price's box, not at its first one.
     page.get_by_role("link", name="Change the price").click()
     card = page.get_by_role("dialog", name="Edit product")
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     box = card.get_by_label("Selling price")
     expect(box).to_be_focused()
     box.fill("1800")

@@ -1245,7 +1245,7 @@ def test_stock_22_a_product_is_found_and_a_new_one_is_added_with_nothing_typed_l
     page.locator("#products-found").get_by_role("link", name="New product").click()
     card = page.get_by_role("dialog", name="New product")
     expect(card).to_be_visible()
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     expect(card.get_by_label("Name")).to_have_value("Shell Rimula")
     card.get_by_label("Category").fill("   ")
     # The card came just now, and its boxes follow the unit all the same (STOCK-1).
@@ -1254,7 +1254,7 @@ def test_stock_22_a_product_is_found_and_a_new_one_is_added_with_nothing_typed_l
     card.get_by_label("Usually kept").fill("20")
     card.get_by_role("button", name="Add product").click()
     expect(card.get_by_text("Type a category.")).to_be_visible()
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     card.get_by_label("Category").fill("Truck oil")
     card.get_by_role("button", name="Add product").click()
 
@@ -1290,7 +1290,7 @@ def test_stock_24_a_card_asks_why_the_total_says_more_and_its_answer_saves(
     card = page.get_by_role("dialog", name="Before it is saved")
     expect(card).to_be_visible()
     ready(page)
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     assert card.evaluate("dialog => dialog.scrollWidth <= dialog.clientWidth")
     words = card.locator("#left-words")
     said = "The products and their GST come to 11,800. The bill says 13,000: 1,200 more. Why?"

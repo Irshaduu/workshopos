@@ -65,7 +65,7 @@ def test_completed_15_undo_asks_on_a_card_over_the_list_then_moves_the_car_back(
     menu_of(page).click()
     volvo.get_by_role("link", name="Undo Completion").click()
     expect(card).to_be_visible()
-    assert card.evaluate("dialog => dialog.matches(':modal')")
+    expect(card.and_(page.locator(":modal"))).to_be_visible()
     card.get_by_role("link", name="Keep completed").click()
     expect(card).to_be_hidden()
     expect(page).to_have_url(THE_LIST)
