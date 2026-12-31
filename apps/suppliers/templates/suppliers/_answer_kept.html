@@ -1,0 +1,4 @@
+{% comment %}
+What was answered about a count, for as long as its question is away (STOCK-37): its quantity, or the bill's date,
+is typed again and cannot be read for a moment. The question of the same count and as many goods finds it here.
+{% endcomment %}{% for box, value in kept.items %}<input type="hidden" name="{{ box }}" value="{{ value }}">{% endfor %}

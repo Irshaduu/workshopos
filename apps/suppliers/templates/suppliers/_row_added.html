@@ -6,4 +6,4 @@ box then has the keyboard, the answer's own header says (purchase_views.py), and
 search's list away, unless the person is at the next name (suppliers/purchase.js).
 {% endcomment %}
 <div id="asked-card" hx-swap-oob="innerHTML"></div>
-{% for row, quantity, amount, said in goods %}<hx-partial hx-target="{% if after %}#row-{{ after }}{% else %}#purchase-rows{% endif %}" hx-swap="{% if after %}afterend{% else %}beforeend{% endif %}">{% include "suppliers/_purchase_row.html" %}</hx-partial>{% endfor %}
+{% for row, quantity, amount, said, question, kept in goods %}<hx-partial hx-target="{% if after %}#row-{{ after }}{% else %}#purchase-rows{% endif %}" hx-swap="{% if after %}afterend{% else %}beforeend{% endif %}">{% include "suppliers/_purchase_row.html" %}</hx-partial>{% endfor %}

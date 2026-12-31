@@ -118,19 +118,32 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   `hidden`.
 - A row that is typed with only one of the two figures it needs says so in its own place,
   under it, with the empty box marked, once the person has left it: never while they type,
-  and again when the page is sent. After a press the words come only when it is over,
-  because they move what stands under them, and a button that moves away is never pressed.
-  Once the row holds something else, they go.
+  and again when the page is sent. After a press the words come only when it is over, with
+  the second one of a double-click, because they move what stands under them, and a button
+  that moves away is never pressed. Once the row holds something else, they go. The bill's
+  date over the rows and its total under them do the same.
 - A page that asks before it is left with something typed, those lists and the job
   card, asks on our own card, Not saved yet, with Stay here and Leave without saving
   (`templates/components/leave_card.html`, `static/js/leaving.js`): for a tap on a
   link, and on a button that saves something else. The browser asks by itself about
   its own ways out, a reload, a closed tab and Back, where it can. An iPhone's never
   does, and no page can stop them, so there they still lose what was typed.
-- A save with more than one thing to ask asks them all on one card over the page,
-  never one after another (STOCK-37). The card stands inside the page's own form, so
-  its answers go with everything that was typed, and closing it loses nothing. It
-  knows what it asked, so an answer never counts for a question nobody saw.
+- A long page asks a question at its own place, as soon as it is known, never on a card
+  that hides the figures it is about (STOCK-37): on New purchase, a count under its
+  product's row, and a bill that is here already under the two boxes that found it. It
+  stands in soft amber with its answers in it (`.ask-here`), and turns calm sand once it
+  is answered, so what is left shows at one look. An answer goes with what it was about:
+  about anything else the question stands open again, with nothing picked. A save with
+  something still open saves nothing: the page comes back at the first thing that needs
+  the person, and over its button it says how many are left, fewer as they are done. A
+  question that comes above the box in use never moves that box, because the page
+  scrolls by as much (`holdStill()`, `suppliers/purchase.js`), and in its first half
+  second a question takes no press, because one may be on its way to what stood there
+  (`.ask-here__ways`, `suppliers/purchases.css`). Only what the whole bill leaves to
+  explain, its total, is asked on a card over the page, once the rest is answered. The
+  card stands inside the page's own form, so its answers go with everything that was
+  typed, and closing it loses nothing. It knows what it asked, so an answer never counts
+  for a question nobody saw.
 - A card that asks before a save shows what does not match and says what to check,
   and it sends a person who typed wrong to the box first, because a slip is the
   likeliest reason. Its buttons say what is right or what they do, never only Yes
@@ -369,10 +382,11 @@ sign is written in the template, before the number.
 | Date, the default | `{{ date }}` | 3 Oct 2026 | Every screen, unless a line below says otherwise |
 | Short date | `date:"SHORT_DATE_FORMAT"` | 03/10/2026 | The boxes and rows of the job card, and lists with little room |
 | Date and time | `{{ datetime }}` | 3 Oct 2026, 3:05 PM | Alerts and change history, in India time |
-| Time | `time` | 10:25 AM | When a device code stops working, on its card (SIGN-54); when a wait on the sign-in page ends, rounded up to the next whole minute (SIGN-68) |
+| Time | `time` | 10:25 AM | When a product was counted, in the question about its goods (STOCK-11); when a device code stops working, on its card (SIGN-54); when a wait on the sign-in page ends, rounded up to the next whole minute (SIGN-68) |
 | Time since | `naturaltime` (Django's humanize) | 12 minutes ago | When a device was last used (SIGN-62), as v1's Last Seen. Over a day it says 2 days, 3 hours ago |
 | Month | `date:"YEAR_MONTH_FORMAT"` | October 2026 | Salary |
 | Day and month | `date:"MONTH_DAY_FORMAT"` | 3 Oct | The job list and the live report |
+| Day in a sentence | `short_day()` (`apps/core/days.py`) | 19 Dec, and 19 Dec 2025 when it is of another year | A question or a notice about a count or a bill, so a year typed wrong shows (STOCK-11, STOCK-48) |
 | Paper date | `date:"j-M-Y"` | 3-Oct-2026 | The printed papers and their PDFs, as on the workshop's own bill (PRINT-14) |
 | Date range | `range_words()` (`apps/core/periods.py`) | 1 to 12 Dec 2026 | A custom period's button, as short as it stays clear (PERIOD-10) |
 

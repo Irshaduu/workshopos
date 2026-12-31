@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
+from apps.inventory.tests.factories import ProductFactory
 from apps.suppliers.models import CASH_PURCHASE, NAME_TAKEN, Shop, ShopKind, ShopPayment
 from apps.suppliers.selectors import shops_for, shops_to_choose
 from apps.suppliers.services import add_cash_purchase, add_part, add_shop
@@ -23,6 +24,7 @@ from apps.suppliers.tests.factories import (
     ShopPartFactory,
     ShopPaymentFactory,
 )
+from apps.suppliers.tests.purchases import a_bill, a_line, ago, save
 from apps.workshops.models import Branch
 
 pytestmark = pytest.mark.django_db
@@ -127,6 +129,23 @@ def test_stock_15_each_list_shows_its_own_shops_with_its_own_total(workshop, bra
     assert (stocks.to_pay, stocks.advance) == (0, 250)
     # Until it is built, the Stock shops list shows no Cash purchase (STOCK-30).
     assert (spares.cash_purchase is not None, stocks.cash_purchase) == (True, None)
+
+
+def test_shop_16_the_stock_shop_last_bought_from_comes_first(member, workshop, branch):
+    """By the date of its last bill, whatever its first one was, and whichever was typed first."""
+    oil = ProductFactory(workshop=workshop)
+    names = "Aluva Oils", "Malabar Lubes", "Kochi Filters"
+    aluva, malabar, _never = (ShopFactory(workshop=workshop, stock=True, name=n) for n in names)
+    for shop, days in ((malabar, 2), (aluva, 20), (malabar, 40)):
+        save(member, shop, a_bill(a_line(oil), number=f"B/{days}", bill_date=ago(days)))
+
+    found = shops_for(workshop, branch, ShopKind.STOCK)
+
+    assert [row.shop.name for row in found.turned_on] == [
+        "Malabar Lubes",
+        "Aluva Oils",
+        "Kochi Filters",
+    ]
 
 
 def test_stock_15_the_page_has_its_own_name_its_help_and_the_way_to_the_stock(office, workshop):

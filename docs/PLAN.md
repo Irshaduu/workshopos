@@ -27,7 +27,7 @@ paid mark, and a stock shop has the same plain statement. Each product has its c
 average of what was really paid, and its selling price, with what is left on each one and a mark when
 its cost went up. The screens of the stock and the shops were then looked at again one by one, and are
 made clearer in small steps: one look for every form is built, the stock's own pages, paying a
-shop, and the rows of New purchase. Parts on the job card comes after them. The read-only Job card
+shop, and the rows and the one date of New purchase. Parts on the job card comes after them. The read-only Job card
 view comes after go-live, with Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -242,9 +242,8 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     product with all that moved it; and the count, with Count history
   - built: the stock shops, with their list, their pages and their payments, on
     the same records as the spare shops; and their purchases, each typed from
-    the shop's bill, with the GST read from its total, one card for all there
-    is to ask, its change and its delete; and on a product's page the shop its
-    goods came from
+    the shop's bill, with the GST read from its total, its change and its
+    delete; and on a product's page the shop its goods came from
   - built: the paid mark of each purchase; one line on the pages of a shop that
     is on both lists, with the two accounts together; and a stock shop's
     statement, each purchase with its goods as its bill has them
@@ -265,6 +264,10 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
   - built: New purchase's rows: every number is typed as the bill prints it (ADR-0047); one price
     for one, with GST, beside the last bill's; the last bill's amount offered on a button; and one
     way for a row with many boxes to swipe on a phone, with a bar that always shows
+  - built: New purchase's one date, the bill's own (ADR-0048): goods that a count has already are
+    never added to it, because a person says whether they came before it, also when a date is put
+    right; a bill that is here already is said as its number is typed; and each question stands at
+    its own place, with how many are left over the button
 - [ ] Parts on the job card, and on its bill, with Change job card
       (`docs/rules/settle-bill.md`), and the history's part ordered and
       received

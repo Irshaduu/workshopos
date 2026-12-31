@@ -26,6 +26,7 @@ STRICT_BOXES = (MoneyFormField, QuantityFormField)
 
 A_NUMBER_BOX = "a number box: use a text box with inputmode (CONTRIBUTING.md)"
 NOT_MONEY_BOX = "a decimal box that is not one of STRICT_BOXES, so it reads 2_95 as 295"
+AN_OLD_DAY = "a day box the browser fills in again after Back: give it autocomplete off"
 A_FLOAT = "a float column: money is a Decimal, and a float cannot hold paise exactly"
 NOT_MONEY_FIELD = (
     "not a MoneyField. A decimal column that is not money, like a quantity, goes on this "
@@ -249,10 +250,13 @@ def box_problem(field):
         return A_NUMBER_BOX
     if isinstance(field, forms.DecimalField) and not isinstance(field, STRICT_BOXES):
         return NOT_MONEY_BOX
+    is_day_box = getattr(field.widget, "input_type", None) == "date"
+    if is_day_box and field.widget.attrs.get("autocomplete") != "off":
+        return AN_OLD_DAY
     return None
 
 
-def test_every_box_for_a_number_on_a_form_is_right():
+def test_every_box_for_a_number_or_a_day_on_a_form_is_right():
     found_forms = form_classes()
     # A floor, so a search that found nothing cannot pass for being clean.
     assert found_forms
@@ -277,6 +281,11 @@ def test_every_box_for_a_number_on_a_form_is_right():
             NOT_MONEY_BOX,
             id="a decimal text box that is not the money box",
         ),
+        pytest.param(
+            forms.DateField(widget=forms.DateInput(attrs={"type": "date"})),
+            AN_OLD_DAY,
+            id="a day box that the browser may fill in",
+        ),
     ],
 )
 def test_a_wrong_box_is_caught(box, problem):
@@ -293,6 +302,11 @@ def test_a_wrong_box_is_caught(box, problem):
             id="a whole number in a text box",
         ),
         pytest.param(forms.CharField(), id="a box for words"),
+        pytest.param(
+            forms.DateField(widget=forms.DateInput(attrs={"type": "date", "autocomplete": "off"})),
+            id="a day box",
+        ),
+        pytest.param(forms.DateField(), id="a day that only the server reads"),
     ],
 )
 def test_a_right_box_passes(box):

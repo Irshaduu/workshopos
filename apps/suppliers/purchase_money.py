@@ -169,9 +169,3 @@ def is_far_from(price, last):
     """Whether it is so far from the last bill's that a slip is likely, as when the price of one is
     typed as the line's amount, or cans as litres."""
     return price != last and abs(price - last) >= last * FAR_FROM
-
-
-def price_per_unit(amount, quantity):
-    """What one costs on the bill as its shop's page shows it: the line's amount over its quantity,
-    before any tax at the bill's bottom (STOCK-17)."""
-    return rounded(amount / quantity)

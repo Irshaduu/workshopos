@@ -1,0 +1,9 @@
+{% load i18n static %}{% comment %}
+What stands under the bill's two boxes (STOCK-26, STOCK-36): what is wrong with one of them, a date so far back
+that its year may be typed wrong, and a bill that is here already. While the bill is typed, a wrong date waits
+out of sight until the person has left the two boxes, because a date box says each digit of a year as it comes
+(purchases.css); a page that came back refused says it at once, and that the date is missing for as long as it is.
+The words name what the box held, so they are never beside another date (suppliers/purchase.js). While the date or
+the total is typed again a bill found by them is out of sight, and the tick that it is another one waits here
+(STOCK-37). The date names this place for a screen reader.
+{% endcomment %}{% if form.bill_number.errors %}<p class="field__error">{{ form.bill_number.errors.0 }}</p>{% endif %}{% if form.bill_date.errors %}{% if form.bill_date.data and not refused %}<p class="field__error bill-top__waits" data-wrong="date" data-of="{{ form.bill_date.data }}">{{ form.bill_date.errors.0 }}</p>{% elif is_tried %}<p class="field__error" data-wrong="date" data-of="{{ form.bill_date.data|default:'' }}">{{ form.bill_date.errors.0 }}</p>{% endif %}{% endif %}{% if months_back %}<p class="bill-top__old"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg><span>{% blocktranslate %}This date is {{ months_back }} months back. Check the year.{% endblocktranslate %}</span></p>{% endif %}{% if twin %}{% include "suppliers/_here_already.html" %}{% elif tick_kept %}<input type="hidden" name="another_bill" value="{{ tick_kept }}">{% endif %}

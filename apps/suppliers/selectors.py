@@ -26,15 +26,17 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
-from apps.audit.models import MONEY, QUANTITY, Change, RowFigure
+from apps.audit.models import DATE, MONEY, QUANTITY, Change, RowFigure
 from apps.audit.selectors import (
+    figures_after,
+    figures_before,
     kept_change,
     kept_delete,
     limits,
     money_change_refusal,
     money_day_refusal,
 )
-from apps.core.days import wrong_day
+from apps.core.days import short_day, wrong_day
 from apps.core.money import PaymentMethod, rounded
 from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Chosen, Period
@@ -75,9 +77,9 @@ OLDEST_FIRST = ("ordered_on", "typed_at", "pk")
 #: Parts, the newest ordered first, and of one day the newest typed: the same order turned round,
 #: so the paid marks read in order down the page (SHOP-35, SHOP-46).
 NEWEST_FIRST = tuple(f"-{column}" for column in OLDEST_FIRST)
-#: The same two orders for the purchases of a stock shop, by the day their goods came (STOCK-17).
-#: The newest one is also the shop's last bill (STOCK-59).
-PURCHASES_OLDEST_FIRST = ("came_on", "typed_at", "pk")
+#: The same two orders for the purchases of a stock shop, by their bill's date (STOCK-17). The
+#: newest one is also the shop's last bill (STOCK-59).
+PURCHASES_OLDEST_FIRST = ("bill_date", "typed_at", "pk")
 PURCHASES_NEWEST_FIRST = tuple(f"-{column}" for column in PURCHASES_OLDEST_FIRST)
 #: The payments and discounts to a page of their card, v1's own (SHOP-47).
 PAYMENTS_PAGE_SIZE = 15
@@ -306,7 +308,7 @@ def _money_by(group, parts, purchases, payments, discounts):
         ),
         purchases.order_by()
         .values(group)
-        .annotate(purchases=Count("pk"), goods_amount=Sum("total"), goods_came=Max("came_on")),
+        .annotate(purchases=Count("pk"), goods_amount=Sum("total"), goods_billed=Max("bill_date")),
         payments.order_by().values(group).annotate(paid=Sum("amount")),
         discounts.order_by().values(group).annotate(discount=Sum("amount")),
     )
@@ -317,9 +319,11 @@ def _money_by(group, parts, purchases, payments, discounts):
     return {key: _as_money(**found) for key, found in figures.items()}
 
 
-def _as_money(*, parts_amount=ZERO, goods_amount=ZERO, part_ordered=None, goods_came=None, **found):
+def _as_money(
+    *, parts_amount=ZERO, goods_amount=ZERO, part_ordered=None, goods_billed=None, **found
+):
     """One shop's figures, with its parts and its purchases added up together."""
-    days = [day for day in (part_ordered, goods_came) if day is not None]
+    days = [day for day in (part_ordered, goods_billed) if day is not None]
     return ShopMoney(
         purchased=parts_amount + goods_amount, last_bought=max(days, default=None), **found
     )
@@ -332,8 +336,8 @@ def money_of(workshop, branch, shop):
 
 def money_up_to(workshop, branch, shop, day):
     """A shop's figures at the end of a day: what New purchase compares with the old balance on the
-    paper, whatever day the goods came (STOCK-60). For today it is the same as money_of(), because
-    nothing has a day in the future."""
+    paper, whatever its date (STOCK-60). For today it is the same as money_of(), because nothing has
+    a day in the future."""
     rows = (_by_day(some, "lte", day) for some in _rows_of(workshop, branch, shop=shop))
     return _money_by("shop", *rows).get(shop.pk, ShopMoney())
 
@@ -1019,10 +1023,10 @@ class PurchaseHistory(HistoryPage):
 
 
 def _purchases_asked(workshop, branch, shop, chosen):
-    """A shop's purchases of a period, by the day their goods came, the newest first."""
+    """A shop's purchases of a period, by their bill's date, the newest first."""
     purchases = Purchase.objects.for_workshop(workshop).for_branch(branch).filter(shop=shop)
     if chosen.first is not None:
-        purchases = purchases.filter(came_on__range=(chosen.first, chosen.last))
+        purchases = purchases.filter(bill_date__range=(chosen.first, chosen.last))
     return purchases.order_by(*PURCHASES_NEWEST_FIRST)
 
 
@@ -1065,23 +1069,32 @@ def asked_with_purchase(workshop, branch, shop, asked, purchase):
 
 def purchases_behind(workshop, branch, user, keys):
     """What names the goods that came in on a product's page: their shop, and the purchase they came
-    with, for a person who may see the shops, never Floor (STOCK-13, STOCK-34). Handed to inventory
-    from apps.py (ADR-0046). One query."""
+    with, for a person who may see the shops, never Floor (STOCK-13, STOCK-34). Goods that stand on
+    another day than their bill's say its date too (STOCK-11). Handed to inventory from apps.py
+    (ADR-0046). One query."""
     if not user.has_perm("suppliers.see_shops"):
         return {}
     lines = (
         PurchaseLine.objects.for_workshop(workshop)
         .for_branch(branch)
         .filter(movement__in=keys)
-        .select_related("purchase__shop")
+        .select_related("purchase__shop", "movement")
     )
     return {
         line.movement_id: Source(
-            line.purchase.shop.shown_name(),
+            _shop_and_bill(line),
             reverse("suppliers:purchase", kwargs={"key": line.purchase_id}),
         )
         for line in lines
     }
+
+
+def _shop_and_bill(line):
+    """Where a line's goods came from, in words: Malabar Lubes, or Malabar Lubes, bill of 19 Dec."""
+    shop, dated = line.purchase.shop.shown_name(), line.purchase.bill_date
+    if timezone.localdate(line.movement.happened_at) == dated:
+        return shop
+    return _("%(shop)s, bill of %(day)s") % {"shop": shop, "day": short_day(dated)}
 
 
 # ---------------------------------------------------------------------------------------
@@ -1095,7 +1108,7 @@ def _bought_lately(workshop, branch, shop):
     return (
         PurchaseLine.objects.for_workshop(workshop)
         .for_branch(branch)
-        .filter(purchase__shop=shop, purchase__came_on__gte=since)
+        .filter(purchase__shop=shop, purchase__bill_date__gte=since)
     )
 
 
@@ -1120,7 +1133,7 @@ def usual_products(workshop, branch, shop):
         .filter(movement__product__is_active=True)
         .order_by()
         .values("movement__product")
-        .annotate(times=Count("purchase", distinct=True), last=Max("purchase__came_on"))
+        .annotate(times=Count("purchase", distinct=True), last=Max("purchase__bill_date"))
         .order_by("-times", "-last", Lower("movement__product__name"), "movement__product")
     )
     keys = [row["movement__product"] for row in times[:USUAL_PRODUCTS_MOST]]
@@ -1183,7 +1196,7 @@ def last_bills(workshop, branch, products, *, shop=None, but=None):
             paper=on_one_bill("amount"),
             paid=on_one_bill("movement__cost"),
         )
-        .order_by("movement__product", "-purchase__came_on", "-purchase__typed_at", "-purchase")
+        .order_by("movement__product", "-purchase__bill_date", "-purchase__typed_at", "-purchase")
         .distinct("movement__product")
         .values_list("movement__product", "many", "paper", "paid")
     )
@@ -1254,51 +1267,168 @@ class LinePrice:
 # ---------------------------------------------------------------------------------------
 
 
+#: What the change history calls a line's quantity, and the day of the count that has its goods in
+#: it (STOCK-28).
+HOW_MANY = "quantity"
+COUNTED_ON = "counted_on"
+
+
 @dataclass(frozen=True)
-class HeldByCount:
-    """A product whose count says something about these goods, so the page says it before it is
-    saved: it was counted after they came, so the count holds them and the shelf does not move
-    (STOCK-10, STOCK-27). `may_be_given_back` is for goods that were there already and are now
-    fewer, which may have gone back to the shop after that count (STOCK-48). `leaves_the_count` is
-    for goods that were in it, and that a new day puts after it, so they are added to it."""
+class OnceDeleted:
+    """What the shelf would say of a product once a purchase of it is deleted (STOCK-28), and
+    whether a count holds its goods, so the number stays though they go (STOCK-48)."""
 
     shelf: ShelfThen
-    may_be_given_back: bool = False
-    leaves_the_count: bool = False
+    is_held: bool
 
 
 def shelves_without(workshop, branch, lines):
-    """What the shelf would say of each product of a purchase once it is deleted, for its question
-    (STOCK-28, STOCK-48): the products in the order of its lines, each with whether a count since
-    holds its goods."""
+    """The same for each product of a purchase, for the question of its delete, in the order of its
+    lines."""
     gone = [Placed(line.product.pk, line.quantity, line.movement.happened_at) for line in lines]
-    shelves = shelves_then(workshop, branch, gone=gone)
+    products = list(dict.fromkeys(goods.product for goods in gone))
+    shelves = shelves_then(workshop, branch, products, gone=gone)
     held = {goods.product for goods in gone if shelves[goods.product].holds(goods.happened_at)}
-    return [
-        HeldByCount(shelves[key], may_be_given_back=key in held)
-        for key in dict.fromkeys(goods.product for goods in gone)
-    ]
+    return [OnceDeleted(shelves[key], is_held=key in held) for key in products]
+
+
+def counts_that_hold(workshop, branch, lines):
+    """The day of the last count that has the goods of each of these lines in it, by the line's key;
+    a line whose goods came after it, or whose product was never counted, is not in it (STOCK-10).
+    One query."""
+    shelves = shelves_then(workshop, branch, {line.product.pk for line in lines})
+    return {
+        line.pk: shelves[line.product.pk].counted_on
+        for line in lines
+        if shelves[line.product.pk].holds(line.movement.happened_at)
+    }
+
+
+@dataclass(frozen=True)
+class NumberSaid:
+    """What the notice after a save says of a product whose last count stands near its goods
+    (STOCK-48). `stays` when that count has them in it, so the number is as it was; `by` is then how
+    many more of them a change has, below 0 for fewer: some may have come, or gone back, after that
+    count. Else an answer put goods after the count, or in it, and the number moved."""
+
+    shelf: ShelfThen
+    stays: bool
+    by: Decimal = ZERO
+
+    @property
+    def words(self):
+        """The same in plain words. The number that stays is the count's own, unless something moved
+        the shelf since; and a change names that count, because it may be long ago."""
+        said = {
+            "name": self.shelf.product.name,
+            "now": self.shelf.shown_now,
+            "day": short_day(self.shelf.counted_on),
+        }
+        if not self.stays:
+            return _("%(name)s is %(now)s now.") % said
+        words = _("%(name)s stays at %(now)s, as it was counted.")
+        if self.by or self.shelf.now != self.shelf.counted:
+            words = _(
+                "%(name)s stays at %(now)s, because the count of %(day)s had these goods in it."
+            )
+        again = ""
+        if self.by > 0:
+            again = _("If some came after that, count it again.")
+        elif self.by < 0:
+            again = _("If goods went back to the shop after that, count it again.")
+        return f"{words % said} {again}".rstrip()
+
+
+def numbers_after(workshop, branch, purchase):
+    """What the notice says of a purchase that was just saved: each product that was counted on its
+    bill's day or later, in the order of its lines, because its person was asked about that count
+    (STOCK-48). Two queries."""
+    lines = lines_of(workshop, branch, purchase)
+    shelves = shelves_then(workshop, branch, {line.product.pk for line in lines})
+    found = {}
+    for line in lines:
+        shelf = shelves[line.product.pk]
+        is_held = shelf.holds(line.movement.happened_at)
+        if is_held or shelf.is_counted_since(purchase.bill_date):
+            found[line.product.pk] = NumberSaid(shelf, stays=is_held)
+    return list(found.values())
+
+
+def numbers_after_change(workshop, branch, purchase, kept, products):
+    """The same for a change: a product that it has another quantity of, though its number stays,
+    and one whose goods it put on the other side of the last count. `kept` is the change as it was
+    kept, so the first send and a second one say the same, and `products` the product of each row
+    the page sent, by the row's id, because a line that was taken off is gone. Two queries."""
+    lines = {line.pk: line for line in lines_of(workshop, branch, purchase)}
+    products = products | {key: line.product.pk for key, line in lines.items()}
+    shelves = shelves_then(workshop, branch, set(products.values()))
+    before, after = figures_before(kept), figures_after(kept)
+    had, has = _of_each_line(before, HOW_MANY), _of_each_line(after, HOW_MANY)
+    was_in, now_in = _of_each_line(before, COUNTED_ON), _of_each_line(after, COUNTED_ON)
+    # Of each product: how many more the purchase has, how many more of them count on the shelf, and
+    # whether they stood in the count before, and stand in it now, however its rows changed.
+    more, moved = defaultdict(Decimal), defaultdict(Decimal)
+    stood, stand = defaultdict(set), defaultdict(set)
+    for key, product in products.items():
+        line, shelf = lines.get(key), shelves[product]
+        many = line.quantity if line else ZERO
+        is_in = line is not None and shelf.holds(line.movement.happened_at)
+        # A figure that did not move was not kept, so it is what it is now.
+        was, now = had.get(key, many) or ZERO, has.get(key, many) or ZERO
+        is_from, is_to = bool(was_in.get(key, is_in)), bool(now_in.get(key, is_in))
+        more[product] += now - was
+        moved[product] += (ZERO if is_to else now) - (ZERO if is_from else was)
+        if was:
+            stood[product].add(is_from)
+        if now:
+            stand[product].add(is_to)
+    found = []
+    for key, by in more.items():
+        shelf = shelves[key]
+        went_over = stand[key] and stand[key] != stood[key]
+        if shelf.counted_at is None:
+            continue
+        if not moved[key] and by:
+            found.append(NumberSaid(shelf, stays=True, by=by if stood[key] else ZERO))
+        elif moved[key] and went_over:
+            # New goods were asked about only when the count is of the bill's day or later.
+            if stood[key] or shelf.is_counted_since(purchase.bill_date):
+                found.append(NumberSaid(shelf, stays=False))
+    return found
+
+
+def _of_each_line(figures, name):
+    """One figure of each line in a kept change, like how many, by the line's key."""
+    return {
+        figure.row: value
+        for figure, value in figures.items()
+        if isinstance(figure, RowFigure) and figure.name == name
+    }
 
 
 def purchase_stamp(purchase, lines):
-    """The money of a saved purchase in a few letters: its day, its figures and each line. A page
-    keeps it as it opens, so a change sent after someone else changed the money is refused whole
-    (STOCK-29, SHOP-82)."""
+    """The money and the goods of a saved purchase in a few letters: its date, its figures, and each
+    line with where its goods stand on the shelf. A page keeps it as it opens, so a change sent
+    after someone else changed one of them is refused whole (STOCK-29, SHOP-82)."""
     money = [
-        purchase.came_on,
+        purchase.bill_date,
         purchase.figures,
-        [(line.pk, line.product.pk, line.quantity, line.amount) for line in lines],
+        [
+            (line.pk, line.product.pk, line.quantity, line.amount, line.movement.happened_at)
+            for line in lines
+        ],
     ]
     return hashlib.sha256(repr(money).encode()).hexdigest()[:32]
 
 
-def purchase_figures(purchase, figures, rows):
-    """The figures of a purchase as the change history keeps them (STOCK-28, CHANGE-4): its day, its
-    total, the figures under its lines and what of its bill is typed elsewhere, None for one its
-    bill does not have, and each line's quantity and amount. With its total they say what its paper
-    says. `rows` holds each line's key, its product, its quantity and its amount."""
+def purchase_figures(purchase, lines, counted_on):
+    """The figures of a purchase as the change history keeps them (STOCK-28, CHANGE-4): its date,
+    its total, the figures under its lines and what of its bill is typed elsewhere, None for one its
+    bill does not have; and of each line how many, their amount, and the day of the count that holds
+    them, None for none (counts_that_hold()). With its total they say what its paper says."""
+    figures = purchase.figures
     kept = {
-        "came_on": purchase.came_on,
+        "bill_date": purchase.bill_date,
         "total": figures.total,
         "gst": figures.gst or None,
         "other_charge": figures.other_charge or None,
@@ -1306,11 +1436,13 @@ def purchase_figures(purchase, figures, rows):
         "car_parts": figures.car_parts or None,
         "given_back": figures.given_back or None,
     }
-    for key, product, quantity, amount in rows:
+    for line in lines:
+        name = line.product.name
         # The unit stands with the quantity, because the change outlives the product's card.
-        words = f"{product.name}, {product.units}"
-        kept[RowFigure("quantity", QUANTITY, of=words, row=key)] = quantity
-        kept[RowFigure("amount", MONEY, of=product.name, row=key)] = amount
+        words = f"{name}, {line.product.units}"
+        kept[RowFigure(HOW_MANY, QUANTITY, of=words, row=line.pk)] = line.quantity
+        kept[RowFigure("amount", MONEY, of=name, row=line.pk)] = line.amount
+        kept[RowFigure(COUNTED_ON, DATE, of=name, row=line.pk)] = counted_on.get(line.pk)
     return kept
 
 

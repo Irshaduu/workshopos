@@ -10,7 +10,14 @@ from django.utils import timezone
 
 from apps.core.tests.page_reader import FormReader
 from apps.inventory.tests.factories import StockMovementFactory
-from apps.suppliers.purchase_check import Answers, TypedLine, TypedPurchase
+from apps.suppliers.purchase_check import (
+    Answers,
+    Said,
+    TypedLine,
+    TypedPurchase,
+    ask_on_the_page,
+    typed_as,
+)
 from apps.suppliers.selectors import lines_of, purchase_stamp
 from apps.suppliers.services import Asks, add_purchase, change_purchase
 from apps.workshops.models import Branch
@@ -29,16 +36,15 @@ def a_line(product, quantity="10", amount="10000", key=None):
     return TypedLine(product.pk, Decimal(quantity), Decimal(amount), key)
 
 
-def a_bill(*lines, total=None, came_on=None, number="", dated=None):
-    """A bill as a person types it: its lines, and a total that is the lines' sum unless it is
-    given."""
+def a_bill(*lines, total=None, bill_date=None, number=""):
+    """A bill as a person types it, of today unless its date is given: its lines, and a total that
+    is the lines' sum unless it is given."""
     total = sum((line.amount for line in lines), Decimal("0")) if total is None else total
     return TypedPurchase(
-        came_on=came_on or timezone.localdate(),
+        bill_date=bill_date or timezone.localdate(),
         total=Decimal(total),
         lines=lines,
         bill_number=number,
-        bill_date=dated,
     )
 
 
@@ -77,15 +83,27 @@ def asked(send):
     raise AssertionError("It was saved with no question.")
 
 
+def answered(questions, *, another=False, came="", **card):
+    """What a person answers to these questions: at their own places, that it is `another` bill, and
+    whether the goods of every product that was counted `came` before that; and on the card about
+    the total its GST and why."""
+    if questions.left is not None:
+        # As the card's box holds it: what the question started with, unless another was typed.
+        card["gst"] = questions.left.gst
+    return Answers(
+        another=questions.twin.purchase.pk if another else None,
+        said={one.product.pk: Said(came, one.about) for one in questions.counts},
+        asked=questions.token,
+        **card,
+    )
+
+
 def save_answered(member, shop, bill, key=None, **answers):
-    """Saves a purchase that asks, with its card's own answers."""
+    """Saves a purchase that asks, with the answers to its own questions."""
     key = key or uuid.uuid7()
     first = Answers(gst=answers.get("gst"))
     questions = asked(lambda: save(member, shop, bill, first, key))
-    if questions.left is not None:
-        # As the card's box holds it: what the question started with, unless another was typed.
-        answers["gst"] = questions.left.gst
-    return save(member, shop, bill, Answers(asked=questions.token, **answers), key)
+    return save(member, shop, bill, answered(questions, **answers), key)
 
 
 def change(member, purchase, changed, typed, answers=None, *, opened=None, **more):
@@ -109,13 +127,26 @@ def change(member, purchase, changed, typed, answers=None, *, opened=None, **mor
 
 
 def change_answered(member, purchase, changed, typed, *, reopened=False, gst=None, **answers):
-    """The same for a change that asks first, with its card's own answers."""
+    """The same for a change that asks first, with the answers to its own questions."""
     first = Answers(gst=gst, reopened=reopened)
     questions = asked(lambda: change(member, purchase, changed, typed, first))
-    if questions.left is not None:
-        gst = questions.left.gst
-    given = Answers(asked=questions.token, gst=gst, reopened=reopened, **answers)
+    given = answered(questions, gst=gst, reopened=reopened, **answers)
     return change(member, purchase, changed, typed, given)
+
+
+def its_question(member, purchase, product, typed=None):
+    """What the last count of a product asks about its goods on a saved purchase, as its change's
+    page shows it, or as `typed` would change it (STOCK-64)."""
+    lines = saved_lines(purchase)
+    place = (member.workshop, branch_of(member.workshop), purchase.shop)
+    bill = typed or typed_as(purchase, lines)
+    questions = ask_on_the_page(*place, bill, purchase=purchase, lines=lines)
+    return next((one for one in questions.counts if one.product == product), None)
+
+
+def said_of(question, came):
+    """What a person sends who picks this under a count's question."""
+    return Answers(said={question.product.pk: Said(came, question.about)})
 
 
 def saved_lines(purchase):
@@ -144,8 +175,10 @@ def part_of(html, start, end):
 
 
 def words_of(html):
-    """What a part of a page says, as a person reads it, without its icons."""
-    plain = re.sub(r"<[^>]+>", " ", re.sub(r"<svg.*?</svg>", "", html, flags=re.DOTALL))
+    """What a part of a page says, as a person reads it, without its icons, and without the rest of
+    the tag it was cut inside."""
+    html = re.sub(r"^[^<>]*>", "", re.sub(r"<svg.*?</svg>", "", html, flags=re.DOTALL))
+    plain = re.sub(r"<[^>]+>", " ", html)
     return " ".join(plain.replace("&#8377;", "Rs").replace("&#x27;", "'").split())
 
 
@@ -154,7 +187,7 @@ def as_sent(response):
     the page holds, as a browser reads them."""
     reader = FormReader("purchase-form")
     reader.feed(response.text)
-    action = re.search(r'<form id="purchase-form" action="([^"]+)"', response.text)[1]
+    action = re.search(r'id="purchase-form" action="([^"]+)"', response.text)[1]
     return action.replace("&amp;", "&"), reader.sent
 
 
@@ -165,7 +198,8 @@ def a_row_in(html):
 
 def fill(sent, product, quantity, amount):
     """Types a product's two boxes in what a page sends: in its first row with no quantity yet, or
-    in a new one, as the search gives it."""
+    in a new one, as the search gives it. A bill with no date yet is of today."""
+    sent = sent | {"bill_date": sent["bill_date"] or ago(0).isoformat()}
     rows = [
         name.removeprefix("row-")
         for name, key in sent.items()
@@ -180,5 +214,34 @@ def fill(sent, product, quantity, amount):
 
 
 def question_in(html):
-    """The one card of a save that asks, on its page (STOCK-37)."""
+    """The card about the total of a save that asks, on its page (STOCK-24)."""
     return part_of(html, 'id="ask"', "</dialog>")
+
+
+def under_the_date(html):
+    """What stands under the bill's two boxes: a date to look at, or a bill that is here already
+    (STOCK-26, STOCK-36)."""
+    return words_of(part_of(html, 'id="bill-asks"', "</section>"))
+
+
+def counts_in(html):
+    """Each question a count asks on a page, by the words of its title, with the answers as they
+    stand: in the count, after it, and which one is picked (STOCK-11)."""
+    found = {}
+    for block in html.split('<div class="ask-here ask-here--row"')[1:]:
+        title = words_of(part_of(block, '<p class="ask-here__title"', "</p>"))
+        picked = re.search(r'<input type="radio"[^>]* value="(\w+)" checked>', block)
+        found[title] = picked and picked[1]
+    return found
+
+
+def starts_at(html):
+    """The id of what has the keyboard as a page opens: a box, or a question."""
+    tags = re.findall(r"<[^>]*\sautofocus[^>]*>", html)
+    assert len(tags) <= 1, tags
+    return re.search(r'\sid="([^"]+)"', tags[0])[1] if tags else None
+
+
+def needs_in(html):
+    """What the page says over its button, "" when it says nothing (STOCK-37)."""
+    return words_of(part_of(html, 'id="save-says"', "</div>"))

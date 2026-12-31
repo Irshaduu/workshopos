@@ -4,6 +4,7 @@ import datetime
 
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 DAY_IN_THE_FUTURE = _("This day is in the future. Check the year.")
@@ -26,6 +27,13 @@ def wrong_day(day, today=None):
     if day.year < FIRST_YEAR:
         return DAY_LONG_PAST
     return None
+
+
+def short_day(day):
+    """A day inside a sentence, as short as it stays clear: 19 Dec, and 19 Dec 2025 when it is of
+    another year than this one, or a year typed wrong would not show (docs/DESIGN.md)."""
+    is_this_year = day.year == timezone.localdate().year
+    return date_format(day, "MONTH_DAY_FORMAT" if is_this_year else "DATE_FORMAT")
 
 
 def page_today(data):

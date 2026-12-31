@@ -1,0 +1,14 @@
+{% load i18n static %}{% comment %}
+What the last count of a product asks about its goods, under the last of its rows (STOCK-11, STOCK-64): did they
+come before it? It says when the count was to the minute, because goods may come on its own day. Each answer says
+what the shelf says after it. It names what it is about, so an answer never counts for another count. It also sends
+the answer that stood there already, so one that nobody touched is not taken for this person's (ADR-0030). Its id is
+both, so another question, or the same one that a new date opens again, is a new part of the page with nothing
+picked, and the same one is left as it is while the bill is typed on (suppliers/_purchase_read.html).
+{% endcomment %}{% with product=question.product about=question.about %}<div class="ask-here ask-here--row" id="count-{{ product.pk }}-{{ about }}{{ question.stands }}" role="group" aria-labelledby="count-title-{{ product.pk }}" tabindex="-1"{% if starts_at == product.pk %} autofocus{% endif %}>
+  <p class="ask-here__title" id="count-title-{{ product.pk }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg><span>{% with day=question.shown_day time=question.shelf.counted_at|time counted=question.shown_counted many=question.shown_many %}{% if question.is_one %}{% blocktranslate %}Counted on {{ day }}, {{ time }}: {{ counted }}. Did this {{ many }} come before that?{% endblocktranslate %}{% else %}{% blocktranslate %}Counted on {{ day }}, {{ time }}: {{ counted }}. Did these {{ many }} come before that?{% endblocktranslate %}{% endif %}{% endwith %}</span></p>
+  <input type="hidden" name="count-about-{{ product.pk }}" value="{{ about }}"><input type="hidden" name="count-was-{{ product.pk }}" value="{{ question.stands }}">
+  <div class="ask-here__ways">
+    {% for choice in question.choices %}<label class="choice"><input type="radio" name="count-{{ product.pk }}" value="{{ choice.came }}"{% if question.answer == choice.came %} checked{% endif %}><span>{{ choice.label }}<small>{% if choice.stays %}{% blocktranslate with shelf=choice.shown_shelf %}The shelf stays {{ shelf }}.{% endblocktranslate %}{% else %}{% blocktranslate with shelf=choice.shown_shelf %}The shelf will say {{ shelf }}.{% endblocktranslate %}{% endif %}</small></span></label>{% endfor %}
+  </div>
+</div>{% endwith %}

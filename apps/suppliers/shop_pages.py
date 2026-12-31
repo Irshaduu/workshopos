@@ -94,7 +94,7 @@ def page_of(shop):
 def history_asked(request, shop=None):
     """What a shop's page shows of its history, as its address asks: anything it cannot read
     shows what the page opens on (SHOP-28, SHOP-45, PERIOD-9). Only a spare shop's has the switch
-    between two days: goods for the shelf have the day they came alone (STOCK-17)."""
+    between two days: a purchase of stock has its bill's date alone (STOCK-27)."""
     form = PeriodForm(request.GET, offered=SHOP_PERIODS, first_period=SHOP_FIRST_PERIOD)
     seen_by = request.GET.get(SEEN_BY)
     switches = seen_by in SeenBy.values and (shop is None or shop.kind == ShopKind.SPARE)

@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}
+Over the button of a page that came back unsaved: how many things above it still need the person (STOCK-37). Each
+says itself what it needs, at its own place, and the number goes down as they are done.
+{% endcomment %}{% if needs %}<p class="field__error">{% if needs|length == 1 %}{% translate "Not saved yet. One thing above needs you." %}{% else %}{% blocktranslate with things=needs|length %}Not saved yet. {{ things }} things above need you.{% endblocktranslate %}{% endif %}</p>{% endif %}

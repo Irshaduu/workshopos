@@ -88,7 +88,7 @@ def test_stock_51_the_three_figures_always_add_up_as_they_are_shown():
 TYPED_AT = moment(10, 12)
 
 
-def bought(came_on, price, *, typed=None, quantity="10", hour=0):
+def bought(day, price, *, typed=None, quantity="10", hour=0):
     """Goods that came on this day at this price per unit, typed that evening unless a day is
     given."""
     quantity = D(quantity)
@@ -96,8 +96,8 @@ def bought(came_on, price, *, typed=None, quantity="10", hour=0):
         uuid.uuid7(),
         MovementKind.CAME_IN,
         quantity,
-        moment(came_on, hour),
-        moment(typed or came_on, 18),
+        moment(day, hour),
+        moment(typed or day, 18),
         quantity * D(price),
     )
 
@@ -165,7 +165,7 @@ def test_stock_52_before_and_after_go_by_when_a_purchase_was_typed():
     assert mark_of(BEFORE, bought(10, 1200), bought(15, 1200)) == (1000, 1200, 1200)
 
 
-def test_stock_52_which_purchase_is_the_last_goes_by_the_day_its_goods_came():
+def test_stock_52_which_purchase_is_the_last_goes_by_the_day_its_goods_stand_on():
     """Two old bills typed late are older than the last one the person knew."""
     known = bought(9, 1000)
 

@@ -1,7 +1,7 @@
 /* Purchases of stock (docs/rules/stock.md), as the Stock lab chose them from v1's Restock Bills and New
    Bill (ADR-0045), in flat warm tints on white cards: a stock shop's purchase history, the page where a
-   purchase is typed, and the one card its save asks with. A page's head and the panel: page-parts.css.
-   Every size is a token. */
+   purchase is typed, what it asks at its own places, and the card about its total. A page's head and the
+   panel: page-parts.css. Every size is a token. */
 
 @layer page {
   /* ---------- A stock shop's purchases, each a row that opens (STOCK-17) ---------- */
@@ -133,8 +133,8 @@
     scroll-margin-top: calc(var(--menu-row-height) * 2);
   }
 
-  /* Its goods, on one sand tile: on a phone the name and the amount, then how many and at what price;
-     on a wide card all on one line. What the bill has under them follows in the same columns. */
+  /* Its goods, on one sand tile: on a phone the name and the amount, then how many; on a wide card all
+     on one line. What the bill has under them follows in the same columns. */
   .goods {
     container-type: inline-size;
     margin: 0;
@@ -182,11 +182,6 @@
     font-size: var(--text-sm);
   }
 
-  /* A narrow phone breaks between how many and the price, never inside a figure. */
-  .goods__many span {
-    display: inline-block;
-  }
-
   .goods__amount {
     grid-column: 2;
     font-weight: var(--weight-semibold);
@@ -224,7 +219,13 @@
     margin-left: auto;
   }
 
-  /* ---------- What the bill prints at its top (STOCK-26, STOCK-27) ---------- */
+  /* What an answer puts above a box in use never moves it: the page's script scrolls by as much, the same
+     in every browser (purchase.js). Chrome's own way of holding a page still would come on top of it. */
+  .purchase-form {
+    overflow-anchor: none;
+  }
+
+  /* ---------- What the bill prints at its top (STOCK-26, STOCK-36) ---------- */
   .bill-top {
     margin-bottom: var(--space-4);
     box-shadow: var(--shadow-card);
@@ -239,22 +240,174 @@
   }
 
   .bill-top__title .icon {
+    flex: none;
     color: var(--color-primary-text);
   }
 
+  .bill-top__title span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Its two boxes stand side by side, on a phone too, with the one hint under both. */
   .bill-top__boxes {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(var(--bill-box-width), 100%), 1fr));
-    align-items: start;
-    gap: var(--space-4) var(--space-3);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-3);
   }
 
   .bill-top__boxes .field {
     min-width: 0;
   }
 
-  .bill-top__boxes .field__label {
+  .bill-top__hint {
+    grid-column: 1 / -1;
+  }
+
+  @media (min-width: 768px) {
+    .bill-top__boxes {
+      grid-template-columns: repeat(2, minmax(0, var(--bill-box-width)));
+    }
+  }
+
+  /* The narrowest phone has no room for a whole date beside another box. */
+  @media (max-width: 22rem) {
+    .bill-top__boxes {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--space-3);
+    }
+  }
+
+  .bill-top__asks > * {
+    margin-top: var(--space-2);
+  }
+
+  /* A year that may be typed wrong. It stops nothing. */
+  .bill-top__old {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    color: var(--color-warning-text);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .bill-top__old .icon {
+    flex: none;
+    align-self: center;
+  }
+
+  /* A date box says a year digit by digit as it is typed, so what is wrong with it waits until the two
+     boxes are left, and what is wrong with the total until that box is (.is-in-use, suppliers/purchase.js);
+     and then the box has the edge of every wrong one. */
+  .bill-top:is(:focus-within, .is-in-use) .bill-top__waits,
+  .bill-foot__row:is(:focus-within, .is-in-use) ~ .bill-foot__total-says .bill-foot__waits {
+    display: none;
+  }
+
+  .bill-top:not(:focus-within, .is-in-use):has([data-wrong="date"]:not([hidden])) [type="date"],
+  .bill-foot:has([data-wrong="total"]:not([hidden])) .bill-foot__row:not(:focus-within, .is-in-use) .figure-box {
+    border-color: var(--color-danger);
+    box-shadow: inset 0 0 0 1px var(--color-danger);
+  }
+
+  /* A page that came back for one of these boxes shows it clear of the bar at a phone's foot, with what is
+     wrong with it under it (suppliers/purchase.js). */
+  .bill-foot .field__input {
+    scroll-margin-block: var(--space-12);
+  }
+
+  /* ---------- What the bill has to ask, each thing at its own place (STOCK-11, STOCK-36, STOCK-37) ---------- */
+  /* Soft amber, and calm sand once it is answered. Its words and what it does stand in the question, so the
+     colour is never alone. */
+  .ask-here {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-warning-edge);
+    border-radius: var(--radius-lg);
+    background: var(--color-warning-soft);
+  }
+
+  .bill-top__asks > .ask-here {
+    margin-top: var(--space-3);
+  }
+
+  .ask-here__title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+    color: var(--color-warning-strong);
+    font-weight: var(--weight-bold);
+  }
+
+  .ask-here__title .icon {
+    flex: none;
+    align-self: center;
+  }
+
+  .ask-here:has(:checked) {
+    border-color: var(--color-border);
+    background: var(--color-neutral-soft);
+  }
+
+  .ask-here:has(:checked) .ask-here__title {
+    color: var(--color-text);
+  }
+
+  .ask-here__facts {
+    overflow-wrap: anywhere;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    text-wrap: pretty;
+  }
+
+  .ask-here__facts .num {
     white-space: nowrap;
+  }
+
+  .ask-here__ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* A question comes where a press may be on its way to something else, like the next row's box, and an
+     answer nobody gave would be a wrong number in silence. So in its first half second it takes no press. As
+     a wait before the move, and not as its length, it is there with reduced motion too (base.css). */
+  .ask-here__ways > * {
+    animation: ask-here-comes 1ms 0.5s backwards;
+  }
+
+  @keyframes ask-here-comes {
+    from {
+      pointer-events: none;
+    }
+  }
+
+  .ask-here .choice:not(:has(:checked)) {
+    background: var(--color-surface);
+  }
+
+  /* Under a product's row it is held at the left, as what is wrong with the row is, so a swipe never takes
+     it away. With nothing to ask its row has no height, and is there all the same, so a screen reader hears
+     a question that comes. */
+  .line > .line__asks > td {
+    padding-top: 0;
+  }
+
+  .line > .line__asks:not(:has(.ask-here)) > td {
+    padding-bottom: 0;
+  }
+
+  .ask-here--row {
+    position: sticky;
+    left: calc(var(--parts-row-width) + var(--space-2));
+    max-width: calc(100cqw - var(--parts-row-width) - var(--space-4));
+    scroll-margin-block: var(--space-12);
   }
 
   /* ---------- The products, each a row of two boxes (STOCK-22, STOCK-23) ---------- */
@@ -426,8 +579,13 @@
       padding-bottom: var(--long-row-lower);
     }
 
-    .line .long__words {
+    .line .long__words,
+    .ask-here--row {
       left: var(--space-4);
+    }
+
+    .ask-here--row {
+      max-width: calc(100cqw - var(--space-8));
     }
 
     .line .figure-box {
@@ -446,6 +604,11 @@
     .lines__per {
       width: var(--line-price-wide);
     }
+  }
+
+  /* What is wrong with the products as a whole, like none typed. */
+  .lines__say > * {
+    padding: var(--space-3) var(--space-4) 0;
   }
 
   /* ---------- The search for another product (STOCK-22) ---------- */
@@ -506,6 +669,7 @@
   /* ---------- The foot: what the lines come to, and the bill's own total ---------- */
   .bill-foot {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     margin-bottom: var(--space-8);
     box-shadow: var(--shadow-card);
@@ -550,6 +714,7 @@
   .bill-foot__box {
     flex: none;
     width: var(--pay-method-width);
+    max-width: 100%;
   }
 
   .bill-foot__says {
@@ -565,6 +730,7 @@
 
   /* With nothing to say they take no room. */
   .bill-foot__says:not(:has(*)),
+  .bill-foot__total-says:not(:has(*)),
   .bill-foot__before:not(:has(*)) {
     display: none;
   }
@@ -593,13 +759,21 @@
     text-align: right;
   }
 
+  /* The button, and over it how many things the page still needs. */
+  .bill-foot__end .field__error {
+    margin-bottom: var(--space-2);
+  }
+
   .bill-foot__save {
     width: 100%;
   }
 
   @media (min-width: 768px) {
+    .bill-foot__end {
+      text-align: right;
+    }
+
     .bill-foot__save {
-      justify-self: end;
       width: auto;
       min-width: var(--pay-method-width);
     }
@@ -620,7 +794,7 @@
     border-top: 1px solid var(--color-border);
   }
 
-  /* ---------- The one card a save asks with (STOCK-37) ---------- */
+  /* ---------- The card about the total (STOCK-24, STOCK-37) ---------- */
   /* A plain block, never a grid: in a grid Safari keeps all of a legend's words on one line, past
      the card's edge. */
   .ask {
@@ -634,28 +808,11 @@
     margin-top: var(--space-2);
   }
 
-  .ask + .ask,
-  .ask + .notice {
-    margin-top: var(--space-2);
-  }
-
   .ask__title {
     padding: 0;
     overflow-wrap: anywhere;
     color: var(--color-warning-text);
     font-weight: var(--weight-bold);
-  }
-
-  .ask__older {
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--color-neutral-soft);
-    overflow-wrap: anywhere;
-    font-size: var(--text-sm);
-  }
-
-  .ask__older .num {
-    white-space: nowrap;
   }
 
   .ask__choices {
@@ -682,6 +839,12 @@
 
   .choice:has(:focus-visible) {
     outline: var(--focus-width) solid var(--color-focus);
+  }
+
+  /* With text made bigger its words break, never the card's edge. */
+  .choice span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .choice input {

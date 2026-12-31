@@ -2,9 +2,10 @@
 bill is typed (ADR-0005, docs/rules/stock.md, STOCK-19 to STOCK-29). Its delete is with the other
 deletes, in views.py, because its card and its question are theirs.
 
-One page does it all (suppliers/purchase.html). A send that has something to ask comes back with one
-card over it, and everything that was typed (STOCK-37). The page works with no script: then the
-search has a button of its own, and the page comes back whole with what it found.
+One page does it all (suppliers/purchase.html). What a bill still needs stands at its own place on
+it, while it is typed and when it comes back unsaved; only what its total leaves is asked on a card
+over it, once the rest is done (STOCK-37). The page works with no script: then the search has a
+button of its own, and the page comes back whole with what it found.
 """
 
 import json
@@ -19,7 +20,6 @@ from django.shortcuts import redirect, render
 from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -55,12 +55,11 @@ from apps.suppliers.forms import (
 from apps.suppliers.models import Purchase, Shop, ShopKind
 from apps.suppliers.purchase_check import (
     NO_ANSWERS,
-    Answers,
-    IsTwin,
+    ask_on_the_page,
     check_purchase,
+    months_back,
     read_bill,
 )
-from apps.suppliers.purchase_money import WhyLeft
 from apps.suppliers.selectors import (
     FOUND_MOST,
     HistoryAsk,
@@ -70,6 +69,8 @@ from apps.suppliers.selectors import (
     last_bills,
     lines_of,
     money_up_to,
+    numbers_after,
+    numbers_after_change,
     product_is_off_words,
     products_by_key,
     purchase_stamp,
@@ -78,7 +79,13 @@ from apps.suppliers.selectors import (
     usual_products,
     was_deleted,
 )
-from apps.suppliers.services import MONEY_OF_A_PURCHASE, Asks, PurchaseChanged, ShopTurnedOff
+from apps.suppliers.services import (
+    MONEY_OF_A_PURCHASE,
+    WHY_PURCHASE_CHANGES,
+    Asks,
+    PurchaseChanged,
+    ShopTurnedOff,
+)
 from apps.suppliers.shop_pages import (
     BACK,
     SHOP_PAGES,
@@ -98,6 +105,9 @@ from apps.workshops.services import KeyUsed
 #: as they are typed, the question's as its GST is, the products a search finds, and the row of one.
 DO = "do"
 READ, READ_LEFT, FIND, ADD = "read", "left", "find", "add"
+#: What a page that came back unsaved sends with each later ask, so it goes on saying what is
+#: missing (STOCK-37).
+TRIED = "tried"
 #: The key of the purchase that a change's page is about, in the address of New product's card.
 CHANGED = "changed"
 #: What the page's script hears when the product that was found has its row: the quantity's box of
@@ -109,8 +119,8 @@ ROW_READY = "row-ready"
 @require_http_methods(["GET", "POST"])
 def new_purchase(request, key, new_key):
     """Types a purchase from a stock shop's bill, and saves it once (STOCK-19 to STOCK-29). A send
-    is saved with no question when the bill is a usual one; else the page comes back with one card
-    that holds all there is to answer (STOCK-37). Then the shop's page as it was left, at the
+    is saved with no question when the bill is a usual one; else the page comes back with what it
+    needs, each thing at its own place (STOCK-37). Then the shop's page as it was left, at the
     purchase."""
     found = shop_of(request.workshop, key, kind=ShopKind.STOCK)
     opened = PurchasePage(found, history_asked(request, found), new_key)
@@ -140,16 +150,14 @@ def new_purchase(request, key, new_key):
         return shop_is_off(request, found, Behind(found, opened.asked))
     if form.is_valid():
         typed, answers = form.typed(), form.answers()
-        if (answer := _nothing_to_save(request, opened, form, typed, answers)) is not None:
-            return answer
+        if answers.saves_nothing and not used:
+            return _typed_wrong(request, opened, form)
         try:
             purchase = services.add_purchase(
                 request.workshop, request.branch, key, new_key, request.user, typed, answers
             )
         except Asks as asks:
-            return _purchase_page(
-                request, opened, form, questions=asks.check.questions, answers=answers
-            )
+            return _asked(request, opened, form, asks.check.questions, answers)
         except KeyUsed:
             return _purchase_key_used(request, opened)
         except ShopTurnedOff as refused:
@@ -159,17 +167,15 @@ def new_purchase(request, key, new_key):
         except ValidationError as refused:
             form.refuse(refused)
         else:
-            words = {
-                "total": floatformat(purchase.total, "-2g"),
-                "shop": found.name,
-                "day": date_format(purchase.came_on),
-            }
-            said = _("Purchase of %(total)s from %(shop)s saved. The goods came on %(day)s.")
+            words = {"total": floatformat(purchase.total, "-2g"), "shop": found.name}
+            said = [_("Purchase of %(total)s from %(shop)s saved.") % words]
+            numbers = numbers_after(request.workshop, request.branch, purchase)
+            said += [one.words for one in numbers]
             figures = purchase.figures
             after = {"car_parts": figures.car_parts, "given_back": figures.given_back}
             # Last year's bill typed in January shows too: the page opens on this year (STOCK-17).
             shown = replace(opened, asked=that_shows(opened.asked, purchase))
-            return _purchase_saved(request, shown, purchase, said % words, {}, after)
+            return _purchase_saved(request, shown, purchase, said, {}, after)
     if used:
         return _purchase_key_used(request, opened)
     return _refused(request, opened, form)
@@ -200,14 +206,11 @@ def change_purchase(request, key, change_key):
     form = _purchase_form(request, opened, lines)
     if do is not None:
         return _as_it_is_typed(request, opened, form, do, lines)
+    kept = kept_change(request.workshop, request.branch, change_key)
     if form.is_valid():
         typed, answers = form.typed(), form.answers()
-        answer = _nothing_to_save(request, opened, form, typed, answers, lines)
-        if answer is not None:
-            return answer
-        if not form.changed() and not answers.reopened:
-            nothing_changed(request)
-            return redirect(_purchase_address(request, purchase, opened.asked))
+        if answers.saves_nothing and kept is None:
+            return _typed_wrong(request, opened, form, lines)
         try:
             saved = services.change_purchase(
                 request.workshop,
@@ -224,10 +227,7 @@ def change_purchase(request, key, change_key):
         except Http404:
             return gone(request, Purchase, key, Behind(shop, opened.asked))
         except Asks as asks:
-            questions = asks.check.questions
-            return _purchase_page(
-                request, opened, form, lines=lines, questions=questions, answers=answers
-            )
+            return _asked(request, opened, form, asks.check.questions, answers, lines)
         except PurchaseChanged:
             return _change_page(request, opened, reason=form.why)
         except ShopTurnedOff as refused:
@@ -239,14 +239,28 @@ def change_purchase(request, key, change_key):
         else:
             kept = kept_change(request.workshop, request.branch, change_key)
             if not form.changed() and kept is None:
-                # The question was opened again, and answered as the purchase has it already.
+                # Nothing was typed, or a question was answered as the purchase has it already.
                 nothing_changed(request)
                 return redirect(_purchase_address(request, saved, opened.asked))
             words = {"total": floatformat(saved.total, "-2g"), "shop": shop.name}
-            said = _("Purchase of %(total)s from %(shop)s updated.") % words
-            # Only what this change moved, and the same for a double tap.
-            moved = (figures_before(kept), figures_after(kept)) if kept is not None else ({}, {})
-            return _purchase_saved(request, opened, saved, said, *moved)
+            said, before, after = (
+                [_("Purchase of %(total)s from %(shop)s updated.") % words],
+                {},
+                {},
+            )
+            if kept is not None:
+                # Only what this change moved, and the same for a double tap.
+                before, after = figures_before(kept), figures_after(kept)
+                rows = {row.id: row.product.pk for row in form.rows}
+                place = request.workshop, request.branch
+                numbers = numbers_after_change(*place, saved, kept, rows)
+                said += [one.words for one in numbers]
+            # A new date may be out of the period that the shop's page was left on (STOCK-17).
+            shown = replace(opened, asked=that_shows(opened.asked, saved))
+            return _purchase_saved(request, shown, saved, said, before, after)
+    if kept is not None:
+        # Its key is used, so nothing more is saved under it, whatever is wrong on it now.
+        return _change_page(request, opened, reason=form.why)
     return _refused(request, opened, form, lines)
 
 
@@ -398,20 +412,41 @@ def _purchase_form(request, opened, lines=(), pairs=None):
         rows=_goods_rows(request, opened.shop, pairs, lines, but=opened.purchase),
         purchase=opened.purchase,
         answers_card="answered" in data or do == READ_LEFT,
-        is_typed=do is not None,
     )
 
 
 def _refused(request, opened, form, lines=()):
     """The page again, with what cannot be saved said beside its box. When those boxes are all on
-    the card, like a GST nobody can read, the card comes back too (STOCK-24, STOCK-28)."""
-    point_at_the_problem(form)
-    questions, answers = None, NO_ANSWERS
+    the card, like a GST nobody can read, the card comes back too (STOCK-24, STOCK-28), unless it
+    was answered that something is typed wrong, which needs no other answer (STOCK-37)."""
     if form.answers_card and form.errors and not set(form.errors) - set(CARD_BOXES):
         answers = form.answers()
+        if answers.saves_nothing:
+            return _typed_wrong(request, opened, form, lines)
         asked = _questions(request, opened, form.typed(), answers, lines)
-        questions = asked if asked.any else None
-    return _purchase_page(request, opened, form, lines=lines, questions=questions, answers=answers)
+        return _asked(request, opened, form, asked, answers, lines)
+    return _purchase_page(request, opened, form, lines=lines, is_tried=True)
+
+
+def _asked(request, opened, form, questions, answers, lines=()):
+    """The page again, because its save has something to ask (STOCK-37). What it asks at its own
+    places comes first, and the card about the total only once those are answered, or it would lie
+    over them."""
+    is_card_next = questions.left is not None and not questions.open_on_the_page
+    if is_card_next:
+        point_at_the_problem(form)
+    card = questions if is_card_next else None
+    return _purchase_page(
+        request, opened, form, lines=lines, card=card, answers=answers, is_tried=True
+    )
+
+
+def _typed_wrong(request, opened, form, lines=()):
+    """The page again after the card was answered that something is typed wrong: nothing is saved,
+    and the total has the keyboard (STOCK-24)."""
+    messages.info(request, _("Nothing is saved yet. Check each amount and the total."))
+    form.fields["total"].widget.attrs["autofocus"] = True
+    return _purchase_page(request, opened, form, lines=lines)
 
 
 def _questions(request, opened, typed, answers, lines=()):
@@ -468,27 +503,29 @@ def _purchase_page(
     form,
     *,
     lines=(),
-    questions=None,
+    card=None,
     answers=NO_ANSWERS,
+    is_tried=False,
     changed_first=False,
     search="",
     found=None,
 ):
     """New purchase's page, or a purchase's change: what the bill prints at its top, the rows, the
-    search for another product, and the foot with the total, as the server works it out; and over it
-    the one card of a save that asks (STOCK-37)."""
-    if questions is not None and questions.left is not None:
-        gst = questions.left.gst
+    search for another product, and the foot with the total, as the server works it out. `is_tried`
+    says that it comes back unsaved, so it says all that it still needs, with the keyboard at the
+    first; and `card` are the questions whose one about the total stands on a card over it
+    (STOCK-37)."""
+    if card is not None:
+        gst = card.left.gst
         form.open_on_card("gst", floatformat(gst, "-2u") if gst else "")
-    if questions is not None and not questions.is_the_rest_of(answers.asked):
-        # It asks about another bill or another count by now, so nothing picked for the one before
-        # stands picked, or a second tap would answer a question nobody read (STOCK-37).
-        answers = replace(answers, twin="", came="")
     # The question that was opened again is about a saved purchase, so why it changes is asked on
     # the card itself (STOCK-28).
-    why_on_card = questions is not None and answers.reopened
+    why_on_card = card is not None and answers.reopened
     if why_on_card:
         form.open_on_card("card_reason", form.data.get("reason", ""))
+    says = _as_typed(request, opened, form, lines, is_tried=is_tried, why_on_card=why_on_card)
+    if is_tried and card is None:
+        says["starts_at"] = _start_at(form, says["needs"])
     # A purchase's change lists its own lines, so only a new one says where its rows come from.
     is_new, place = opened.purchase is None, (request.workshop, request.branch, opened.shop)
     is_listed = is_new and has_usual_products(*place)
@@ -499,7 +536,7 @@ def _purchase_page(
         "brought_nothing": is_new and not is_listed and brought_nothing_lately(*place),
         "stamp": purchase_stamp(opened.purchase, lines) if opened.purchase else "",
         "form": form,
-        "questions": questions,
+        "questions": card,
         "answers": answers,
         # An answer is missing, or it was for a card that says something else by now.
         "unanswered": "answered" in request.POST and not form.errors,
@@ -509,7 +546,7 @@ def _purchase_page(
         "found": found,
         "new_product_key": uuid.uuid7(),
         "own_tab": SHOP_PAGES[ShopKind.STOCK].shops,
-        **_as_typed(request, opened, form, lines),
+        **says,
     }
     if form.is_bound and opened.purchase is not None and "opened" in request.POST:
         # What the page opened with, not what is saved now, so a later send still tells the two
@@ -518,41 +555,87 @@ def _purchase_page(
     return render(request, "suppliers/purchase.html", context)
 
 
-def _as_typed(request, opened, form, lines):
-    """What the page says as it is typed: its rows with their prices, the line under the total, and
-    for a new purchase what was to pay before it (STOCK-23, STOCK-59, STOCK-60)."""
-    purchase = opened.purchase
+def _as_typed(request, opened, form, lines, *, is_tried=False, why_on_card=False):
+    """What the page says as it is typed: a bill that is here already, its rows with their prices
+    and what a count asks of each, the line under the total, and for a new purchase what was to pay
+    before it (STOCK-11, STOCK-23, STOCK-36, STOCK-59, STOCK-60). Once it was tried, also all that
+    it still needs (STOCK-37), but for why it changes while a card over it asks that itself."""
+    purchase, place = opened.purchase, (request.workshop, request.branch, opened.shop)
     if form.is_bound:
         form.is_valid()
-        total, came_on = form.cleaned_data.get("total"), form.cleaned_data.get("came_on")
-    elif purchase is not None:
-        total, came_on = purchase.bill_total, None
-    else:
-        total, came_on = None, timezone.localdate()
-    typed = form.typed_rows()
-    reading = read_bill(
-        request.workshop,
-        request.branch,
-        opened.shop,
-        [line for _row, line in typed],
-        total,
-        purchase=purchase,
-        saved=lines,
-    )
+    bill, typed = form.typed_so_far(), form.typed_rows()
+    rows = [line for _row, line in typed]
+    reading = read_bill(*place, rows, bill.total, purchase=purchase, saved=lines)
     prices = {row.id: price for (row, _line), price in zip(typed, reading.prices, strict=True)}
+    answers = form.answers()
+    asked = ask_on_the_page(*place, bill, answers, purchase=purchase, lines=lines)
     before = None
-    if purchase is None and came_on is not None:
-        before = money_up_to(request.workshop, request.branch, opened.shop, came_on)
+    if purchase is None:
+        before = money_up_to(*place, bill.bill_date or timezone.localdate())
     asks_why = False
+    if form.is_bound:
+        products = list(dict.fromkeys(row.product for row in form.rows))
+        saved = {"purchase": purchase, "lines": lines}
+        if purchase is not None:
+            saved["changed"] = form.changed()
+        for one in services.turned_off_goods(
+            request.workshop, request.branch, bill, answers, products, **saved
+        ):
+            form.refuse_product(one, product_is_off_words(one))
     if purchase is not None and form.is_bound:
-        asks_why = bool(form.changed() & MONEY_OF_A_PURCHASE)
+        moves_goods = any(one.moves_goods for one in asked.counts)
+        asks_why = moves_goods or bool(form.changed() & MONEY_OF_A_PURCHASE)
+    is_why_asked_here = is_tried and asks_why and not why_on_card
+    if is_why_asked_here and "reason" not in form.errors and not form.why:
+        form.add_error("reason", WHY_PURCHASE_CHANGES)
+    goods = form.goods(prices, asked.counts)
     return {
+        "opened": opened,
         "purchase": purchase,
-        "goods": form.goods(prices),
+        "form": form,
+        "goods": goods,
         "reading": reading,
+        "twin": asked.twin,
+        # For as long as the bill it was set for is not found (STOCK-37).
+        "tick_kept": answers.another if asked.twin is None else None,
+        "months_back": months_back(bill, purchase),
         "before": before,
         "asks_why": asks_why,
+        "is_tried": is_tried,
+        "needs": _needs(form, goods, asked) if is_tried else [],
     }
+
+
+#: Where a page that came back starts when that is no box of its form: at the bill that is here
+#: already, or in the search, while it has no row yet.
+AT_THE_TWIN, AT_THE_SEARCH = "twin", "search"
+
+
+def _needs(form, goods, asked):
+    """All that a page still needs before it can be saved, in the page's own order, so its button
+    says how many there are, and the first has the keyboard (STOCK-37): the name of a wrong box, one
+    for each row; AT_THE_TWIN or AT_THE_SEARCH; or the product whose count asks."""
+    found = [box for box in ("bill_number", "bill_date") if box in form.errors]
+    if asked.twin is not None and not asked.twin.is_another:
+        found.append(AT_THE_TWIN)
+    for _row, quantity, amount, _said, question, _kept in goods:
+        found += [box.name for box in (quantity, amount) if box.errors][:1]
+        if question is not None and question.is_open:
+            found.append(question.product.pk)
+    if form.non_field_errors():
+        # Something of the products as a whole, like none typed.
+        found.append(goods[0][1].name if goods else AT_THE_SEARCH)
+    return found + [box for box in ("total", "reason") if box in form.errors]
+
+
+def _start_at(form, needs):
+    """Gives the keyboard to the first thing a page needs, which brings it into view: a box of its
+    form, or what the template then starts at, like a question."""
+    first = next(iter(needs), None)
+    point_at_the_question(form)
+    if first in form.fields:
+        form.fields[first].widget.attrs["autofocus"] = True
+    return first
 
 
 def _as_it_is_typed(request, opened, form, do, lines=()):
@@ -560,7 +643,7 @@ def _as_it_is_typed(request, opened, form, do, lines=()):
     the figures, and for the row of a product that was found; with no script the page comes back
     whole, with what was found, or with the keyboard in that row."""
     if do == READ and asks_for_a_part(request):
-        context = _as_typed(request, opened, form, lines)
+        context = _as_typed(request, opened, form, lines, is_tried=TRIED in request.POST)
         return render(request, "suppliers/_purchase_read.html", context)
     if do == READ_LEFT and asks_for_a_part(request):
         return _left_again(request, opened, form, lines)
@@ -594,21 +677,15 @@ def _left_again(request, opened, form, lines):
     answers that fit (STOCK-24). While a box cannot be read, the card stays as it is."""
     questions = None
     if form.is_valid():
-        answers = Answers(
+        answers = replace(
+            form.answers(),
             gst=form.cleaned_data.get("gst"),
             why=request.POST.get("why", ""),
-            came=request.POST.get("came", ""),
-            reopened=form.is_reopened,
         )
         questions = _questions(request, opened, form.typed(), answers, lines)
     if questions is None or questions.left is None:
         return HttpResponse(status=204)
-    context = {
-        "questions": questions,
-        "answers": answers,
-        # The rest of the card is not drawn again, so it is known by what it still says.
-        "token": questions.with_a_new_total(request.POST.get("asked", "")),
-    }
+    context = {"questions": questions, "answers": answers}
     return render(request, "suppliers/_left_again.html", context)
 
 
@@ -650,62 +727,20 @@ def _its_row(request, shop, product, changed=None):
     return answer
 
 
-def _nothing_to_save(request, opened, form, typed, answers, lines=()):
-    """The answer of a card whose words save nothing (STOCK-24, STOCK-36, STOCK-37); None for any
-    other send. One of those needs no other answer. It counts only for the older bill that card
-    showed: when that one changed or went meanwhile, the card asks again, or the page says so when
-    nothing is left to ask, and nothing is saved either way."""
-    if answers.twin in (IsTwin.SAME, IsTwin.CHANGED):
-        questions = _questions(request, opened, typed, answers, lines)
-        if questions.twin is not None and questions.is_the_rest_of(answers.asked):
-            return _here_already(request, opened, questions.twin.purchase, answers)
-        if not questions.any:
-            questions = None
-            messages.info(
-                request,
-                _(
-                    "Nothing was saved. The older bill is not here as it was, so check this one, "
-                    "then save it."
-                ),
-            )
-        return _purchase_page(
-            request, opened, form, lines=lines, questions=questions, answers=answers
-        )
-    if answers.why == WhyLeft.WRONG:
-        messages.info(request, _("Nothing is saved yet. Check each amount and the total."))
-        form.fields["total"].widget.attrs["autofocus"] = True
-        return _purchase_page(request, opened, form, lines=lines)
-    return None
-
-
-def _here_already(request, opened, older, answers):
-    """The older purchase, when this bill is the same one or the shop changed it (STOCK-36)."""
-    words = {"older": older.named(), "total": floatformat(older.bill_total, "-2g")}
-    if opened.purchase is not None:
-        # This one is saved already, so whichever paper is right, the bill is here twice.
-        said = _("Nothing was saved. This bill is here twice, so delete one of the two.")
-    elif answers.twin == IsTwin.CHANGED:
-        said = _(
-            "Nothing was saved here. This is %(older)s as it is saved: change it as the new paper "
-            "says."
-        )
-        messages.info(request, said % words)
-        page = PurchasePage(opened.shop, opened.asked, uuid.uuid7(), older)
-        return redirect(page.send_address)
-    else:
-        said = _("Nothing was saved, because it is here already: %(older)s, %(total)s.")
-    messages.info(request, said % words)
-    return redirect(_purchase_address(request, older, that_shows(opened.asked, older)))
-
-
 def _purchase_saved(request, opened, purchase, said, before, after):
     """The shop's page at the saved purchase, with its notice, for the first send and for a double
-    tap alike. What its bill has that is typed somewhere else is said too, from its figures `before`
-    this save and `after` it (STOCK-24)."""
-    messages.success(request, said)
-    for left_to_do in _left_elsewhere(before, after):
-        messages.info(request, left_to_do)
-    return redirect(_purchase_address(request, purchase, opened.asked))
+    tap alike: `said` are its sentences. What its bill has that is typed somewhere else is said too,
+    from its figures `before` this save and `after` it (STOCK-24)."""
+    messages.success(request, " ".join(said))
+    left_to_do = _left_elsewhere(before, after)
+    for one in left_to_do:
+        messages.info(request, one)
+    address = _purchase_address(request, purchase, opened.asked)
+    if len(said) > 1 or left_to_do:
+        # More to read than that it is saved: the page opens at its notices, because the purchase
+        # may stand a screen below them (STOCK-48).
+        address = address.partition("#")[0]
+    return redirect(address)
 
 
 def _left_elsewhere(before, after):

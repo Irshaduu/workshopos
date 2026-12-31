@@ -198,7 +198,8 @@ reads it first.
   column (`tests/test_money.py`).
 - **Every day a person types goes through `wrong_day()`** (`apps/core/days.py`): never in
   the future, nor before the year 2000, because a date box takes a year typed as 26 as
-  0026.
+  0026. Its box has `autocomplete="off"`, or Back to a page fills in the day of the paper
+  before, in silence. A test reads every form (`tests/test_money.py`).
 - **A money date goes through `money_date_problem()`** (`apps/audit/selectors.py`), which
   asks that too, and lets Office go no further back than the workshop's back-date limit
   (docs/rules/change-history.md). Its date box shows `earliest_money_date()`, but only

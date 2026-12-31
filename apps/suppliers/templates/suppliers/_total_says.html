@@ -1,0 +1,5 @@
+{% comment %}
+What is wrong with Total on the bill, under it (STOCK-24, STOCK-37). As the bill is typed it waits, out of sight,
+until the person has left the box, and an empty one is said only on a page that came back unsaved. It names what
+the box held, so it is never beside another figure (suppliers/purchase.js).
+{% endcomment %}{% if form.total.errors %}{% if form.total.data and not refused %}<p class="field__error bill-foot__waits" data-wrong="total" data-of="{{ form.total.data }}">{{ form.total.errors.0 }}</p>{% elif is_tried %}<p class="field__error" data-wrong="total" data-of="{{ form.total.data|default:'' }}">{{ form.total.errors.0 }}</p>{% endif %}{% endif %}

@@ -3,7 +3,7 @@ products New purchase starts from, the last bill that had each and what a row sa
 purchase history with its paid marks, and what a page remembers of a purchase it opened."""
 
 import random
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
+from apps.core.days import short_day
 from apps.core.periods import Period, chosen_period
 from apps.inventory.models import Product, Unit
 from apps.inventory.selectors import cost_went_up_of, costs_per_unit
@@ -49,7 +50,10 @@ from apps.suppliers.tests.purchases import (
     a_line,
     ago,
     branch_of,
+    change_answered,
+    counted,
     save,
+    save_answered,
     saved_lines,
 )
 from apps.workshops.tests.factories import BranchFactory
@@ -96,7 +100,7 @@ def products(workshop):
 
 def bought(member, shop, *products, days=1, amount="1000", quantity="1"):
     lines = [a_line(product, quantity, amount) for product in products]
-    return save(member, shop, a_bill(*lines, came_on=ago(days)))
+    return save(member, shop, a_bill(*lines, bill_date=ago(days)))
 
 
 def history_of(shop, asked=ALL_TIME):
@@ -116,8 +120,9 @@ def test_stock_22_the_products_bought_most_often_come_first_then_the_last_bought
     oil = ProductFactory(workshop=workshop, name="Aral")
     bought(member, shop, mann, days=40, amount="900")
     bought(member, shop, mann, days=30, amount="901")
-    bought(member, shop, castrol, bosch, days=20)
+    # By each bill's date, whichever was typed first.
     bought(member, shop, oil, days=9)
+    bought(member, shop, castrol, bosch, days=20)
 
     assert usual_products(workshop, branch, shop) == [mann, oil, bosch, castrol]
 
@@ -153,6 +158,29 @@ def test_stock_5_a_turned_off_product_is_in_no_new_purchase(
     assert not brought_nothing_lately(workshop, branch, shop)
 
 
+def test_stock_27_what_new_purchase_starts_from_goes_by_each_bills_date(
+    member, workshop, branch, shop, products
+):
+    """The goods of an old bill may stand on another day, right after a count. Then its bill is old
+    all the same: it is not the last one, nor bought lately."""
+    oil, filters, _mann = products
+    for product in (oil, filters):
+        counted(product, "20", days_ago=1)
+    old = {"came": "after"}
+    bill = a_bill(a_line(filters, "2", "1000"), bill_date=ago(400))
+    save_answered(member, shop, bill, **old)
+    assert not has_usual_products(workshop, branch, shop)
+
+    save_answered(member, shop, a_bill(a_line(oil, "5", "5000"), bill_date=ago(5)), **old)
+    save_answered(member, shop, a_bill(a_line(filters, "2", "1200"), bill_date=ago(4)), **old)
+    save_answered(member, shop, a_bill(a_line(oil, "4", "4400"), bill_date=ago(40)), **old)
+
+    last = last_bills(workshop, branch, [oil.pk, filters.pk])
+    assert [last[one.pk].amount for one in (oil, filters)] == [D("5000"), D("1200")]
+    # Oil came on two bills of these 12 months, and the filters on one.
+    assert usual_products(workshop, branch, shop) == [oil, filters]
+
+
 def test_stock_22_a_very_long_list_stops_at_its_most(
     member, workshop, branch, shop, products, monkeypatch
 ):
@@ -170,19 +198,19 @@ def test_stock_23_the_last_price_is_that_of_the_last_bill_from_any_shop(
 ):
     oil = products[0]
     other = ShopFactory(workshop=workshop, stock=True)
-    save(member, shop, a_bill(a_line(oil, "5", "5000"), total="5900", came_on=ago(9)))
-    # Typed after it, for goods that came long before: not the last bill.
-    save(member, other, a_bill(a_line(oil, "3", "2700"), total="3186", came_on=ago(40)))
+    save(member, shop, a_bill(a_line(oil, "5", "5000"), total="5900", bill_date=ago(9)))
+    # Typed after it, from a bill of long before: not the last bill.
+    save(member, other, a_bill(a_line(oil, "3", "2700"), total="3186", bill_date=ago(40)))
     assert last_bills(workshop, branch, [oil.pk])[oil.pk].price_for_one == D("1180.00")
 
-    save(member, other, a_bill(a_line(oil, "3", "3100"), total="3658", came_on=ago(2)))
+    save(member, other, a_bill(a_line(oil, "3", "3100"), total="3658", bill_date=ago(2)))
     last = last_bills(workshop, branch, [oil.pk])[oil.pk]
     # With its share of the GST: the figure the product's own page says was paid (STOCK-13).
     assert (last.quantity, last.amount, last.cost) == (3, 3100, 3658)
     assert last.price_for_one == D("1219.33")
 
     # Of one day, the last one typed.
-    save(member, shop, a_bill(a_line(oil, "4", "4400"), total="5192", came_on=ago(2)))
+    save(member, shop, a_bill(a_line(oil, "4", "4400"), total="5192", bill_date=ago(2)))
     assert last_bills(workshop, branch, [oil.pk])[oil.pk].quantity == 4
 
 
@@ -191,8 +219,8 @@ def test_stock_63_a_shops_own_last_bill_is_the_one_its_amount_is_offered_from(
 ):
     oil, filters, _mann = products
     other = ShopFactory(workshop=workshop, stock=True)
-    save(member, shop, a_bill(a_line(oil, "32", "20603.39"), total="24312", came_on=ago(9)))
-    save(member, other, a_bill(a_line(oil, "3", "3100"), a_line(filters), came_on=ago(2)))
+    save(member, shop, a_bill(a_line(oil, "32", "20603.39"), total="24312", bill_date=ago(9)))
+    save(member, other, a_bill(a_line(oil, "3", "3100"), a_line(filters), bill_date=ago(2)))
 
     here = last_bills(workshop, branch, [oil.pk, filters.pk], shop=shop)
 
@@ -210,7 +238,7 @@ def test_stock_23_one_product_on_two_lines_of_a_bill_counts_together(
     of that."""
     oil, filters, _mann = products
     lines = a_line(oil, "16", "10301.69"), a_line(oil, "8", "5150.85"), a_line(oil, "1", "0")
-    bill = a_bill(*lines, a_line(filters, "2", "1000"), total="19414", came_on=ago(3))
+    bill = a_bill(*lines, a_line(filters, "2", "1000"), total="19414", bill_date=ago(3))
     save(member, shop, bill)
 
     found = last_bills(workshop, branch, [oil.pk, filters.pk], shop=shop)
@@ -335,7 +363,9 @@ def test_stock_44_and_52_the_gst_counts_the_same_wherever_a_bill_has_it(
     oil = ProductFactory(workshop=workshop)
 
     def buy(days, amount, total):
-        bill = a_bill(a_line(oil, "10", amount), total=total, came_on=ago(days), number=f"B-{days}")
+        bill = a_bill(
+            a_line(oil, "10", amount), total=total, bill_date=ago(days), number=f"B-{days}"
+        )
         save(member, shop, bill)
 
     buy(30, "11800", "11800")
@@ -383,7 +413,7 @@ def test_stock_60_what_was_to_pay_at_the_end_of_a_day_has_that_day_in_it(
     assert money_up_to(workshop, branch, shop, ago(0)) == money_of(workshop, branch, shop)
 
 
-def test_stock_17_the_history_is_by_the_day_the_goods_came_the_newest_first(member, shop, products):
+def test_stock_17_the_history_is_by_the_bills_date_the_newest_first(member, shop, products):
     late = bought(member, shop, products[0], days=2)
     early = bought(member, shop, products[1], products[0], days=9)
     same_day = bought(member, shop, products[2], days=2, amount="7")
@@ -407,7 +437,7 @@ def test_shop_45_the_history_holds_only_the_purchases_of_its_period(member, shop
 def test_stock_17_a_page_comes_back_to_the_page_of_the_history_that_holds_the_purchase(
     workshop, branch, shop
 ):
-    older = PurchaseFactory(workshop=workshop, shop=shop, came_on=ago(9))
+    older = PurchaseFactory(workshop=workshop, shop=shop, bill_date=ago(9))
     newer = PurchaseFactory.create_batch(HISTORY_PAGE_SIZE, workshop=workshop, shop=shop)
 
     assert asked_with_purchase(workshop, branch, shop, ALL_TIME, older).page == 2
@@ -419,8 +449,8 @@ def test_stock_17_a_page_comes_back_to_the_page_of_the_history_that_holds_the_pu
 
 
 def a_total(shop, total, days=0, **values):
-    """A purchase of this total, whose goods came so many days ago."""
-    values |= {"total": D(total), "gst": D("0"), "came_on": ago(days)}
+    """A purchase of this total, whose bill is so many days old."""
+    values |= {"total": D(total), "gst": D("0"), "bill_date": ago(days)}
     return PurchaseFactory(workshop=shop.workshop, shop=shop, **values)
 
 
@@ -454,10 +484,10 @@ def test_shop_63_payments_and_discounts_cover_the_oldest_purchases_first(shop):
     ]
 
 
-def test_stock_62_a_bill_typed_late_is_covered_by_the_day_its_goods_came(shop):
+def test_stock_62_a_bill_typed_late_is_covered_by_its_own_date(shop):
     now = timezone.now()
     a_total(shop, "700", days=2, typed_at=now - timedelta(days=2))
-    # Typed today, for goods that came before the other's.
+    # Typed today, from a bill before the other one.
     a_total(shop, "900", days=6, typed_at=now)
     paid(shop, "900")
 
@@ -551,10 +581,56 @@ def test_stock_34_the_shop_behind_goods_is_named_for_those_who_may_see_the_shops
     assert purchases_behind(workshop, branch, floor.user, [key]) == {}
 
 
+def test_stock_13_goods_that_stand_on_another_day_say_the_date_of_their_bill(
+    member, workshop, branch, shop, products
+):
+    """They came after a count, so their row stands on its day, and the paper is of another one."""
+    counted(products[0], "20", days_ago=2)
+    bill = a_bill(a_line(products[0]), a_line(products[1]), bill_date=ago(5))
+    late = save_answered(member, shop, bill, came="after")
+    keys = [line.movement_id for line in saved_lines(late)]
+
+    said = purchases_behind(workshop, branch, member.user, keys)
+
+    day = short_day(ago(5))
+    assert [said[key].words for key in keys] == [f"Malabar Lubes, bill of {day}", "Malabar Lubes"]
+
+
+def test_stock_13_goods_that_were_there_before_their_bill_say_its_date_too(
+    member, workshop, branch, shop, products
+):
+    """The date was put right to a day after the count that has them."""
+    early = bought(member, shop, products[0], days=9)
+    counted(products[0], "20", days_ago=5)
+    later = a_bill(total="0", bill_date=ago(3))
+    change_answered(member, early, ["bill_date"], later, came="before")
+    (line,) = saved_lines(early)
+
+    said = purchases_behind(workshop, branch, member.user, [line.movement_id])
+
+    day = short_day(ago(3))
+    assert timezone.localdate(line.movement.happened_at) == ago(9)
+    assert said[line.movement_id].words == f"Malabar Lubes, bill of {day}"
+
+
+def test_stock_13_a_bill_saved_under_a_wrong_year_shows_it(
+    member, workshop, branch, shop, products
+):
+    """In January last year's year is typed. Without it the bill looks like yesterday's."""
+    counted(products[0], "20", days_ago=1)
+    slip = date(ago(0).year - 1, 1, 4)
+    late = save_answered(member, shop, a_bill(a_line(products[0]), bill_date=slip), came="after")
+    (line,) = saved_lines(late)
+
+    said = purchases_behind(workshop, branch, member.user, [line.movement_id])
+
+    assert said[line.movement_id].words == f"Malabar Lubes, bill of 4 Jan {slip.year}"
+
+
 # What a page remembers of the purchase it opened (STOCK-29).
 
 
-def test_stock_29_the_stamp_changes_with_the_money_the_goods_and_the_day_and_nothing_else(
+def test_stock_29_the_stamp_changes_with_the_money_the_goods_and_their_place_and_nothing_else(
     member, shop, products
 ):
     purchase = save(member, shop, a_bill(a_line(products[0]), a_line(products[1]), total="23600"))
@@ -566,8 +642,7 @@ def test_stock_29_the_stamp_changes_with_the_money_the_goods_and_the_day_and_not
     stamps = [stamp()]
     for box, value in (
         ("bill_number", "4521"),
-        ("bill_date", ago(3)),
-        ("came_on", ago(1)),
+        ("bill_date", ago(1)),
         ("total", D("23601")),
         ("bill_total", D("23602")),
         ("gst", D("3601")),
@@ -577,13 +652,17 @@ def test_stock_29_the_stamp_changes_with_the_money_the_goods_and_the_day_and_not
     line = saved_lines(purchase)[0]
     type(line).objects.filter(pk=line.pk).update(amount=D("9999"))
     stamps.append(stamp())
-    type(line.movement).objects.filter(pk=line.movement_id).update(quantity=D("9"))
+    movement = type(line.movement).objects.filter(pk=line.movement_id)
+    movement.update(quantity=D("9"))
+    stamps.append(stamp())
+    # Someone else said that they came after a count (STOCK-64).
+    movement.update(happened_at=timezone.now())
     stamps.append(stamp())
     line.delete()
     stamps.append(stamp())
 
-    assert stamps[0] == stamps[1] == stamps[2]
-    assert len(set(stamps)) == len(stamps) - 2
+    assert stamps[0] == stamps[1]
+    assert len(set(stamps)) == len(stamps) - 1
     # The same for two reads of one purchase, whenever they are made.
     assert stamp() == stamps[-1]
     assert timezone.now() - purchase.typed_at < timedelta(hours=1)

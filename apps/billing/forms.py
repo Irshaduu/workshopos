@@ -40,7 +40,7 @@ class SettleForm(OpensOnToday, forms.Form):
 
     paid_on = forms.DateField(
         label=_("Date paid"),
-        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        widget=forms.DateInput(attrs={"type": "date", "autocomplete": "off"}, format="%Y-%m-%d"),
     )
     # Each box takes its method's own word, so the box, the check and the bill say the same.
     # A test checks there is one box for each method, in its order.

@@ -20,12 +20,12 @@ from apps.audit.models import Change
 from apps.audit.selectors import figures_after, figures_before
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.inventory.models import MovementKind, Product, StockMovement, Unit
-from apps.inventory.selectors import shelf_of, stock_history_of
+from apps.inventory.selectors import right_after, shelf_of, start_of, stock_history_of
 from apps.inventory.services import ProductTurnedOff
 from apps.inventory.tests.factories import ProductFactory, StockMovementFactory
 from apps.suppliers import services
 from apps.suppliers.models import Purchase, PurchaseLine, Shop, ShopPayment
-from apps.suppliers.purchase_check import Answers, Came, IsTwin
+from apps.suppliers.purchase_check import Answers, Came, typed_as
 from apps.suppliers.purchase_money import BillFigures, WhyLeft
 from apps.suppliers.selectors import money_of, to_pay_everywhere
 from apps.suppliers.services import (
@@ -39,17 +39,21 @@ from apps.suppliers.services import (
     StillToPay,
     delete_purchase,
     turn_off,
+    turned_off_goods,
 )
 from apps.suppliers.tests.factories import ShopFactory
 from apps.suppliers.tests.purchases import (
     a_bill,
     a_line,
     ago,
+    answered,
     asked,
     branch_of,
     change,
     change_answered,
     counted,
+    its_question,
+    said_of,
     save,
     save_answered,
     saved_lines,
@@ -95,10 +99,21 @@ def to_pay(shop):
     return money_of(shop.workshop, branch_of(shop.workshop), shop).to_pay
 
 
+def stands_right(movement, day):
+    """Whether goods of a bill of this day stand where they may (ADR-0048): at its start, right
+    after a count of that day or later, or before a count that is older than the bill."""
+    counts = StockMovement.objects.filter(product=movement.product, kind=MovementKind.COUNTED)
+    moments = counts.values_list("happened_at", flat=True)
+    start, stands = start_of(day), movement.happened_at
+    return stands == start or any(
+        right_after(moment) == stands if moment >= start else stands <= moment for moment in moments
+    )
+
+
 def agrees(purchase):
-    """What must hold for every purchase, after each save (ADR-0046): each line and its movement are
-    one fact in one branch, on the purchase's day, and the goods cost what is owed for them, with
-    the discount on top."""
+    """What must hold for every purchase, after each save (ADR-0046, ADR-0048): each line and its
+    movement are one fact in one branch, the goods stand at the start of the bill's day or where an
+    answer about a count put them, and they cost what is owed for them, with the discount on top."""
     purchase.refresh_from_db()
     lines = saved_lines(purchase)
     assert lines
@@ -106,7 +121,7 @@ def agrees(purchase):
         movement = line.movement
         assert (line.branch, line.workshop) == (purchase.branch, purchase.workshop)
         assert (movement.branch, movement.kind) == (purchase.branch, MovementKind.CAME_IN)
-        assert timezone.localdate(movement.happened_at) == purchase.came_on
+        assert stands_right(movement, purchase.bill_date)
     assert sum(line.movement.cost for line in lines) == purchase.total + purchase.discount
     assert abs(purchase.figures.round_off(sum(line.amount for line in lines))) < 1
     with connection.cursor() as cursor:
@@ -125,19 +140,14 @@ def test_stock_19_a_purchase_puts_its_goods_on_the_shelf_and_is_owed_whole(
         a_line(oil, "20", "7500"),
         a_line(grease, "0.5", "2500"),
         total="11800",
-        came_on=ago(3),
+        bill_date=ago(3),
         number=" KL/4521 ",
-        dated=ago(4),
     )
 
     purchase = agrees(save(member, shop, bill, key=key))
 
     assert (purchase.pk, purchase.shop, purchase.typed_by) == (key, shop, member.user)
-    assert (purchase.came_on, purchase.bill_number, purchase.bill_date) == (
-        ago(3),
-        "KL/4521",
-        ago(4),
-    )
+    assert (purchase.bill_date, purchase.bill_number) == (ago(3), "KL/4521")
     assert purchase.figures == BillFigures(D("11800"), D("1800"))
     assert [(line.product, line.quantity, line.amount) for line in saved_lines(purchase)] == [
         (oil, 20, 7500),
@@ -161,14 +171,15 @@ def test_stock_20_free_goods_come_in_at_no_cost(member, shop, oil, grease):
     purchase = agrees(save(member, shop, a_bill(a_line(oil), a_line(grease, "1", "0"))))
 
     assert [line.movement.cost for line in saved_lines(purchase)] == [10000, 0]
-    alone = agrees(save(member, shop, a_bill(a_line(grease, "1", "0"), came_on=ago(90))))
+    alone = agrees(save(member, shop, a_bill(a_line(grease, "1", "0"), bill_date=ago(90))))
     assert (alone.total, number_of(grease)) == (0, 2)
 
 
-def test_stock_46_the_goods_stand_at_the_start_of_the_day_they_came(member, shop, oil):
-    (line,) = saved_lines(save(member, shop, a_bill(a_line(oil), came_on=ago(3))))
+def test_stock_46_the_goods_stand_at_the_start_of_their_bills_day(member, shop, oil):
+    (line,) = saved_lines(save(member, shop, a_bill(a_line(oil), bill_date=ago(3))))
 
-    assert timezone.localtime(line.movement.happened_at).time() == time(0)
+    stands = timezone.localtime(line.movement.happened_at)
+    assert (stands.date(), stands.time()) == (ago(3), time(0))
 
 
 @pytest.mark.parametrize(
@@ -186,9 +197,9 @@ def test_stock_46_the_goods_stand_at_the_start_of_the_day_they_came(member, shop
             id="amounts too large together",
         ),
         pytest.param(
-            lambda oil: a_bill(a_line(oil), came_on=ago(-1)),
-            {"came_on": ["This day is in the future. Check the year."]},
-            id="a day in the future",
+            lambda oil: a_bill(a_line(oil), total="14000", bill_date=ago(-1)),
+            {"bill_date": ["This day is in the future. Check the year."]},
+            id="a day in the future, before its total is asked about",
         ),
     ],
 )
@@ -269,7 +280,9 @@ def test_stock_29_an_answered_purchase_sent_twice_is_saved_once(member, shop, oi
         pytest.param(lambda oil: a_bill(a_line(oil, "11"), total="11800"), id="a quantity"),
         pytest.param(lambda oil: a_bill(a_line(oil), total="10000"), id="the total"),
         pytest.param(lambda oil: a_bill(a_line(oil), total="11800", number="1"), id="the number"),
-        pytest.param(lambda oil: a_bill(a_line(oil), total="11800", dated=ago(1)), id="the date"),
+        pytest.param(
+            lambda oil: a_bill(a_line(oil), total="11800", bill_date=ago(1)), id="the date"
+        ),
         pytest.param(
             lambda oil: a_bill(a_line(oil), a_line(oil, "1", "0"), total="11800"), id="a line more"
         ),
@@ -285,6 +298,41 @@ def test_stock_29_a_used_key_with_something_else_is_never_answered_as_saved(
         save(member, shop, other(oil), key=key)
 
     assert (Purchase.objects.count(), number_of(oil)) == (1, 10)
+
+
+@pytest.mark.parametrize("came", [Came.BEFORE, Came.AFTER])
+def test_stock_29_an_answer_is_a_repeat_also_when_someone_counted_since(member, shop, oil, came):
+    """Its answer was lost on the way, and the browser sends it again. The new count has the goods
+    in it, whatever was said of the older one."""
+    counted(oil, "20", days_ago=2)
+    key, bill = uuid.uuid7(), a_bill(a_line(oil), bill_date=ago(4))
+    questions = asked(lambda: save(member, shop, bill, key=key))
+    said, other = (
+        answered(questions, came=one)
+        for one in (came, {Came.BEFORE, Came.AFTER}.difference([came]).pop())
+    )
+    first = save(member, shop, bill, said, key)
+    counted(oil, "30", days_ago=0, hour=0)
+
+    assert save(member, shop, bill, said, key) == first
+    with pytest.raises(KeyUsed):
+        save(member, shop, bill, other, key)
+
+
+def test_stock_29_an_answer_about_another_quantity_is_a_repeat_only_where_it_was_not_asked(
+    member, shop, oil
+):
+    """No was picked for 16. The date was put past the count, and the quantity to 10, so nothing was
+    asked any more, and the page sends that No all the same."""
+    counted(oil, "20", days_ago=2)
+    questions = asked(lambda: save(member, shop, a_bill(a_line(oil, "16"), bill_date=ago(4))))
+    key, bill = uuid.uuid7(), a_bill(a_line(oil, "10"), bill_date=ago(1))
+    no, yes = (answered(questions, came=one) for one in (Came.AFTER, Came.BEFORE))
+    first = save(member, shop, bill, no, key)
+
+    assert (save(member, shop, bill, no, key), number_of(oil)) == (first, 30)
+    with pytest.raises(KeyUsed):
+        save(member, shop, bill, yes, key)
 
 
 def test_stock_29_the_key_of_a_purchase_deleted_since_never_saves_another(member, shop, oil):
@@ -306,12 +354,17 @@ def test_stock_29_a_key_used_at_another_shop_is_not_found(member, shop, oil):
 # What it asks, and what each answer keeps (STOCK-11, STOCK-24, STOCK-36, STOCK-37).
 
 
-def test_stock_37_nothing_is_saved_before_its_card_is_answered(member, shop, oil):
+def test_stock_37_nothing_is_saved_while_a_question_is_open(member, shop, oil):
     with pytest.raises(Asks):
         save(member, shop, a_bill(a_line(oil), total="12300"))
+    assert not StockMovement.objects.exists()
+    counted(oil, "20", days_ago=1)
+
+    with pytest.raises(Asks):
+        save(member, shop, a_bill(a_line(oil), bill_date=ago(1)))
 
     assert not Purchase.objects.exists()
-    assert not StockMovement.objects.exists()
+    assert number_of(oil) == 20
 
 
 @pytest.mark.parametrize(
@@ -340,7 +393,7 @@ def test_stock_24_each_answer_is_owed_and_costed_right(member, shop, oil, total,
 def test_stock_24_a_credit_on_a_bill_typed_late_is_no_payment_of_office(member, shop, oil):
     """Office may date money only 3 days back, and a bill is typed later than that: its credit stays
     with it, and is in no figure of the shop's payments."""
-    bill = a_bill(a_line(oil), total="11300", came_on=ago(20))
+    bill = a_bill(a_line(oil), total="11300", bill_date=ago(20))
 
     save_answered(member, shop, bill, gst=D("1800"), why=WhyLeft.DISCOUNT)
 
@@ -349,23 +402,32 @@ def test_stock_24_a_credit_on_a_bill_typed_late_is_no_payment_of_office(member, 
     assert not ShopPayment.objects.exists()
 
 
-def test_stock_36_another_bill_of_the_same_total_is_saved_once_it_is_said(member, shop, oil):
-    save(member, shop, a_bill(a_line(oil), came_on=ago(7)))
+def test_stock_36_another_bill_of_the_same_date_and_total_is_saved_once_it_is_said(
+    member, shop, oil
+):
+    save(member, shop, a_bill(a_line(oil)))
 
-    save_answered(member, shop, a_bill(a_line(oil)), twin=IsTwin.OTHER)
+    save_answered(member, shop, a_bill(a_line(oil)), another=True)
 
     assert (Purchase.objects.count(), number_of(oil), to_pay(shop)) == (2, 20, 20000)
 
 
-def test_stock_11_goods_join_the_count_of_their_day_or_stand_in_it(member, shop, oil):
-    counted(oil, "12", days_ago=1)
+@pytest.mark.parametrize("days", [1, 3])
+def test_stock_11_goods_that_were_counted_move_no_number_and_others_join_it(
+    member, shop, oil, days
+):
+    """A bill of the count's own day, and one that is older."""
+    counted(oil, "20", days_ago=1)
 
-    save_answered(member, shop, a_bill(a_line(oil), came_on=ago(1)), came=Came.BEFORE)
-    assert number_of(oil) == 12
+    for came, number, total in ((Came.BEFORE, 20, "10000"), (Came.AFTER, 36, "11800")):
+        bill = a_bill(a_line(oil, "16"), total=total, bill_date=ago(days))
+        (question,) = asked(lambda bill=bill: save(member, shop, bill)).counts
+        foretold = {one.came: one.shown_shelf for one in question.choices}
 
-    late = a_bill(a_line(oil), total="11800", came_on=ago(1))
-    agrees(save_answered(member, shop, late, came=Came.AFTER))
-    assert number_of(oil) == 22
+        agrees(save_answered(member, shop, bill, came=came))
+
+        assert number_of(oil) == number
+        assert foretold[came] == f"{number} litres"
 
 
 def test_stock_10_a_bill_typed_late_for_goods_already_counted_moves_no_number(member, shop, oil):
@@ -373,10 +435,26 @@ def test_stock_10_a_bill_typed_late_for_goods_already_counted_moves_no_number(me
     is typed on the 16th."""
     counted(oil, "2", days_ago=9)
     counted(oil, "12", days_ago=2, said=D("2"), reason="The bill had not come")
+    bill = a_bill(a_line(oil), bill_date=ago(5))
 
-    agrees(save_answered(member, shop, a_bill(a_line(oil), came_on=ago(5))))
+    agrees(save_answered(member, shop, bill, came=Came.BEFORE))
 
     assert (number_of(oil), to_pay(shop)) == (12, 10000)
+
+
+def test_stock_39_goods_of_two_bills_that_came_after_one_count_join_as_one(member, shop, oil):
+    """Neither is first, so one costs the average of the two, and then of what was there."""
+    save(member, shop, a_bill(a_line(oil, "10", "9000"), bill_date=ago(9)))
+    counted(oil, "10", days_ago=5)
+    for dated, amount in ((6, "10000"), (8, "14000")):
+        bill = a_bill(a_line(oil, "10", amount), bill_date=ago(dated))
+        agrees(save_answered(member, shop, bill, came=Came.AFTER))
+
+    history = stock_history_of(member.workshop, branch_of(member.workshop), member.user, oil)
+
+    assert (history.shelf.number, history.cost_per_unit) == (30, 1100)
+    newest = [row.movement.happened_at for row in history.rows[:2]]
+    assert newest[0] == newest[1]
 
 
 # Changing one (STOCK-28, STOCK-57).
@@ -411,7 +489,7 @@ def test_stock_28_only_what_this_person_changed_is_saved_with_its_reason(member,
 
 
 def test_stock_57_a_wrong_product_is_put_right_with_two_rows(member, shop, oil, grease):
-    purchase = save(member, shop, a_bill(a_line(oil), a_line(oil, "1", "500"), came_on=ago(3)))
+    purchase = save(member, shop, a_bill(a_line(oil), a_line(oil, "1", "500"), bill_date=ago(3)))
     first, second = saved_lines(purchase)
     typed = a_bill(a_line(oil, key=first.pk), a_line(grease, "4", "500"), total="10500")
 
@@ -435,6 +513,21 @@ def test_stock_57_a_wrong_product_is_put_right_with_two_rows(member, shop, oil, 
     ]
 
 
+def test_stock_57_a_line_with_a_key_of_another_purchase_is_a_new_line(member, shop, oil, grease):
+    """Whatever a page sends, a change never takes the goods of another purchase."""
+    other = save(member, shop, a_bill(a_line(grease, "4", "2000"), number="7"))
+    (theirs,) = saved_lines(other)
+    purchase = save(member, shop, a_bill(a_line(oil)))
+    (line,) = saved_lines(purchase)
+    more = a_bill(a_line(oil, key=line.pk), a_line(grease, "1", "500", key=theirs.pk))
+
+    agrees(change(member, purchase, ["lines", "total"], more))
+
+    assert [one.pk for one in saved_lines(other)] == [theirs.pk]
+    assert [one.quantity for one in saved_lines(purchase)] == [10, 1]
+    assert number_of(grease) == 5
+
+
 def test_stock_57_the_last_line_is_never_taken_off(member, shop, oil):
     purchase = save(member, shop, a_bill(a_line(oil)))
 
@@ -445,13 +538,14 @@ def test_stock_57_the_last_line_is_never_taken_off(member, shop, oil):
     assert len(saved_lines(purchase)) == 1
 
 
-def test_stock_28_the_bills_number_and_its_date_ask_no_reason_and_keep_nothing(member, shop, oil):
+def test_stock_28_the_bills_number_asks_no_reason_and_keeps_nothing(member, shop, oil):
     purchase = save(member, shop, a_bill(a_line(oil)))
-    typed = a_bill(a_line(oil), number="4521", dated=ago(1))
+    typed = a_bill(a_line(oil), number="4521", bill_date=ago(1))
 
-    changed = change(member, purchase, ["bill_number", "bill_date"], typed, reason="")
+    changed = change(member, purchase, ["bill_number"], typed, reason="")
 
-    assert (changed.bill_number, changed.bill_date) == ("4521", ago(1))
+    # Only the box this person changed is saved.
+    assert (changed.bill_number, changed.bill_date) == ("4521", ago(0))
     assert not Change.objects.exists()
 
 
@@ -460,10 +554,10 @@ def test_stock_28_the_bills_number_and_its_date_ask_no_reason_and_keep_nothing(m
     [
         (["lines"], lambda line: a_bill(a_line(line.product, "9", key=line.pk))),
         (["total"], lambda line: a_bill(total="11800")),
-        (["came_on"], lambda line: a_bill(total="0", came_on=ago(2))),
+        (["bill_date"], lambda line: a_bill(total="0", bill_date=ago(2))),
     ],
 )
-def test_stock_28_a_change_of_money_goods_or_the_day_needs_its_reason(
+def test_stock_28_a_change_of_money_goods_or_the_date_needs_its_reason(
     member, shop, oil, changed, bill
 ):
     purchase = save(member, shop, a_bill(a_line(oil)))
@@ -476,14 +570,14 @@ def test_stock_28_a_change_of_money_goods_or_the_day_needs_its_reason(
     assert (number_of(oil), to_pay(shop)) == (10, 10000)
 
 
-def test_stock_28_a_new_day_moves_the_goods_and_is_kept(member, shop, oil):
+def test_stock_28_a_new_date_moves_the_goods_and_is_kept(member, shop, oil):
     purchase = save(member, shop, a_bill(a_line(oil), total="11800"))
 
-    changed = agrees(change(member, purchase, ["came_on"], a_bill(total="0", came_on=ago(8))))
+    changed = agrees(change(member, purchase, ["bill_date"], a_bill(total="0", bill_date=ago(8))))
 
-    assert changed.came_on == ago(8)
+    assert changed.bill_date == ago(8)
     assert [(one["figure"], one["kind"]) for one in Change.objects.get().figures] == [
-        ("came_on", "date")
+        ("bill_date", "date")
     ]
 
 
@@ -500,7 +594,7 @@ def test_stock_28_the_figures_under_the_lines_may_be_put_right_alone(member, sho
 
 
 def test_stock_28_office_changes_one_typed_long_ago_past_every_edit_window(member, shop, oil):
-    purchase = save(member, shop, a_bill(a_line(oil), came_on=ago(200)))
+    purchase = save(member, shop, a_bill(a_line(oil), bill_date=ago(200)))
     Purchase.objects.filter(pk=purchase.pk).update(
         typed_at=timezone.make_aware(timezone.datetime(2026, 2, 1))
     )
@@ -514,15 +608,127 @@ def test_stock_48_goods_given_back_after_a_count_leave_the_shelf_to_be_counted_a
     member, shop, oil
 ):
     """10 came on the 12th, 10 were counted on the 15th, 2 went back on the 20th, and the purchase
-    is put right to 8: the shelf still says 10, and the page says so first."""
-    purchase = save(member, shop, a_bill(a_line(oil), came_on=ago(8)))
+    is put right to 8: the shelf still says 10, and nothing is asked."""
+    purchase = save(member, shop, a_bill(a_line(oil), bill_date=ago(8)))
     (line,) = saved_lines(purchase)
     counted(oil, "10", days_ago=5)
     fewer = a_bill(a_line(oil, "8", "8000", key=line.pk), total="8000")
 
-    agrees(change_answered(member, purchase, ["lines", "total"], fewer))
+    agrees(change(member, purchase, ["lines", "total"], fewer))
 
     assert (number_of(oil), to_pay(shop)) == (10, 8000)
+
+
+# Where the goods stand, on a change (STOCK-64, ADR-0048).
+
+
+@pytest.fixture
+def in_the_count(member, shop, oil):
+    """The 16 litres of a bill of 9 days ago were among the 20 that were counted 5 days ago."""
+    purchase = save(member, shop, a_bill(a_line(oil, "16", "10000"), bill_date=ago(9)))
+    counted(oil, "20", days_ago=5)
+    return purchase
+
+
+def test_stock_64_a_date_put_right_over_a_count_never_adds_its_goods_twice(
+    member, shop, oil, in_the_count
+):
+    later = a_bill(total="0", bill_date=ago(3))
+    with pytest.raises(Asks):
+        change(member, in_the_count, ["bill_date"], later)
+    assert number_of(oil) == 20
+
+    changed = change_answered(member, in_the_count, ["bill_date"], later, came=Came.BEFORE)
+
+    assert (agrees(changed).bill_date, number_of(oil)) == (ago(3), 20)
+    # The answer holds on the next change, which asks nothing about it.
+    agrees(change(member, in_the_count, ["total"], a_bill(total="11800")))
+    assert number_of(oil) == 20
+
+
+def test_stock_64_a_date_put_right_over_a_count_adds_goods_that_came_after_it(
+    member, shop, oil, in_the_count
+):
+    later = a_bill(total="0", bill_date=ago(3))
+
+    agrees(change_answered(member, in_the_count, ["bill_date"], later, came=Came.AFTER))
+
+    assert number_of(oil) == 36
+    # Put back, its old date says that it may have been there, so it asks once more.
+    back = a_bill(total="0", bill_date=ago(9))
+    agrees(change_answered(member, in_the_count, ["bill_date"], back, came=Came.BEFORE))
+    assert number_of(oil) == 20
+
+
+def test_stock_64_a_wrong_answer_is_put_right_with_its_reason_and_is_kept(
+    member, shop, oil, in_the_count
+):
+    """It moves goods worth 10,000 on the shelf, so it is a change like another quantity."""
+    question = its_question(member, in_the_count, oil)
+    no = said_of(question, Came.AFTER)
+    with pytest.raises(ValidationError) as refused:
+        change(member, in_the_count, [], a_bill(total="0"), no, reason=" ")
+    assert refused.value.message_dict == {"reason": [WHY_PURCHASE_CHANGES]}
+
+    key, opened = uuid.uuid7(), stamp_of(in_the_count)
+    for _tap in range(2):
+        agrees(change(member, in_the_count, [], a_bill(total="0"), no, key=key, opened=opened))
+
+    assert number_of(oil) == 36
+    kept = Change.objects.get()
+    assert [(one["figure"], one["of"], one["before"], one["after"]) for one in kept.figures] == [
+        ("counted_on", "5W-30 Castrol Edge", ago(5).isoformat(), None)
+    ]
+    # And back again, by its own question.
+    yes = said_of(its_question(member, in_the_count, oil), Came.BEFORE)
+    agrees(change(member, in_the_count, [], a_bill(total="0"), yes))
+    assert number_of(oil) == 20
+
+
+def test_stock_64_the_answer_the_goods_have_changes_nothing(member, oil, in_the_count):
+    yes = said_of(its_question(member, in_the_count, oil), Came.BEFORE)
+
+    change(member, in_the_count, [], a_bill(total="0"), yes, reason="")
+    change(member, in_the_count, ["bill_number"], a_bill(number="45"), yes, reason="")
+
+    in_the_count.refresh_from_db()
+    assert in_the_count.bill_number == "45"
+    assert not Change.objects.exists()
+
+
+def test_stock_64_an_answer_after_someone_elses_is_refused_whole(member, oil, in_the_count):
+    """Two people open the change, and both put its answer right."""
+    opened = stamp_of(in_the_count)
+    no = said_of(its_question(member, in_the_count, oil), Came.AFTER)
+    change(member, in_the_count, [], a_bill(total="0"), no, opened=opened)
+
+    with pytest.raises(PurchaseChanged):
+        change(member, in_the_count, ["total"], a_bill(total="11800"), no, opened=opened)
+    # The bill's number undoes nothing.
+    change(member, in_the_count, ["bill_number"], a_bill(number="45"), no, opened=opened, reason="")
+    assert number_of(oil) == 36
+
+
+def test_stock_28_what_is_kept_says_which_count_has_the_goods_in_it(
+    member, shop, oil, grease, in_the_count
+):
+    """A can that was forgotten, and a product that came after its own count."""
+    counted(grease, "2", days_ago=5)
+    (line,) = saved_lines(in_the_count)
+    lines = (
+        a_line(oil, "16", "10000", key=line.pk),
+        a_line(oil, "4", "2500"),
+        a_line(grease, "1", "500"),
+    )
+    more = a_bill(*lines, bill_date=ago(9))
+
+    agrees(change_answered(member, in_the_count, ["lines", "total"], more, came=Came.AFTER))
+
+    # Every product was answered with one word here, so the oil moved too.
+    assert (number_of(oil), number_of(grease)) == (40, 3)
+    kept = {(one["figure"], one.get("of")): one["after"] for one in Change.objects.get().figures}
+    assert kept["counted_on", "5W-30 Castrol Edge"] is None
+    assert ("counted_on", "Grease") not in kept
 
 
 def test_stock_5_only_the_amounts_of_a_turned_off_products_purchase_change(member, shop, oil):
@@ -540,6 +746,124 @@ def test_stock_5_only_the_amounts_of_a_turned_off_products_purchase_change(membe
     agrees(change(member, purchase, ["lines", "total"], cheaper))
 
     assert (to_pay(shop), number_of(oil)) == (9000, 0)
+
+
+@pytest.mark.parametrize(
+    ("what", "moves"),
+    [
+        pytest.param(lambda typed: replace(typed, total=D("11800")), False, id="the total"),
+        pytest.param(lambda typed: with_quantity(typed, "14"), True, id="a quantity"),
+        pytest.param(lambda typed: replace(typed, bill_date=ago(12)), True, id="an older date"),
+        pytest.param(lambda typed: replace(typed, bill_date=ago(3)), False, id="over its count"),
+        pytest.param(lambda typed: replace(typed, bill_date=None), False, id="no date for now"),
+    ],
+)
+def test_stock_5_the_page_says_of_a_turned_off_product_what_its_save_would(
+    member, oil, in_the_count, what, moves
+):
+    """One judge for both: whether its goods would move on the shelf. Its count has them in it, as a
+    person said, so a date after that count moves nothing."""
+    oil.is_active = False
+    oil.save()
+    lines = saved_lines(in_the_count)
+    typed = what(typed_as(in_the_count, lines))
+    place = in_the_count.workshop, in_the_count.branch
+    question = its_question(member, in_the_count, oil, typed) if typed.bill_date else None
+    yes = said_of(question, Came.BEFORE) if question else Answers()
+
+    changed = {"lines", "total", "bill_date"}
+    said = turned_off_goods(
+        *place, typed, yes, [oil], purchase=in_the_count, lines=lines, changed=changed
+    )
+
+    assert said == ([oil] if moves else [])
+    if typed.bill_date is None:
+        return
+    if moves:
+        with pytest.raises(ProductTurnedOff):
+            change(member, in_the_count, changed, typed, yes)
+    else:
+        change(member, in_the_count, changed, typed, yes)
+    assert number_of(oil) == 20
+
+
+def with_quantity(typed, quantity):
+    """A purchase as it is typed, with another quantity in its first line."""
+    first, *rest = typed.lines
+    return replace(typed, lines=(replace(first, quantity=D(quantity)), *rest))
+
+
+def test_stock_5_another_answer_moves_a_turned_off_products_goods_within_one_day_too(
+    member, shop, oil
+):
+    """Counted on the bill's own day, so before that count and after it are places of one day."""
+    purchase = save(member, shop, a_bill(a_line(oil, "16", "10000"), bill_date=ago(5)))
+    counted(oil, "20", days_ago=5)
+    after = said_of(its_question(member, purchase, oil), Came.AFTER)
+    oil.is_active = False
+    oil.save()
+
+    with pytest.raises(ProductTurnedOff):
+        change(member, purchase, [], typed_as(purchase, saved_lines(purchase)), after)
+
+    assert number_of(oil) == 20
+
+
+def test_stock_5_an_open_question_says_nothing_yet_of_a_turned_off_product(
+    member, oil, in_the_count
+):
+    """The date is put past the count, and only the answer says whether its goods move."""
+    oil.is_active = False
+    oil.save()
+    lines = saved_lines(in_the_count)
+    later = replace(typed_as(in_the_count, lines), bill_date=ago(3))
+    place, saved = (in_the_count.workshop, in_the_count.branch), {"purchase": in_the_count}
+    saved |= {"lines": lines, "changed": {"bill_date"}}
+    question = its_question(member, in_the_count, oil, later)
+
+    assert question.is_open
+    assert turned_off_goods(*place, later, Answers(), [oil], **saved) == []
+    with pytest.raises(Asks):
+        change(member, in_the_count, ["bill_date"], later)
+
+    no, yes = (said_of(question, one) for one in (Came.AFTER, Came.BEFORE))
+    assert turned_off_goods(*place, later, no, [oil], **saved) == [oil]
+    with pytest.raises(ProductTurnedOff):
+        change(member, in_the_count, ["bill_date"], later, no)
+    agrees(change(member, in_the_count, ["bill_date"], later, yes))
+    assert number_of(oil) == 20
+
+
+def test_stock_5_what_someone_else_changed_is_not_said_of_a_turned_off_product(member, shop, oil):
+    """A colleague put the quantity right, then the product was counted to nothing and turned off.
+    An old page still holds the older quantity, and this person types only the bill's number."""
+    purchase = save(member, shop, a_bill(a_line(oil, "16", "10000"), bill_date=ago(5)))
+    old = typed_as(purchase, saved_lines(purchase))
+    change(member, purchase, ["lines"], with_quantity(old, "10"))
+    oil.is_active = False
+    oil.save()
+    place, lines = (purchase.workshop, purchase.branch), saved_lines(purchase)
+
+    def said(**more):
+        return turned_off_goods(
+            *place, old, Answers(), [oil], purchase=purchase, lines=lines, **more
+        )
+
+    assert said(changed={"bill_number"}) == []
+    assert said(changed={"lines"}) == [oil]
+
+
+def test_stock_5_every_turned_off_product_that_would_move_is_said(member, shop, oil, grease):
+    """And a new one too, also while the bill has no date yet. One that nothing is typed for is
+    left alone."""
+    other = ProductFactory(workshop=shop.workshop, name="Coolant")
+    for product in (oil, grease, other):
+        product.is_active = False
+        product.save()
+    typed = replace(a_bill(a_line(oil), a_line(grease)), bill_date=None)
+    place = shop.workshop, branch_of(shop.workshop)
+
+    assert turned_off_goods(*place, typed, Answers(), [oil, grease, other]) == [oil, grease]
 
 
 def test_shop_12_nothing_of_a_turned_off_shops_purchase_changes(member, shop, oil):
@@ -561,11 +885,23 @@ def test_stock_29_a_change_after_someone_elses_is_refused_whole(member, shop, oi
     change(member, purchase, ["total"], a_bill(total="11800"))
 
     with pytest.raises(PurchaseChanged) as refused:
-        change(member, purchase, ["came_on"], a_bill(total="0", came_on=ago(3)), opened=opened)
+        change(member, purchase, ["bill_date"], a_bill(total="0", bill_date=ago(3)), opened=opened)
 
     assert refused.value.purchase == purchase
     purchase.refresh_from_db()
-    assert (purchase.came_on, purchase.total) == (timezone.localdate(), 11800)
+    assert (purchase.bill_date, purchase.total) == (timezone.localdate(), 11800)
+
+
+def test_stock_29_an_old_page_is_never_judged_with_someone_elses_figures(member, shop, oil):
+    """The page shows the oil at 10,000. Someone else made it free, and this person types a total:
+    the words about free goods would be about a line they do not see."""
+    purchase = save(member, shop, a_bill(a_line(oil), total="11800"))
+    opened, (line,) = stamp_of(purchase), saved_lines(purchase)
+    free = a_bill(a_line(oil, "10", "0", line.pk), total="0")
+    change(member, purchase, ["lines", "total"], free)
+
+    with pytest.raises(PurchaseChanged):
+        change(member, purchase, ["total"], a_bill(total="11900"), opened=opened)
 
 
 def test_stock_29_the_bills_number_is_put_over_someone_elses_change_of_the_money(member, shop, oil):
@@ -618,7 +954,7 @@ def test_with_nothing_changed_nothing_is_saved(member, shop, oil):
 # Nothing worked out is stored, so every save is in the next read (STOCK-45).
 
 
-def test_stock_45_a_late_bill_an_amount_a_new_day_and_a_delete_are_in_the_next_read(
+def test_stock_45_a_late_bill_an_amount_a_new_date_and_a_delete_are_in_the_next_read(
     member, shop, oil
 ):
     """4 of 10 litres are used. Then each save that can change what those 4 cost is made as its page
@@ -630,14 +966,14 @@ def test_stock_45_a_late_bill_an_amount_a_new_day_and_a_delete_are_in_the_next_r
         (use,) = (row for row in history.rows if row.movement.kind == MovementKind.USED)
         return history.cost_per_unit, use.worth
 
-    first = save(member, shop, a_bill(a_line(oil, "10", "10000"), came_on=ago(20)))
+    first = save(member, shop, a_bill(a_line(oil, "10", "10000"), bill_date=ago(20)))
     noon = timezone.now() - timedelta(days=10)
     StockMovementFactory(
         used=True, workshop=member.workshop, product=oil, quantity=D(4), happened_at=noon
     )
     assert read() == (1000, 4000)
 
-    save(member, shop, a_bill(a_line(oil, "10", "14000"), came_on=ago(15)))
+    save(member, shop, a_bill(a_line(oil, "10", "14000"), bill_date=ago(15)))
     assert read() == (1200, 4800)
 
     (line,) = saved_lines(first)
@@ -646,7 +982,7 @@ def test_stock_45_a_late_bill_an_amount_a_new_day_and_a_delete_are_in_the_next_r
     assert read() == (1300, 5200)
 
     # It came after the use: the 4 were of the other 10 alone.
-    change(member, first, ["came_on"], a_bill(total="12000", came_on=ago(5)))
+    change(member, first, ["bill_date"], a_bill(total="12000", bill_date=ago(5)))
     assert read() == (1275, 5600)
 
     delete(member, first)
@@ -682,7 +1018,7 @@ def test_stock_28_a_delete_takes_its_goods_away_and_is_kept_whole(member, shop, 
     assert (kept.pk, kept.deleted, kept.label) == (key, True, "Malabar Lubes, bill 4521, 12,000")
     words = [(one["figure"], one.get("of"), one["before"], one["after"]) for one in kept.figures]
     assert words == [
-        ("came_on", None, timezone.localdate().isoformat(), None),
+        ("bill_date", None, timezone.localdate().isoformat(), None),
         ("total", None, "12000.00", None),
         ("other_charge", None, "1500.00", None),
         ("quantity", "5W-30 Castrol Edge, litres", "10.00", None),
@@ -708,12 +1044,15 @@ def test_stock_28_a_delete_needs_its_reason(member, shop, oil):
 
 
 def test_stock_48_a_delete_after_a_count_leaves_the_shelf_as_it_was_counted(member, shop, oil):
-    purchase = save(member, shop, a_bill(a_line(oil), came_on=ago(5)))
+    purchase = save(member, shop, a_bill(a_line(oil), bill_date=ago(5)))
     counted(oil, "9", days_ago=2, said=D("10"), reason="Spilled")
 
-    delete(member, purchase)
+    kept = delete(member, purchase)
 
     assert number_of(oil) == 9
+    # And the change history says why it stayed.
+    assert kept.figures[-1]["figure"] == "counted_on"
+    assert (kept.figures[-1]["before"], kept.figures[-1]["after"]) == (ago(2).isoformat(), None)
 
 
 def test_shop_10_a_stock_shop_with_a_purchase_to_pay_is_not_turned_off(member, shop, oil):
@@ -783,14 +1122,34 @@ def test_stock_11_a_count_saved_a_moment_before_is_asked_about(member, shop, oil
     threads[0].join(timeout=20)
 
     assert isinstance(answers[0], Asks)
-    assert [one.product for one in answers[0].check.questions.counted_then] == [oil]
+    assert [one.product for one in answers[0].check.questions.counts] == [oil]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_stock_64_a_count_saved_a_moment_before_a_change_is_asked_about_too(member, shop, oil):
+    """The date of a bill is put right while a colleague saves a count between the two days. Read
+    before the lock, the count would be missed, and the shelf would say 36 where 20 are."""
+    purchase = save(member, shop, a_bill(a_line(oil, "16", "10000"), bill_date=ago(9)))
+    later = a_bill(total="0", bill_date=ago(3))
+    threads, answers = at_once(lambda: change(member, purchase, ["bill_date"], later))
+
+    with transaction.atomic():
+        Product.objects.select_for_update().get(pk=oil.pk)
+        threads[0].start()
+        wait_for_a_lock()
+        counted(oil, "20", days_ago=5)
+    threads[0].join(timeout=20)
+
+    assert isinstance(answers[0], Asks)
+    assert [one.product for one in answers[0].check.questions.counts] == [oil]
+    assert number_of(oil) == 20
 
 
 def test_date_boxes_are_days_and_never_moments(member, shop, oil):
-    purchase = save(member, shop, a_bill(a_line(oil), dated=date(2026, 12, 1)))
+    purchase = save(member, shop, a_bill(a_line(oil), bill_date=date(2026, 12, 1)))
 
     assert purchase.bill_date == date(2026, 12, 1)
-    assert asked(lambda: save(member, shop, a_bill(a_line(oil), dated=date(2026, 12, 1)))).twin
+    assert asked(lambda: save(member, shop, a_bill(a_line(oil), bill_date=date(2026, 12, 1)))).twin
 
 
 # What the review of 2026-12-18 found.
@@ -799,16 +1158,16 @@ def test_date_boxes_are_days_and_never_moments(member, shop, oil):
 def test_stock_29_the_same_bill_with_another_answer_is_never_called_saved(member, shop, oil):
     """The goods were said to be in the count, and an old card then says they came after it."""
     counted(oil, "20", days_ago=1)
-    bill = a_bill(a_line(oil), came_on=ago(1))
+    bill = a_bill(a_line(oil), bill_date=ago(1))
     key = uuid.uuid7()
     questions = asked(lambda: save(member, shop, bill))
-    before, after = (Answers(questions.token, came=came) for came in (Came.BEFORE, Came.AFTER))
+    yes, no = (answered(questions, came=one) for one in (Came.BEFORE, Came.AFTER))
 
-    saved = save(member, shop, bill, before, key)
+    saved = save(member, shop, bill, yes, key)
 
-    assert save(member, shop, bill, before, key) == saved
+    assert save(member, shop, bill, yes, key) == saved
     with pytest.raises(KeyUsed):
-        save(member, shop, bill, after, key)
+        save(member, shop, bill, no, key)
     assert number_of(oil) == 20
 
 
@@ -819,9 +1178,7 @@ def test_stock_29_a_change_with_another_answer_is_never_called_saved(member, sho
     bill, key, stamp = a_bill(a_line(oil), total="9500"), uuid.uuid7(), stamp_of(purchase)
 
     questions = asked(lambda: change(member, purchase, {"total"}, bill, opened=stamp))
-    discount, back = (
-        Answers(questions.token, gst=D("0"), why=why) for why in (WhyLeft.DISCOUNT, WhyLeft.BACK)
-    )
+    discount, back = (answered(questions, why=why) for why in (WhyLeft.DISCOUNT, WhyLeft.BACK))
     for _tap in range(2):
         change(member, purchase, {"total"}, bill, discount, opened=stamp, key=key)
 
@@ -831,24 +1188,30 @@ def test_stock_29_a_change_with_another_answer_is_never_called_saved(member, sho
     assert (purchase.total, purchase.discount) == (D("9500"), D("500"))
 
 
-def test_stock_11_a_new_row_answered_after_the_count_is_the_same_send_twice(member, shop, oil):
-    """Its older line stands before the count, and stays there."""
-    purchase = save(member, shop, a_bill(a_line(oil), came_on=ago(1)))
+def test_stock_64_a_product_put_on_a_change_is_asked_about_and_the_same_send_twice_is_one(
+    member, shop, oil, grease
+):
+    """Its older line stands before a count, and stays there."""
+    purchase = save(member, shop, a_bill(a_line(oil), bill_date=ago(1)))
     counted(oil, "10", days_ago=1)
+    counted(grease, "2", days_ago=1)
     (line,) = saved_lines(purchase)
-    lines = (a_line(oil, "10", "10000", line.pk), a_line(oil, "2", "2000"))
-    bill, key, stamp = a_bill(*lines, came_on=ago(1)), uuid.uuid7(), stamp_of(purchase)
+    lines = (a_line(oil, "10", "10000", line.pk), a_line(grease, "2", "2000"))
+    bill, key, stamp = a_bill(*lines, bill_date=ago(1)), uuid.uuid7(), stamp_of(purchase)
     more = {"opened": stamp, "key": key}
     questions = asked(lambda: change(member, purchase, {"lines", "total"}, bill, **more))
-    after = Answers(questions.token, came=Came.AFTER)
+    assert [(one.product, one.is_open) for one in questions.counts] == [
+        (oil, False),
+        (grease, True),
+    ]
+    (new,) = (one for one in questions.counts if one.is_open)
 
     for _tap in range(2):
-        change(member, purchase, {"lines", "total"}, bill, after, **more)
+        change(member, purchase, {"lines", "total"}, bill, said_of(new, Came.AFTER), **more)
 
-    assert number_of(oil) == 12
+    assert (number_of(oil), number_of(grease)) == (10, 4)
     with pytest.raises(PurchaseChanged):
-        before = Answers(questions.token, came=Came.BEFORE)
-        change(member, purchase, {"lines", "total"}, bill, before, **more)
+        change(member, purchase, {"lines", "total"}, bill, said_of(new, Came.BEFORE), **more)
 
 
 def test_stock_28_a_product_renamed_at_that_very_moment_is_no_change_of_the_purchase(
@@ -892,7 +1255,7 @@ def test_stock_29_a_question_answered_as_it_is_kept_is_done_when_it_is_sent_agai
     again = Answers(gst=D("1800"), reopened=True)
     questions = asked(lambda: change(member, purchase, {"bill_number"}, bill, again, **more))
     assert questions.twin
-    answers = replace(again, asked=questions.token, twin=IsTwin.OTHER)
+    answers = answered(questions, another=True, reopened=True)
 
     for _tap in range(2):
         change(member, purchase, {"bill_number"}, bill, answers, **more)
@@ -948,16 +1311,14 @@ def test_stock_28_another_total_on_the_paper_alone_is_kept_too(member, shop, oil
 
 
 def test_stock_5_a_change_nothing_can_save_asks_nothing_first(member, shop, oil):
-    """10 came, all were used and counted at 0, and the oil was turned off. Fewer goods would ask
-    about that count, and the answer could not be saved."""
-    purchase = save(member, shop, a_bill(a_line(oil), came_on=ago(9)))
+    """10 came, all were used and counted at 0, and the oil was turned off. Of another quantity
+    the bill's total would be asked about, and no answer could save it."""
+    purchase = save(member, shop, a_bill(a_line(oil), bill_date=ago(9)))
     (line,) = saved_lines(purchase)
     counted(oil, "0", days_ago=4)
     Product.objects.filter(pk=oil.pk).update(is_active=False)
-    fewer = a_bill(a_line(oil, "8", "8000", key=line.pk), total="8000", came_on=ago(9))
-    later = a_bill(a_line(oil, key=line.pk), came_on=ago(2))
+    fewer = a_bill(a_line(oil, "8", "8000", key=line.pk), total="14000", bill_date=ago(9))
 
-    for boxes, bill in ((["lines", "total"], fewer), (["came_on"], later)):
-        with pytest.raises(ProductTurnedOff):
-            change(member, purchase, boxes, bill)
+    with pytest.raises(ProductTurnedOff):
+        change(member, purchase, ["lines", "total"], fewer)
     assert number_of(oil) == 0

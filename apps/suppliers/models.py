@@ -24,7 +24,7 @@ from apps.core.quantity import (
 )
 from apps.core.text import kept_as_typed
 from apps.inventory.models import StockMovement, with_unit
-from apps.suppliers.purchase_money import ZERO, BillFigures, price_per_unit
+from apps.suppliers.purchase_money import ZERO, BillFigures
 from apps.workshops.constraints import SameBranch, SameWorkshop
 from apps.workshops.models import BranchModel, WorkshopModel
 
@@ -464,9 +464,12 @@ NOT_NEGATIVE = _("An amount cannot be negative.")
 
 
 class Purchase(BranchModel):
-    """The goods that came from a stock shop on one day, typed from the shop's own bill, with every
+    """One bill of a stock shop, with the goods that came on it, typed from the paper with every
     amount on it (STOCK-19, STOCK-20). Its shop never changes: a purchase typed at the wrong one is
     deleted and typed again (STOCK-28).
+
+    It has one day, its bill's date. Where its goods stand on the shelf is their stock movements' to
+    say: at the start of that day, unless a count since then says otherwise (STOCK-11, ADR-0048).
 
     Its total is what is owed for it. That is its bill's own total, unless the bill has parts for a
     car on it or takes off goods given back, which are typed elsewhere (STOCK-24), so both are kept:
@@ -476,18 +479,16 @@ class Purchase(BranchModel):
     """
 
     #: The name of its day's column: its day in the money (STOCK-17).
-    DAY = "came_on"
+    DAY = "bill_date"
     #: Its kind in the change history (CHANGE-8).
     CHANGED_AS = ChangedRecord.PURCHASE
 
     shop = models.ForeignKey(
         Shop, on_delete=models.PROTECT, related_name="+", verbose_name=_("shop")
     )
-    #: The day the goods came, and so their place among the stock movements (STOCK-27).
-    came_on = models.DateField(_("came on"))
-    #: What the shop's bill prints at its top. Both may stay empty (STOCK-26).
+    #: What the shop's bill prints at its top. Its number may stay empty (STOCK-26).
     bill_number = models.CharField(_("bill number"), max_length=BILL_NUMBER_MAX_LENGTH, blank=True)
-    bill_date = models.DateField(_("bill date"), null=True, blank=True)
+    bill_date = models.DateField(_("bill date"))
     bill_total = MoneyField(_("total on the bill"), allow_zero=True)
     total = MoneyField(_("total"), allow_zero=True)
     gst = MoneyField(_("GST"), allow_zero=True, default=ZERO)
@@ -551,24 +552,24 @@ class Purchase(BranchModel):
         return self.named()
 
     def named(self):
-        """It in words: its bill's number, or the day its goods came when the bill has none."""
+        """It in words: its bill's number, or its date when the bill has none."""
         if self.bill_number:
             return _("bill %(number)s") % {"number": self.bill_number}
-        return date_format(self.came_on)
+        return date_format(self.bill_date)
 
     def clean(self):
         self.bill_number = kept_as_typed(self.bill_number)
-        if problems := wrong_days({"came_on": self.came_on, "bill_date": self.bill_date}):
+        if problems := wrong_days({"bill_date": self.bill_date}):
             raise ValidationError(problems)
 
     def change_label(self):
         """It in words, as the change history names it (CHANGE-2, STOCK-28): its shop, its bill's
-        number or its day, and its total, like "Malabar Lubes, bill 4521, 29,100"."""
+        number or its date, and its total, like "Malabar Lubes, bill 4521, 29,100"."""
         return f"{self.shop.name}, {self.named()}, {floatformat(self.total, '-2g')}"
 
     @property
     def day(self):
-        """Its day in the money: the day its goods came (STOCK-17)."""
+        """Its day in the money: its bill's date (STOCK-17, STOCK-27)."""
         return getattr(self, self.DAY)
 
     @property
@@ -626,8 +627,3 @@ class PurchaseLine(BranchModel):
     def shown_quantity(self):
         """How many came, with the unit: 20 litres (STOCK-4)."""
         return with_unit(self.quantity, self.product.unit)
-
-    @property
-    def price_per_unit(self):
-        """What one cost on the bill, before any tax at its bottom (STOCK-17)."""
-        return price_per_unit(self.amount, self.quantity)

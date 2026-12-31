@@ -1,0 +1,13 @@
+{% load i18n static %}{% comment %}
+A bill that is here already (STOCK-36), under the two boxes that found it: the older one, with its date, its total,
+its goods and who typed it, a way to open it, and a tick that this is another bill, which counts for that older one
+alone. A purchase that is changed is here already itself, so there one of the two is deleted.
+{% endcomment %}{% with older=twin.purchase %}<div class="ask-here" id="twin-{{ older.pk }}" role="group" aria-labelledby="twin-title" tabindex="-1"{% if starts_at == "twin" %} autofocus{% endif %}>
+  <p class="ask-here__title" id="twin-title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg><span>{% if twin.same_number %}{% blocktranslate with number=older.bill_number %}Bill {{ number }} is here already.{% endblocktranslate %}{% else %}{% translate "A bill with this date and this total is here already." %}{% endif %}</span></p>
+  <p class="ask-here__facts">{% if older.bill_number and not twin.same_number %}{% blocktranslate with number=older.bill_number %}Bill {{ number }}{% endblocktranslate %}, {% endif %}{{ older.bill_date }}, <span class="num">&#8377; {{ older.bill_total|floatformat:"-2g" }}</span>, {% for line in twin.lines %}{% for word in line.product.name.split %}<span{% if word|length < 13 %} class="line__word"{% endif %}>{{ word }}</span> {% endfor %}<span class="num">{{ line.shown_quantity }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}. {% blocktranslate with who=older.typed_by.shown_name when=older.typed_at %}Typed by {{ who }}, {{ when }}.{% endblocktranslate %}</p>
+  <div class="ask-here__ways">
+    <a class="btn btn--small" href="{% url 'suppliers:purchase' older.pk %}{{ opened.asked.query }}">{% translate "Open that one" %}</a>
+    <label class="choice"><input type="checkbox" name="another_bill" value="{{ older.pk }}"{% if twin.is_another %} checked{% endif %}><span>{% translate "It is another bill" %}</span></label>
+  </div>
+  <p class="ask-here__facts">{% if purchase %}{% translate "If the two are one bill, delete one of them." %}{% else %}{% translate "If the shop changed the bill, open that one and change it there." %}{% endif %}</p>
+</div>{% endwith %}
