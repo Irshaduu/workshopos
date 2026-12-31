@@ -1,7 +1,7 @@
 # 0035: Browser tests: a time limit on the tests, a loose one on the job
 
-**Status:** Accepted (2026-12-08). Its test step's limit has grown since, by its own rule of
-about 3 times the slowest run: the workflow file holds the number.
+**Status:** Accepted (2026-12-08). Both limits have grown since: the test step's by its own rule
+of about 3 times the slowest run, and the job's with it. The workflow file holds the numbers.
 
 ## Context
 

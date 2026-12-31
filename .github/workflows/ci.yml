@@ -75,9 +75,9 @@ jobs:
     # comes with it too.
     runs-on: ubuntu-26.04
     # Loose on purpose, only to stop a job that hangs: a slow mirror can make the download
-    # alone take about half an hour. The tests have their own limit below. Both limits are
-    # checked again at the end of each phase (ADR-0035).
-    timeout-minutes: 40
+    # alone take about half an hour, beside the tests, which have their own limit below. Both
+    # limits are checked again at the end of each phase (ADR-0035).
+    timeout-minutes: 70
     # The same settings as Tests.
     env:
       DJANGO_SETTINGS_MODULE: config.settings.test
@@ -104,9 +104,10 @@ jobs:
         run: sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - name: Browser tests in both engines (ADR-0033)
         # About 3 times the step's slowest run when last checked, so a slow suite fails
-        # loudly (ADR-0035). Checked on 2026-12-17: the 24 runs since 2026-12-12 took 91 to 288
-        # seconds, the suite having grown with each module, so 6 minutes was 72 seconds away.
-        timeout-minutes: 15
+        # loudly (ADR-0035). Checked on 2026-12-31: the last four runs took 439 to 748 seconds
+        # for nearly the same tests, as the machine was, and 19 more came in each engine that
+        # day, so 15 minutes was too near.
+        timeout-minutes: 35
         run: uv run pytest tests/e2e --browser chromium --browser webkit --tracing retain-on-failure
       # Fake data only, so a trace is safe in public.
       - name: Keep the traces of the tests that failed
