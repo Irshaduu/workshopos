@@ -895,6 +895,31 @@ def test_stock_37_on_a_phone_a_page_comes_back_to_what_it_needs_clear_of_the_bar
     assert why.evaluate(is_clear)
 
 
+@pytest.mark.only_browser("webkit")
+def test_stock_37_a_figure_to_type_again_is_picked_though_the_script_is_ready_first(
+    phone, office, shop, products, bought
+):
+    """Safari's engine runs the page's script while its styles are on their way. The box gets the
+    keyboard after that, with the caret at the figure's start: 5664 was typed as 566423128."""
+    new_purchase(phone, shop, dated=ago(0))
+    quantity_of(phone, "0W-40 Mobil 1").fill("4")
+    amount_of(phone, "0W-40 Mobil 1").fill("4800")
+    total = total_of(phone)
+    total.fill("23128")
+    expect(says_of(phone)).to_contain_text("That is the old balance.")
+
+    with on_its_way(phone, "**/suppliers/purchases.css") as wait:
+        save_of(phone).tap()
+        wait()
+        expect(phone.locator(".lines.is-ready")).to_be_attached()
+
+    expect(total).to_be_focused()
+    is_picked = "() => document.activeElement.selectionEnd > document.activeElement.selectionStart"
+    phone.wait_for_function(is_picked, timeout=5000)
+    phone.keyboard.type("5664")
+    expect(total).to_have_value("5664")
+
+
 def test_stock_63_a_press_fills_in_the_last_bills_amount_and_never_an_old_one(
     page, sign_in, office, shop, products, bought
 ):
