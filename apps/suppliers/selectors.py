@@ -6,11 +6,10 @@ off all ask it (SHOP-42).
 """
 
 import datetime
-import hashlib
 import itertools
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass, field, replace
+from dataclasses import astuple, dataclass, field, replace
 from decimal import Decimal
 from urllib.parse import urlencode
 
@@ -41,6 +40,7 @@ from apps.core.money import PaymentMethod, rounded
 from apps.core.pages import PAGE, one_page
 from apps.core.periods import PERIOD, Chosen, Period
 from apps.core.quantity import quantity_words
+from apps.core.stamps import stamp_of
 from apps.core.text import named_file
 from apps.inventory.models import Product, Unit
 from apps.inventory.selectors import (
@@ -1419,13 +1419,13 @@ def purchase_stamp(purchase, lines):
     after someone else changed one of them is refused whole (STOCK-29, SHOP-82)."""
     money = [
         purchase.bill_date,
-        purchase.figures,
+        astuple(purchase.figures),
         [
             (line.pk, line.product.pk, line.quantity, line.amount, line.movement.happened_at)
             for line in lines
         ],
     ]
-    return hashlib.sha256(repr(money).encode()).hexdigest()[:32]
+    return stamp_of(money)
 
 
 def purchase_figures(purchase, lines, counted_on):

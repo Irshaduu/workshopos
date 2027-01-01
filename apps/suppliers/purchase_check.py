@@ -10,7 +10,6 @@ only reads (ADR-0005).
 """
 
 import datetime
-import hashlib
 import uuid
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
@@ -24,6 +23,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.days import short_day
 from apps.core.periods import financial_year_days, financial_year_of
 from apps.core.quantity import quantity_words
+from apps.core.stamps import stamp_of
 from apps.core.text import letters_and_digits
 from apps.inventory.models import with_unit
 from apps.inventory.selectors import (
@@ -275,19 +275,6 @@ class CountQuestion:
         ]
 
 
-#: How many letters say what a question was about.
-MARK_LETTERS = 16
-
-
-def _mark(said):
-    """What these words and figures say, in a few letters."""
-    return hashlib.sha256("|".join(map(str, said)).encode()).hexdigest()[:MARK_LETTERS]
-
-
-def _two_places(figure):
-    return f"{figure:.2f}"
-
-
 @dataclass(frozen=True)
 class Questions:
     """All that a purchase has to ask, each at its own place on the page (STOCK-37): whether its
@@ -490,7 +477,7 @@ class _Goods:
 def _about(counted_at, many):
     """Which question a count asks, in a few letters: that count, and how many goods when they are
     new, None for goods that are there."""
-    return _mark([counted_at.isoformat(), "" if many is None else _two_places(many)])
+    return stamp_of([counted_at.isoformat(), many])
 
 
 def _answer(said, about, stands):
