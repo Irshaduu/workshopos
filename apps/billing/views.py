@@ -7,7 +7,7 @@ and signing in brings them back with a GET (SIGN-38).
 import datetime
 import uuid
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -22,7 +22,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.decorators import page
-from apps.audit.selectors import kept_change
+from apps.audit.selectors import kept_change, limits
 from apps.audit.services import PastTheWindow
 from apps.billing import services
 from apps.billing.forms import (
@@ -32,6 +32,7 @@ from apps.billing.forms import (
     SettleForm,
     WorkshopProfileForm,
 )
+from apps.billing.models import NO_MONEY, net_of
 from apps.billing.pdf import LOGO_ADDRESS, logo_files
 from apps.billing.selectors import (
     BACK,
@@ -41,6 +42,7 @@ from apps.billing.selectors import (
     bill_by_key,
     bill_of,
     bill_sheet,
+    cancel_refusal,
     cancelled_bills_of,
     cancelled_since,
     change_refusal,
@@ -56,8 +58,10 @@ from apps.billing.services import (
     BillCancelled,
     BillChanged,
     NotOpen,
+    PreviewChanged,
     check_change,
     check_settle,
+    refuse_a_changed_preview,
     settle_bill,
 )
 from apps.core.forms import PeriodForm, point_at_the_problem
@@ -68,7 +72,6 @@ from apps.core.pdf import pdf_answer
 from apps.core.periods import Period
 from apps.jobs.selectors import (
     SEARCH,
-    bill_total,
     job_card,
     nothing_to_settle,
     own_tab_of,
@@ -340,9 +343,9 @@ def logo_address(letterhead):
 @page("settle_bill", "billing.settle_bill")
 @require_http_methods(["GET", "POST"])
 def settle(request, key, new_key):
-    """Settles a job card's bill once (SETTLE-14 to SETTLE-26). The settle box sends the total
-    it showed (SETTLE-26). A send with a discount is answered first with the check (SETTLE-20),
-    whose Settle bill button sends the box again, with the total the check showed."""
+    """Settles a job card's bill once (SETTLE-14 to SETTLE-25). The settle box sends a stamp of
+    all that its bill showed (SETTLE-75). A send with a discount is answered first with the check
+    (SETTLE-20), whose Settle bill button sends the same box again."""
     card = job_card(request.workshop, request.branch, key)
     # First, because the box's checks would refuse a repeat as a card already settled.
     saved = saved_bill(request.workshop, request.branch, new_key)
@@ -371,22 +374,30 @@ def settle(request, key, new_key):
         return _cancelled_first(request, card, gone)
 
     form = SettleForm(request.POST, workshop=request.workshop, user=request.user, job_card=card)
+    # Read once, and shown again with any answer, so the box that comes back sends the stamp of
+    # the very bill that was judged here.
+    sheet = bill_sheet(request.workshop, request.branch, card)
+    seen = request.POST.get("seen", "")
     if not form.is_valid():
-        return _bill_page(request, card, new_key=new_key, form=form)
+        # A box that comes back for a slip also says when its bill changed meanwhile, or its next
+        # send would settle one that nobody was told of (SETTLE-75).
+        try:
+            refuse_a_changed_preview(sheet, seen)
+        except PreviewChanged as changed:
+            form.add_error(None, changed)
+        return _not_settled(request, card, sheet, new_key, form)
     paid_on, payments = form.cleaned_data["paid_on"], form.payments()
-    seen = _total_seen(request.POST)
-    total = bill_total(request.workshop, card)
     try:
         discount = check_settle(
-            request.workshop, request.user, card, total, paid_on, payments, total_seen=seen
+            request.workshop, request.user, card, sheet, paid_on, payments, seen=seen
         )
     except ValidationError as refused:
         form.add_error(None, refused)
-        return _bill_page(request, card, new_key=new_key, form=form)
+        return _not_settled(request, card, sheet, new_key, form)
 
     if discount and "checked" not in request.POST:
-        check = Check(total, _labelled(payments), discount, paid_on)
-        return _bill_page(request, card, new_key=new_key, form=form, check=check)
+        check = Check(sheet.total, _labelled(payments), discount, paid_on)
+        return _bill_page(request, card, sheet=sheet, new_key=new_key, form=form, check=check)
     try:
         saved = settle_bill(
             request.workshop,
@@ -396,7 +407,7 @@ def settle(request, key, new_key):
             request.user,
             paid_on=paid_on,
             payments=payments,
-            total_seen=seen,
+            seen=seen,
             cancels_seen=cancels,
         )
     except NotOpen as ended:
@@ -409,7 +420,17 @@ def settle(request, key, new_key):
         return _settled(request, saved, card)
     # Read again, so the box shows the bill as it is now.
     card = job_card(request.workshop, request.branch, key)
-    return _bill_page(request, card, new_key=new_key, form=form)
+    sheet = bill_sheet(request.workshop, request.branch, card)
+    return _not_settled(request, card, sheet, new_key, form)
+
+
+def _not_settled(request, card, sheet, new_key, form):
+    """A settle that was refused: the box opens again on this bill, with what was typed and why. A
+    bill that comes to 0 by now has no box to say it in, so a notice says that nothing was saved,
+    and the page why (SETTLE-18, SETTLE-75)."""
+    if nothing_to_settle(sheet.total):
+        messages.warning(request, _("Nothing was saved."))
+    return _bill_page(request, card, sheet=sheet, new_key=new_key, form=form)
 
 
 @page("settle_bill", "billing.settle_bill")
@@ -477,14 +498,12 @@ def change_payments(request, key, change_key):
         "payments": form.payments(),
         "opening": form.opening(),
         "reason": form.cleaned_data["reason"],
-        "total_seen": _total_seen(request.POST),
     }
-    total = bill_total(request.workshop, card)
     checked = {name: value for name, value in typed.items() if name != "bill_key"}
     try:
-        change = check_change(request.workshop, request.user, card, settled, total, **checked)
+        change = check_change(request.workshop, request.user, card, settled, **checked)
         if change.moved and change.after["discount"] and "checked" not in request.POST:
-            check = Check.of_change(total, change)
+            check = Check.of_change(settled.total, change)
             return _bill_page(
                 request, card, change_key=change_key, change_form=form, change_check=check
             )
@@ -657,10 +676,6 @@ def _changed_first(request, key, reason, changed):
     )
 
 
-#: A method with no payment, as a check adds it up.
-ZERO = Decimal("0")
-
-
 @dataclass(frozen=True)
 class Check:
     """What the server worked out, shown before anything is saved (SETTLE-20). A change's
@@ -676,11 +691,11 @@ class Check:
 
     @property
     def net(self):
-        return self.total - self.discount
+        return net_of(self.total, self.discount)
 
     @property
     def net_was(self):
-        return None if self.discount_was is None else self.total - self.discount_was
+        return None if self.discount_was is None else net_of(self.total, self.discount_was)
 
     @property
     def today(self):
@@ -692,12 +707,13 @@ class Check:
         it was when it moved. A method left empty shows 0.00, so the sum still adds up."""
         before, after = change.before, change.after
 
-        def was(name, nothing=None):
-            """What a figure was, when it moved; None when it did not."""
-            return None if before[name] == after[name] else (before[name] or nothing)
+        def was(name):
+            """What a figure was, when it moved; None when it did not. A way to pay that was not
+            used was 0.00, and so was a discount that there was not."""
+            return None if before[name] == after[name] else (before[name] or NO_MONEY)
 
         payments = [
-            (PaymentMethod(method).label, after[method] or ZERO, was(method, ZERO))
+            (PaymentMethod(method).label, after[method] or NO_MONEY, was(method))
             for method in PaymentMethod.values
             if before[method] is not None or after[method] is not None
         ]
@@ -725,16 +741,6 @@ def _cancels_seen(data):
         return max(int(data.get("cancels_seen", "0")), 0)
     except ValueError:
         return 0
-
-
-def _total_seen(data):
-    """The total the person saw: the check's, or else the settle box's own (SETTLE-26). None
-    when the send carries none, or carries something that is not an amount."""
-    try:
-        total = Decimal(data.get("checked", data.get("seen", "")))
-    except InvalidOperation:
-        return None
-    return total if total.is_finite() else None
 
 
 def _settled(request, saved, card):
@@ -782,6 +788,7 @@ def _bill_page(
     request,
     card,
     *,
+    sheet=None,
     new_key=None,
     form=None,
     check=None,
@@ -794,12 +801,13 @@ def _bill_page(
     cancel_open=False,
 ):
     """The one page of a bill: a preview with its settle box, or the settled bill with its
-    change box and its cancel question, or the words that say why it has none. change_open and
-    cancel_open send that box open. A card's cancelled bills each have a line (SETTLE-66)."""
+    change box and its cancel question, or the words that say why it has none. `sheet` is the bill
+    when the page just read it. change_open and cancel_open send that box open. A card's cancelled
+    bills each have a line (SETTLE-66)."""
     for box in (form, change_form):
         if box is not None:
             _point_at_a_box(box)
-    sheet = bill_sheet(request.workshop, request.branch, card)
+    sheet = sheet or bill_sheet(request.workshop, request.branch, card)
     cancelled = cancelled_bills_of(request.workshop, request.branch, card)
     # A bill opened from a list goes back to it as it was left (PAID-11): a settled bill, or a
     # card whose cancelled bill keeps its row on Paid bills (PAID-25).
@@ -872,13 +880,15 @@ def _settled_parts(request, card, settled, change_form, change_problem, cancel_f
     """What a settled bill offers who may change it now: its change box to the roles that settle
     (SETTLE-38), and its cancel question to the roles that cancel (SETTLE-60, SETTLE-61). For
     Office past the edit window, the words that say why not, in place of both (SETTLE-46,
-    ROLE-12)."""
+    ROLE-12); and for Office on a bill of a day too far back, in place of Cancel bill alone."""
     may_change = request.user.has_perm("billing.settle_bill")
     may_cancel = request.user.has_perm("billing.cancel_bill")
     if not (may_change or may_cancel):
         return {}
-    if (late := change_refusal(request.workshop, request.user, settled)) is not None:
-        return {"change_refusal": late}
+    own_limits = limits(request.workshop)
+    late = change_refusal(request.workshop, request.user, settled, own_limits)
+    if late is not None:
+        return {"refusal": late}
     parts = {}
     if may_change:
         parts["change_form"] = change_form or ChangePaymentsForm(
@@ -886,5 +896,9 @@ def _settled_parts(request, card, settled, change_form, change_problem, cancel_f
         )
         parts["change_problem"] = change_problem
     if may_cancel:
-        parts["cancel_form"] = cancel_form or CancelBillForm()
+        too_far_back = cancel_refusal(request.workshop, request.user, settled, own_limits)
+        if too_far_back is not None:
+            parts["refusal"] = too_far_back
+        else:
+            parts["cancel_form"] = cancel_form or CancelBillForm()
     return parts

@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.billing.models import Bill, BillCounter, number_from
 from apps.billing.selectors import bill_sheet
-from apps.billing.services import NotOpen, TotalChanged, settle_bill
+from apps.billing.services import NotOpen, settle_bill
 from apps.billing.tests.conftest import Place, payments, refused
 from apps.billing.tests.factories import BillCounterFactory
 from apps.core.periods import financial_year_of
@@ -114,13 +114,13 @@ def test_settle_22_the_bill_keeps_who_settled_it_and_the_moment_beside_its_date(
     assert bill.date == today - timedelta(days=2)
 
 
-def test_settle_3_the_total_is_worked_out_from_the_card_each_time_and_never_stored(office):
+def test_settle_3_a_previews_total_is_worked_out_from_the_card_each_time(office):
     card = office.card(labour="43000")
-    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("45000"))
-    card.refresh_from_db()
+    assert office.sheet_of(card).total == Decimal("43000.00")
 
-    assert bill_sheet(office.workshop, office.branch, card).total == Decimal("45000.00")
-    assert "total" not in {field.name for field in Bill._meta.get_fields()}
+    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("45000"))
+
+    assert office.sheet_of(card).total == Decimal("45000.00")
 
 
 def test_settle_16_a_bill_needs_at_least_one_payment(office):
@@ -135,7 +135,7 @@ def test_settle_16_a_bill_needs_at_least_one_payment(office):
             office.by,
             paid_on=timezone.localdate(),
             payments={},
-            total_seen=card.labour,
+            seen=office.sheet_of(card).stamp,
             cancels_seen=0,
         )
     )
@@ -335,16 +335,6 @@ def test_settle_4_a_cancelled_card_is_never_settled(office):
 
     with pytest.raises(NotOpen):
         office.settle(card)
-
-
-def test_settle_26_a_total_that_moved_since_it_was_shown_is_refused(office):
-    card = office.card(labour="45000")
-
-    with pytest.raises(TotalChanged) as moved:
-        office.settle(card, total_seen="43000")
-
-    assert moved.value.total == Decimal("45000.00")
-    assert not bills(office).exists()
 
 
 def test_settle_34_35_the_bill_keeps_its_copy_whatever_the_records_do_later(office):

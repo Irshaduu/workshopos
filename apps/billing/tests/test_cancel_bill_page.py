@@ -16,7 +16,14 @@ from apps.accounts.models import Role
 from apps.billing import views
 from apps.billing.models import Bill
 from apps.billing.services import BillChanged, cancel_bill
-from apps.billing.tests.conftest import Place, changes, payments, settled, settled_hours_ago
+from apps.billing.tests.conftest import (
+    Place,
+    changes,
+    payments,
+    settled,
+    settled_by_an_owner_for,
+    settled_hours_ago,
+)
 from apps.core.tests.page_reader import FormReader, notices_of
 from apps.jobs.models import JobCard
 from apps.jobs.services import cancel_job_card, end_as_no_charge
@@ -152,6 +159,31 @@ def test_settle_60_office_past_the_window_has_no_cancel_bill_and_a_send_saves_no
     assert "Settled 30 hours ago. Office can change money only within 24 hours." in html
     assert notices_of(response) == ["Nothing was saved."]
     assert not Bill.objects.get(pk=bill.pk).is_cancelled
+
+
+def test_settle_60_a_bill_of_a_day_too_far_back_says_why_in_place_of_cancel_bill_alone(
+    client, office
+):
+    owner, card = settled_by_an_owner_for(office, 10)
+    bill = office.bill_of(card)
+    why = (
+        f"Dated {date_format(bill.date)}. Office can cancel a bill only up to 3 days back. "
+        "Ask an owner."
+    )
+
+    html = client.get(address("billing:bill", card)).text
+    asked = client.get(cancel_address(card, bill)).text
+    response = client.post(cancel_address(card, bill), {"reason": "Settled the wrong car"})
+
+    for page in (html, asked):
+        assert page.count(why) == 1
+        assert "Cancel bill" not in page
+        # Its payments keep their day, so Change payments is offered as before (CHANGE-21).
+        assert 'data-dialog-open="change-box"' in page
+    assert notices_of(response) == ["Nothing was saved."]
+    assert not Bill.objects.get(pk=bill.pk).is_cancelled
+    client.force_login(owner.by)
+    assert 'data-dialog-open="bill-cancel-card"' in client.get(address("billing:bill", card)).text
 
 
 def test_settle_62_a_cancel_sent_again_says_it_is_cancelled_already(client, office):

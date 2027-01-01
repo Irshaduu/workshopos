@@ -28,7 +28,8 @@ customer opens on a phone, and it must look the same on every phone.
   stylesheet, so the screen is a preview of what prints. On a screen narrower than A4 the
   sheet is scaled down whole, never laid out again. *v1: `fitSheet`.*
 - **PRINT-3** A PDF is made each time it is asked for. A preview's PDF reads the job card as
-  it is now, and a settled bill's PDF reads its frozen copy (SETTLE-34, SETTLE-35). *New.*
+  it is now, and a settled bill's PDF reads only what the bill keeps (SETTLE-34, SETTLE-35).
+  *New.*
 - **PRINT-4** The file is named after the car and the document: the car's brand, model and
   plate, then the bill's number, or the job card's number while the bill is a preview, like
   BMW 520d KL10AA1000 INV-26-27-0045. Only letters, digits, spaces and dashes are kept: an

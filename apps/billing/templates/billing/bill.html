@@ -97,9 +97,9 @@ settle box, and a settled bill the change box (SETTLE-38).
 {% elif card.is_cancelled %}
   <p class="bill-who">{% blocktranslate with number=card.number %}{{ number }} was cancelled, so it has no bill.{% endblocktranslate %}</p>
 {% endif %}
-{% if change_refusal %}
-  {% comment %}Office past the edit window: why, in place of Change payments and Cancel bill (SETTLE-46, SETTLE-60, CHANGE-12).{% endcomment %}
-  <p class="bill-late"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clock"></use></svg>{{ change_refusal }}</p>
+{% if refusal %}
+  {% comment %}Office past the edit window: why, in place of Change payments and Cancel bill (SETTLE-46, SETTLE-60, CHANGE-12). For a bill of a day too far back for Office, in place of Cancel bill alone (CHANGE-21).{% endcomment %}
+  <p class="bill-late"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clock"></use></svg>{{ refusal }}</p>
 {% endif %}
 {% for row in cancelled_bills %}
   {% include "billing/_cancelled.html" %}
@@ -128,7 +128,7 @@ settle box, and a settled bill the change box (SETTLE-38).
     </dialog>
   {% endif %}
 
-  {% comment %}The settle box: one money box for each method, all empty at first (SETTLE-15). Its Settle bill sends the total it showed (SETTLE-26).{% endcomment %}
+  {% comment %}The settle box: one money box for each method, all empty at first (SETTLE-15).{% endcomment %}
   <dialog class="form-dialog bill-settle" id="settle-box" aria-labelledby="settle-title"{% if form.is_bound and not check %} data-open-now{% endif %}>
     <div class="form-dialog__head">
       <h2 class="form-dialog__title" id="settle-title">{% translate "Settle bill" %}</h2>
@@ -136,13 +136,14 @@ settle box, and a settled bill the change box (SETTLE-38).
     </div>
     <form class="form-dialog__form" id="settle-form" method="post" action="{% url 'billing:settle' card.pk new_key %}">
       {% csrf_token %}
-      {% comment %}How many cancelled bills of the card this box knew of, so a box opened before a cancel settles nothing, whatever its key (SETTLE-63). Not a box of the form: nobody changes it.{% endcomment %}
+      {% comment %}All that this page's bill shows, in a few letters, so one that changed since is never settled unseen (SETTLE-75); and how many cancelled bills of the card this box knew of, so a box opened before a cancel settles nothing, whatever its key (SETTLE-63). Neither is a box of the form: nobody changes them. The check's Settle bill sends them too.{% endcomment %}
+      <input type="hidden" name="seen" value="{{ sheet.stamp }}">
       <input type="hidden" name="cancels_seen" value="{{ cancelled_bills|length }}">
       {% comment %}After a cancel the money usually moved on the day of the cancelled bill, and this box opens on today: so it says what that bill said (SETTLE-59).{% endcomment %}
       {% for row in cancelled_bills|slice:":1" %}<p class="bill-settle__said">{% blocktranslate with number=row.bill.number day=row.bill.date %}The cancelled bill {{ number }} said {{ day }}:{% endblocktranslate %} {% for payment in row.payments %}{% blocktranslate with method=payment.get_method_display amount=payment.amount|floatformat:"-2g" %}{{ method }} {{ amount }}{% endblocktranslate %}{% if forloop.last %}.{% else %}, {% endif %}{% endfor %} {% if form.money_from and row.bill.date < form.money_from %}{% translate "If the customer paid on that day, an owner has to settle it." %}{% elif form.earliest <= row.bill.date and row.bill.date != form.today %}{% translate "If the customer paid on that day, pick that day here." %}{% endif %}</p>{% endfor %}
       {% include "billing/_pay_boxes.html" %}
       {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
-      <button class="btn btn--primary" type="submit" name="seen" value="{{ sheet.total|stringformat:'s' }}">{% translate "Settle bill" %}</button>
+      <button class="btn btn--primary" type="submit">{% translate "Settle bill" %}</button>
     </form>
   </dialog>
 
@@ -154,7 +155,7 @@ settle box, and a settled bill the change box (SETTLE-38).
 {% endif %}
 
 {% if change_form %}
-  {% comment %}Change payments: the settle box as the bill was saved, and why. Its boxes keep what they held when it opened (SETTLE-39, SETTLE-52), and it sends the total it showed (SETTLE-26).{% endcomment %}
+  {% comment %}Change payments: the settle box as the bill was saved, and why. Its boxes keep what they held when it opened (SETTLE-39, SETTLE-52).{% endcomment %}
   <dialog class="form-dialog bill-settle" id="change-box" aria-labelledby="change-title"{% if change_open or change_form.is_bound and not change_check or change_problem %} data-open-now{% endif %}>
     <div class="form-dialog__head">
       <h2 class="form-dialog__title" id="change-title">{% translate "Change payments" %}</h2>
@@ -173,7 +174,7 @@ settle box, and a settled bill the change box (SETTLE-38).
         <p class="field__hint" id="{{ change_form.reason.auto_id }}_helptext">{{ change_form.reason.help_text }}</p>
       </div>
       {% for problem in change_form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
-      <button class="btn btn--primary" type="submit" name="seen" value="{{ sheet.total|stringformat:'s' }}">{% translate "Change payments" %}</button>
+      <button class="btn btn--primary" type="submit">{% translate "Change payments" %}</button>
     </form>
   </dialog>
 

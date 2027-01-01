@@ -17,7 +17,9 @@ visit where someone looked at the car, and the customer pays nothing, ends as No
 the job card's menu. The jobs a visit left not done show on the car's next job card, and on the
 Follow-up list until it comes back. A bill settled by mistake is cancelled: it keeps its number,
 counts in nothing, and its job card is settled again with a new one; every report reads the one
-sales register (ADR-0043). The spare shops are built, on one set of shop records for every kind
+sales register (ADR-0043). A settled bill keeps its own lines and its total, which nothing
+changes, and a settle compares all that it showed (ADR-0050).
+The spare shops are built, on one set of shop records for every kind
 of shop (ADR-0044): each part bought from them, Parts in hand, what is to pay, the payments and
 discounts, Cash purchase, for a part paid on the spot at any shop, and a shop's statement, one
 plain PDF for a cross-check. The stock has its products, with how many there are, Low stock and
@@ -28,7 +30,7 @@ average of what was really paid, and its selling price, with what is left on eac
 its cost went up. The screens of the stock and the shops were then looked at again one by one, and
 made clearer: one look for every form, the stock's own pages, paying a shop, and New purchase, with
 its rows, its one date and what else its bill prints (ADR-0049). Next come an amount on each job and
-the parts on the job card, and on its bill: their rules and their decisions are written (ADR-0050 to
+the parts on the job card, and on its bill: their rules and their decisions are written (ADR-0051,
 ADR-0052). The read-only Job card view comes after go-live, with Car profiles, and the Live report
 with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
@@ -274,7 +276,7 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
     in boxes that open only when the total asks for them; the page finds how the bill adds up; a
     discount makes that bill's goods cheaper (ADR-0049); and money that is in the account already,
     typed into a bill by mistake, is named
-- [ ] A settled bill that keeps its own lines and its total, and compares all
+- [x] A settled bill that keeps its own lines and its total, and compares all
       that it showed before it is settled (ADR-0050); a settled job card is
       never changed, so v1's Unlock is not built
 - [ ] Suggestions as you type, its first part: our own list of names under a

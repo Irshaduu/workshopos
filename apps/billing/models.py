@@ -1,14 +1,14 @@
-"""A job card's bill, and the money paid for it (docs/rules/settle-bill.md, ADR-0032).
+"""A job card's bill, its lines, and the money paid for it (docs/rules/settle-bill.md, ADR-0032).
 
-A bill's total is never stored: it is worked out from its job card's rows when it is read
-(SETTLE-3), and a cancelled bill's from its own payments and discount (SETTLE-65). What is
-stored is what settling decided and must never change by itself: the number, the date, the
-discount, who settled it and when, and the copy of what the bill prints about the customer and
-the car (SETTLE-34); and for a bill settled by mistake, who cancelled it, when and why
-(SETTLE-57, ADR-0043). Beside them, a workshop's own billing settings (ADR-0024).
+A settled bill keeps all that it said, and none of it ever changes by itself: its number, its
+date, its own lines with their total (SETTLE-74, ADR-0050), the discount, who settled it and when,
+and the copy of what it prints about the customer and the car (SETTLE-34); and for a bill settled
+by mistake, who cancelled it, when and why (SETTLE-57, ADR-0043). Only a preview, which is no
+record, has a total worked out from its job card's rows each time it is read (SETTLE-3). Beside
+them, a workshop's own billing settings (ADR-0024).
 
-Every query on bills or their payments says which bills it reads: not_cancelled() for every
-report, total and list figure, or cancelled(), or a line above that says why it reads both
+Every query on bills, their lines or their payments says which bills it reads: not_cancelled() for
+every report, total and list figure, or cancelled(), or a line above that says why it reads both
 (SETTLE-69, tests/test_queries.py).
 """
 
@@ -17,11 +17,14 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Round
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.money import MoneyField, PaymentMethod
-from apps.jobs.models import JobCard
+from apps.core.models import KeptForGood, KeptForGoodQuerySet
+from apps.core.money import DECIMAL_PLACES, MoneyField, PaymentMethod
+from apps.core.quantity import QUANTITY_DIGITS, QUANTITY_PLACES
+from apps.jobs.models import JOB_MAX_LENGTH, JobCard
 from apps.vehicles.models import PLATE_MAX_LENGTH
 from apps.workshops.constraints import SameBranch, SameWorkshop
 from apps.workshops.models import BranchModel, BranchQuerySet, WorkshopModel, WorkshopQuerySet
@@ -36,6 +39,19 @@ NUMBER_SHAPE = rf"^{NUMBER_LETTERS}-[0-9]{{2}}-[0-9]{{2}}-[0-9]{{4,6}}$"
 #: The large discount line of a workshop that never chose its own: v1's, a flat rupee line, an
 #: owner's choice of 2026-08-10 in place of 30% of the bill (PAID-14, PAID-15).
 LARGE_DISCOUNT_LINE = Decimal("3500")
+NO_MONEY = Decimal("0")
+
+
+def discount_of(total, payments):
+    """The discount of a bill: the rest of its total, after what was paid by each method
+    (SETTLE-19). `payments` are the amounts by method. The one place that says so, and net_of() the
+    one that says it back, because both change when a bill has tax on it (GST, Phase 9)."""
+    return total - sum(payments.values(), NO_MONEY)
+
+
+def net_of(total, discount):
+    """What the customer pays: a bill's total less its discount (SETTLE-7)."""
+    return total - discount
 
 
 def number_from(year, count):
@@ -84,9 +100,9 @@ class BillQuerySet(BranchQuerySet):
         return self.filter(cancelled_at__isnull=False)
 
 
-class PaymentQuerySet(WorkshopQuerySet):
-    """Which payments a query reads: a payment counts only while its bill is not cancelled
-    (SETTLE-58, SETTLE-69)."""
+class BillRowQuerySet(WorkshopQuerySet):
+    """Which rows of bills a query reads, their lines or their payments: a row counts only while its
+    bill is not cancelled (SETTLE-58, SETTLE-69)."""
 
     def not_cancelled(self):
         return self.filter(bill__cancelled_at__isnull=True)
@@ -126,6 +142,11 @@ class Bill(BranchModel):
         editable=False,
         verbose_name=_("settled by"),
     )
+    #: What its lines add up to, kept with them by the settle, and never changed (SETTLE-74). Its
+    #: payments with its discount always come to the same (SETTLE-65). It has no default in the
+    #: database, unlike the plate and the cancel below: code from before it, still running during a
+    #: deploy, would save a bill with no lines, so its settle is refused, and nothing is saved.
+    total = MoneyField(_("total"))
     discount = MoneyField(_("discount"), allow_zero=True)
     # The frozen copy: what the bill prints about the customer and the car, as it was when
     # the bill was settled (SETTLE-34).
@@ -138,6 +159,8 @@ class Bill(BranchModel):
     plate = models.CharField(
         _("plate number"), max_length=PLATE_MAX_LENGTH, blank=True, default="", db_default=""
     )
+    #: The visit's kilometres, as the job card had them; empty when nobody read them (JOB-22).
+    mileage = models.PositiveIntegerField(_("mileage"), null=True, blank=True)
     # A bill settled by mistake and cancelled keeps all of the above; these say who cancelled
     # it, when and why, and stay empty while it counts (SETTLE-57). Each has a default in the
     # database, so code that does not know them yet still saves a bill, as during a deploy.
@@ -205,10 +228,21 @@ class Bill(BranchModel):
                 condition=Q(number__regex=NUMBER_SHAPE),
                 name="billing_bill_number_form",
             ),
+            # A bill of nothing is never settled (SETTLE-18).
+            models.CheckConstraint(
+                condition=Q(total__gt=0),
+                name="billing_bill_total_above_zero",
+                violation_error_message=_("Type an amount above zero."),
+            ),
             models.CheckConstraint(
                 condition=Q(discount__gte=0),
                 name="billing_bill_discount_not_negative",
                 violation_error_message=_("An amount cannot be negative."),
+            ),
+            # A customer always pays something, or the visit ends as No charge (SETTLE-16).
+            models.CheckConstraint(
+                condition=Q(discount__lt=F("total")),
+                name="billing_bill_discount_below_total",
             ),
         ]
 
@@ -216,10 +250,103 @@ class Bill(BranchModel):
         return self.number
 
     @property
+    def net(self):
+        """What the customer paid: the total less the discount (SETTLE-7)."""
+        return net_of(self.total, self.discount)
+
+    @property
     def is_cancelled(self):
         """Cancelled because it was settled by mistake: it keeps its number and counts in
         nothing (SETTLE-57, SETTLE-58)."""
         return self.cancelled_at is not None
+
+
+class BillLineKind(models.TextChoices):
+    """What a line of a bill is for: a job that was done, or a part (SETTLE-74)."""
+
+    JOB = "job", _("Job")
+    PART = "part", _("Part")
+
+
+class BillLineQuerySet(KeptForGoodQuerySet, BillRowQuerySet):
+    """Which bills' lines a query reads (SETTLE-69), and that none is ever changed or removed
+    (SETTLE-74)."""
+
+
+class BillLine(KeptForGood, WorkshopModel):
+    """One line of a settled bill, as it was settled: a done job with its amount, or a part with
+    its words as they print, how many, the customer's price for one, and the amount (SETTLE-74,
+    ADR-0050). The settle writes a bill's lines once, in the order they print, and they add up to
+    its total. A row of its bill, so it reaches its branch through the bill. A preview has the
+    same lines, made each time it is read and never saved (lines_now() in selectors.py).
+
+    It has no link to the job card's own row, because the card may change once its bill is
+    cancelled (SETTLE-59). Until each job has an amount of its own (Phase 6), a bill's first job
+    has the whole labour charge. With no job done, the charge stands on a line of its own, with no
+    words, because the bill prints none for it.
+    """
+
+    # No way back from a bill, which Django would give a way past the guard: lines_of() reads them.
+    bill = models.ForeignKey(
+        Bill, on_delete=models.PROTECT, related_name="+", verbose_name=_("bill")
+    )
+    kind = models.CharField(_("kind"), max_length=10, choices=BillLineKind)
+    words = models.CharField(_("words"), max_length=JOB_MAX_LENGTH, blank=True)
+    #: A part's alone: a job is one piece of work, with its amount.
+    quantity = models.DecimalField(
+        _("quantity"),
+        max_digits=QUANTITY_DIGITS,
+        decimal_places=QUANTITY_PLACES,
+        null=True,
+        blank=True,
+    )
+    customer_price = MoneyField(
+        _("customer price per unit"), allow_zero=True, null=True, blank=True
+    )
+    amount = MoneyField(_("amount"), allow_zero=True)
+
+    objects = BillLineQuerySet.as_manager()
+
+    class Meta(WorkshopModel.Meta):
+        ordering = ["id"]
+        verbose_name = _("bill line")
+        verbose_name_plural = _("bill lines")
+        constraints = [
+            *WorkshopModel.Meta.constraints,
+            SameWorkshop("bill", name="billing_billline_bill_same_workshop"),
+            models.CheckConstraint(
+                condition=Q(kind__in=BillLineKind.values), name="billing_billline_kind_known"
+            ),
+            models.CheckConstraint(
+                condition=Q(customer_price__gte=0),
+                name="billing_billline_customer_price_not_negative",
+                violation_error_message=_("An amount cannot be negative."),
+            ),
+            models.CheckConstraint(
+                condition=Q(amount__gte=0),
+                name="billing_billline_amount_not_negative",
+                violation_error_message=_("An amount cannot be negative."),
+            ),
+            # A job has its amount alone. A part has its words, how many and the price of one, and
+            # its amount is the two multiplied, rounded half up to the paisa (ADR-0050, PRINT-24).
+            models.CheckConstraint(
+                condition=(
+                    Q(kind=BillLineKind.JOB, quantity__isnull=True, customer_price__isnull=True)
+                    | Q(
+                        kind=BillLineKind.PART,
+                        words__regex=r"\S",
+                        quantity__isnull=False,
+                        quantity__gt=0,
+                        customer_price__isnull=False,
+                        amount=Round(F("quantity") * F("customer_price"), DECIMAL_PLACES),
+                    )
+                ),
+                name="billing_billline_a_job_or_a_whole_part",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.words} {self.amount}".strip()
 
 
 class BillingSettings(WorkshopModel):
@@ -270,7 +397,7 @@ class Payment(WorkshopModel):
     method = models.CharField(_("payment method"), max_length=20, choices=PaymentMethod)
     amount = MoneyField(_("amount"))
 
-    objects = PaymentQuerySet.as_manager()
+    objects = BillRowQuerySet.as_manager()
 
     class Meta(WorkshopModel.Meta):
         ordering = ["id"]

@@ -15,6 +15,7 @@ from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.billing.forms import SettleForm
 from apps.billing.models import Bill
+from apps.billing.selectors import lines_of
 from apps.core.money import PaymentMethod
 from apps.core.tests.page_reader import FormReader, notices_of
 from apps.jobs.models import ConcernStatus, JobCard, JobCardStatus
@@ -37,7 +38,7 @@ def address(name, card):
 
 def settle_box(client, card):
     """The bill page, the settle box's address, and what the box sends as it came, with its
-    Settle bill pressed, which sends the total the box shows (SETTLE-26)."""
+    Settle bill pressed: the stamp of the bill the page shows is in it (SETTLE-75)."""
     html = client.get(address("billing:bill", card)).text
     action = re.search(r'id="settle-form" method="post" action="([^"]+)"', html)[1]
     reader = FormReader("settle-form")
@@ -231,7 +232,8 @@ def test_settle_15_21_the_box_has_the_date_paid_and_a_box_for_each_method(client
         "upi": "",
         "card": "",
         "bank_transfer": "",
-        "seen": "43000.00",
+        # All that its bill shows, in a few letters (SETTLE-75).
+        "seen": office.sheet_of(card).stamp,
         # It knew of no cancelled bill of the card (SETTLE-63).
         "cancels_seen": "0",
         # The day its page calls Today (CHANGE-20).
@@ -256,7 +258,7 @@ def test_settle_20_a_discount_answers_first_with_the_check_and_saves_nothing(cli
     assert 'id="settle-check" aria-labelledby="settle-check-title" data-open-now' in html
     assert "Discount &#8377; 3,000.00" in html
     assert "&#8377; 40,000.00" in html
-    assert 'form="settle-form" name="checked" value="43000.00"' in html
+    assert 'form="settle-form" name="checked" value="yes"' in html
     # The boxes keep what was typed, so the check's Settle bill sends them again.
     assert 'value="20000"' in html
     # The check opens alone: the settle box waits behind it for Go back.
@@ -267,7 +269,7 @@ def test_settle_20_a_discount_answers_first_with_the_check_and_saves_nothing(cli
 def test_settle_20_24_the_checks_settle_bill_settles_with_its_notice(client, office):
     card = office.card(plate="KL10AA1000", car__plate="KL10AA1000")
 
-    _action, response = send(client, card, cash="40000", checked="43000.00")
+    _action, response = send(client, card, cash="40000", checked="yes")
 
     bill = bills_of(office).get()
     assert response.url == address("billing:bill", card)
@@ -281,7 +283,7 @@ def test_settle_20_24_the_checks_settle_bill_settles_with_its_notice(client, off
 
 def test_settle_7_a_settled_bill_shows_its_discount_and_net_and_never_says_paid(client, office):
     card = office.card()
-    send(client, card, cash="40000", checked="43000.00")
+    send(client, card, cash="40000", checked="yes")
 
     sheet = sheet_of(client.get(address("billing:bill", card)).text)
 
@@ -421,15 +423,19 @@ def test_settle_25_a_settle_sent_to_a_card_cancelled_first_says_so(client, offic
     assert not bills_of(office).exists()
 
 
-def test_settle_26_a_total_that_moved_after_the_check_is_refused_with_the_new_total(client, office):
+def test_settle_75_a_bill_that_changed_after_the_check_is_refused_with_its_new_total(
+    client, office
+):
     card = office.card()
     _html, action, sent = settle_box(client, card)
+    with_a_check = client.post(action, {**sent, "cash": "40000"})
+    assert 'id="settle-check"' in with_a_check.text
     JobCard.objects.filter(pk=card.pk).update(labour=Decimal("45000"))
 
-    response = client.post(action, {**sent, "cash": "40000", "checked": "43000.00"})
+    response = client.post(action, {**sent, "cash": "40000", "checked": "yes"})
 
     assert response.status_code == 200
-    assert "its total is now 45,000.00" in response.text
+    assert "Its total is now 45,000.00." in response.text
     assert "&#8377; 45,000.00" in response.text
     assert not bills_of(office).exists()
 
@@ -443,7 +449,7 @@ def test_settle_26_a_total_that_moved_after_the_check_is_refused_with_the_new_to
         pytest.param("45000", "40000", id="up, a bigger discount"),
     ],
 )
-def test_settle_26_a_total_that_moved_before_the_first_send_is_refused(
+def test_settle_75_a_total_that_moved_before_the_first_send_is_refused(
     client, office, moved_to, paid
 ):
     card = office.card()
@@ -454,32 +460,84 @@ def test_settle_26_a_total_that_moved_before_the_first_send_is_refused(
 
     assert response.status_code == 200
     html = response.text
-    assert f"its total is now {int(moved_to):,}.00" in html
+    assert f"Its total is now {int(moved_to):,}.00." in html
     assert 'id="settle-check"' not in html
-    # The box opens again, and now sends the total it shows.
+    # The box opens again, with the stamp of the bill as it is now, and what was typed.
     assert 'id="settle-box" aria-labelledby="settle-title" data-open-now' in html
-    assert f'name="seen" value="{moved_to}.00"' in html
+    again = FormReader("settle-form")
+    again.feed(html)
+    assert again.sent["seen"] == office.sheet_of(card).stamp != sent["seen"]
+    assert again.sent["cash"] == paid
     assert not bills_of(office).exists()
 
 
+def test_settle_75_a_bill_with_the_same_total_and_another_job_is_refused_then_settled(
+    client, office
+):
+    """A job more and the labour as it was: the total is the same, and the bill is not."""
+    card = office.card()
+    _html, action, sent = settle_box(client, card)
+    JobLineFactory(workshop=office.workshop, job_card=card, text="AC gas refill", done=True)
+
+    response = client.post(action, {**sent, "upi": "43000"})
+
+    assert response.status_code == 200
+    html = response.text
+    assert "This bill changed while you were settling, so nothing was saved." in html
+    assert "Its total is now 43,000.00." in html
+    assert "AC gas refill" in sheet_of(html)
+    assert not bills_of(office).exists()
+    # Sent again, the box settles the bill that its page shows now.
+    again = FormReader("settle-form")
+    again.feed(html)
+    client.post(action, {**again.sent, **again.pressed})
+    lines = lines_of(office.workshop, bills_of(office).get())
+    assert [line.words for line in lines] == ["Clutch plate replaced", "AC gas refill"]
+
+
+@pytest.mark.parametrize("cash", ["40000", "4o000"])
+def test_settle_18_75_a_bill_that_comes_to_0_by_now_says_that_nothing_was_saved(
+    client, office, cash
+):
+    """Its page has no box any more to say it in (SETTLE-18)."""
+    card = office.card()
+    _html, action, sent = settle_box(client, card)
+    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("0"))
+
+    response = client.post(action, {**sent, "cash": cash})
+
+    assert notices_of(response) == ["Nothing was saved."]
+    assert "This bill comes to 0.00, so there is nothing to settle." in response.text
+    assert 'id="settle-form"' not in response.text
+    assert not bills_of(office).exists()
+
+
+def test_settle_75_a_box_that_comes_back_for_a_slip_also_says_when_its_bill_changed(client, office):
+    """Or its next send, with the new stamp, would settle a bill that nobody was told of."""
+    card = office.card()
+    _html, action, sent = settle_box(client, card)
+    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("45000"))
+
+    response = client.post(action, {**sent, "cash": "4o000"})
+
+    assert '<p class="field__error" id="id_cash_error">' in response.text
+    assert "This bill changed while you were settling, so nothing was saved." in response.text
+    unchanged = client.post(action, {**settle_box(client, card)[2], "cash": "4o000"})
+    assert "This bill changed while you were settling" not in unchanged.text
+
+
 @pytest.mark.parametrize(
-    "shown",
-    [
-        pytest.param({}, id="no total"),
-        pytest.param({"seen": "a lot"}, id="not an amount"),
-        pytest.param({"checked": "sNaN"}, id="not a number"),
-        pytest.param({"checked": "Infinity"}, id="no end"),
-    ],
+    "shown", [pytest.param({}, id="no stamp"), pytest.param({"seen": "43000.00"}, id="not a stamp")]
 )
-def test_settle_26_a_send_that_does_not_say_what_total_it_saw_saves_nothing(client, office, shown):
+def test_settle_75_a_send_that_does_not_say_what_bill_it_saw_saves_nothing(client, office, shown):
     card = office.card()
     _html, action, sent = settle_box(client, card)
     del sent["seen"]
 
-    response = client.post(action, {**sent, "upi": "43000", **shown})
+    response = client.post(action, {**sent, "upi": "43000", "checked": "yes", **shown})
 
     assert response.status_code == 200
-    assert "its total is now 43,000.00" in response.text
+    assert "This bill changed while you were settling, so nothing was saved." in response.text
     assert not bills_of(office).exists()
 
 

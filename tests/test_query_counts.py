@@ -24,7 +24,7 @@ from django.utils import timezone
 from test_permissions import PAGES
 
 from apps.accounts.tests.factories import DeviceCodeFactory, MembershipFactory, signed_in_device
-from apps.billing.tests.factories import BillFactory, PaymentFactory
+from apps.billing.tests.factories import BillFactory, BillLineFactory, PaymentFactory
 from apps.inventory.selectors import start_of
 from apps.inventory.tests.factories import (
     CategoryFactory,
@@ -275,13 +275,12 @@ def discount_audit_rows(member):
 
 def settled_bill_rows(member):
     """A settled bill's page with its change box, through the change address's GET, with its
-    rows: the job lines (SETTLE-51)."""
+    rows: the bill's own lines (SETTLE-51, SETTLE-74)."""
     bill = BillFactory(workshop=member.workshop, job_card__labour=Decimal("43000"))
     PaymentFactory(workshop=member.workshop, bill=bill, amount=Decimal("40000"))
 
     def add_row():
-        # Done, so the bill prints it (JOB-69).
-        JobLineFactory(workshop=member.workshop, job_card=bill.job_card, done=True)
+        BillLineFactory(workshop=member.workshop, bill=bill)
 
     keys = {"key": bill.job_card_id, "change_key": uuid.uuid7()}
     return reverse("billing:change_payments", kwargs=keys), add_row

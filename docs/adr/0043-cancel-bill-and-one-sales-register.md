@@ -1,8 +1,8 @@
 # 0043: Cancel bill, and one sales register
 
-**Status:** Accepted (2026-12-13). It builds the Cancel bill that ADR-0032 left for Phase 6. A
-cancelled bill reads its total from its own rows, not from its job card. Change job card was checked
-again, as it asks, and is never built (ADR-0050).
+**Status:** Accepted (2026-12-13). It builds the Cancel bill that ADR-0032 left for Phase 6.
+ADR-0050 changes three lines: a bill keeps its total, a cancelled one too; a cancel by Office asks
+the bill's day; and Change job card was checked again, as it asks, and is never built.
 
 ## Context
 

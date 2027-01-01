@@ -37,6 +37,7 @@ WORKSHOP_WIDE_MODELS = {
     "audit.AuditSettings": "one row of the workshop's own limits, for all its branches (ADR-0024)",
     "billing.BillingSettings": "one row of the workshop's own billing settings, for all its "
     "branches (ADR-0024)",
+    "billing.BillLine": "a row of a bill, which has the branch (ADR-0050)",
     "billing.Payment": "a row of a bill, which has the branch (ADR-0032)",
     "inventory.Category": "the workshop's list, shared by its branches (STOCK-2)",
     "inventory.Product": "a product is shared by the workshop's branches; what moved it has the "

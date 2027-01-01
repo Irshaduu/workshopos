@@ -132,6 +132,7 @@ def test_every_record_kept_for_good_is_guarded_one_by_one_and_many_at_once(our_m
 
     assert {model._meta.label for model in kept} == {
         "audit.Change",
+        "billing.BillLine",
         "workshops.Letterhead",
     }
     for model in kept:

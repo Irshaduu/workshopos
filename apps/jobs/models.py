@@ -23,6 +23,8 @@ from apps.workshops.models import BranchModel, WorkshopModel
 
 NUMBER_LETTERS = "JC"
 MILEAGE_MAX = 2_000_000
+#: The longest job (JOB-34). A bill keeps its words, so its line is as long (SETTLE-74).
+JOB_MAX_LENGTH = 150
 
 
 def number_from(count):
@@ -367,7 +369,7 @@ class JobLine(WorkshopModel):
     job_card = models.ForeignKey(
         JobCard, on_delete=models.PROTECT, related_name="job_lines", verbose_name=_("job card")
     )
-    text = models.CharField(_("job"), max_length=150)
+    text = models.CharField(_("job"), max_length=JOB_MAX_LENGTH)
     # Its Done tick. A new job is not done until someone ticks it, so a bill never shows work
     # that was not done (JOB-68, JOB-69, ADR-0042).
     done = models.BooleanField(_("done"), default=False, db_default=False)

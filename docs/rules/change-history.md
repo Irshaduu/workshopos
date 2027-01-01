@@ -110,9 +110,9 @@ keep that for every money record, in one place.
   window too: "Dated 14 Dec 2026. Office can type or delete money only up to 3 days back. Ask an
   owner." It holds for a payment to a shop, with its discount, for a discount saved alone (SHOP-61),
   and for a part at Cash purchase, with a price or without one: its day there is a money day from
-  the moment it is typed (SHOP-70), so a price emptied first is no way round it. With the bill's own
-  lines (Phase 6) it holds for Cancel bill too, because the job card is settled again on that day
-  (SETTLE-60). A change that keeps the day, like such a part's new price, asks only the window. It
+  the moment it is typed (SHOP-70), so a price emptied first is no way round it. It holds for Cancel
+  bill too, in words of its own, because the job card is settled again on that day (SETTLE-60). A
+  change that keeps the day, like such a part's new price, asks only the window. It
   is judged on the day of the delete, not of the typing (CHANGE-17): what was typed for the last day
   allowed can no longer be typed again tomorrow. *New (decided 2026-12-28): Office could delete a
   payment of 15,000 that an owner had typed that morning for a day 10 days back, and then not type

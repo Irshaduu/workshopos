@@ -31,7 +31,7 @@ and it answers what ADR-0032 and ADR-0043 left open: Change job card is never bu
   worked out from the job card each time it is read, and is no record.
 - **PostgreSQL holds what it can:** a total above zero, and a part's amount that is its quantity times its price, rounded
   half up. A test holds the rest: the lines add up to the total, and so do the payments with the discount.
-- **The settle compares all that it showed,** by one mark of the whole bill, its lines, its figures and its names, and no
+- **The settle compares all that it showed,** by one stamp of the whole bill, its lines, its figures and its names, and no
   longer only the total.
 - **A settled job card is never changed.** A wrong job, price or part on it is put right with Cancel bill: the card opens
   again, is put right, and is settled again with the next number. A mistake in the payments alone stays with Change

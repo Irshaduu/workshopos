@@ -34,10 +34,11 @@ from the running app on a phone, with fake data.*
 - **Each role sees its own work.** Owner, Office and Floor each get their own tabs,
   menu and forms. A field a role may not change is left out of its form, never just
   hidden ([ADR-0026](docs/adr/0026-roles.md)).
-- **Every rupee traced.** A settled bill keeps a frozen copy of the customer and the
-  car as printed. A later change to its money keeps who, when and why, saved in the
-  same transaction. Amounts and dates read the Indian way: 1,50,000.00 and
-  3 Dec 2026 ([ADR-0029](docs/adr/0029-money.md)).
+- **Every rupee traced.** A settled bill keeps its own lines, its total, and a frozen
+  copy of the customer and the car as printed
+  ([ADR-0050](docs/adr/0050-a-settled-bill-keeps-its-own-lines.md)). A later change to
+  its money keeps who, when and why, saved in the same transaction. Amounts and dates
+  read the Indian way: 1,50,000.00 and 3 Dec 2026 ([ADR-0029](docs/adr/0029-money.md)).
 
 ## Built to be trusted
 

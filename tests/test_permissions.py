@@ -204,8 +204,9 @@ MATRIX = {
     # Office and owners change a settled bill's payments; past the edit window the page
     # refuses Office in words, not by role (SETTLE-38, CHANGE-12). A GET shows the bill page.
     "billing:change_payments": OFFICE_AND_OWNERS,
-    # Office and owners cancel a bill settled by mistake; past the edit window the page refuses
-    # Office in words, not by role (SETTLE-60). A GET shows the bill with its question open.
+    # Office and owners cancel a bill settled by mistake; past the edit window, or for a day
+    # too far back, the page refuses Office in words, not by role (SETTLE-60). A GET shows the
+    # bill with its question open.
     "billing:cancel_bill": OFFICE_AND_OWNERS,
     # Only owners open the Workshop profile and save it; a GET of the saving address goes to
     # the page (PROFILE-1, SIGN-38). The logo's picture is for whoever sees a bill too

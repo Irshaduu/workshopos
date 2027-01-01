@@ -15,6 +15,7 @@ from apps.core.quantity import QuantityFormField
 
 #: Decimal columns that are not money, and why.
 NOT_MONEY = {
+    "billing.BillLine.quantity": "how many of a part its bill charged for (SETTLE-74)",
     "inventory.Product.usually_kept": "how many are usually kept, like 20 litres (STOCK-1)",
     "inventory.StockMovement.quantity": "how many came in, were used or were counted (STOCK-7)",
     "inventory.StockMovement.said": "how many the system said before a count (STOCK-12)",

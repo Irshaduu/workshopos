@@ -5,6 +5,7 @@ this file, and it needs neither."""
 
 from collections import Counter
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.db.models import F, OuterRef, Prefetch, Q, Subquery
@@ -351,12 +352,30 @@ def saved_job_card(workshop, branch, key):
     return JobCard.objects.for_workshop(workshop).for_branch(branch).filter(pk=key).first()
 
 
+def charged_jobs(workshop, card):
+    """What this card's bill charges for the work, in the order it prints: the words of each done
+    job with its amount, because a job not done never prints and is never charged (SETTLE-1,
+    JOB-69). Its home is here, under billing, which makes the bill's lines from it (SETTLE-74),
+    because the job card's menu and No charge ask what the card comes to (NOCHARGE-3).
+
+    Until each job has an amount of its own (Phase 6), the first one has the whole labour charge,
+    because a bill prints only the sum. With no job done the charge stands alone, with no words,
+    and the bill prints nothing for it (ADR-0050)."""
+    words = list(
+        JobLine.objects.for_workshop(workshop)
+        .filter(job_card=card, done=True)
+        .order_by("id")
+        .values_list("text", flat=True)
+    )
+    if not words and card.labour:
+        words = [""]
+    return [(text, Decimal("0") if number else card.labour) for number, text in enumerate(words)]
+
+
 def bill_total(workshop, card):
-    """What a job card's bill adds up to, worked out from its rows each time it is read: the
-    labour charge today, and the parts with Phase 6 (SETTLE-3). Never typed, never stored. Its
-    home is here, under billing, because the job card's menu and No charge ask it too
-    (NOCHARGE-3)."""
-    return card.labour
+    """What a job card's bill comes to: all that it charges, added up each time it is read, the
+    jobs today and the parts with Phase 6 (SETTLE-3). Never typed, never stored."""
+    return sum((amount for _words, amount in charged_jobs(workshop, card)), Decimal("0"))
 
 
 def nothing_to_settle(total):
