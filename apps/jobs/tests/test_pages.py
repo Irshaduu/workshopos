@@ -1261,8 +1261,7 @@ def test_known_4_a_new_cards_plate_box_asks_and_a_saved_cards_does_not(client, o
     assert 'hx-sync="this:replace"' in new
     assert '<div class="job-known" id="known-plate" aria-live="polite">' in new
     assert "/static/vendor/htmx/htmx.min.js" in new
-    assert "hx-get" not in saved
-    assert "htmx.min.js" not in saved
+    assert "/job-cards/known-plate/" not in saved
 
 
 def test_known_19_an_error_never_goes_into_a_part_of_a_page_but_a_refused_form_does(client, office):

@@ -1,15 +1,24 @@
 """Which names fit what a person types, for a box that offers names under it (docs/rules/names.md).
 
 One rule for every such box. Each app says which names its own box offers, and in what order; here
-each name only stays or goes. The box itself is NamesBox (apps/core/forms.py).
+each name only stays or goes. The box itself is NamesBox (apps/core/forms.py). A box with too many
+names to show, like a job's, takes them from a ready list and from what its workshop typed
+(apps/core/ready_names.py, apps/core/used_names.py), and a name fits there by the same rule.
 """
 
 import os.path
+from functools import lru_cache
+from typing import NamedTuple
 
 from apps.core.text import is_letter_or_digit, name_key
 
 #: A typed word shorter than this is never read as a slip: too many others are one letter away.
 SHORTEST_SLIP = 4
+
+#: The three ways a name may fit, tried one after the other, each only when the one before it found
+#: nothing (NAME-3, NAME-17): every typed word starts a word of it; the words do so only together,
+#: with a space too many, like dash board; or each of them does but for a slip.
+EACH, TOGETHER, SLIPS = WAYS = range(3)
 
 
 def names_that_fit(typed, names):
@@ -17,30 +26,34 @@ def names_that_fit(typed, names):
     was typed.
 
     A name fits when every typed word starts one of its words, in any order, whatever the capitals
-    and the signs. Only when none does, those come that a small slip hides: one wrong letter in a
-    word, or a space too many or too few. So a slip never brings other names beside the ones a
-    person is looking for.
+    and the signs. Only when none does, those come that a small slip hides: a space too many or too
+    few, or one wrong letter in a word. So a slip never brings other names beside the ones a person
+    is looking for.
     """
-    words = _words(typed)
+    words = words_in(typed)
+    names = list(names)
     if not words:
-        return list(names)
-    read = [(name, *_places(name)) for name in names]
-    return [name for name, text, places in read if _starts_words(words, text, places)] or [
-        name for name, text, places in read if _nearly_starts_words(words, text, places)
-    ]
+        return names
+    for way in WAYS:
+        if found := [name for name in names if fits(words, read(name), way)]:
+            return found
+    return []
 
 
-def _words(typed):
-    """What stands between the spaces and the signs of a typed text, all small, so o-ring and o ring
-    look for the same names."""
-    return "".join(char if is_letter_or_digit(char) else " " for char in name_key(typed)).split()
+class Name(NamedTuple):
+    """A name as typed words are compared with it: its letters and digits with no space, its words,
+    and each place where a typed word may start, with the end of its word."""
+
+    text: str
+    words: tuple
+    places: tuple
 
 
-def _places(name):
-    """A name as one text of letters and digits, and each place in it where a typed word may start,
-    with the end of its word. A word starts after a space or a sign, and at a figure inside one, so
-    benz finds Mercedes-Benz and 220 finds C220d. It ends at a space, so mercedesbenz finds it
-    too."""
+@lru_cache(maxsize=10_000)
+def read(name):
+    """A name, to compare typed words with. A word starts after a space or a sign, and at a figure
+    inside one, so benz finds Mercedes-Benz and 220 finds C220d. It ends at a space, so mercedesbenz
+    finds it too. What was read is kept, because the same names are read again at each key."""
     text, places = "", []
     for word in name_key(name).split():
         starts, before = [], ""
@@ -52,31 +65,52 @@ def _places(name):
                 starts.append(len(text))
             text, before = text + char, char
         places += [(start, len(text)) for start in starts]
-    return text, places
+    return Name(text, tuple(words_in(name)), tuple(places))
 
 
-def _starts_words(words, text, places):
-    return all(_starts_a_word(word, text, places) for word in words)
+def words_in(typed):
+    """What stands between the spaces and the signs of a text, all small, so o-ring and o ring look
+    for the same names."""
+    return "".join(char if is_letter_or_digit(char) else " " for char in name_key(typed)).split()
 
 
-def _starts_a_word(typed, text, places):
-    return any(text.startswith(typed, start) and start + len(typed) <= end for start, end in places)
-
-
-def _nearly_starts_words(words, text, places):
-    """Whether these words are this name but for a small slip: a space too many, like dash board,
-    or for each of them one wrong letter or a space too few, like brakepad."""
-    whole = "".join(words)
-    return any(text.startswith(whole, start) for start, _end in places) or all(
-        _starts_a_word(word, text, places) or _is_a_slip(word, text, places) for word in words
+def fits(words, name, way):
+    """Whether typed words fit a name in one of the three WAYS."""
+    if way == TOGETHER:
+        return start_together(words, name)
+    return all(
+        starts_a_word(word, name) or (way == SLIPS and is_a_slip(word, name)) for word in words
     )
 
 
-def _is_a_slip(typed, text, places):
-    """A short word is no slip, and a figure never is: 530d is another car than 520d."""
+def starts_a_word(typed, name):
+    return any(
+        name.text.startswith(typed, start) and start + len(typed) <= end
+        for start, end in name.places
+    )
+
+
+def start_together(words, name):
+    """Whether these words are one word of a name, or more, typed with a space too many."""
+    return len(words) > 1 and any(
+        name.text.startswith("".join(words), start) for start, _end in name.places
+    )
+
+
+def is_a_slip(typed, name):
+    """Whether a typed word starts a word of this name but for a space too few, like brakepad or
+    wd40, or one wrong letter, or is the plural of one, like bushes. A short word has no wrong
+    letter, and a figure never is one: 530d is another car than 520d."""
+    if any(name.text.startswith(typed, start) for start, _end in name.places):
+        return True
     if len(typed) < SHORTEST_SLIP or any(char.isdecimal() for char in typed):
         return False
-    return any(_is_one_letter_off(typed, text[start:]) for start, _end in places)
+    return any(
+        _is_one_letter_off(typed, name.text[start:])
+        for start, _end in name.places
+        # With one slip, one of its first two letters is still one of theirs: most names stop here.
+        if typed[0] in name.text[start : start + 2] or typed[1] in name.text[start : start + 2]
+    ) or (typed.endswith("es") and starts_a_word(typed[:-2], name))
 
 
 def _is_one_letter_off(typed, text):

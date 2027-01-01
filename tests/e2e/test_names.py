@@ -1,8 +1,9 @@
-"""The names that a box offers as a person types, in a real browser (docs/rules/names.md), on a
-product's Category box: a tap and the keys, a word that is new, the card it is on, a phone's
-keyboard, and answers that come late or not at all. Which names fit is tested in
-apps/core/tests/test_names.py, what this box offers in apps/inventory/tests/, and where its list
-stands in tests/js/name-list.test.js.
+"""The names that a box offers as a person types, in a real browser (docs/rules/names.md). First a
+product's Category box: a tap and the keys, a word that is new, a ready name, the card it is on, a
+phone's keyboard, and answers that come late or not at all. Then a job's, a concern's and a part's
+box, which open only while someone types, with the mark Check spelling. Which names fit is tested in
+apps/core/tests/, what each box offers in its app's tests, and where a list stands in
+tests/js/name-list.test.js.
 """
 
 import contextlib
@@ -16,7 +17,10 @@ from playwright.sync_api import expect
 
 from apps.inventory.models import Product
 from apps.inventory.tests.factories import ProductFactory
-from apps.suppliers.tests.factories import ShopFactory
+from apps.jobs.models import JobCard
+from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
+from apps.suppliers.models import ShopPart
+from apps.suppliers.tests.factories import ShopFactory, ShopPartFactory
 
 CATEGORIES = [
     "AC filter",
@@ -61,6 +65,10 @@ def categories(workshop):
 
 @pytest.fixture
 def card(page, sign_in, office, categories):
+    return open_card(page, sign_in, office)
+
+
+def open_card(page, sign_in, office):
     """New product's card, opened over the Stock list."""
     sign_in(page.context, office)
     page.goto(reverse("inventory:stock_list"))
@@ -81,6 +89,11 @@ def box_and_list(card):
 
 def lit(names):
     return names.get_by_role("option", selected=True)
+
+
+def new(*names):
+    """What the rows of these names say: no category has them yet (NAME-26, NAME-27)."""
+    return [f"New category: {name}" for name in names]
 
 
 def test_name_25_a_tap_shows_every_category_and_a_tap_takes_one(page, card):
@@ -124,7 +137,7 @@ def test_name_26_a_word_that_is_new_says_so_and_is_saved_as_it_was_typed(page, c
     box.press_sequentially("engine oils")
 
     # A near name stands first. Nothing is lit, so Enter would take nothing.
-    rows = ["Engine oil", "New category: engine oils"]
+    rows = ["Engine oil", *new("engine oils")]
     expect(names.get_by_role("option")).to_have_text(rows)
     expect(lit(names)).to_have_count(0)
     expect(card.get_by_role("status")).to_have_text("1 category. New category: engine oils")
@@ -170,7 +183,7 @@ def test_name_1_the_keys_go_through_the_names_and_escape_closes_only_the_list(pa
     # what it always did there.
     box.fill("")
     box.press_sequentially("gre")
-    expect(names.get_by_role("option")).to_have_text(["Grease", "New category: gre"])
+    expect(names.get_by_role("option")).to_have_text(["Grease", *new("Brake grease", "gre")])
     box.press("Enter")
     expect(box).to_have_value("gre")
     expect(names).to_be_hidden()
@@ -249,7 +262,8 @@ def test_name_1_a_late_answer_never_stands_under_another_word(page, card, held):
     with page.expect_request(ASKS_FOR_ALL):
         box.click()
     box.press_sequentially("coo")
-    rows = ["Coolant", "New category: coo"]
+    ready = ["Coolant pipe", "Coolant elbow", "Coolant temperature sensor"]
+    rows = ["Coolant", *new(*ready, "coo")]
     expect(names.get_by_role("option")).to_have_text(rows)
     let_go()
     expect(names.get_by_role("option")).to_have_text(rows)
@@ -268,7 +282,8 @@ def test_name_1_an_arrow_key_before_the_names_lights_one_that_fits_the_word(page
     """Typed fast: the word, the arrow and Enter, before the word's own names are there."""
     box, names = box_and_list(card)
     box.press_sequentially("g")
-    expect(names.get_by_role("option")).to_have_text(["Gear oil", "Grease", "New category: g"])
+    rows = ["Gear oil", "Grease", *new("Glow plug", "Gasket", "g")]
+    expect(names.get_by_role("option")).to_have_text(rows)
     let_go = held(ASKS)
     with page.expect_request(ASKS):
         box.press_sequentially("re")
@@ -285,22 +300,24 @@ def test_name_1_an_arrow_key_before_the_names_lights_one_that_fits_the_word(page
 
 
 def test_name_26_the_row_of_a_new_word_goes_as_soon_as_more_is_typed(page, card, held):
+    """And no other: a tap on a ready name puts that whole name in the box."""
     box, names = box_and_list(card)
     box.press_sequentially("engine")
     rows = names.get_by_role("option")
-    expect(rows).to_have_text(["Engine oil", "New category: engine"])
+    others = ["Engine oil", *new("Engine mount", "Engine flush", "Engine oil additive")]
+    expect(rows).to_have_text([*others, *new("engine")])
     let_go = held(ASKS)
     with page.expect_request(ASKS):
-        box.press_sequentially(" coolant")
-    expect(rows).to_have_text(["Engine oil"])
+        box.press_sequentially(" part")
+    expect(rows).to_have_text(others)
     let_go()
-    expect(rows).to_have_text(["New category: engine coolant"])
+    expect(rows).to_have_text(new("engine part"))
     # With no other row, no empty list stays.
     with page.expect_request(ASKS):
         box.press_sequentially("s")
     expect(names).to_be_hidden()
     let_go()
-    expect(rows).to_have_text(["New category: engine coolants"])
+    expect(rows).to_have_text(new("engine parts"))
 
 
 def test_name_1_a_person_who_went_on_is_not_stopped_by_the_names(page, card, held):
@@ -343,7 +360,58 @@ def test_name_1_an_answer_that_fails_changes_nothing_and_the_next_key_asks_again
 
     page.unroute(ASKS)
     box.press_sequentially("r")
-    expect(names.get_by_role("option")).to_have_text(["Grease", "New category: gr"])
+    rows = ["Grease", *new("Grommet", "Grille", "Brake grease", "gr")]
+    expect(names.get_by_role("option")).to_have_text(rows)
+
+
+def test_name_27_a_ready_name_has_a_plus_and_a_tap_makes_it_a_category(
+    page, sign_in, office, workshop
+):
+    """In a workshop with one category: what it has is no new one, whatever it is called there."""
+    ProductFactory(workshop=workshop, category__name="Brake oil")
+    card = open_card(page, sign_in, office)
+    box, names = box_and_list(card)
+    rows = names.get_by_role("option")
+    plus = rows.filter(has=page.locator("svg"))
+
+    box.press_sequentially("brake fl")
+    own = "Brake oil also called brake fluid"
+    hose = "Brake hose also called brake flexible hose"
+    expect(rows).to_have_text([own, *new("Brake fluid reservoir", hose, "brake fl")])
+    expect(plus).to_have_count(3)
+
+    # The row that says so stays in sight above a phone's keyboard, with all that a typed word
+    # brings. Measured on a phone: 267 pixels are free there, from the box down.
+    box.fill("")
+    box.press_sequentially("c")
+    expect(rows).to_have_count(5)
+    page.evaluate(
+        """box => {
+          const seen = Math.round(box.getBoundingClientRect().bottom) + 267;
+          Object.defineProperty(visualViewport, "height", { configurable: true, value: seen });
+          visualViewport.dispatchEvent(new Event("resize"));
+        }""",
+        box.element_handle(),
+    )
+    stands = names.evaluate(STANDS)
+    assert stands["boxBottom"] < stands["top"] < stands["bottom"] <= stands["boxBottom"] + 267
+    assert stands["shows"] is None
+    expect(rows.last).to_have_text("New category: c")
+    expect(rows.last).to_be_in_viewport(ratio=1)
+
+    # Typed in full it says that it is new in its own place, once, as the ready list spells it.
+    box.fill("")
+    box.press_sequentially("grease")
+    expect(rows).to_have_text(new("Grease", "Brake grease"))
+    rows.first.click()
+    expect(box).to_have_value("Grease")
+    expect(names).to_be_hidden()
+    card.get_by_label("Name").fill("Gulf Crown")
+    card.get_by_label("Unit", exact=True).select_option("kg")
+    card.get_by_label("Usually kept").fill("5")
+    card.get_by_role("button", name="Add product").click()
+    expect(page.get_by_text("Gulf Crown added.")).to_be_visible()
+    assert Product.objects.get(workshop=workshop, name="Gulf Crown").category.name == "Grease"
 
 
 def test_name_25_the_card_on_a_purchase_offers_them_too(
@@ -370,3 +438,205 @@ def test_name_25_the_card_on_a_purchase_offers_them_too(
     card.get_by_role("button", name="Add product").click()
     expect(card).to_be_hidden()
     expect(page.locator(".line", has_text="Gulf Formula")).to_contain_text("Gear oil")
+
+
+# ---------------------------------------------------------------------------------------
+# The boxes with a ready list: a concern, a job and a part
+# ---------------------------------------------------------------------------------------
+
+#: The names that a box with a ready list asks for, and the mark of a word that nobody knows.
+JOB_NAMES = re.compile(r"/job-cards/job-names/")
+JOB_SPELLING = re.compile(r"/job-cards/job-spelling/")
+
+
+@pytest.fixture
+def new_card(page, sign_in, floor):
+    """A new job card's page, as a mechanic opens it."""
+    sign_in(page.context, floor)
+    page.goto(reverse("jobs:new"))
+    expect(page.get_by_label("New job", exact=True)).to_have_attribute("data-htmx-powered", "true")
+    return page
+
+
+def box_in(page, number, rows="job_lines"):
+    """The box of a new row, its list, its mark and its row."""
+    box = page.locator(f'[name="{rows}-{number}-text"]')
+    row = page.locator(".job-row", has=box)
+    return box, row.locator(".name-list"), row.locator(".marked-box__mark"), row
+
+
+def test_name_22_a_jobs_names_open_only_while_someone_types_and_a_tap_takes_one(new_card):
+    box, names, _mark, _row = box_in(new_card, 0)
+    asked = []
+    new_card.on("request", lambda ask: asked.append(ask.url) if JOB_NAMES.search(ask.url) else None)
+
+    # A tap opens nothing, nor does an arrow key: there are far too many names to show.
+    box.click()
+    box.press("ArrowDown")
+    new_card.wait_for_timeout(500)
+    expect(names).to_be_hidden()
+    assert asked == []
+
+    box.press_sequentially("front br")
+    rows = names.get_by_role("option")
+    expect(rows.first).to_have_text("Front brake pad replacement")
+    expect(rows).to_have_count(8)
+    # On a narrow box the list is wider, and whole on the screen.
+    stands = names.evaluate(STANDS)
+    assert stands["left"] == stands["boxLeft"]
+    assert stands["width"] == max(stands["boxWidth"], 288)
+    rows.first.click()
+    expect(box).to_have_value("Front brake pad replacement")
+    expect(names).to_be_hidden()
+
+    # The row that opened under it has names of its own, and the keys take one.
+    second, names, _mark, _row = box_in(new_card, 1)
+    second.click()
+    second.press_sequentially("pollen")
+    expect(names.get_by_role("option").first).to_have_text(
+        "Cabin filter replacement also called pollen filter"
+    )
+    second.press("ArrowDown")
+    second.press("Enter")
+    expect(second).to_have_value("Cabin filter replacement")
+    assert new_card.url.endswith(reverse("jobs:new"))
+
+    # So do the concerns.
+    concern, names, _mark, _row = box_in(new_card, 0, "concerns")
+    concern.click()
+    concern.press_sequentially("ac not")
+    names.get_by_role("option", name="AC not cooling").click()
+    expect(concern).to_have_value("AC not cooling")
+
+
+def test_name_20_the_mark_stands_on_a_box_that_was_left_and_moves_nothing(new_card):
+    box, names, mark, row = box_in(new_card, 0)
+    box.click()
+    box.press_sequentially("Frnt brak pad replacement")
+    below = box_in(new_card, 1)[3]
+    expect(names.get_by_role("option").first).to_have_text("Front brake pad replacement")
+    before = below.bounding_box()
+
+    # Nothing while its person is in the box; then it shows, and the tap that leaves the box never
+    # misses what it is on.
+    expect(mark).to_be_empty()
+    done = row.get_by_role("checkbox")
+    done.click()
+    expect(mark).to_have_text("Check spelling")
+    expect(mark).to_be_visible()
+    expect(done).to_be_checked()
+    assert below.bounding_box() == before
+    # It lies inside its box's row, clear of the next one's box, and a tap on it goes to the box.
+    its, next_box = mark.bounding_box(), box_in(new_card, 1)[0].bounding_box()
+    assert its["y"] + its["height"] < next_box["y"]
+    new_card.mouse.click(its["x"] + its["width"] / 2, its["y"] + 4)
+    expect(box).to_be_focused()
+    expect(mark).to_be_hidden()
+
+    # It was for the word as it was: it goes as soon as more is typed, and a name that is taken asks
+    # again.
+    box.press("End")
+    box.press("x")
+    expect(mark).to_be_empty()
+    box.press("Backspace")
+    names.get_by_role("option", name="Front brake pad replacement").click()
+    box.press("Tab")
+    expect(box).to_have_value("Front brake pad replacement")
+    new_card.wait_for_timeout(300)
+    expect(mark).to_be_empty()
+
+
+def test_name_20_a_late_mark_never_stands_on_a_name_that_was_taken_since(new_card, held):
+    box, names, mark, _row = box_in(new_card, 0)
+    let_go = held(JOB_SPELLING)
+    box.click()
+    box.press_sequentially("Frnt brak pad")
+    with new_card.expect_request(JOB_SPELLING):
+        box.press("Tab")
+    box.click()
+    box.press("End")
+    box.press("Backspace")
+    names.get_by_role("option", name="Front brake pad replacement").click()
+    let_go()
+    expect(box).to_have_value("Front brake pad replacement")
+    expect(mark).to_be_empty()
+
+
+def test_name_20_a_mark_that_cannot_be_asked_for_stops_nothing(new_card, workshop):
+    box, _names, mark, _row = box_in(new_card, 0)
+    new_card.route(JOB_SPELLING, lambda route: route.fulfill(status=500, body="<p>broken</p>"))
+    new_card.get_by_label("Plate Number").fill("KL00AA0001")
+    new_card.get_by_label("Car Brand").fill("BMW")
+    new_card.get_by_label("Car Model").fill("X5")
+    box.click()
+    with new_card.expect_response(JOB_SPELLING):
+        box.press_sequentially("Frnt brak pad")
+        box.press("Tab")
+    expect(mark).to_be_empty()
+    expect(new_card.get_by_text("broken")).to_have_count(0)
+
+    # It never stops a save, and then the server says it as the page opens.
+    new_card.get_by_role("button", name="Save Job Card").click()
+    expect(new_card.get_by_text("saved for KL00AA0001.")).to_be_visible()
+    assert JobCard.objects.get(workshop=workshop).job_lines.get().text == "Frnt brak pad"
+    expect(new_card.get_by_text("Check spelling")).to_be_visible()
+
+
+def test_name_20_a_saved_job_loses_its_mark_when_its_word_is_put_right(
+    page, sign_in, office, workshop
+):
+    card = JobCardFactory(workshop=workshop)
+    JobLineFactory(workshop=workshop, job_card=card, text="Frnt brake pad replacement")
+    sign_in(page.context, office)
+    page.goto(reverse("jobs:edit", kwargs={"key": card.pk}))
+    box = page.get_by_label("Job 1", exact=True)
+    mark = page.locator(".marked-box__mark").first
+    expect(box).to_have_attribute("data-htmx-powered", "true")
+    expect(mark).to_be_visible()
+
+    # By hand. Enter saves the card as it always did, also after an arrow key, which opens nothing
+    # here.
+    box.fill("Front brake pad replacement")
+    with page.expect_response(JOB_SPELLING):
+        box.press("Tab")
+    expect(mark).to_be_empty()
+    box.press("ArrowDown")
+    box.press("Enter")
+    expect(page.get_by_text("updated.")).to_be_visible()
+    expect(page.get_by_text("Check spelling")).to_have_count(0)
+
+
+def test_name_1_floor_adds_a_part_by_the_name_that_it_says(page, sign_in, floor, workshop):
+    ShopFactory(workshop=workshop, name="Kochi Spares")
+    sign_in(page.context, floor)
+    page.goto(reverse("suppliers:parts_in_hand"))
+    page.get_by_text("Add a part").click()
+    page.get_by_label("Shop", exact=True).select_option(label="Kochi Spares")
+    part = page.get_by_label("Part", exact=True)
+    expect(part).to_have_attribute("data-htmx-powered", "true")
+
+    part.click()
+    part.press_sequentially("heater pl")
+    page.get_by_role("option", name="Glow plug").click()
+    expect(part).to_have_value("Glow plug")
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("Glow plug added.")).to_be_visible()
+    assert ShopPart.objects.get(workshop=workshop).name == "Glow plug"
+
+
+def test_name_1_a_parts_card_over_the_page_offers_names_too(page, sign_in, office, workshop):
+    ShopPartFactory(workshop=workshop, name="Frnt brake pad")
+    sign_in(page.context, office)
+    page.goto(reverse("suppliers:parts_in_hand"))
+    page.get_by_label("Change Frnt brake pad").click()
+    card = page.get_by_role("dialog", name="Change the part")
+    box = card.get_by_label("Part", exact=True)
+    expect(box).to_have_attribute("data-htmx-powered", "true")
+    expect(card.get_by_text("Check spelling")).to_be_visible()
+
+    box.fill("")
+    box.press_sequentially("front brake p")
+    card.get_by_role("option", name="Front brake pad").first.click()
+    expect(box).to_have_value("Front brake pad")
+    card.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("Front brake pad updated.")).to_be_visible()

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { heightIn, rowAfter, sideOf } from "../../static/js/name-list.js";
+import { heightIn, rowAfter, sideOf, startOf } from "../../static/js/name-list.js";
 
 // A phone's screen with its keyboard up, as measured on a real one: about 410 pixels show.
 const SCREEN = { top: 0, bottom: 410 };
@@ -51,6 +51,14 @@ test("one that does not fit ends in the middle of a name, which says there are m
 
 test("with no room for half a name it takes all the room there is", () => {
   assert.equal(heightIn(20, 274, [28, 72]), 20);
+});
+
+test("a list starts at its box, and one that is wider moves back until it stands whole on the screen", () => {
+  assert.equal(startOf({ left: 29 }, 288, 375), 29);
+  assert.equal(startOf({ left: 29 }, 342, 375), 25);
+  assert.equal(startOf({ left: 200 }, 288, 375), 79);
+  // A screen narrower than the list cuts its end, never its start.
+  assert.equal(startOf({ left: 29 }, 400, 320), 8);
 });
 
 test("the arrow keys go round, and start at the end they come from", () => {

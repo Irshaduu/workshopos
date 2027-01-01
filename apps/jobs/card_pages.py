@@ -1,6 +1,8 @@
 """What the pages of a job card share (ADR-0005): its one page, new, saved, refused, asking or
 ended, with its menu; and a list of job cards, with its search and its page."""
 
+from functools import partial
+
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import ngettext
@@ -9,6 +11,7 @@ from apps.core.pages import PAGE, list_query, page_number
 from apps.jobs.follow_up_selectors import follow_up_of
 from apps.jobs.forms import CancelForm, NoChargeForm
 from apps.jobs.known_plate_views import known_for
+from apps.jobs.names_selectors import jobs_to_check
 from apps.jobs.selectors import (
     cancelled_step,
     completed_step,
@@ -98,6 +101,9 @@ def card_page(
     settled."""
     bound = forms.main.is_bound
     problems = forms.problems() if bound else []
+    locked = card is not None and card.has_ended
+    if not locked:
+        forms.job_lines.mark(partial(jobs_to_check, request.workshop))
     menu = _card_menu(request, card)
     follow_up = (
         follow_up_of(request.workshop, card)
@@ -177,7 +183,7 @@ def card_page(
         # with a link to its visit when that is in this branch.
         "follow_up": follow_up,
         "follow_up_here": follow_up is not None and follow_up.visit.branch_id == request.branch.pk,
-        "locked": card is not None and card.has_ended,
+        "locked": locked,
         # A completed card's page lights the Completed tab, for a role that has it (JOB-63).
         "own_tab": own_tab_of(card) if card is not None else None,
     }

@@ -416,9 +416,14 @@ def test_shop_32_floors_page_holds_no_price_not_even_in_its_code(client, floor):
         assert marked not in html
     for word in ("Price", "price", "Amount", "Not priced", "Total"):
         assert word not in content(response), word
-    # No door to a shop's page, no pencil, no bin, and not even the script behind them.
-    for door in (LIST, "cell-edit", "/shop-parts/", "asked-card", "htmx.min.js", "hx-get"):
+    # No door to a shop's page, no pencil, no bin, no sum, and not even the script behind them.
+    for door in (LIST, "cell-edit", "/change/", "/delete/", "/shop-parts/sum/", "asked-card"):
         assert door not in html
+    # What its page asks the server is only the names of a part, and how one is spelled (NAME-1).
+    assert set(re.findall(r'hx-get="([^"]*)"', html)) == {
+        "/shop-parts/names/",
+        "/shop-parts/spelling/",
+    }
 
 
 # Add a part.
@@ -572,7 +577,7 @@ def test_shop_37_a_refused_part_opens_the_card_again_with_why_under_the_row(clie
     name = tag(card, '<input type="text" name="name"')
     quantity = tag(card, '<input type="text" name="quantity"')
     assert " autofocus" in name
-    assert 'aria-describedby="add-name_error"' in name
+    assert 'aria-describedby="add-name_error add-name-mark"' in name
     assert " autofocus" not in quantity
     assert 'value="two"' in quantity
     assert 'value="3400"' in card

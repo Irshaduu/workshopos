@@ -20,8 +20,11 @@ the bin only to one that types a shop price: Floor's page has none of them, not 
 {% block page_js %}
   <script src="{% static 'js/box-row.js' %}" type="module"></script>
   <script src="{% static 'js/long-row.js' %}" type="module"></script>
-  {% if perms.suppliers.save_shop_price %}
+  {% if perms.suppliers.save_part_in_hand or perms.suppliers.save_shop_price %}
     <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+    <script src="{% static 'js/name-list.js' %}" type="module"></script>
+  {% endif %}
+  {% if perms.suppliers.save_shop_price %}
     <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>
     <script src="{% static 'suppliers/paid-by.js' %}" type="module"></script>
   {% endif %}

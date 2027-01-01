@@ -157,7 +157,7 @@
 
   <section class="lab-section" aria-labelledby="h-names">
     <h2 id="h-names">Names under a box</h2>
-    <p class="lab-intro">What a box offers as a person types, in a list of our own right under it and as wide as it, the same on every device. It stands over what comes after the box; here it has a place of its own. The server finds the names.</p>
+    <p class="lab-intro">What a box offers as a person types, in a list of our own right under it and as wide as it, or wider when the box is narrow, the same on every device. It stands over what comes after the box; here it has a place of its own. The server finds the names, and says which word nobody knows.</p>
     <div class="card lab-fields">
       <div class="field">
         <p class="lab-label">A tap on an empty box: all its names. The last one is cut in half, so there are more</p>
@@ -180,6 +180,16 @@
         </div>
       </div>
       <div class="field">
+        <p class="lab-label">The ready names under the workshop's own: a plus, because a tap on one makes a new category</p>
+        <label class="field__label" for="n-ready">Category</label>
+        <input class="field__input" id="n-ready" value="eng">
+        <div class="name-list lab-names" role="listbox" aria-label="Choices with the ready names">
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1">Engine oil</button>
+          <button class="name-list__row name-list__new" type="button" role="option" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#plus"></use></svg><span><span class="sr-only">New category: </span>Engine flush</span></button>
+          <button class="name-list__row name-list__new" type="button" role="option" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#plus"></use></svg><span>New category: eng</span></button>
+        </div>
+      </div>
+      <div class="field">
         <p class="lab-label">The name that is in the box already, or the one that the arrow keys are at</p>
         <label class="field__label" for="n-own">Category</label>
         <input class="field__input" id="n-own" value="Engine oil">
@@ -188,6 +198,25 @@
           <button class="name-list__row" type="button" role="option" aria-selected="true" tabindex="-1">Engine oil</button>
           <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1">Gear oil</button>
         </div>
+      </div>
+      <div class="field">
+        <p class="lab-label">A part found by another word that people say for it: its row says which</p>
+        <label class="field__label" for="n-also">Part</label>
+        <input class="field__input" id="n-also" value="axle">
+        <div class="name-list lab-names" role="listbox" aria-label="Choices of the other word">
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1"><span>Drive shaft <span class="name-list__also">also called axle</span></span></button>
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1"><span>CV boot <span class="name-list__also">also called axle boot</span></span></button>
+        </div>
+      </div>
+      <div class="field lab-wide">
+        <p class="lab-label">A word that nobody knows, once the person has left the box. It stops nothing</p>
+        <label class="field__label" for="n-check">Part</label>
+        <span class="marked-box"><input class="field__input" id="n-check" value="Frnt brak pad" aria-describedby="n-check-mark"><span class="marked-box__mark" id="n-check-mark">Check spelling</span></span>
+      </div>
+      <div class="field">
+        <p class="lab-label">The same in a narrow box: on its lower edge, and nothing under it moves</p>
+        <label class="field__label" for="n-check-narrow">Part</label>
+        <span class="marked-box"><input class="field__input" id="n-check-narrow" value="Frnt brak pad" aria-describedby="n-check-narrow-mark"><span class="marked-box__mark" id="n-check-narrow-mark">Check spelling</span></span>
       </div>
     </div>
   </section>

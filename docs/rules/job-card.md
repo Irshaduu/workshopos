@@ -253,9 +253,10 @@ Built with Job amounts (Phase 6), which take the place of the one labour charge 
   Front brake pad replacement, so it reads right on the job card before the work and on
   the bill after it. A job may be written at any time: after the inspection, before the
   work, or after it. A job holds up to 150 characters, a concern up to 255. Spaces at the
-  ends and double spaces go. *v1, changed: v1 wrote what was done, after the work, under
-  Job Performed, and a concern had no limit. The bill keeps the heading Job Performed
-  (SETTLE-6).*
+  ends and double spaces go. Both boxes offer names as they are typed, and a job with a word
+  that nobody knows has a small mark (`docs/rules/names.md`). *v1, changed: v1 wrote what was
+  done, after the work, under Job Performed, and a concern had no limit. The bill keeps the
+  heading Job Performed (SETTLE-6).*
 - **JOB-35** Each list keeps one open, empty row at its end, and typing into it opens
   the next, so there are no Add buttons. An untouched open row is never saved. A status
   or a tick alone is not typing, and an open row's status stays grey. With no script, one

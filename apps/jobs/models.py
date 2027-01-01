@@ -23,8 +23,10 @@ from apps.workshops.models import BranchModel, WorkshopModel
 
 NUMBER_LETTERS = "JC"
 MILEAGE_MAX = 2_000_000
-#: The longest job (JOB-34). A bill keeps its words, so its line is as long (SETTLE-74).
+#: The longest job and the longest concern (JOB-34). A bill keeps a job's words, so its line is as
+#: long (SETTLE-74).
 JOB_MAX_LENGTH = 150
+CONCERN_MAX_LENGTH = 255
 
 
 def number_from(count):
@@ -332,7 +334,7 @@ class Concern(WorkshopModel):
     job_card = models.ForeignKey(
         JobCard, on_delete=models.PROTECT, related_name="concerns", verbose_name=_("job card")
     )
-    text = models.CharField(_("concern"), max_length=255)
+    text = models.CharField(_("concern"), max_length=CONCERN_MAX_LENGTH)
     status = models.CharField(
         _("status"),
         max_length=20,

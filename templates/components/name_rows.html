@@ -1,0 +1,4 @@
+{% load i18n %}
+{% comment %}The names that fit what was typed, for a box's list (names_box.html).{% endcomment %}
+{% for offered in names %}<button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1" data-name="{{ offered.name }}"><span>{% include "components/offered_name.html" %}</span></button>{% endfor %}
+<span data-says="{% blocktranslate count names=names|length %}{{ names }} name{% plural %}{{ names }} names{% endblocktranslate %}" hidden></span>

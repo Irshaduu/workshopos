@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}
+A name in a row of a list (NameOffered, apps/core/ready_names.py). One that another name found says which, because
+the two may share no letter: pollen filter finds Cabin filter (NAME-15).
+{% endcomment %}{{ offered.name }}{% if offered.also %} <span class="name-list__also">{% blocktranslate with also=offered.also %}also called {{ also }}{% endblocktranslate %}</span>{% endif %}

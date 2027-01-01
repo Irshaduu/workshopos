@@ -76,9 +76,9 @@ def text_box(**attrs):
     return forms.TextInput(attrs=_box_attrs(attrs))
 
 
-def names_box(page, **attrs):
-    """The same box, which offers names as a person types. `page` answers with them."""
-    return NamesBox(page, attrs=_box_attrs(attrs))
+def names_box(page, *, shows_all=True, spelling=None, **attrs):
+    """The same box, which offers names as a person types (NamesBox)."""
+    return NamesBox(page, shows_all=shows_all, spelling=spelling, attrs=_box_attrs(attrs))
 
 
 def _box_attrs(attrs):
@@ -89,19 +89,34 @@ class NamesBox(forms.TextInput):
     """A box for words that offers names under it as a person types (docs/rules/names.md, NAME-1),
     in a list of our own: the browser's own one stands above the keyboard on a phone.
 
-    The list comes with the box, wherever a form shows it (templates/components/name_list.html), and
-    static/js/name-list.js opens it. Its `page` answers a typed word with the names that fit, and an
-    ask with nothing typed with all it offers, because a tap on the box shows those. A newer ask of
-    either kind stops an older one. With no script it is a plain box."""
+    The list comes with the box, wherever a form shows it (templates/components/names_box.html), and
+    static/js/name-list.js opens it. Its `page` answers a typed word with the names that fit. With
+    `shows_all` a tap on the box asks with nothing typed, and the page answers with all it offers; a
+    box with too many names for that, like a job's, opens only while someone types (NAME-22). A
+    newer ask of either kind stops an older one. With no script it is a plain box.
 
-    def __init__(self, page, attrs=None):
+    `spelling` is the page that says whether a word in the box is one that nobody knows, for its
+    mark, Check spelling (NAME-20)."""
+
+    #: Whether the mark stands in the box as its page opens.
+    to_check = False
+    #: Off where nobody may type, like on a settled job card: a plain box then.
+    offers_names = True
+
+    def __init__(self, page, *, shows_all=True, spelling=None, attrs=None):
         super().__init__(attrs)
-        self.page = page
+        self.page, self.shows_all, self.spelling = page, shows_all, spelling
 
     def get_context(self, name, value, attrs):
         context = super().get_context(name, value, attrs)
+        if not self.offers_names:
+            return context
         box = context["widget"]["attrs"]
-        names = _names_of(box["id"])
+        names = f"{box['id']}-names"
+        if self.spelling:
+            # After an error or a hint of its own. While there is no mark it says nothing.
+            said = [box.get("aria-describedby"), f"{box['id']}-mark"]
+            box["aria-describedby"] = " ".join(filter(None, said))
         box |= {
             "role": "combobox",
             "aria-autocomplete": "list",
@@ -117,14 +132,20 @@ class NamesBox(forms.TextInput):
         return context
 
     def render(self, name, value, attrs=None, renderer=None):
-        names = {"id": _names_of(attrs["id"]), "address": reverse(self.page)}
-        names_list = render_to_string("components/name_list.html", names)
-        return super().render(name, value, attrs, renderer) + names_list
-
-
-def _names_of(box_id):
-    """The id of the list that belongs to a box."""
-    return f"{box_id}-names"
+        box = super().render(name, value, attrs, renderer)
+        if not self.offers_names:
+            return box
+        return render_to_string(
+            "components/names_box.html",
+            {
+                "box": box,
+                "id": attrs["id"],
+                "page": reverse(self.page),
+                "shows_all": self.shows_all,
+                "spelling": self.spelling and reverse(self.spelling),
+                "to_check": self.to_check,
+            },
+        )
 
 
 def refuse(form, refusal):

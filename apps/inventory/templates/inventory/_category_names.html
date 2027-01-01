@@ -1,9 +1,10 @@
 {% load i18n static %}
 {% comment %}
-What the Category box of a product's card offers, for its list (templates/components/name_list.html): the
-categories that fit, from A to Z (NAME-25), and last, when the word typed is no category yet, that it makes a
-new one (NAME-26). That row only says so: with a tap on it or with none, the word is saved as it was typed.
+What the Category box of a product's card offers, for its list (templates/components/names_box.html): the
+workshop's own categories that fit (NAME-25), then the ready names that fit, each with a plus, because a tap on
+one makes a new category (NAME-27), and the word typed when it is no category yet (NAME-26). That row only says
+so, because the word is saved as it was typed with no tap too; a tap gives a ready name the list's capitals. Its
+data-typed tells name-list.js to take it off as soon as more is typed.
 {% endcomment %}
-{% for name in offered.names %}<button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1" data-name="{{ name }}">{{ name }}</button>{% endfor %}
-{% if offered.new %}<button class="name-list__row name-list__new" type="button" role="option" aria-selected="false" tabindex="-1" data-name="{{ offered.new }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg><span>{% blocktranslate with name=offered.new %}New category: {{ name }}{% endblocktranslate %}</span></button>{% endif %}
-<span data-says="{% blocktranslate count names=offered.names|length %}{{ names }} category{% plural %}{{ names }} categories{% endblocktranslate %}{% if offered.new %}. {% blocktranslate with name=offered.new %}New category: {{ name }}{% endblocktranslate %}{% endif %}" hidden></span>
+{% for row in offered.rows %}<button class="name-list__row{% if row.is_new %} name-list__new{% endif %}" type="button" role="option" aria-selected="false" tabindex="-1" data-name="{{ row.name }}"{% if row.is_typed %} data-typed{% endif %}>{% if row.is_new %}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg>{% endif %}<span>{% if row.is_typed %}{% blocktranslate with name=row.name %}New category: {{ name }}{% endblocktranslate %}{% else %}{% if row.is_new %}<span class="sr-only">{% translate "New category:" %} </span>{% endif %}{% include "components/offered_name.html" with offered=row %}{% endif %}</span></button>{% endfor %}
+<span data-says="{% blocktranslate count names=offered.there|length %}{{ names }} category{% plural %}{{ names }} categories{% endblocktranslate %}{% if offered.ready %}. {% blocktranslate count names=offered.ready|length %}{{ names }} name for a new one{% plural %}{{ names }} names for a new one{% endblocktranslate %}{% endif %}{% if offered.typed %}. {% blocktranslate with name=offered.typed.name %}New category: {{ name }}{% endblocktranslate %}{% endif %}" hidden></span>

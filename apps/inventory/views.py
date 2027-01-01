@@ -42,7 +42,6 @@ from apps.inventory.selectors import (
     SHOW,
     CountLook,
     Prices,
-    categories_offered,
     count_history_for,
     count_was_saved,
     has_moved,
@@ -165,15 +164,6 @@ def change_category(request):
             return redirect(STOCK_LIST)
     point_at_the_problem(form)
     return _list_page(request, category=card, category_open=True)
-
-
-@page("stock_list", "inventory.see_stock")
-@require_GET
-def category_names(request):
-    """What the Category box of a product's card offers, as it is typed, or all of it with nothing
-    typed, for every card that has the box (NAME-25, NAME-26)."""
-    offered = categories_offered(request.workshop, request.GET.get("category", ""))
-    return render(request, "inventory/_category_names.html", {"offered": offered})
 
 
 @dataclass(frozen=True)

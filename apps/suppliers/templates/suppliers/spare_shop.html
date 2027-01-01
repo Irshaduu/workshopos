@@ -4,7 +4,8 @@
 A spare shop's page: what it has of its own (suppliers/shop.html has the rest). It counts its parts, as
 Items, and its purchase history is a table of them (suppliers/_history.html). Cash purchase is one too.
 {% endcomment %}
-{% block bought_js %}<script src="{% static 'suppliers/paid-by.js' %}" type="module"></script>{% endblock %}
+{% block bought_js %}<script src="{% static 'suppliers/paid-by.js' %}" type="module"></script>
+  <script src="{% static 'js/name-list.js' %}" type="module"></script>{% endblock %}
 {% block list_name %}{% translate "Spare shops" %}{% endblock %}
 {% block sign %}{% if shop.is_cash_purchase %}hand-coins{% else %}cog{% endif %}{% endblock %}
 {% block counted %}<div class="tile"><dt>{% translate "Items" %}</dt><dd class="num">{{ money.items|floatformat:"0g" }}</dd></div>{% endblock %}

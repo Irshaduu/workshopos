@@ -138,9 +138,12 @@ function openTheNextRow(list, row) {
   const blank = section.querySelector("template[data-row-template]");
   const holder = document.createElement("template");
   holder.innerHTML = numbered(blank.innerHTML, count.value);
+  const next = holder.content.firstElementChild;
   row.classList.remove("is-open");
-  list.append(holder.content);
+  list.append(next);
   count.value = String(Number(count.value) + 1);
+  // Its box asks the server for names too, like the rows that the page came with (NAME-1).
+  window.htmx.process(next);
 }
 
 function startPage(form) {

@@ -64,6 +64,7 @@ from apps.suppliers.models import (
     ShopPart,
     ShopPayment,
 )
+from apps.suppliers.names_selectors import part_to_check
 from apps.suppliers.selectors import (
     MONEY_RECORDS,
     STATEMENT_LINES,
@@ -816,13 +817,21 @@ def _part_repeat(request, saved):
     return redirect("suppliers:parts_in_hand")
 
 
+def _mark_the_name(request, form):
+    """Puts the mark Check spelling on a part's name that has a word that nobody knows (NAME-20)."""
+    name = form["name"].value() or ""
+    form.fields["name"].widget.to_check = part_to_check(request.workshop, name)
+
+
 def _hand_page(request, new_key=None, form=None, *, add_open=False, asked_card=None):
     """Parts in hand: Add a part, closed until it is tapped, then a card for each shop (SHOP-35 to
     SHOP-37), with a part's card over it when one is open."""
+    form = form or _add_form(request)
+    _mark_the_name(request, form)
     context = {
         "in_hand": parts_in_hand_for(request.workshop, request.branch),
         "new_key": new_key or uuid.uuid7(),
-        "form": form or _add_form(request),
+        "form": form,
         "add_open": add_open,
         "asked_card": asked_card,
         "own_tab": "suppliers:parts_in_hand",
@@ -1147,6 +1156,7 @@ def part_sum(request):
 
 
 def _change_card(request, part, form, change_key, behind, *, changed_first=False):
+    _mark_the_name(request, form)
     return AskedCard(
         CHANGE_CARD,
         behind,

@@ -87,6 +87,8 @@ class RowList:
                 use_required_attribute=False,
             )
             form.key = row.pk
+            # Nobody types on an ended card, so its boxes offer no names.
+            form.fields[form.named_by].widget.offers_names = not locked
             label(form, words, number)
             saved.append(form)
         new = None if locked else new_rows(data, prefix=f"{word}s")
@@ -124,6 +126,14 @@ class RowList:
 
     def forms(self):
         return [*self.saved, *(self.new.forms if self.new is not None else [])]
+
+    def mark(self, to_check):
+        """Puts the mark Check spelling on each row whose name needs it, as the page shows it, saved
+        or just typed. `to_check` is asked once, for all of them (NAME-20)."""
+        shown = [(form, form[form.named_by].value() or "") for form in self.forms()]
+        wrong = to_check({name for _form, name in shown})
+        for form, name in shown:
+            form.fields[form.named_by].widget.to_check = name in wrong
 
 
 def label(form, words, number=None):

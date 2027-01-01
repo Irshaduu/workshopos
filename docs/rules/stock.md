@@ -40,14 +40,15 @@ Built with the products. The selling price on a product's card comes with the co
   held 100. Decided 2026-12-23: the box had piece chosen already, so 10 litres of a new oil were
   saved as 10 pieces, for ever.*
 - **STOCK-2** The category is the word the customer's bill prints, like Engine oil, never the brand
-  (PRINT-23). It is chosen or typed on the product's card, whose box offers those there are and says
-  when a word is a new one (NAME-25 and NAME-26, `docs/rules/names.md`). It has no page: a category
-  with no product shows nowhere, and takes the spelling typed when it is used again. Change a
-  category, in the Stock list's three dots, gives one a new name for every product in it, and its
-  own name in other capitals is just saved. A name that is there already asks first: "Engine oil is
-  already there. Move 3 products to it?" The move is refused, naming the products, when both
-  categories hold a product of one name (STOCK-3). *v1, changed: v1 had a page of categories, with
-  add, edit and delete, and refused every name that was there.*
+  (PRINT-23). It is chosen or typed on the product's card, whose box offers those there are, then
+  the ready part names, and says when a word is a new one (NAME-25 to NAME-27,
+  `docs/rules/names.md`). It has no page: a category with no product shows nowhere, and takes the
+  spelling typed when it is used again. Change a category, in the Stock list's three dots, gives one
+  a new name for every product in it, and its own name in other capitals is just saved. A name that
+  is there already asks first: "Engine oil is already there. Move 3 products to it?" The move is
+  refused, naming the products, when both categories hold a product of one name (STOCK-3). *v1,
+  changed: v1 had a page of categories, with add, edit and delete, and refused every name that was
+  there.*
 - **STOCK-3** Two products of one category never share a name, whatever the capitals or the way a
   device stores its letters. A turned-off product's name counts too, and PostgreSQL holds it. A name
   that only looks like another's asks first, because one product typed twice splits its number and

@@ -27,7 +27,6 @@ pytestmark = pytest.mark.django_db
 
 LIST = "/stock/"
 CHANGE_CATEGORY = "/stock/change-category/"
-NAMES = "/stock/category-names/"
 FROM_HTMX = {"HX-Request": "true"}
 
 
@@ -553,37 +552,7 @@ def test_stock_3_a_name_in_another_category_asks_and_each_answer_works(client, o
     assert products(office).get(pk=key).category.name == "Spark plug"
 
 
-# What the Category box offers.
-
-
-def rows_offered(response):
-    """Each row of the list: what it says, and the name that a tap on it puts in the box."""
-    rows = re.findall(r"<button[^>]*>.*?</button>", response.text, re.DOTALL)
-    assert all('type="button" role="option"' in row for row in rows)
-    return [(words_of(row), re.search(r'data-name="([^"]*)"', row)[1]) for row in rows]
-
-
-def test_name_25_and_26_the_box_is_answered_with_the_categories_and_what_is_new(client, office):
-    a_product(office)
-    a_product(office, "Mann HU 816 x", "Oil filter")
-
-    everything = client.get(NAMES, headers=FROM_HTMX)
-    assert rows_offered(everything) == [("Engine oil", "Engine oil"), ("Oil filter", "Oil filter")]
-    assert 'data-says="2 categories"' in everything.text
-
-    a_new_one = client.get(NAMES, {"category": " Engine  oils"}, headers=FROM_HTMX)
-    assert rows_offered(a_new_one) == [
-        ("Engine oil", "Engine oil"),
-        ("New category: Engine oils", "Engine oils"),
-    ]
-    assert 'data-says="1 category. New category: Engine oils"' in a_new_one.text
-
-
-def test_name_26_a_typed_word_is_never_html(client, office):
-    answer = client.get(NAMES, {"category": '"><b>Oil</b>'}, headers=FROM_HTMX)
-
-    assert "<b>" not in answer.text
-    assert 'data-name="&quot;&gt;&lt;b&gt;Oil&lt;/b&gt;"' in answer.text
+# The Category box on each card. What it offers: test_names.py.
 
 
 @pytest.mark.parametrize("card", ["new-product", "edit-product"])
