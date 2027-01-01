@@ -61,6 +61,7 @@ NOT_A_PAGE = {
     "jobs:known_plate": "a part of the job card's page, for the plate lookup (KNOWN-19)",
     "billing:bill_pdf": "the bill's PDF, a file and not a page (PRINT-1)",
     "billing:logo": "a letterhead's logo, a picture and not a page (PROFILE-17)",
+    "inventory:category_names": "the names a product's Category box offers (NAME-25)",
     "inventory:count_difference": "the line in a count's card, as its number is typed (STOCK-9)",
     "suppliers:part_sum": "the sum inside a part's card, as it is typed (SHOP-24)",
     "suppliers:what_is_left": "the line under Record a payment, as it is typed (SHOP-89)",
@@ -291,6 +292,8 @@ MATRIX = {
     "inventory:product": EVERY_ROLE_OPENS,
     "inventory:new_product": OFFICE_AND_OWNERS,
     "inventory:change_category": OFFICE_AND_OWNERS,
+    # Only Office and owners have the box, and every role sees the same names on the Stock list.
+    "inventory:category_names": EVERY_ROLE_OPENS,
     "inventory:edit_product": OFFICE_AND_OWNERS,
     "inventory:keep_selling_price": OFFICE_AND_OWNERS,
     "inventory:turn_off_product": OFFICE_AND_OWNERS,

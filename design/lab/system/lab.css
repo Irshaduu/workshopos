@@ -49,6 +49,16 @@
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   }
 
+  /* The names under a box, standing still: in the app the browser puts them over the page */
+  .lab-names {
+    position: static;
+    margin-top: var(--space-2);
+  }
+
+  .lab-names--more {
+    max-height: calc(3.5 * var(--tap-min) + var(--space-1));
+  }
+
   /* Figure tiles: side by side, one a row on a phone */
   .lab-tiles {
     display: grid;

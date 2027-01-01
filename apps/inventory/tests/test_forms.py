@@ -48,8 +48,8 @@ def test_stock_1_a_new_product_starts_with_its_category_and_no_unit_chosen():
     # kg, as beside a quantity, so a unit has one word (STOCK-4).
     assert options_of(form["unit"]) == ["Choose", "piece", "litre", "kg", "metre"]
     assert '<option value="" selected' in str(form["unit"])
-    # The categories there are, offered as the box is typed (STOCK-2).
-    assert 'list="product-categories"' in str(form["category"])
+    # It offers the categories there are, under the box (NAME-25).
+    assert 'hx-get="/stock/category-names/"' in str(form["category"])
 
 
 def test_stock_1_nothing_says_a_unit_until_one_is_chosen():

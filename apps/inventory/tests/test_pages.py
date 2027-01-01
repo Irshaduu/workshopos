@@ -27,6 +27,7 @@ pytestmark = pytest.mark.django_db
 
 LIST = "/stock/"
 CHANGE_CATEGORY = "/stock/change-category/"
+NAMES = "/stock/category-names/"
 FROM_HTMX = {"HX-Request": "true"}
 
 
@@ -552,14 +553,58 @@ def test_stock_3_a_name_in_another_category_asks_and_each_answer_works(client, o
     assert products(office).get(pk=key).category.name == "Spark plug"
 
 
-def test_stock_2_the_card_offers_the_categories_there_are(client, office):
+# What the Category box offers.
+
+
+def rows_offered(response):
+    """Each row of the list: what it says, and the name that a tap on it puts in the box."""
+    rows = re.findall(r"<button[^>]*>.*?</button>", response.text, re.DOTALL)
+    assert all('type="button" role="option"' in row for row in rows)
+    return [(words_of(row), re.search(r'data-name="([^"]*)"', row)[1]) for row in rows]
+
+
+def test_name_25_and_26_the_box_is_answered_with_the_categories_and_what_is_new(client, office):
     a_product(office)
-    CategoryFactory(workshop=office.workshop, name="Nothing in it")
+    a_product(office, "Mann HU 816 x", "Oil filter")
 
-    card = card_of(content(client.get(LIST)), "new-product")
+    everything = client.get(NAMES, headers=FROM_HTMX)
+    assert rows_offered(everything) == [("Engine oil", "Engine oil"), ("Oil filter", "Oil filter")]
+    assert 'data-says="2 categories"' in everything.text
 
-    offered = part_of(card, '<datalist id="product-categories">', "</datalist>")
-    assert re.findall(r'value="([^"]+)"', offered) == ["Engine oil"]
+    a_new_one = client.get(NAMES, {"category": " Engine  oils"}, headers=FROM_HTMX)
+    assert rows_offered(a_new_one) == [
+        ("Engine oil", "Engine oil"),
+        ("New category: Engine oils", "Engine oils"),
+    ]
+    assert 'data-says="1 category. New category: Engine oils"' in a_new_one.text
+
+
+def test_name_26_a_typed_word_is_never_html(client, office):
+    answer = client.get(NAMES, {"category": '"><b>Oil</b>'}, headers=FROM_HTMX)
+
+    assert "<b>" not in answer.text
+    assert 'data-name="&quot;&gt;&lt;b&gt;Oil&lt;/b&gt;"' in answer.text
+
+
+@pytest.mark.parametrize("card", ["new-product", "edit-product"])
+def test_name_25_each_card_has_the_box_with_its_list_and_their_script(client, office, card):
+    product = a_product(office)
+    address_of_it = LIST if card == "new-product" else address("product", product)
+
+    html = client.get(address_of_it).text
+
+    box = re.search(r'<input[^>]*name="category"[^>]*>', card_of(html, card))[0]
+    names = re.search(r'aria-controls="([^"]+)"', box)[1]
+    assert f'id="{names}" role="listbox"' in card_of(html, card)
+    for script in ("vendor/htmx/htmx.min.js", "js/name-list.js"):
+        assert f'src="/static/{script}"' in html
+    # Its names come only once they are asked for.
+    assert 'role="option"' not in html
+
+
+def test_name_25_a_first_product_has_them_too(client, office):
+    """An empty Stock list has no search, which brings htmx on a full one."""
+    assert 'src="/static/vendor/htmx/htmx.min.js"' in client.get(LIST).text
 
 
 # Change a category.

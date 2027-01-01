@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.money import rounded, whole_percent
+from apps.core.names import names_that_fit
 from apps.core.pages import Chip, list_query, one_page
 from apps.core.quantity import QUANTITY_PLACES, quantity_words
 from apps.core.text import kept_as_typed, letters_and_digits
@@ -123,6 +124,27 @@ def categories_with_products(workshop):
     so the ones to choose from (STOCK-2)."""
     used = Product.objects.for_workshop(workshop).values("category")
     return Category.objects.for_workshop(workshop).filter(pk__in=used).order_by(Lower("name"))
+
+
+@dataclass(frozen=True)
+class CategoriesOffered:
+    """What the Category box of a product's card offers (NAME-25, NAME-26)."""
+
+    names: list[str]
+    #: What was typed, as it would be kept, when no category a person can see has that name.
+    new: str = ""
+
+
+def categories_offered(workshop, typed):
+    """The categories that fit what was typed, from A to Z, or all of them while nothing is
+    (NAME-25). A name that none of them has is a new category, and is said to be one before it is
+    saved, as the save would read it (NAME-26, STOCK-2)."""
+    there = list(categories_with_products(workshop))
+    name = kept_as_typed(typed)
+    return CategoriesOffered(
+        names=names_that_fit(name, [category.name for category in there]),
+        new="" if category_named(workshop, name) in there else name,
+    )
 
 
 # ---------------------------------------------------------------------------------------

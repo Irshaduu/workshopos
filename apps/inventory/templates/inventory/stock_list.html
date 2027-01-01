@@ -19,10 +19,13 @@ of the status line, and puts them in place; the head stays.
   <link rel="stylesheet" href="{% static 'inventory/stock.css' %}">
 {% endblock %}
 {% block page_js %}
-  {% if listing.count %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
+  {% if listing.count or perms.inventory.save_product %}<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>{% endif %}
   <script src="{% static 'js/card-menu.js' %}" type="module"></script>
   <script src="{% static 'js/chips.js' %}" type="module"></script>
-  {% if perms.inventory.save_product %}<script src="{% static 'inventory/unit.js' %}" type="module"></script>{% endif %}
+  {% if perms.inventory.save_product %}
+    <script src="{% static 'js/name-list.js' %}" type="module"></script>
+    <script src="{% static 'inventory/unit.js' %}" type="module"></script>
+  {% endif %}
 {% endblock %}
 
 {% block content %}

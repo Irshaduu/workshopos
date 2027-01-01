@@ -231,7 +231,7 @@ the discount, and the bill is final.
 - **SETTLE-34** A settled bill keeps its own copy of what it prints about the customer and
   the car: the customer's name, the car's brand and model, the plate the job card came with,
   and the visit's mileage (JOB-22). A later change to those records, like a name fixed on
-  another card, the car's next visit, a renamed brand (Master lists, Phase 6), a customer's
+  another card, the car's next visit, a renamed brand (Brands and models, Phase 6), a customer's
   request to delete their data, or a plate changed on the job card after its bill was cancelled
   (SETTLE-59), never changes a settled bill. *New. The plate was added with Cancel bill
   (ADR-0043), because a cancel opens the job card to changes, and the mileage with the bill's

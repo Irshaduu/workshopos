@@ -52,7 +52,7 @@ workshopos/
 
 | App | Holds |
 |---|---|
-| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the guard of a record that is kept for good, the stamp of what a page showed, the Indian formats, how a typed number is read (ADR-0047), money with its one rule for rounding and the ways it is paid, a quantity's box and its words, a typed day, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
+| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the guard of a record that is kept for good, the stamp of what a page showed, the Indian formats, how a typed number is read (ADR-0047), money with its one rule for rounding and the ways it is paid, a quantity's box and its words, a typed day, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a box that offers names and which names fit (`docs/rules/names.md`), a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
 | `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, each branch's letterhead with its logo (ADR-0040), status, the module list and switches (ADR-0011) |
 | `accounts` | users, memberships, roles, platform staff, login security, devices (each browser's session, ADR-0027) |
 | `audit` | change history: deleted, edited, back-dated |
@@ -312,7 +312,6 @@ How each workshop's data stays its own: ADR-0023.
 | Cashbook, owner withdrawals | `finance` |
 | Staff roster, salary and advances | `staff` |
 | Car profiles, brands and models, chassis code and VIN | `vehicles` |
-| Spare-part and concern master lists | `jobs` |
 | Profit, cash tracking, deep analysis, dashboard, live report | `reports` |
 | Deletion, edit and back-dated history | `audit` |
 | Notifications, web push, email | `notifications` |
@@ -333,6 +332,10 @@ How each workshop's data stays its own: ADR-0023.
 - a module left by choice: Fleet accounts (`BulkPayer`, `BulkPaymentHistory`
   and their pages, the old `bulk_payments.html` too). A company is a customer
   with many cars, and Pay later covers a bill paid in parts (`docs/MODULES.md`)
+- a page left by choice: the master lists of spare parts and concerns
+  (`SparePart`, `ConcernSolution`), with their rename, merge and delete. Names
+  come from a ready list and from the job cards themselves, so no list has to be
+  cleaned (`docs/rules/names.md`)
 - a module left by choice: Deposit & Rent (`RentRate`, `RentDeposit` and their
   page). Each rent payment is a line in the Cashbook, so a sum has one place
   (`docs/MODULES.md`). A month's profit then shows the rent paid in that month,

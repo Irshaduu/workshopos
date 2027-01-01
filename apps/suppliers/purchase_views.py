@@ -36,7 +36,6 @@ from apps.core.htmx import asks_for_a_part
 from apps.core.text import kept_as_typed
 from apps.inventory.forms import StockSearchForm, product_form
 from apps.inventory.selectors import (
-    categories_with_products,
     product_of,
     products_found,
     saved_product,
@@ -325,7 +324,6 @@ def _product_card(request, shop_key, new_key, form, same_name=None):
     context = {
         "form": form,
         "same_name": same_name,
-        "categories": categories_with_products(request.workshop),
         "card_address": address,
     }
     return render(request, "suppliers/_new_product.html", context)

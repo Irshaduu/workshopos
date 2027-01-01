@@ -57,6 +57,14 @@ repos:
         args: [--ignore-case]
         entry: '\stype\s*=\s*["'']?number'
         files: \.html$
+      # A phone shows that list above its keyboard, and on an iPhone it can hide what is typed. The
+      # names a box offers stand under it, in a list of our own (docs/rules/names.md).
+      - id: no-browser-list
+        name: no list of the browser's own in HTML (names_box() instead, NAME-1)
+        language: pygrep
+        args: [--ignore-case]
+        entry: '<datalist\b'
+        files: \.html$
       - id: plain-commit-message
         name: plain writing in the commit message (no symbols, no he or his)
         language: pygrep

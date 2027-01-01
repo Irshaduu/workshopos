@@ -5,12 +5,14 @@ ListSearchForm its search. WordsField is a box for words, read as they are kept.
 for a form whose money day has the chip that says Today. old_form_words() says what an old form did
 not save, opened_with() reads what a box held when its page opened, refuse() shows why a service
 refused, beside the box it is about, and point_at_the_problem() gives the first wrong box the
-keyboard, or point_at_the_question() the question.
+keyboard, or point_at_the_question() the question. NamesBox is a box that offers names under it
+as a person types.
 """
 
 import uuid
 
 from django import forms
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -71,7 +73,58 @@ class OpensOnToday:
 
 def text_box(**attrs):
     """A box in a card over the page, with no suggestions from the browser."""
-    return forms.TextInput(attrs={"class": "field__input", "autocomplete": "off", **attrs})
+    return forms.TextInput(attrs=_box_attrs(attrs))
+
+
+def names_box(page, **attrs):
+    """The same box, which offers names as a person types. `page` answers with them."""
+    return NamesBox(page, attrs=_box_attrs(attrs))
+
+
+def _box_attrs(attrs):
+    return {"class": "field__input", "autocomplete": "off", **attrs}
+
+
+class NamesBox(forms.TextInput):
+    """A box for words that offers names under it as a person types (docs/rules/names.md, NAME-1),
+    in a list of our own: the browser's own one stands above the keyboard on a phone.
+
+    The list comes with the box, wherever a form shows it (templates/components/name_list.html), and
+    static/js/name-list.js opens it. Its `page` answers a typed word with the names that fit, and an
+    ask with nothing typed with all it offers, because a tap on the box shows those. A newer ask of
+    either kind stops an older one. With no script it is a plain box."""
+
+    def __init__(self, page, attrs=None):
+        super().__init__(attrs)
+        self.page = page
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        box = context["widget"]["attrs"]
+        names = _names_of(box["id"])
+        box |= {
+            "role": "combobox",
+            "aria-autocomplete": "list",
+            "aria-expanded": "false",
+            "aria-controls": names,
+            "hx-get": reverse(self.page),
+            # Also for the word it asked for last: a tap may have brought all the names since.
+            "hx-trigger": "input delay:300ms",
+            "hx-target": f"#{names}",
+            "hx-swap": "innerHTML",
+            "hx-sync": f"#{names}:replace",
+        }
+        return context
+
+    def render(self, name, value, attrs=None, renderer=None):
+        names = {"id": _names_of(attrs["id"]), "address": reverse(self.page)}
+        names_list = render_to_string("components/name_list.html", names)
+        return super().render(name, value, attrs, renderer) + names_list
+
+
+def _names_of(box_id):
+    """The id of the list that belongs to a box."""
+    return f"{box_id}-names"
 
 
 def refuse(form, refusal):

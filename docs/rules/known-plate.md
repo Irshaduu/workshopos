@@ -192,6 +192,6 @@ car's record is used for another.
   car. Asking which car it is took two questions, and made a typing slip harder to put right.
   Change plate on Car profiles takes the plate off the first car, by hand. If the staging trial
   shows such plates: one question, with the two cars' names on its buttons.
-- Suggestions while typing a brand or a model: Phase 6.
+- Names offered while a brand or a model is typed: Phase 6 (`docs/rules/names.md`).
 - The History switch (ADR-0028) may hide another branch's visits from the line under the
   plate box and from the questions: with Branch screens.

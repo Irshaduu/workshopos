@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.forms import ListSearchForm, WordsField, text_box
+from apps.core.forms import ListSearchForm, WordsField, names_box, text_box
 from apps.core.money import MoneyFormField
 from apps.core.quantity import QuantityFormField
 from apps.core.text import kept_as_typed
@@ -85,8 +85,8 @@ class ProductForm(forms.Form):
         max_length=NAME_MAX_LENGTH,
         error_messages={"required": TYPE_A_CATEGORY},
         help_text=_("What the customer's bill prints, like Engine oil."),
-        # The categories there are, offered as the box is typed. A new one is just typed.
-        widget=text_box(autocapitalize="sentences", list="product-categories"),
+        # It offers the categories there are (NAME-25). A new one is just typed.
+        widget=names_box("inventory:category_names", autocapitalize="sentences"),
     )
     name = WordsField(
         label=_("Name"),

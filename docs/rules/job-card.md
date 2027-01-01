@@ -93,7 +93,9 @@ Words: `docs/GLOSSARY.md`. The code: `apps/jobs/` and `apps/vehicles/`.
   list by itself. A new brand is tidied like a staff name (STAFF-6), and a new model
   only loses extra spaces, so i20 and CR-V stay. *v1, changed: v1 kept both as text on
   each card and fixed the spelling on each save, and a brand not yet on its list lost its
-  capitals, so BYD became Byd. Renaming and merging come with Master lists (Phase 6).*
+  capitals, so BYD became Byd. A wrong spelling is put right on the page Brands and models, and a
+  word on no list is added on purpose, once the two boxes offer names (Phase 6,
+  `docs/rules/names.md`).*
 - **JOB-18** The chassis code is optional, up to 20 characters: capitals, with spaces
   gone. It is never refused for its shape, because real codes carry dots, like 991.2.
   Floor may record it. *v1: `normalise_chassis_code`.*
@@ -453,8 +455,8 @@ Built with Job amounts (Phase 6), which take the place of the one labour charge 
 - An amount on each job (JOB-73 to JOB-80), then the car's parts (`docs/rules/parts.md`): the
   next steps of Phase 6.
 - The Profile button: Car profiles (After). A button comes with its page (ROLE-32).
-- Suggestions as you type, and the concerns list: Phase 6. Photos: After. Warranty cards,
-  v1's second kind of card: After.
+- Names offered as you type, for the car, a concern and a job: Phase 6 (`docs/rules/names.md`).
+  Photos: After. Warranty cards, v1's second kind of card: After.
 - Job card view, the read-only page: After. Nothing at go-live leads to it: v1 opened it
   from the car's profile, Fleet accounts, its Job Cards list, warranty and its delete page,
   and the job card itself shows every state. It is built with Car profiles, from a car's past

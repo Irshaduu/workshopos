@@ -25,13 +25,13 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   `templates/components/pdf_buttons.html` and `pdf_rows.html`). Its PDF's template extends
   `templates/paper.html`, and `apps/core/pdf.py` makes it.
 - Components: `static/css/components.css`: card (with a status edge), button, field, a
-  figure's box, status badge, a row of chips, plate, back control, payment row with its
-  day, confirmation card, form card, list search, card menu, period filter, a figure's
-  tile, a list's car card, a title's count and a list's pages, words for a screen reader
-  only, info button, and the screen states below. What only the shops' and the stock's
-  pages share is in `static/css/page-parts.css`, so no other page loads it: a page's
-  head, the top block of a page about one thing and the panels under it, and what is
-  turned off at the end of its list. Each holds what v1's held, in our look (ADR-0036).
+  figure's box, the names under a box, status badge, a row of chips, plate, back control,
+  payment row with its day, confirmation card, form card, list search, card menu, period
+  filter, a figure's tile, a list's car card, a title's count and a list's pages, words
+  for a screen reader only, info button, and the screen states below. What only the shops'
+  and the stock's pages share is in `static/css/page-parts.css`, so no other page loads it:
+  a page's head, the top block of a page about one thing and the panels under it, and what
+  is turned off at the end of its list. Each holds what v1's held, in our look (ADR-0036).
   A card over the page opens and closes with `static/js/dialog.js`.
 - A card menu, a car's actions behind its three dots on the live board, the
   Completed list and the job card's head, is a `<details>`, so it works with no
@@ -72,10 +72,19 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
 - A button's words never break over two lines. Where a row is too tight, the button goes
   to the next row, as an owner's Settle bill does on a phone. One that is longer than the
   narrowest phone is wide gets smaller words there, as a figure does.
-- A pop-up, like a part's dates box or a list of suggestions, opens in the
+- A pop-up, like a part's dates box or the names under a box, opens in the
   browser's top layer (a popover, or a card over the page), never as a box
   inside a scrolling table. A table can cut it off: v1's dates box worked in
   Chrome and was cut off on the iPhone.
+- The names that a box offers as a person types stand in a list of our own, the same for every
+  such box (`docs/rules/names.md`). `names_box()` (`apps/core/forms.py`) brings the box with its
+  list (`templates/components/name_list.html`), and `static/js/name-list.js` opens it: right under
+  its box and as wide as it, and over it only when that side alone has the room. It stands in the
+  part of the screen that shows, because a phone's keyboard takes the lower half. Of more than
+  eight names the last one that shows is cut in half, which says there are more where no scroll bar
+  does. The name that is in the box, or that the arrow keys are at, is soft gold, in the ring of
+  whatever the keyboard is at. It is never the browser's own list: each browser puts that somewhere
+  else. A short list that never changes, like Unit, is a select box, whose picker a phone does best.
 - A list search finds as the person types, 300 ms after the last key, as v1's
   lists did. Only the list under the box changes, never the box. The address
   follows the search with no new step for Back, and a newer search stops an

@@ -155,6 +155,43 @@
     </div>
   </section>
 
+  <section class="lab-section" aria-labelledby="h-names">
+    <h2 id="h-names">Names under a box</h2>
+    <p class="lab-intro">What a box offers as a person types, in a list of our own right under it and as wide as it, the same on every device. It stands over what comes after the box; here it has a place of its own. The server finds the names.</p>
+    <div class="card lab-fields">
+      <div class="field">
+        <p class="lab-label">A tap on an empty box: all its names. The last one is cut in half, so there are more</p>
+        <label class="field__label" for="n-empty">Category</label>
+        <input class="field__input" id="n-empty">
+        <div class="name-list lab-names lab-names--more" role="listbox" aria-label="Choices of the empty box">
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1">Air filter</button>
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1">Brake fluid</button>
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1">Coolant</button>
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1">Engine oil</button>
+        </div>
+      </div>
+      <div class="field">
+        <p class="lab-label">A word that is new: the name near it first, and that it makes a new one last</p>
+        <label class="field__label" for="n-new">Category</label>
+        <input class="field__input" id="n-new" value="Engine oils">
+        <div class="name-list lab-names" role="listbox" aria-label="Choices of the new word">
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1">Engine oil</button>
+          <button class="name-list__row name-list__new" type="button" role="option" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="../../../static/icons/icons.svg#plus"></use></svg><span>New category: Engine oils</span></button>
+        </div>
+      </div>
+      <div class="field">
+        <p class="lab-label">The name that is in the box already, or the one that the arrow keys are at</p>
+        <label class="field__label" for="n-own">Category</label>
+        <input class="field__input" id="n-own" value="Engine oil">
+        <div class="name-list lab-names" role="listbox" aria-label="Choices of the filled box">
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1">Diesel filter</button>
+          <button class="name-list__row" type="button" role="option" aria-selected="true" tabindex="-1">Engine oil</button>
+          <button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1">Gear oil</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="lab-section" aria-labelledby="h-badges">
     <h2 id="h-badges">Status badges</h2>
     <div class="card lab-row">

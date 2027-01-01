@@ -218,6 +218,7 @@ the code (models, functions, files, URLs) and in the docs.
 | Stock | `stock_list`, the page `stock/` | inventory, on screen | What the workshop keeps on its shelf, and the page that lists it, the Stock list. |
 | Product | `Product` | item | A thing the workshop keeps on its shelf, with its category, its name, its unit and how many are usually kept. A part bought for one car is a shop part. |
 | Category | `Category` | group, type | The word the customer's bill prints for a product, like Engine oil, never its brand. |
+| Names under a box | `names_box()`, `name-list.js`, `names_that_fit()` | autocomplete, dropdown, datalist | What a box offers as a person types, in a list of our own right under it, so one thing is written in the same words each time (`docs/rules/names.md`). A product's category is the first; a car, a concern, a job and a part come next |
 | Unit | `Unit` | measure, UOM | What one of a product is: a piece, a litre, a kg or a metre. It stands beside every quantity, and beside a price where one product is in view: per litre. |
 | Usually kept | `usually_kept` | average stock, minimum stock, reorder level | How many of a product the workshop keeps when its shelf is full. Low stock is measured from it. |
 | On the shelf | `on_the_shelf()` | current stock, balance, stock in hand | How many of a product there are: its last count, then what came in and less what was used after it. Worked out when it is read, never stored. |

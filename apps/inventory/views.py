@@ -42,7 +42,7 @@ from apps.inventory.selectors import (
     SHOW,
     CountLook,
     Prices,
-    categories_with_products,
+    categories_offered,
     count_history_for,
     count_was_saved,
     has_moved,
@@ -167,6 +167,15 @@ def change_category(request):
     return _list_page(request, category=card, category_open=True)
 
 
+@page("stock_list", "inventory.see_stock")
+@require_GET
+def category_names(request):
+    """What the Category box of a product's card offers, as it is typed, or all of it with nothing
+    typed, for every card that has the box (NAME-25, NAME-26)."""
+    offered = categories_offered(request.workshop, request.GET.get("category", ""))
+    return render(request, "inventory/_category_names.html", {"offered": offered})
+
+
 @dataclass(frozen=True)
 class ProductCard:
     """New product's card or Edit product's, and the product it asks about, when that one's name
@@ -218,8 +227,6 @@ def _list_page(
         "new_open": new_open,
         "category": category,
         "category_open": category_open,
-        # The categories there are, which the product's card offers as its box is typed.
-        "categories": category.form.fields["category"].queryset,
         # A card has an address of its own, so the page names the menu row it lights (ROLE-37).
         "own_tab": STOCK_LIST,
     }
@@ -423,7 +430,6 @@ def _product_page(
         "page_address": reverse("inventory:product", kwargs={"key": found.pk}),
         "edit": edit,
         "edit_open": edit_open or edit is not None and edit.form.is_bound,
-        "categories": categories_with_products(request.workshop) if edit else (),
         # Why it stays on: this branch's shelf, or every one the service found.
         "still_there": still_there,
         "turn_off_asked": turn_off_asked,

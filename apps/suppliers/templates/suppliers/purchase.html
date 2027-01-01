@@ -29,7 +29,10 @@ with what it found.
   <script src="{% static 'suppliers/asked-card.js' %}" type="module"></script>
   <script src="{% static 'suppliers/purchase.js' %}" type="module"></script>
   <script src="{% static 'js/ask-again.js' %}" type="module"></script>
-  {% if perms.inventory.save_product %}<script src="{% static 'inventory/unit.js' %}" type="module"></script>{% endif %}
+  {% if perms.inventory.save_product %}
+    <script src="{% static 'js/name-list.js' %}" type="module"></script>
+    <script src="{% static 'inventory/unit.js' %}" type="module"></script>
+  {% endif %}
 {% endblock %}
 
 {% block content %}
