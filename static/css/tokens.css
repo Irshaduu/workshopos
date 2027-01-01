@@ -278,6 +278,9 @@
     --chips-fade: 3rem;
     --chip-bubble-size: 1.25rem;
     --chip-bubble-pad: 0.375rem;
+    /* The list of names under a box (name-list.js): at most eight names and half of the next one, which
+       says there are more. */
+    --name-list-height: 24rem;
     /* The live board: the search's widest, a count's
        pill, a card's padding, the dot of the car's colour and the gap between the plate's line
        and why the car waits, the concerns ring and its figure, a row's words and its status

@@ -718,6 +718,12 @@ def stock_rows(name, **keys):
     return lambda member: (reverse(name, kwargs=keys), stocked_category(member))
 
 
+def category_names_rows(member):
+    """What a product's Category box offers: one more name with each product of a new category
+    (NAME-25)."""
+    return reverse("inventory:category_names"), lambda: ProductFactory(workshop=member.workshop)
+
+
 def counted_differently(workshop, product, moment):
     """A count that was not what the system said, with its reason and the person who counted
     (STOCK-12)."""
@@ -785,6 +791,7 @@ WITH_ROWS = {
     "inventory:stock_list": stock_rows("inventory:stock_list"),
     "inventory:new_product": stock_rows("inventory:new_product", key=uuid.uuid7()),
     "inventory:change_category": stock_rows("inventory:change_category"),
+    "inventory:category_names": category_names_rows,
     "inventory:product": product_page_rows,
     "inventory:count_history": count_history_rows,
     "suppliers:spare_shops": shop_rows("suppliers:spare_shops"),

@@ -1,0 +1,9 @@
+{% load i18n static %}
+{% comment %}
+What the Category box of a product's card offers, for its list (templates/components/name_list.html): the
+categories that fit, from A to Z (NAME-25), and last, when the word typed is no category yet, that it makes a
+new one (NAME-26). That row only says so: with a tap on it or with none, the word is saved as it was typed.
+{% endcomment %}
+{% for name in offered.names %}<button class="name-list__row" type="button" role="option" aria-selected="false" tabindex="-1" data-name="{{ name }}">{{ name }}</button>{% endfor %}
+{% if offered.new %}<button class="name-list__row name-list__new" type="button" role="option" aria-selected="false" tabindex="-1" data-name="{{ offered.new }}"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#plus"></use></svg><span>{% blocktranslate with name=offered.new %}New category: {{ name }}{% endblocktranslate %}</span></button>{% endif %}
+<span data-says="{% blocktranslate count names=offered.names|length %}{{ names }} category{% plural %}{{ names }} categories{% endblocktranslate %}{% if offered.new %}. {% blocktranslate with name=offered.new %}New category: {{ name }}{% endblocktranslate %}{% endif %}" hidden></span>

@@ -104,7 +104,7 @@ checks its own line again, and its pages' marks follow it.
   back-date limit (SETTLE-60), No charge, the Follow-up list, the completed list with its
   undo, the live report, the read-only job card, pending and paid bills, the
   cashbook, salary and advances, estimates, car profiles, warranty claims,
-  master lists, old bills, the stock with its products and counts, stock shops
+  brands and models, old bills, the stock with its products and counts, stock shops
   with their purchases, and spare shops with Parts in hand and Parts orders
   (PART-28). *v1: `office_required`. v1, changed: v1 had a page for rent
   deposits; each rent payment is a line in the cashbook now.*
@@ -187,7 +187,7 @@ checks its own line again, and its pages' marks follow it.
   - Stock and shops: Spare shops, Parts in hand (SHOP-39), Parts orders
     (PART-28), Stock, Stock shops
   - Records: Follow-up (FOLLOW-12), Car Profiles, Warranty, Estimates; Change
-    History, Master Data, Legacy Data
+    History, Brands and models, in the place of v1's Master Data (NAME-10), Legacy Data
   - Administration: Staff list (STAFF-26), Logins and devices (SIGN-62),
     Workshop profile (PROFILE-1), Settings (PART-32)
   - Insights: Analysis & Reports

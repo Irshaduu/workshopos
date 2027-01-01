@@ -321,6 +321,64 @@
     background: var(--color-surface);
   }
 
+  /* The names a box offers as a person types (docs/rules/names.md, components/name_list.html): the
+     card menu's panel under the box, and the rows of New purchase's search. It stands in the browser's
+     top layer, where static/js/name-list.js puts it, as wide as its box. It scrolls inside itself, and
+     never the card or the page under it. */
+  .name-list {
+    position: fixed;
+    inset: auto;
+    max-height: var(--name-list-height);
+    padding: var(--space-1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    color: var(--color-text);
+  }
+
+  /* The hint under the box would show at the round corner of the list that covers it. */
+  .field:has(> .name-list:popover-open) > .field__hint {
+    visibility: hidden;
+  }
+
+  .name-list__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--tap-min);
+    padding: var(--space-1) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+    overflow-wrap: anywhere;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .name-list__row:hover {
+      background: var(--color-surface-sunken);
+    }
+  }
+
+  /* The name that is in the box already, or the one the arrow keys are at, which Enter takes: the soft
+     gold of the page you are on, and the ring of whatever the keyboard is at, inside the row. */
+  .name-list__row[aria-selected="true"] {
+    background: var(--color-primary-soft);
+    box-shadow: inset 0 0 0 2px var(--color-focus);
+  }
+
+  /* The word typed is not on the list yet (NAME-26). */
+  .name-list__new {
+    color: var(--color-primary-text);
+  }
+
   /* Status badge: shows a state, cannot be tapped. The word carries the
      meaning; the tint and the dot only help. */
   .badge {

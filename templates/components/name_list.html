@@ -1,0 +1,12 @@
+{% load i18n %}
+{% comment %}
+The list that opens under a box and offers names (docs/rules/names.md, NAME-1). It comes with its box
+(NamesBox, apps/core/forms.py), closed and empty. What the box's page answers with goes in it: a row for each
+name, a button with role="option" and the name in data-name, and last an unseen line whose data-says is what a
+screen reader hears, like how many names fit. An ask with nothing typed, for a tap on the box, is the list's
+own (hx-trigger); one for a typed word is the box's. It says where its answer goes, because a card that comes
+when it is asked for hands a target of its own down to all that is in it (suppliers/_asked_card.html). It
+stands in the browser's top layer, so no card cuts it off (docs/DESIGN.md), and static/js/name-list.js opens
+it, closes it and says where it stands. Tab never stops at it, as Chrome would at anything that scrolls.
+{% endcomment %}
+<div class="name-list" id="{{ id }}" role="listbox" aria-label="{% translate 'Choices' %}" tabindex="-1" popover="manual" hx-get="{{ address }}" hx-trigger="all-names" hx-target="this" hx-swap="innerHTML" hx-sync="this:replace"></div><span class="sr-only" id="{{ id }}-said" role="status"></span>

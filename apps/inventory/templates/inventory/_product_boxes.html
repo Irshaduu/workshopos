@@ -1,13 +1,13 @@
 {% load i18n %}
 {% comment %}
 A product's boxes (STOCK-1), the same on every card that adds or changes one: the Stock list's, a product's
-page's, and a purchase's. Once the product has moved its unit is only a word (STOCK-4). The selling price,
+page's, and a purchase's. The category's box brings its own list of names, which static/js/name-list.js
+opens (NAME-25). Once the product has moved its unit is only a word (STOCK-4). The selling price,
 where v1 asked for a markup, is there for a role that may type it (STOCK-50). The two boxes under the unit
 say it on a chip, and the selling price's help is for that unit: the server writes them for the unit there
 is, and inventory/unit.js follows as another is chosen. Until one is, no chip stands there.
 {% endcomment %}
 {% include "components/field.html" with field=form.category %}
-<datalist id="product-categories">{% for category in categories %}<option value="{{ category.name }}"></option>{% endfor %}</datalist>
 {% include "components/field.html" with field=form.name %}
 <div class="field">
   <div class="form-row">

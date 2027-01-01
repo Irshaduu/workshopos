@@ -46,10 +46,15 @@ def name_key(name):
 
 def letters_and_digits(text):
     """Only the letters of a text and its digits, all small, so 5W30, "5w 30" and 5W-30 are one: a
-    person means one thing by them, and each bill prints its own (STOCK-3, STOCK-53). A sign that
-    belongs to a letter, as a Malayalam vowel does, stays with it. Only to compare, never to save or
-    show; empty for a text with neither."""
-    return "".join(char for char in name_key(text) if unicodedata.category(char)[0] in "LMN")
+    person means one thing by them, and each bill prints its own (STOCK-3, STOCK-53). Only to
+    compare, never to save or show; empty for a text with neither."""
+    return "".join(char for char in name_key(text) if is_letter_or_digit(char))
+
+
+def is_letter_or_digit(char):
+    """Whether this is a letter or a digit, or a sign that belongs to a letter, as a Malayalam vowel
+    does."""
+    return unicodedata.category(char)[0] in "LMN"
 
 
 def tidy_spaces(typed):

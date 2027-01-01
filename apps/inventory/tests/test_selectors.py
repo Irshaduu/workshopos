@@ -19,6 +19,7 @@ from apps.inventory.selectors import (
     PRODUCTS_TO_A_PAGE,
     OnTheShelf,
     Step,
+    categories_offered,
     categories_with_products,
     category_named,
     count_history_for,
@@ -656,6 +657,62 @@ def test_stock_2_a_category_with_no_product_is_not_offered(workshop, oil):
     ProductFactory(workshop=workshop, category=off, is_active=False)
 
     assert list(categories_with_products(workshop)) == [off, oil.category]
+
+
+def in_categories(workshop, *names):
+    for name in names:
+        category = CategoryFactory(workshop=workshop, name=name)
+        ProductFactory(workshop=workshop, category=category)
+
+
+def test_name_25_with_nothing_typed_every_category_is_offered_from_a_to_z(workshop, oil):
+    in_categories(workshop, "coolant", "Air filter")
+    CategoryFactory(workshop=workshop, name="Nothing in it")
+    ProductFactory(category__name="Another workshop's")
+
+    for nothing in ("", "   "):
+        offered = categories_offered(workshop, nothing)
+        assert offered.names == ["Air filter", "coolant", "Engine oil"]
+        assert offered.new == ""
+
+
+def test_name_25_a_typed_word_leaves_the_categories_that_fit(workshop, oil):
+    in_categories(workshop, "Gear oil", "Oil filter", "Coolant")
+
+    assert categories_offered(workshop, "oi").names == ["Engine oil", "Gear oil", "Oil filter"]
+    assert categories_offered(workshop, "FILTER oil").names == ["Oil filter"]
+
+
+@pytest.mark.parametrize("typed", ["Engine oil", " ENGINE   oil ", "engine oil\u200b"])
+def test_name_26_a_category_that_is_there_is_no_new_one(workshop, oil, typed):
+    offered = categories_offered(workshop, typed)
+
+    assert (offered.names, offered.new) == (["Engine oil"], "")
+
+
+@pytest.mark.parametrize(
+    ("typed", "names", "new"),
+    [
+        pytest.param("Engine  oils ", ["Engine oil"], "Engine oils", id="a near name comes first"),
+        pytest.param("Grease", [], "Grease", id="nothing like it"),
+        pytest.param("eng", ["Engine oil"], "eng", id="half of a name"),
+        pytest.param("-", ["Engine oil"], "-", id="a sign alone, which the save would keep"),
+    ],
+)
+def test_name_26_any_other_word_is_said_to_be_a_new_category(workshop, oil, typed, names, new):
+    offered = categories_offered(workshop, typed)
+
+    assert (offered.names, offered.new) == (names, new)
+
+
+def test_name_26_a_category_nobody_can_see_is_a_new_one_too(workshop, oil):
+    """With no product it shows nowhere, and takes the spelling typed when it is used again
+    (STOCK-2); and another workshop's is none of ours."""
+    CategoryFactory(workshop=workshop, name="GREASE")
+    in_categories(WorkshopFactory(), "Coolant")
+
+    assert categories_offered(workshop, "Grease").new == "Grease"
+    assert categories_offered(workshop, "Coolant").new == "Coolant"
 
 
 def test_stock_3_a_name_that_looks_like_it_is_found_in_every_category(workshop, oil):

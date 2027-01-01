@@ -28,6 +28,7 @@ STRICT_BOXES = (MoneyFormField, QuantityFormField)
 A_NUMBER_BOX = "a number box: use a text box with inputmode (CONTRIBUTING.md)"
 NOT_MONEY_BOX = "a decimal box that is not one of STRICT_BOXES, so it reads 2_95 as 295"
 AN_OLD_DAY = "a day box the browser fills in again after Back: give it autocomplete off"
+A_BROWSER_LIST = "the browser's own list, which a phone shows above its keyboard: use names_box()"
 A_FLOAT = "a float column: money is a Decimal, and a float cannot hold paise exactly"
 NOT_MONEY_FIELD = (
     "not a MoneyField. A decimal column that is not money, like a quantity, goes on this "
@@ -251,13 +252,15 @@ def box_problem(field):
         return A_NUMBER_BOX
     if isinstance(field, forms.DecimalField) and not isinstance(field, STRICT_BOXES):
         return NOT_MONEY_BOX
+    if "list" in field.widget.attrs:
+        return A_BROWSER_LIST
     is_day_box = getattr(field.widget, "input_type", None) == "date"
     if is_day_box and field.widget.attrs.get("autocomplete") != "off":
         return AN_OLD_DAY
     return None
 
 
-def test_every_box_for_a_number_or_a_day_on_a_form_is_right():
+def test_every_box_for_a_number_a_day_or_a_name_on_a_form_is_right():
     found_forms = form_classes()
     # A floor, so a search that found nothing cannot pass for being clean.
     assert found_forms
@@ -286,6 +289,11 @@ def test_every_box_for_a_number_or_a_day_on_a_form_is_right():
             forms.DateField(widget=forms.DateInput(attrs={"type": "date"})),
             AN_OLD_DAY,
             id="a day box that the browser may fill in",
+        ),
+        pytest.param(
+            forms.CharField(widget=forms.TextInput(attrs={"list": "names"})),
+            A_BROWSER_LIST,
+            id="a box with the browser's own list (NAME-1)",
         ),
     ],
 )

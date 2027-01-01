@@ -12,7 +12,14 @@ from django.utils import timezone
 from django.utils.formats import date_format
 
 from apps.core.days import page_today
-from apps.core.forms import OpensOnToday, WordsField, point_at_the_problem, refuse, text_box
+from apps.core.forms import (
+    OpensOnToday,
+    WordsField,
+    names_box,
+    point_at_the_problem,
+    refuse,
+    text_box,
+)
 from apps.core.money import MoneyFormField
 from apps.core.quantity import QuantityFormField
 
@@ -53,6 +60,29 @@ def test_a_card_has_no_suggestions_from_the_browser():
     assert 'class="field__input"' in html
     assert 'autocomplete="off"' in html
     assert 'spellcheck="false"' in html
+
+
+def test_name_1_a_box_that_offers_names_brings_its_list_and_asks_its_page():
+    """The box asks as it is typed, and the list itself for all the names. A newer ask of either
+    stops an older one of both, so no late answer stands under another word."""
+
+    class Named(forms.Form):
+        name = WordsField(widget=names_box("inventory:category_names", spellcheck="false"))
+
+    page = 'hx-get="/stock/category-names/"'
+    for form, names in ((Named(), "id_name-names"), (Named(auto_id="edit-%s"), "edit-name-names")):
+        box, names_list = re.findall(r"<(?:input|div)[^>]*>", str(form["name"]))
+
+        assert 'autocomplete="off" spellcheck="false"' in box
+        for said in ('role="combobox"', 'aria-expanded="false"', f'aria-controls="{names}"', page):
+            assert said in box
+        assert f'hx-target="#{names}"' in box
+        assert f'hx-sync="#{names}:replace"' in box
+        assert f'id="{names}" role="listbox"' in names_list
+        # Its own target, because a card that comes when it is asked for hands one down.
+        for said in ('popover="manual"', page, 'hx-trigger="all-names"', 'hx-target="this"'):
+            assert said in names_list
+        assert 'hx-sync="this:replace"' in names_list
 
 
 def test_a_figures_box_says_rupees_for_money_and_the_unit_its_page_names():
