@@ -1,0 +1,30 @@
+{% load i18n %}
+{% comment %}
+The jobs, each with its amount, for who prices the work (JOB-73 to JOB-76): the shared row that swipes
+sideways on a phone (static/css/long-row.css), because words, a tick, Later and an amount are more than its
+width holds. Everybody else has the plain list (_rows.html), with no amount and no Later. As something is typed
+or tapped the table asks the server for the card's sums, and the answer never touches a box
+(_card_total_read.html, ADR-0016); `asked` counts what was typed, so an older answer is known
+(static/jobs/job-amounts.js).
+{% endcomment %}
+{% if list.new %}{{ list.new.management_form }}{% endif %}
+<div class="long" data-long>
+  <div class="long__scroll">
+    <table class="long__table priced-jobs" id="job-amounts" data-rows{% if not locked %} hx-post="{% url 'jobs:card_total' %}" hx-trigger="input delay:300ms" hx-swap="none" hx-sync="this:replace"{% endif %}>
+      <thead><tr>
+        <th class="long__index" scope="col"><span aria-hidden="true">#</span><span class="sr-only">{% translate "Row" %}</span></th>
+        <th class="priced-jobs__job" scope="col">{% translate "Job" %}</th>
+        <th class="priced-jobs__state" scope="col"><span class="sr-only">{% translate "Done or later" %}</span></th>
+        <th class="priced-jobs__amount" scope="col">{% translate "Amount" %}</th>
+      </tr></thead>
+      {% for row in list.saved %}{% include "jobs/_priced_job.html" %}{% endfor %}
+      {% if list.new %}{% for row in list.new %}{% include "jobs/_priced_job.html" with new=True %}{% endfor %}{% endif %}
+    </table>
+  </div>
+  {% include "components/long_bar.html" %}
+</div>
+{% if list.new %}
+  <template data-row-template>{% include "jobs/_priced_job.html" with row=list.blank new=True %}</template>
+  <input type="hidden" name="asked" value="0" data-asked>
+{% endif %}
+<div id="labour-line">{% include "jobs/_labour_line.html" %}</div>

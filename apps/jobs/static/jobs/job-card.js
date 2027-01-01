@@ -133,7 +133,7 @@ function paint(element, word, ownColour) {
 }
 
 function openTheNextRow(list, row) {
-  const section = list.parentElement;
+  const section = list.closest(".job-card");
   const count = section.querySelector('input[name$="-TOTAL_FORMS"]');
   const blank = section.querySelector("template[data-row-template]");
   const holder = document.createElement("template");
@@ -162,10 +162,11 @@ function startPage(form) {
   form.addEventListener("input", (event) => markDirty(event.target));
   form.addEventListener("change", (event) => markDirty(event.target));
 
-  // Each list keeps one open row at its end, and typing into it opens the next (JOB-35).
+  // Each list keeps one open row at its end, and typing into it opens the next (JOB-35). The jobs with
+  // their amounts are a table, whose rows are a part of it each (static/css/long-row.css).
   for (const list of form.querySelectorAll("[data-rows]")) {
     list.addEventListener("input", (event) => {
-      const row = event.target.closest(".job-row");
+      const row = event.target.closest(".job-row, .long__row");
       if (row?.classList.contains("is-open") && event.target.matches(".job-input")) {
         if (event.target.value.trim() !== "") {
           openTheNextRow(list, row);

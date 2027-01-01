@@ -16,11 +16,13 @@ from apps.accounts.tests.factories import MembershipFactory
 from apps.billing.forms import SettleForm
 from apps.billing.models import Bill
 from apps.billing.selectors import lines_of
+from apps.billing.tests.conftest import makes_it
 from apps.core.money import PaymentMethod
 from apps.core.tests.page_reader import FormReader, notices_of
-from apps.jobs.models import ConcernStatus, JobCard, JobCardStatus
+from apps.jobs.models import ConcernStatus, JobCardStatus
 from apps.jobs.services import cancel_job_card
 from apps.jobs.tests.factories import JobLineFactory
+from apps.jobs.tests.page_reader import answer_no_charge
 
 pytestmark = pytest.mark.django_db
 
@@ -162,8 +164,9 @@ def test_settle_18_a_bill_of_zero_offers_no_settle_and_says_why(client, office):
     assert 'data-dialog-open="settle-box"' not in html
     assert 'data-dialog-open="settle-unfilled"' not in html
     assert (
-        "This bill comes to 0.00, so there is nothing to settle. To charge the customer, add the "
-        "labour charge on the job card. If the visit is free, end it with No charge."
+        "This bill comes to 0.00, so there is nothing to settle. To charge the customer, tick each "
+        "job that was done on the job card, with its amount. If the visit is free, end it with No "
+        "charge."
     ) in html
 
 
@@ -189,7 +192,7 @@ def test_nocharge_4_a_priced_bill_has_no_no_charge(client, office):
 
 def test_nocharge_8_a_no_charge_card_has_no_bill(client, office):
     card = office.card(labour="0")
-    client.post(address("jobs:no_charge", card), {"reason": "Free check"})
+    answer_no_charge(client, card, "Free check")
 
     assert address("billing:bill", card) not in client.get(address("jobs:edit", card)).text
     assert client.get(address("billing:bill", card)).url == address("jobs:edit", card)
@@ -202,8 +205,8 @@ def test_nocharge_8_a_settle_sent_to_a_no_charge_card_saves_nothing_and_says_so(
     card = office.card(labour="1500")
     _html, action, sent = settle_box(client, card)
     # Its price was taken off, and it ended as No charge, while the box was open.
-    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("0"))
-    client.post(address("jobs:no_charge", card), {"reason": "Free check"})
+    makes_it(card, "0")
+    answer_no_charge(client, card, "Free check")
 
     response = client.post(action, {**sent, "cash": "1500"})
 
@@ -430,7 +433,7 @@ def test_settle_75_a_bill_that_changed_after_the_check_is_refused_with_its_new_t
     _html, action, sent = settle_box(client, card)
     with_a_check = client.post(action, {**sent, "cash": "40000"})
     assert 'id="settle-check"' in with_a_check.text
-    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("45000"))
+    makes_it(card, "45000")
 
     response = client.post(action, {**sent, "cash": "40000", "checked": "yes"})
 
@@ -454,7 +457,7 @@ def test_settle_75_a_total_that_moved_before_the_first_send_is_refused(
 ):
     card = office.card()
     _html, action, sent = settle_box(client, card)
-    JobCard.objects.filter(pk=card.pk).update(labour=Decimal(moved_to))
+    makes_it(card, moved_to)
 
     response = client.post(action, {**sent, "cash": paid})
 
@@ -474,10 +477,12 @@ def test_settle_75_a_total_that_moved_before_the_first_send_is_refused(
 def test_settle_75_a_bill_with_the_same_total_and_another_job_is_refused_then_settled(
     client, office
 ):
-    """A job more and the labour as it was: the total is the same, and the bill is not."""
+    """A job more, whose labour sits on the first: the total is the same, and the bill is not."""
     card = office.card()
     _html, action, sent = settle_box(client, card)
-    JobLineFactory(workshop=office.workshop, job_card=card, text="AC gas refill", done=True)
+    JobLineFactory(
+        workshop=office.workshop, job_card=card, text="AC gas refill", done=True, amount=0
+    )
 
     response = client.post(action, {**sent, "upi": "43000"})
 
@@ -502,7 +507,7 @@ def test_settle_18_75_a_bill_that_comes_to_0_by_now_says_that_nothing_was_saved(
     """Its page has no box any more to say it in (SETTLE-18)."""
     card = office.card()
     _html, action, sent = settle_box(client, card)
-    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("0"))
+    makes_it(card, "0")
 
     response = client.post(action, {**sent, "cash": cash})
 
@@ -516,7 +521,7 @@ def test_settle_75_a_box_that_comes_back_for_a_slip_also_says_when_its_bill_chan
     """Or its next send, with the new stamp, would settle a bill that nobody was told of."""
     card = office.card()
     _html, action, sent = settle_box(client, card)
-    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("45000"))
+    makes_it(card, "45000")
 
     response = client.post(action, {**sent, "cash": "4o000"})
 

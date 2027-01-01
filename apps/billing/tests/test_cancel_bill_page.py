@@ -19,6 +19,7 @@ from apps.billing.services import BillChanged, cancel_bill
 from apps.billing.tests.conftest import (
     Place,
     changes,
+    makes_it,
     payments,
     settled,
     settled_by_an_owner_for,
@@ -26,7 +27,8 @@ from apps.billing.tests.conftest import (
 )
 from apps.core.tests.page_reader import FormReader, notices_of
 from apps.jobs.models import JobCard
-from apps.jobs.services import cancel_job_card, end_as_no_charge
+from apps.jobs.services import cancel_job_card
+from apps.jobs.tests.cards import end_free
 
 pytestmark = pytest.mark.django_db
 
@@ -328,8 +330,8 @@ def test_settle_4_66_a_card_ended_as_no_charge_after_its_bill_was_cancelled_show
     card = settled(office)
     bill = office.bill_of(card)
     office.cancel(card, reason="It was a free redo")
-    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("0"))
-    end_as_no_charge(office.workshop, office.branch, card.pk, office.by, "Free redo")
+    makes_it(card, "0")
+    end_free((office.workshop, office.branch, office.by), card, "Free redo")
 
     html = client.get(address("billing:bill", card)).text
 

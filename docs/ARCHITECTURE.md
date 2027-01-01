@@ -145,8 +145,9 @@ jobs/
   beside `views.py`, what both share in `shop_pages.py`, and the rules of a purchase that
   only read in `purchase_check.py`, `purchase_foot.py` and `purchase_money.py`. `jobs` has
   Known plate and Follow-up in files of their own, like `follow_up_services.py`, what its
-  pages share in `card_pages.py`, and the forms of a job card's page, as one set, in
-  `card_forms.py`.
+  pages share in `card_pages.py`, the forms of a job card's page, as one set, in
+  `card_forms.py`, what its jobs come to in `card_total.py`, and what the page asks as its
+  prices are typed in `price_views.py`.
 - **No business logic in signals.** Every change happens through an explicit
   service call.
 - **No CSS or JS inside templates.** It lives in static files, which allows a
@@ -210,7 +211,7 @@ How each workshop's data stays its own: ADR-0023.
 
 - **Money** (ADR-0029): `Decimal` only, never `float`. Every money column is a
   `MoneyField` (`apps/core/money.py`), with one size: numeric(12, 2). Money that
-  moved, like a payment, is above zero. A charge, like labour
+  moved, like a payment, is above zero. A charge, like a job's amount
   (`allow_zero=True`), may be zero. Nothing is negative. The model refuses a
   wrong amount in plain words; every save of a plain amount runs the same rules,
   even with no `full_clean()`, so PostgreSQL never rounds it silently; and a check
@@ -266,7 +267,7 @@ How each workshop's data stays its own: ADR-0023.
 - **A yes is about what was seen:** a page that asks a person to confirm money, like the
   settle box, sends back what it showed, in a few figures or as a stamp (`stamp_of()`,
   `apps/core/stamps.py`). When that is no longer so, nothing is saved, and it is asked again
-  on what is true now (SETTLE-75, SHOP-52).
+  on what is true now (SETTLE-75, SHOP-52, NOCHARGE-13).
 - **Stock** (ADR-0046): the shelf changes only through `inventory`'s services, each
   change one stock movement: Came in, Used or Counted. A purchase's line, and later a
   job card's product, point down to theirs. How many are there and what one costs are

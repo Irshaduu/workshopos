@@ -5,8 +5,10 @@
 // every box works.
 //
 // The part that swipes stands in an element with data-long, with the bar after it
-// (templates/components/long_bar.html). A row that wants a chip says its name with data-long-name, and a cell
-// says with data-long-with what comes into view with its box: the cell before it, or the one after it.
+// (templates/components/long_bar.html). A row that wants a chip says its name with data-long-name. When the
+// name is typed in the row, like a job's, the cell of its box has data-long-named: the chip then says what the
+// box holds, and stands there at once when the box cannot show all of it. A cell says with data-long-with what
+// comes into view with its box: the cell before it, or the one after it.
 
 // The least the bar's mark is long, in pixels, however little of the row shows.
 const LEAST_MARK = 32;
@@ -64,24 +66,35 @@ export function swipeBy({ box, beside, comes, edge, end }) {
   return right > end ? Math.min(right - end, left - edge) : Math.min(left - edge, 0);
 }
 
+// The box that a row's name is typed in, when it has one.
+const nameBoxOf = (row) => row.querySelector('[data-long-named] input:not([type="hidden"])');
+
 // Each row that has a name and no chip yet gets one, out of sight until a swipe. Never while the row moves:
 // Safari's engine gives up a smooth move when something is added to what moves.
 function giveChips(long) {
   for (const row of long.querySelectorAll("[data-long-name]")) {
-    if (row.querySelector(".long__chip")) {
-      continue;
+    if (!row.querySelector(".long__chip")) {
+      const chip = document.createElement("span");
+      chip.className = "long__chip";
+      chip.ariaHidden = "true";
+      for (const part of ["start", "end"]) {
+        const words = document.createElement("span");
+        words.className = `long__chip-${part}`;
+        chip.append(words);
+      }
+      row.querySelector(".long__index").append(chip);
     }
-    const chip = document.createElement("span");
-    chip.className = "long__chip";
-    chip.ariaHidden = "true";
-    inTwo(row.dataset.longName).forEach((words, end) => {
-      const part = document.createElement("span");
-      part.className = end ? "long__chip-end" : "long__chip-start";
-      part.textContent = words;
-      chip.append(part);
-    });
-    row.querySelector(".long__index").append(chip);
+    nameRow(row);
   }
+}
+
+// Writes a row's name on its chip, and says whether the box that holds it is too short for it.
+function nameRow(row) {
+  const box = nameBoxOf(row);
+  const name = box?.value.trim() || row.dataset.longName;
+  const [start, end] = row.querySelector(".long__chip").children;
+  [start.textContent, end.textContent] = inTwo(name);
+  row.classList.toggle("is-cut", box !== null && box.scrollWidth > box.clientWidth);
 }
 
 // Moves the row so that the cell of the box in use shows whole.
@@ -174,7 +187,13 @@ function follow(long) {
     document.addEventListener(isOver, () => (isPressed = false), true);
   }
   rows.addEventListener("focusin", (event) => isPressed || use(event.target, true));
-  rows.addEventListener("input", (event) => use(event.target, false));
+  rows.addEventListener("input", (event) => {
+    use(event.target, false);
+    const row = event.target.closest("[data-long-name]");
+    if (row && event.target === nameBoxOf(row)) {
+      nameRow(row);
+    }
+  });
   use(document.activeElement, true);
   // As the page opens, and then for a row that came, a price that made its column wider, or a box that
   // opened in its row, like a payment's discount: such a row keeps its own size, and only the box says it.

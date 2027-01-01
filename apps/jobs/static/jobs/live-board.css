@@ -509,6 +509,17 @@
     font-weight: var(--weight-semibold);
   }
 
+  /* The jobs put off for later: a clock, and their words in one grey line (BOARD-14). */
+  .board-later {
+    display: flex;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .board-later .icon {
+    flex: none;
+  }
+
   /* The status marks keep v1's meaning: green tick fixed, amber clock working, red dot
      pending (BOARD-14). */
   .board-st {

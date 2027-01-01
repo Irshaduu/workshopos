@@ -198,7 +198,7 @@ reads it first.
   ruff stops `date.today()` and `datetime.now()`.
 - **Every money column is a `MoneyField`** (`apps/core/money.py`, ADR-0029), with
   its check in `Meta`: `Q(amount__gt=0)` for money that moved, and
-  `Q(labour__gte=0)` with `allow_zero=True` for a charge. A test walks every
+  `Q(amount__gte=0)` with `allow_zero=True` for a charge. A test walks every
   column (`tests/test_money.py`).
 - **Every day a person types goes through `wrong_day()`** (`apps/core/days.py`): never in
   the future, nor before the year 2000, because a date box takes a year typed as 26 as

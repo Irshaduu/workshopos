@@ -5,12 +5,14 @@ in forms.py, and knows nothing of the others."""
 import re
 from dataclasses import dataclass
 
+from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.forms import opened_with
 from apps.core.text import tidy_spaces
+from apps.jobs.card_total import CardTotal
 from apps.jobs.forms import (
     OTHER_STARTS_AT,
     ConcernForm,
@@ -18,6 +20,8 @@ from apps.jobs.forms import (
     JobLineForm,
     NewConcerns,
     NewJobLines,
+    NewPricedJobLines,
+    PricedJobLineForm,
     form_for,
 )
 
@@ -46,7 +50,9 @@ class LostChange:
 
 def lost_changes(data, rows, form_class, word):
     """What this send changed on rows that are not on the card any more. Each sent box says what it
-    opened with, so a row nobody touched, or one emptied here too, is not named (JOB-71)."""
+    opened with, so a row nobody touched, or one emptied here too, is not named (JOB-71). One with
+    something wrong in it, like an amount that is no figure, is named too: it has no box any more
+    that could say so."""
     there = {str(row.pk) for row in rows}
     named_by = form_class.named_by
     lost = []
@@ -56,10 +62,69 @@ def lost_changes(data, rows, form_class, word):
             continue
         prefix = f"{word}-{sent[1]}"
         form = form_class(data, prefix=prefix, empty_permitted=True, use_required_attribute=False)
-        changes = form.changes() if form.is_valid() else {}
-        if changes and changes.get(named_by) != "":
-            lost.append(LostChange(opened_with(form, named_by) or "", changes.get(named_by, "")))
+        words = tidy_spaces(data[name])
+        if words and form.has_changed():
+            typed = words if named_by in form.changed_data else ""
+            lost.append(LostChange(opened_with(form, named_by) or "", typed))
     return lost
+
+
+def marks_not_taken(job_rows, lines):
+    """What is said of each tick and each Later of a send that its job did not take, though the rest
+    was saved. `lines` are the card's jobs as they are now. A job is done or for later, never both,
+    so the one that someone else put on it while this page was open stays (JOB-75). A job typed
+    again keeps its state when its page did not show it (JOB-37), and one for later stays so
+    (JOB-80)."""
+    by_key = {line.pk: line for line in lines}
+    by_words = {line.text.lower(): line for line in lines}
+    said = []
+    for key, changes in job_rows.saved_changes():
+        line = by_key.get(key)
+        if line is not None and changes.get("done") and line.later:
+            said.append((line, PUT_OFF_MEANWHILE))
+        elif line is not None and changes.get("later") and line.done:
+            said.append((line, DONE_MEANWHILE))
+    for row in job_rows.new_rows():
+        line = by_words.get(tidy_spaces(row["text"]).lower())
+        if line is not None and line.later and not row.get("later"):
+            said.append((line, FOR_LATER_ALREADY))
+        elif line is not None and row["done"] and not line.done:
+            said.append((line, NOT_DONE_ALREADY))
+        elif line is not None and row.get("later") and not line.later:
+            said.append((line, NOT_PUT_OFF_ALREADY))
+    return [words % {"job": line.text} for line, words in said]
+
+
+PUT_OFF_MEANWHILE = _(
+    "%(job)s was put off for later while your page was open, so your tick was not saved. If it was "
+    "done, the office takes Later off it first."
+)
+DONE_MEANWHILE = _(
+    "%(job)s was ticked done while your page was open, so it was not put off. If it was not done, "
+    "untick it first."
+)
+FOR_LATER_ALREADY = _(
+    "%(job)s is on this card already, for later, and stays so. The office takes Later off it when "
+    "it is wanted."
+)
+NOT_DONE_ALREADY = _(
+    "%(job)s was on this card already, not done, so your tick was not saved. Tick it there if it "
+    "is done."
+)
+NOT_PUT_OFF_ALREADY = _(
+    "%(job)s was on this card already, so it was not put off. Put it off there if it is for later."
+)
+
+
+def taken_off(jobs):
+    """Of the jobs that a save took off its card, each that had an amount, with what it came to, in
+    words: a price never goes unseen (JOB-36)."""
+    return [
+        _("%(job)s, %(amount)s, was taken off.")
+        % {"job": job.text, "amount": floatformat(job.amount, "-2g")}
+        for job in jobs
+        if job.amount is not None
+    ]
 
 
 @dataclass
@@ -127,6 +192,16 @@ class RowList:
     def forms(self):
         return [*self.saved, *(self.new.forms if self.new is not None else [])]
 
+    def refuse(self, problem):
+        """Shows why a service refused one of this list's rows, next to that row: a saved one by its
+        key, a new one by what was typed in it, which the service got as it stands."""
+        for form in self.saved:
+            if form.key == problem.row:
+                form.refuse(problem)
+        for form in self.new:
+            if form.cleaned_data is problem.row:
+                form.refuse(problem)
+
     def mark(self, to_check):
         """Puts the mark Check spelling on each row whose name needs it, as the page shows it, saved
         or just typed. `to_check` is asked once, for all of them (NAME-20)."""
@@ -153,8 +228,12 @@ CONCERN_WORDS = {
 JOB_LINE_WORDS = {
     "text": _("Job %(number)d"),
     "done": _("Job %(number)d done"),
+    "amount": _("Amount of job %(number)d"),
+    "later": _("Job %(number)d for later"),
     "new_text": _("New job"),
     "new_done": _("The new job done"),
+    "new_amount": _("Amount of the new job"),
+    "new_later": _("The new job for later"),
 }
 
 
@@ -176,7 +255,6 @@ def initial_of(card):
         "note": card.note,
         "customer_name": customer.name if customer else "",
         "contact_number": customer.contact_number if customer else "",
-        "labour": card.labour,
     }
 
 
@@ -200,13 +278,41 @@ def asks_what_it_names():
     }
 
 
+def was_sent(data, line):
+    """Whether a page that sent this had a row for this job."""
+    return data is not None and f"job_line-{line.pk}-{JobLineForm.named_by}" in data
+
+
+def total_as_typed(data):
+    """What a card comes to as its page has it now, while someone types (JOB-76): every row of jobs
+    that it sent, a saved one or a new one. It reads no record: the page sends all that counts."""
+    row = re.compile(rf"(job_line-[0-9a-f-]{{36}}|job_lines-\d+)-{PricedJobLineForm.named_by}")
+    sent = [row.fullmatch(name) for name in data]
+    return _total_of(PricedJobLineForm(data, prefix=match[1]) for match in sent if match)
+
+
+def _total_of(rows):
+    """What these rows come to. The same words twice are one job, as the save has it, or the figure
+    for the call would count that job twice (JOB-37, JOB-80)."""
+    jobs = {}
+    for form in rows:
+        if (job := form.job_now()) is not None:
+            words = tidy_spaces(form[form.named_by].value()).lower()
+            jobs[words] = jobs[words].typed_again(job) if words in jobs else job
+    return CardTotal.of(jobs.values())
+
+
 @dataclass
 class CardForms:
-    """Everything a job card's page holds: its boxes and its two lists."""
+    """Everything a job card's page holds: its boxes and its two lists. `prices` says whether this
+    person prices the work, so each job has its amount and its Later. For anyone else `later` has
+    the words of the jobs put off, which have no row there (JOB-75)."""
 
     main: JobCardForm
     concerns: RowList
     job_lines: RowList
+    prices: bool
+    later: list
 
     @classmethod
     def of(cls, user, workshop, branch, *, card=None, data=None):
@@ -226,6 +332,13 @@ class CardForms:
             main.fields["plate"].widget.attrs.update(asks_what_it_names())
         concerns = list(card.concerns.all()) if card else []
         lines = list(card.job_lines.all()) if card else []
+        later = []
+        prices = user.has_perm("jobs.save_prices")
+        if not prices:
+            # One that was put off while its page was open is still a row there, so what was typed
+            # on it is read, and not taken for a row that is gone (JOB-71).
+            later = [line for line in lines if line.later and not was_sent(data, line)]
+            lines = [line for line in lines if line not in later]
         return cls(
             main=main,
             concerns=RowList.of(
@@ -239,13 +352,15 @@ class CardForms:
             ),
             job_lines=RowList.of(
                 lines,
-                JobLineForm,
-                NewJobLines,
+                PricedJobLineForm if prices else JobLineForm,
+                NewPricedJobLines if prices else NewJobLines,
                 "job_line",
                 JOB_LINE_WORDS,
                 data=data,
                 locked=locked,
             ),
+            prices=prices,
+            later=[line.text for line in later],
         )
 
     def is_valid(self):
@@ -256,23 +371,14 @@ class CardForms:
     def left_out(self, card, *, saved):
         """What this send changed that is not on this card as it is now, in words: on rows that
         someone else took off, before the send or while it waited for the card (JOB-71); and, once
-        it is saved, the tick of a job typed again that its page did not show (JOB-37)."""
+        it is saved, a tick or a Later that its job did not take (JOB-37, JOB-75, JOB-80)."""
         sent, lines = self.main.data, list(card.job_lines.all())
+        job_form = PricedJobLineForm if self.prices else JobLineForm
         lost = lost_changes(sent, card.concerns.all(), ConcernForm, "concern")
-        lost += lost_changes(sent, lines, JobLineForm, "job_line")
+        lost += lost_changes(sent, lines, job_form, "job_line")
         words = [change.words for change in lost]
         if saved:
-            not_done = {line.text.lower(): line.text for line in lines if not line.done}
-            typed = [row["text"].lower() for row in self.job_lines.new_rows() if row["done"]]
-            words += [
-                _(
-                    "%(job)s was on this card already, not done, so your tick was not saved. Tick "
-                    "it there if it is done."
-                )
-                % {"job": not_done[text]}
-                for text in map(tidy_spaces, typed)
-                if text in not_done
-            ]
+            words += marks_not_taken(self.job_lines, lines)
         return words
 
     def refuse(self, refused):
@@ -284,11 +390,16 @@ class CardForms:
         for name, errors in refused.error_dict.items():
             self.main.add_error(name if name in self.main.fields else None, errors)
 
-    def refuse_row(self, refused):
-        """Shows a refused row's error next to that row (JOB-37)."""
-        for form in [*self.concerns.saved, *self.job_lines.saved]:
-            if form.key == refused.key:
-                form.add_error(form.named_by, refused.messages)
+    def refuse_rows(self, refused):
+        """Shows each refused row's problem next to that row (RowsRefused)."""
+        for problem in refused.problems:
+            self.concerns.refuse(problem)
+            self.job_lines.refuse(problem)
+
+    def total(self):
+        """What the card comes to, as its boxes stand (JOB-74, JOB-76). Only for a person who prices
+        the work: nobody else's rows have an amount."""
+        return _total_of(self.job_lines.forms())
 
     def problems(self):
         """Everything that stopped this save, each named by what it holds (JOB-44)."""
@@ -301,13 +412,9 @@ class CardForms:
         found += [(_("Job card"), error) for error in self.main.non_field_errors()]
         for row_list, word in ((self.concerns, _("Concern")), (self.job_lines, _("Job"))):
             for form in row_list.forms():
-                for error in form.non_field_errors():
-                    found.append((word, error))
-                for name, errors in form.errors.items():
-                    if name in form.fields:
-                        words = form[form.named_by].value() or ""
-                        for error in errors:
-                            found.append((f"{word}, {words}" if words else word, error))
+                words = form[form.named_by].value() or ""
+                named = f"{word}, {words}" if words else word
+                found += [(named, error) for errors in form.errors.values() for error in errors]
             if row_list.new is not None:
                 found += [(word, error) for error in row_list.new.non_form_errors()]
         return found

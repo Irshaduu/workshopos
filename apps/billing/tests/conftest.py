@@ -15,6 +15,7 @@ from apps.audit.models import Change
 from apps.billing.models import Bill, Payment
 from apps.billing.selectors import BOXES, bill_figures, bill_sheet
 from apps.billing.services import cancel_bill, change_payments, settle_bill
+from apps.jobs.models import JobLine
 from apps.jobs.selectors import job_card as read_card
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
@@ -34,20 +35,23 @@ class Place:
         self.by = member.user
 
     def card(self, labour="43000", **more):
-        """An open job card worth `labour`, with one done job, a lead mechanic and its car's
-        VIN, so it has nothing left to fill but its mileage and its concerns."""
+        """An open job card worth `labour`, the amount of its one done job, with a lead mechanic and
+        its car's VIN, so it has nothing left to fill but its mileage and its concerns."""
         if "car" not in more:
             more.setdefault("car__vin", next(VINS))
         card = JobCardFactory(
             workshop=self.workshop,
             branch=more.pop("branch", self.branch),
-            labour=Decimal(labour),
             lead_mechanic=StaffMemberFactory(workshop=self.workshop),
             mileage=more.pop("mileage", 45230),
             **more,
         )
         JobLineFactory(
-            workshop=self.workshop, job_card=card, text="Clutch plate replaced", done=True
+            workshop=self.workshop,
+            job_card=card,
+            text="Clutch plate replaced",
+            done=True,
+            amount=Decimal(labour),
         )
         return card
 
@@ -121,6 +125,11 @@ class Place:
         return cancel_bill(
             self.workshop, job_card.branch, job_card.pk, bill.pk, self.by, reason=reason
         )
+
+
+def makes_it(card, amount):
+    """Someone else makes the amount of the card's jobs this one, meanwhile."""
+    JobLine.objects.filter(job_card=card).update(amount=Decimal(amount))
 
 
 def refused(send):

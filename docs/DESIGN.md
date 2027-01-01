@@ -119,22 +119,24 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   place against the paper.
 - A row with more boxes than a phone has room for swipes sideways, the same for every
   section like it (`static/css/long-row.css`, `static/js/long-row.js`): New purchase's
-  products, and later a job card's parts. Its number stays pinned at the left. Once a
-  swipe has taken the name away, it stands on a chip at the top of its own row, the boxes
-  go down a little to give it room, and the lines between the rows never move; a name too
-  long for the screen loses its middle, never its end. The box in use comes into view
-  whole, with the cell that belongs to it, and a row that a person swipes by hand stays
-  where they put it. Under a mouse nothing moves until something is typed: a box that was
-  pressed is in view, and it may be pressed a second time, to pick its whole figure. What
-  is wrong with a row stands under it, held at the left. On a
-  touch screen a bar under the rows says how much more there is and where you are, because
-  a phone hides its own and an iPhone lets no page show it
-  (`templates/components/long_bar.html`); it holds on to the screen's foot while the rows
-  are in view, and it is a sign, never a handle. A row or a table that only needs the bar,
-  like Record a payment, a shop's purchase history and Parts in hand, has just that. With
-  room for all of it the row stands still and no bar shows, and on a wide card the number
-  goes too. A card that holds such a bar cuts its corners with `overflow: clip`, never
-  `hidden`.
+  products, a job card's jobs for who prices them, and later its parts. Its number stays
+  pinned at the left. Once a swipe has taken the name away, it stands on a chip at the top
+  of its own row, the boxes go down a little to give it room, and the lines between the rows
+  never move; a name too long for the screen loses its middle, never its end. A name that is
+  typed in its row, like a job's, stands on the chip as it is typed, and at once when its
+  box is too short for it. Where a whole row fits, as a job card's jobs do from 640 pixels,
+  it stands still, with no number and no chip. The box in use comes into view whole, with
+  the cell that belongs to it, and a row that a person swipes by hand stays where they put
+  it. Under a mouse nothing moves until something is typed: a box that was pressed is in
+  view, and it may be pressed a second time, to pick its whole figure. What is wrong with a
+  row stands under it, held at the left. On a touch screen a bar under the rows says how
+  much more there is and where you are, because a phone hides its own and an iPhone lets no
+  page show it (`templates/components/long_bar.html`); it holds on to the screen's foot
+  while the rows are in view, and it is a sign, never a handle. A row or a table that only
+  needs the bar, like Record a payment, a shop's purchase history and Parts in hand, has
+  just that. With room for all of it the row stands still and no bar shows, and on a wide
+  card the number goes too. A card that holds such a bar cuts its corners with `overflow:
+  clip`, never `hidden`.
 - A row that is typed with only one of the two figures it needs says so in its own place,
   under it, with the empty box marked, once the person has left it: never while they type,
   and again when the page is sent. After a press the words come only when it is over, with
@@ -210,12 +212,13 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   boxes than a page has room for in one row, so they stand on two rows, and in
   two columns on a phone, and its Save always shows (SHOP-37).
 - What the server works out while someone types, like the price for one on New purchase's
-  rows, what it says of the total, and what is left to pay after a payment (SHOP-89), which
-  stands on a flat sand tile under its boxes: when a person acts on its figure and the line
-  does not name what it was worked out from, what an older figure gave goes out of sight, for
-  a screen reader too, until the answer is here, and its place stays. So on a slow network, or
-  with none, it never passes for the true one. Fading it is not enough: pale words are hard to
-  read, and a screen reader still reads them as true. An ask that failed goes again by itself
+  rows, what it says of the total, a job card's labour charge and its total (JOB-76), and
+  what is left to pay after a payment (SHOP-89), which stands on a flat sand tile under its
+  boxes: when a person acts on its figure and the line does not name what it was worked out
+  from, what an older figure gave goes out of sight, for a screen reader too, until the
+  answer is here, and its place stays. So on a slow network, or with none, it never passes
+  for the true one. Fading it is not enough: pale words are hard to read, and a screen
+  reader still reads them as true. An ask that failed goes again by itself
   (`static/js/ask-again.js`).
 - The day money moved is a chip, not a box, because it is almost always today:
   Today in grey, any other day in amber. The browser's own date box lies on
@@ -292,11 +295,12 @@ polish, not decoration.
   its sound, loading shaped like the content.
 - **Measured, not guessed.** The new job card's page, the heaviest of the
   pages whose size does not grow with the data, has a size limit that CI
-  checks (`tests/e2e/test_speed.py`). Its time on a slow
-  phone, Chrome set to Lighthouse's Slow 4G with a CPU 4 times slower, is
-  measured on the laptop at the end of each phase: 2.7 seconds, last
-  measured on 2026-12-02. The staging trial (Phase 8) measures every go-live
-  screen on the floor tablet, and confirms or changes the limit.
+  checks, one for Floor and one for who prices the work, whose page holds
+  more (`tests/e2e/test_speed.py`). Floor's time on a slow phone, Chrome set
+  to Lighthouse's Slow 4G with a CPU 4 times slower, is measured on the
+  laptop at the end of each phase: 2.7 seconds, last measured on 2026-12-02.
+  The staging trial (Phase 8) measures every go-live screen on the floor
+  tablet, and confirms or changes the limit.
 
 ## Devices and their users
 

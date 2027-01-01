@@ -12,8 +12,9 @@ from django.db import connection, transaction
 
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.jobs.models import HoldReason, JobCardStatus, StepKind
-from apps.jobs.selectors import completed_list_for, floor, no_charge_step
+from apps.jobs.selectors import before_no_charge, completed_list_for, floor, no_charge_step
 from apps.jobs.services import (
+    JobsChanged,
     cancel_job_card,
     end_as_no_charge,
     end_as_settled,
@@ -22,7 +23,7 @@ from apps.jobs.services import (
     put_on_hold,
     undo_no_charge,
 )
-from apps.jobs.tests.cards import change, fresh, make
+from apps.jobs.tests.cards import change, end_free, fresh, make
 from apps.staff.tests.factories import StaffMemberFactory
 
 pytestmark = pytest.mark.django_db
@@ -31,8 +32,7 @@ REASON = "Free check, normal for this model"
 
 
 def no_charge(place, card, reason=REASON):
-    workshop, branch, by = place
-    return end_as_no_charge(workshop, branch, card.pk, by, reason)
+    return end_free(place, card, reason)
 
 
 def undo(place, card):
@@ -250,7 +250,7 @@ def test_nocharge_11_a_card_undone_can_be_changed_and_settled(place):
     no_charge(place, card)
     undo(place, card)
 
-    change(place, card, changes={"labour": Decimal("1500")})
+    change(place, card, changes={"note": "The customer pays after all"})
     settle(place, card)
 
     assert fresh(card).is_settled
@@ -289,7 +289,7 @@ def test_nocharge_13_a_settled_or_cancelled_card_never_ends_as_no_charge(place, 
 
 
 def test_nocharge_13_a_card_that_comes_to_more_than_0_is_refused_naming_its_total(place):
-    card = make(place, labour=Decimal("1500"))
+    card = make(place, job_lines=[{"text": "Scanning", "done": True, "amount": Decimal("1500")}])
 
     assert refused(lambda: no_charge(place, card)) == [
         f"{card.number} comes to 1,500.00, so it cannot end as No charge. Take the price off "
@@ -326,6 +326,44 @@ def test_nocharge_13_an_undo_of_a_card_that_is_not_no_charge_is_refused(place, e
     assert (fresh(card).status, kinds(card)) == before
 
 
+@pytest.mark.parametrize(
+    "meanwhile",
+    [
+        pytest.param({"saved": {"done": True}}, id="a job was ticked done"),
+        pytest.param({"new": {"text": "Coolant hose", "done": True}}, id="a done job was added"),
+        pytest.param({"saved": {"amount": Decimal("1500")}}, id="a job got its price"),
+    ],
+)
+def test_nocharge_13_a_card_whose_jobs_changed_since_the_question_is_asked_again(place, meanwhile):
+    """Office's page stood open while the work went on, so its question was about less."""
+    workshop, branch, by = place
+    card = make(place, job_lines=[{"text": "Scanning"}])
+    scanning = card.job_lines.get()
+    seen = before_no_charge(workshop, card).stamp
+    saved = [(scanning.pk, meanwhile["saved"])] if "saved" in meanwhile else []
+    new = [meanwhile["new"]] if "new" in meanwhile else []
+    change(place, card, saved_lines=saved, new_lines=new)
+
+    with pytest.raises(JobsChanged):
+        end_as_no_charge(workshop, branch, card.pk, by, REASON, seen=seen)
+
+    assert fresh(card).is_open
+    assert StepKind.NO_CHARGE not in kinds(card)
+    # Asked on what is true now, it ends.
+    _ended, changed = no_charge(place, card)
+    assert changed
+
+
+def test_nocharge_13_a_send_that_does_not_say_what_it_saw_saves_nothing(place):
+    workshop, branch, by = place
+    card = make(place)
+
+    with pytest.raises(JobsChanged):
+        end_as_no_charge(workshop, branch, card.pk, by, REASON, seen="")
+
+    assert fresh(card).is_open
+
+
 @pytest.mark.django_db(transaction=True)
 def test_nocharge_13_a_no_charge_that_waits_for_a_settle_finds_the_card_ended(place):
     """No charge read nothing before the settle's lock, so it sees the card as the settle left
@@ -336,7 +374,7 @@ def test_nocharge_13_a_no_charge_that_waits_for_a_settle_finds_the_card_ended(pl
 
     def end_it():
         try:
-            end_as_no_charge(workshop, branch, card.pk, by, REASON)
+            no_charge(place, card)
         except ValidationError as error:
             words.append(error.messages)
         finally:

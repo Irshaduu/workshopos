@@ -1,0 +1,24 @@
+{% load i18n static %}
+{% comment %}
+One job with its amount (JOB-73): its words, its Done tick with Later beside it, and the amount. A job is done
+or for later, never both, so with no script only the one that fits shows: a done job has no Later, and a job for
+later has a lit chip, Later with a clock, where Done stood, which takes it back with one tap. Its row is then
+sand, and its amount stays in its box, in no total (JOB-75, static/jobs/job-amounts.css). What is wrong with a
+row stands under it. A new row with nothing typed is the open row (JOB-35).
+{% endcomment %}
+<tbody class="long__row{% if new and not row.text.value and not row.amount.value %} is-open{% endif %}" data-long-name="{% firstof row.text.value row.initial.text _('New job') %}">
+  <tr>
+    <td class="long__index"></td>
+    <td class="priced-jobs__job" data-long-named>{{ row.text }}</td>
+    <td class="priced-jobs__state"><div class="priced-jobs__marks">
+      {% include "jobs/_done.html" %}
+      <label class="job-later">{{ row.later }}<svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clock"></use></svg><span aria-hidden="true">{% translate "Later" %}</span></label>
+    </div></td>
+    <td class="priced-jobs__amount"><span class="job-money"><span class="job-money__sign" aria-hidden="true">&#8377;</span>{{ row.amount }}</span></td>
+  </tr>
+  <tr class="long__say"><td class="long__index"></td><td colspan="3"><div class="long__words">
+    {% include "jobs/_box_error.html" with field=row.text %}
+    {% include "jobs/_box_error.html" with field=row.amount %}
+    {% for problem in row.non_field_errors %}<p class="field__error">{{ problem }}</p>{% endfor %}
+  </div></td></tr>
+</tbody>

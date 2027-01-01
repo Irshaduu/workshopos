@@ -251,10 +251,9 @@
     --device-about-min-width: 12rem;
     --logins-max-width: 45rem;
     /* The job card (v1): its head's Bill, lower than the head (JOB-58), and the room to keep
-       clear under the pinned head, a section's tile, the colour swatch, a status box, the
-       labour box and the main button. The colour choices' box, a choice's patch, and the
-       stripes of no colour. The VIN's meter: one small bar per character, with a gap between
-       a VIN's three parts. */
+       clear under the pinned head, a section's tile, the colour swatch, a status box and the
+       main button. The colour choices' box, a choice's patch, and the stripes of no colour.
+       The VIN's meter: one small bar per character, with a gap between a VIN's three parts. */
     --job-head-clear: 5rem;
     --job-dot-size: 0.75rem;
     --job-tile-size: 2.125rem;
@@ -262,7 +261,11 @@
     --job-status-width: 8.125rem;
     /* A job's Done tick: its mark and the word Done, on one line (JOB-68). */
     --job-done-width: 6.5rem;
-    --job-labour-width: 11.25rem;
+    /* The jobs with their amounts (JOB-73): on a phone a job's words and its tick fill one screen;
+       then Later beside the tick, and a box that holds 1,47,500.00. */
+    --job-words-width: 12.125rem;
+    --job-marks-width: 11.25rem;
+    --job-amount-width: 8.375rem;
     --job-save-height: 3.5rem;
     --job-colours-width: 26rem;
     --job-answer-min-width: 10rem;

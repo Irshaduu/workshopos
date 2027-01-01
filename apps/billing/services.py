@@ -39,14 +39,15 @@ from apps.billing.selectors import (
 from apps.core.money import PaymentMethod, paise_always
 from apps.core.periods import financial_year_of
 from apps.core.text import tidy_spaces
-from apps.jobs.selectors import job_card, nothing_to_settle
+from apps.jobs.selectors import job_card, nothing_to_settle, what_stops_a_settle
 from apps.jobs.services import back_to_completed, end_as_settled, lock_job_card
 from apps.workshops.services import save_once
 
 #: The words for a bill that comes to nothing (SETTLE-18, NOCHARGE-4).
 NOTHING_TO_BILL = gettext_lazy(
-    "This bill comes to 0.00, so there is nothing to settle. To charge the customer, add the "
-    "labour charge on the job card. If the visit is free, end it with No charge."
+    "This bill comes to 0.00, so there is nothing to settle. To charge the customer, tick each "
+    "job that was done on the job card, with its amount. If the visit is free, end it with No "
+    "charge."
 )
 
 
@@ -92,10 +93,19 @@ def refuse_a_changed_preview(sheet, seen):
         raise PreviewChanged(sheet)
 
 
+def _refuse_what_stops(workshop, card):
+    """Refuses a settle while money on the job card is not typed yet, like a done job with no
+    amount, naming each (SETTLE-55)."""
+    if stops := what_stops_a_settle(workshop, card):
+        names = ", ".join(f"{thing.name}: {thing.missing}" for thing in stops)
+        words = _("This bill cannot be settled yet. On its job card, %(names)s.")
+        raise ValidationError(words % {"names": names})
+
+
 def check_settle(workshop, by, card, sheet, paid_on, payments, *, seen):
     """Refuses a settle that breaks a rule, saying each one in plain words (SETTLE-16 to
-    SETTLE-21, SETTLE-75). When it keeps them all, it answers with the discount: the rest of
-    the bill (SETTLE-19). `sheet` is the card's bill as it is now, `payments` are the boxes
+    SETTLE-21, SETTLE-55, SETTLE-75). When it keeps them all, it answers with the discount: the
+    rest of the bill (SETTLE-19). `sheet` is the card's bill as it is now, `payments` are the boxes
     typed, by method, and `seen` is the stamp of the bill the person saw.
 
     The settle box asks this before it shows the check, and settle_bill() asks it again
@@ -104,6 +114,7 @@ def check_settle(workshop, by, card, sheet, paid_on, payments, *, seen):
     refuse_a_changed_preview(sheet, seen)
     if nothing_to_settle(sheet.total):
         raise ValidationError(NOTHING_TO_BILL)
+    _refuse_what_stops(workshop, card)
     problems = {}
     if (problem := _payments_problem(sheet.total, payments)) is not None:
         problems[NON_FIELD_ERRORS] = [problem]

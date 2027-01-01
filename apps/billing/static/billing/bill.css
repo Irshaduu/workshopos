@@ -119,6 +119,17 @@
   }
 
   /* ---------- Before you settle: one row for each thing not filled (v1's pf-gap) ---------- */
+  /* Its title has the keyboard, so a long list opens at its start, and needs no ring. */
+  .bill-unfilled .confirm__title:focus-visible {
+    outline: none;
+  }
+
+  .bill-unfilled__also {
+    margin: calc(var(--space-2) * -1) 0 var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
   .bill-unfilled__list {
     display: grid;
     gap: var(--space-2);
@@ -134,30 +145,52 @@
     gap: var(--space-2);
     min-height: var(--tap-min);
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--color-danger-edge);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    background: var(--color-danger-soft);
+    background: var(--color-neutral-soft);
     font-size: var(--text-sm);
   }
 
   .bill-unfilled__item .icon {
     flex: none;
-    color: var(--color-danger-text);
+    color: var(--color-text-muted);
   }
 
-  /* A concern's own words take the room and push what is missing to the right. A box of the
-     card itself has no name, so its words sit beside the icon. */
+  /* A concern's or a job's own words, with what is missing at the right end of their line, or under
+     them where the two do not fit on one. A box of the card itself has no name, so what is missing
+     stands beside the icon. */
+  .bill-unfilled__words {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    min-width: 0;
+  }
+
   .bill-unfilled__name {
-    flex: 1 1 auto;
     min-width: 0;
     overflow-wrap: anywhere;
     font-weight: var(--weight-semibold);
   }
 
   .bill-unfilled__what {
+    color: var(--color-text-muted);
+    font-weight: var(--weight-medium);
+  }
+
+  /* Red is for what stops the settle (SETTLE-72). */
+  .bill-unfilled__item--stops {
+    border-color: var(--color-danger-edge);
+    background: var(--color-danger-soft);
+  }
+
+  .bill-unfilled__item--stops :is(.icon, .bill-unfilled__what) {
     color: var(--color-danger-text);
+  }
+
+  .bill-unfilled__item--stops .bill-unfilled__what {
     font-weight: var(--weight-bold);
-    white-space: nowrap;
   }
 
   /* ---------- The settle box: the total and the date on top, four methods below ---------- */

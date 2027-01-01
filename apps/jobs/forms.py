@@ -1,11 +1,13 @@
 """Checks what was typed on a job card (ADR-0005, docs/rules/job-card.md).
 
-A form holds only what its role may change (ROLE-13): JobCardForm is Floor's, and
-OfficeJobCardForm adds the customer and the labour charge, chosen by a permission.
+A form holds only what its role may change (ROLE-13): JobCardForm and JobLineForm are Floor's.
+OfficeJobCardForm adds the customer, and PricedJobLineForm each job's amount and its Later, each
+chosen by a permission of its own.
 
 Every box keeps the value the page opened with (show_hidden_initial), so changed_data says
 what this person changed, not how the page differs from the record. A service applies only
-that, so nobody undoes another person's save by accident (JOB-43).
+that, so nobody undoes another person's save by accident (JOB-43), and it gets what a box of money
+opened with too, because nobody writes over a price they did not see (JOB-79).
 
 Each form here stands by itself: card_forms.py puts them together for the job card's page.
 """
@@ -19,10 +21,11 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.days import wrong_day
-from apps.core.forms import ListSearchForm, names_box
+from apps.core.forms import ListSearchForm, names_box, opened_with
 from apps.core.money import MoneyFormField
 from apps.core.numbers import DIGITS
 from apps.core.text import tidy_name, tidy_spaces
+from apps.jobs.card_total import JobNow
 from apps.jobs.models import (
     CONCERN_MAX_LENGTH,
     HOLD_NOTE_MAX_LENGTH,
@@ -268,7 +271,7 @@ class JobCardForm(forms.Form):
 
 
 class OfficeJobCardForm(JobCardForm):
-    """Floor's boxes, and who the customer is and the labour charge (ROLE-16, ROLE-17)."""
+    """Floor's boxes, and who the customer is (ROLE-17)."""
 
     customer_name = forms.CharField(
         label=_("Customer Name"),
@@ -280,13 +283,6 @@ class OfficeJobCardForm(JobCardForm):
         label=_("Contact Number"),
         required=False,
         widget=forms.TextInput(attrs=box(inputmode="tel", autocomplete="off")),
-    )
-    labour = MoneyFormField(
-        label=_("Labour Charge"),
-        allow_zero=True,
-        zero_is_empty=True,
-        required=False,
-        widget=forms.TextInput(attrs=box(inputmode="decimal", autocomplete="off")),
     )
 
     def clean_customer_name(self):
@@ -301,7 +297,7 @@ class OfficeJobCardForm(JobCardForm):
 
 def form_for(user):
     """The form this person's role may change, chosen by a permission (ROLE-13)."""
-    if user.has_perm("jobs.save_customer_and_labour"):
+    if user.has_perm("jobs.save_customer"):
         return OfficeJobCardForm
     return JobCardForm
 
@@ -326,8 +322,36 @@ class RowForm(forms.Form):
         return {name: getattr(row, name) for name in cls.base_fields}
 
     def changes(self):
-        """Only what this person changed on this row (JOB-43)."""
-        return {name: self.cleaned_data[name] for name in self.changed_data}
+        """Only what this person changed on this row (JOB-43). A changed amount comes with what its
+        box held when the page opened, so the service can tell whether someone else changed it
+        meanwhile (JOB-79)."""
+        changed = {name: self.cleaned_data[name] for name in self.changed_data}
+        for name in self.changed_data:
+            if getattr(self.fields[name], "is_money", False):
+                changed[f"{name}_opened"] = self._read(name, opened_with(self, name))
+        return changed
+
+    def refuse(self, problem):
+        """Shows why a service refused this row, next to the box it is about (RowProblem). The page
+        goes on from what the card holds in that box now: the next save is judged from it, because
+        the person has seen it (JOB-79), and a name that was emptied stands in its box again
+        (JOB-77)."""
+        self.add_error(problem.box, problem.words)
+        if problem.is_news:
+            holds = self.fields[problem.box].prepare_value(problem.holds)
+            self.data = self.data.copy()
+            self.data[self.add_initial_prefix(problem.box)] = "" if holds is None else holds
+            if problem.box == self.named_by:
+                self.data[self.add_prefix(problem.box)] = holds
+
+    def _read(self, name, text):
+        """What a box's text says, or None when it says nothing that can be kept."""
+        if text in (None, ""):
+            return None
+        try:
+            return self.fields[name].clean(text)
+        except ValidationError:
+            return None
 
 
 class ConcernForm(RowForm):
@@ -365,8 +389,52 @@ class JobLineForm(RowForm):
     )
 
 
+class PricedJobLineForm(JobLineForm):
+    """A job with its amount and its Later, for who prices the work (JOB-73, JOB-75). Floor's form
+    has neither, not even hidden (JOB-54)."""
+
+    amount = MoneyFormField(
+        label=_("Amount"),
+        allow_zero=True,
+        required=False,
+        widget=forms.TextInput(
+            attrs=box(
+                MARKED,
+                **{"class": "job-input num"},
+                inputmode="decimal",
+                autocomplete="off",
+            )
+        ),
+    )
+    later = forms.BooleanField(
+        label=_("Later"),
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "job-later__box"}),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        # A saved job whose words are emptied goes with its amount, unless another one was typed.
+        is_typed = "amount" in self.changed_data and cleaned.get("amount") is not None
+        if is_typed and not tidy_spaces(cleaned.get("text", "")) and "text" not in self.errors:
+            self.add_error("text", _("Type the job this amount is for."))
+        if cleaned.get("done") and cleaned.get("later"):
+            self.add_error(None, _("A job is done or for later, never both."))
+        return cleaned
+
+    def job_now(self):
+        """The job as its boxes stand, saved or just typed, for the card's sums (JOB-74, JOB-76);
+        None for a row with no words, which is no job yet (JOB-35). An amount that cannot be read
+        counts as none: the save says what is wrong with it."""
+        if not tidy_spaces(self["text"].value() or ""):
+            return None
+        amount = self._read("amount", self["amount"].value())
+        return JobNow(bool(self["done"].value()), bool(self["later"].value()), amount)
+
+
 NewConcerns = formset_factory(ConcernForm, extra=1)
 NewJobLines = formset_factory(JobLineForm, extra=1)
+NewPricedJobLines = formset_factory(PricedJobLineForm, extra=1)
 
 
 class CancelForm(forms.Form):

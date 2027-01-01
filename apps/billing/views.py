@@ -74,8 +74,10 @@ from apps.jobs.selectors import (
     SEARCH,
     job_card,
     nothing_to_settle,
+    off_the_bill,
     own_tab_of,
     unfilled,
+    what_stops_a_settle,
 )
 from apps.jobs.services import not_open_words
 from apps.vehicles.selectors import whatsapp_chat_url
@@ -426,9 +428,10 @@ def settle(request, key, new_key):
 
 def _not_settled(request, card, sheet, new_key, form):
     """A settle that was refused: the box opens again on this bill, with what was typed and why. A
-    bill that comes to 0 by now has no box to say it in, so a notice says that nothing was saved,
-    and the page why (SETTLE-18, SETTLE-75)."""
-    if nothing_to_settle(sheet.total):
+    bill that comes to 0 by now has no box to say it in, nor has one whose card has an amount still
+    to type, so a notice says that nothing was saved, and the page why (SETTLE-18, SETTLE-55,
+    SETTLE-75)."""
+    if nothing_to_settle(sheet.total) or what_stops_a_settle(request.workshop, card):
         messages.warning(request, _("Nothing was saved."))
     return _bill_page(request, card, sheet=sheet, new_key=new_key, form=form)
 
@@ -864,15 +867,24 @@ def _settle_parts(request, card, sheet, new_key, form):
     # A bill of 0.00 is never settled, so it offers no box that could only be refused; the
     # page says why instead (SETTLE-18, ROLE-12).
     nothing = offered and nothing_to_settle(sheet.total)
+    was_sent = form is not None
     if not offered or nothing:
         form = None
     elif form is None:
         form = SettleForm(workshop=request.workshop, user=request.user, job_card=card)
+    found = unfilled(request.workshop, card) if form is not None else []
+    stops = [thing for thing in found if thing.stops]
     return {
         "new_key": new_key,
         "form": form,
-        "unfilled": unfilled(request.workshop, card) if form is not None else (),
+        # What stops the settle is named first, with no way on, and then there is no box to open:
+        # it could only be refused (SETTLE-55, SETTLE-72). A send that was refused for it opens the
+        # card that names it at once.
+        "stops": stops,
+        "looks": [thing for thing in found if not thing.stops],
+        "stops_open": bool(stops) and was_sent,
         "nothing_to_bill": NOTHING_TO_BILL if nothing else "",
+        "off_the_bill": None if card.has_ended else off_the_bill(request.workshop, card),
     }
 
 

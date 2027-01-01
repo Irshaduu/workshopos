@@ -28,5 +28,5 @@ def known_for(request, typed):
     return known_car(
         request.workshop,
         plate,
-        with_customer=request.user.has_perm("jobs.save_customer_and_labour"),
+        with_customer=request.user.has_perm("jobs.save_customer"),
     )

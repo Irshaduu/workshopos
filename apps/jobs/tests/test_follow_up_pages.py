@@ -373,7 +373,7 @@ def test_follow_4_a_card_that_has_ended_shows_no_note(client, office, status):
     assert "job-follow" not in html
 
 
-def test_follow_6_add_the_inspection_adds_it_and_says_to_type_its_charge(client, office):
+def test_follow_6_add_the_inspection_adds_it_and_says_to_type_its_amount(client, office):
     visit = a_visit(office)
     back = back_on(office, visit)
 
@@ -381,8 +381,8 @@ def test_follow_6_add_the_inspection_adds_it_and_says_to_type_its_charge(client,
 
     assert response.url == address("jobs:edit", back)
     assert notices_of(response) == [
-        "The inspection of JC-0018 is on this card. Type its charge in the labour charge, as the "
-        "owners say."
+        "The inspection of JC-0018 is on this card. Type its amount, as the owners say: 0 when it "
+        "is not charged."
     ]
     line = back.job_lines.get()
     assert line.text.startswith("Inspection on ")

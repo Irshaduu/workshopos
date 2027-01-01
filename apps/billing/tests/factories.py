@@ -17,6 +17,7 @@ from apps.billing.models import (
 )
 from apps.core.money import PaymentMethod
 from apps.jobs.models import JobCardStatus
+from apps.jobs.selectors import bill_total
 from apps.jobs.tests.factories import JobCardFactory
 from apps.workshops.tests.factories import WorkshopFactory, first_branch
 
@@ -32,8 +33,8 @@ class BillCounterFactory(DjangoModelFactory):
 
 class BillFactory(DjangoModelFactory):
     """A settled bill, with its own settled job card in the same branch. To choose the branch,
-    give the workshop too. Its total is the card's labour charge, or 1,000 after its discount when
-    the card has none, and its one line, `line`, has the whole of it (SETTLE-74); with line=None it
+    give the workshop too. Its total is what the card comes to, or 1,000 after its discount when
+    that is nothing, and its one line, `line`, has the whole of it (SETTLE-74); with line=None it
     has no line yet."""
 
     class Meta:
@@ -53,7 +54,7 @@ class BillFactory(DjangoModelFactory):
     date = factory.LazyFunction(timezone.localdate)
     settled_by = factory.SubFactory(UserFactory)
     total = factory.LazyAttribute(
-        lambda bill: bill.job_card.labour or bill.discount + Decimal("1000.00")
+        lambda bill: bill_total(bill.workshop, bill.job_card) or bill.discount + Decimal("1000.00")
     )
     discount = Decimal("0")
     brand = "BMW"

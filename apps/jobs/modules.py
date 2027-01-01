@@ -7,6 +7,8 @@ from apps.workshops.modules import Module
 MODULES = (
     Module("live_board", _("Live board")),
     Module("job_card", _("Job card")),
+    # An amount on each job, with Later and the card's total (JOB-73 to JOB-76).
+    Module("job_amounts", _("Job amounts")),
     # Here, not in vehicles: it reads job cards, for old plates and the last customer.
     Module("known_plate", _("Known plate")),
     # The cars whose work is done, with Mark Completed and its undo (COMPLETED-1).

@@ -145,6 +145,16 @@ MATRIX = {
     "jobs:concern_names": EVERY_ROLE_OPENS,
     "jobs:job_names": EVERY_ROLE_OPENS,
     "jobs:job_spelling": EVERY_ROLE_OPENS,
+    # A job card's sums as its amounts are typed: only for who prices the work, and always with what
+    # the page holds, so a GET is refused (JOB-76).
+    "jobs:card_total": {
+        SIGNED_OUT: TO_SIGN_IN,
+        OWNER: 405,
+        OFFICE: 405,
+        FLOOR: 403,
+        STAFF: 403,
+        SUPERUSER: 403,
+    },
     # A GET on a new key that is not saved goes back to the form, so a session that ended
     # while someone saved comes back to a real page (SIGN-38).
     "jobs:create": {

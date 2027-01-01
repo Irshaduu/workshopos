@@ -1,0 +1,279 @@
+/* An amount on each job, Later, the labour charge and the card's total (docs/rules/job-card.md, JOB-73 to
+   JOB-76), as the lab chose them (docs/design/parts-on-the-job-card.jpg). Only for who prices the work, so
+   Floor's page loads none of it. Needs long-row.css, and job-card.css for the boxes and the Done tick. */
+
+@layer page {
+  /* The card cuts its corners with clip and not with hidden, or the bar under its rows could not hold on to
+     the screen's foot (long-row.css). */
+  .job-card--long {
+    overflow: clip;
+  }
+
+  /* ---------- The jobs, each in one row ---------- */
+  /* On a phone a job's words and its tick fill one screen, as they do for Floor, and its amount comes with a
+     swipe. */
+  .priced-jobs__job {
+    min-width: var(--job-words-width);
+  }
+
+  .priced-jobs__state {
+    min-width: var(--job-marks-width);
+  }
+
+  .priced-jobs__amount {
+    min-width: var(--job-amount-width);
+  }
+
+  /* The word over the amounts ends where their figures do: a box's room and its edge further in. */
+  .long__table th.priced-jobs__amount {
+    padding-right: calc(var(--space-3) + var(--space-2) + 1px);
+    text-align: right;
+  }
+
+  .long__row > tr > td.priced-jobs__amount {
+    padding-right: var(--space-3);
+  }
+
+  .priced-jobs__marks {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  /* With room for all of it the row stands still, and needs no number and no chip. */
+  @container (min-width: 640px) {
+    .priced-jobs .long__index {
+      display: none;
+    }
+
+    .priced-jobs :is(th, td).priced-jobs__job,
+    .priced-jobs .long__say > .long__index + td {
+      padding-left: var(--space-3);
+    }
+
+    .priced-jobs .long__words {
+      left: var(--space-3);
+    }
+
+    .priced-jobs .priced-jobs__job {
+      width: 100%;
+    }
+
+    .priced-jobs .long__row > tr:first-child > td {
+      padding-top: var(--space-2);
+      padding-bottom: var(--space-2);
+    }
+
+    .priced-jobs .long__row.is-cut > tr:first-child > td > * {
+      translate: none;
+    }
+  }
+
+  /* ---------- An amount's box ---------- */
+  /* Its rupee sign lies on the box, at its start, as in every money box. The box itself stays the job card's
+     own, with its marks for empty and changed (JOB-47, JOB-48). */
+  .job-money {
+    position: relative;
+    display: block;
+  }
+
+  .job-money__sign {
+    position: absolute;
+    inset: 0 auto 0 var(--space-3);
+    display: flex;
+    align-items: center;
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold);
+    pointer-events: none;
+  }
+
+  .job-money .job-input {
+    padding-right: var(--space-2);
+    padding-left: var(--space-6);
+    font-weight: var(--weight-semibold);
+    text-align: right;
+  }
+
+  /* The open row asks for nothing until something is typed (JOB-35), and nobody is asked for the amount of a
+     job that is for later (JOB-75). */
+  .priced-jobs :is(.is-open, :has(.job-later__box:checked)) .job-money .job-input:enabled:placeholder-shown:not(.is-changed, [aria-invalid="true"]) {
+    --job-fill: var(--color-field);
+
+    box-shadow: none;
+  }
+
+  /* On the soft gold of the row in use a box's usual edge is under the 3 to 1 it needs, so there it is
+     darker. */
+  .priced-jobs .long__row:focus-within .job-input:not(.is-changed, [aria-invalid="true"]) {
+    border-color: var(--color-text-muted);
+  }
+
+  /* The ring of the box in use keeps close to it, so it never meets the chip above it. */
+  .priced-jobs .job-input:focus-visible {
+    outline-offset: -1px;
+  }
+
+  /* ---------- Later: a quiet word beside the tick, and a lit chip in its place ---------- */
+  /* The checkbox covers the whole label, as Done's does, so a finger anywhere on it is enough, and it keeps
+     the keyboard. It takes no script. */
+  .job-later {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+    padding: 0 var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .job-later .icon {
+    display: none;
+  }
+
+  .job-later__box {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .job-later:hover {
+      background: var(--color-wash);
+      color: var(--color-text);
+    }
+  }
+
+  .job-later:has(.job-later__box:focus-visible) {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* A job is done or for later, never both (JOB-75), so only the one that fits shows, and the other keeps its
+     place. The open row is no job yet. */
+  .priced-jobs__marks:has(.job-done__box:checked) .job-later,
+  .is-open .job-later {
+    visibility: hidden;
+  }
+
+  .priced-jobs__marks:has(.job-later__box:checked) .job-done {
+    display: none;
+  }
+
+  .job-later:has(.job-later__box:checked) {
+    min-width: var(--job-done-width);
+    border-color: var(--color-border-control);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-base);
+  }
+
+  .job-later:has(.job-later__box:checked) .icon {
+    display: block;
+  }
+
+  /* A job for later is set aside: its row on sand, its words and its amount quiet, and in no total. */
+  .priced-jobs .long__row:has(.job-later__box:checked):not(:focus-within) > tr > td {
+    background: var(--color-neutral-soft);
+  }
+
+  .priced-jobs .long__row:has(.job-later__box:checked) .job-input:enabled:not(.is-changed, [aria-invalid="true"]) {
+    --job-fill: transparent;
+
+    border-color: var(--color-border-control-on-sand);
+    color: var(--color-text-muted);
+  }
+
+  /* A locked card's Later looks locked, as its tick does (JOB-51), and nothing is offered there. */
+  .job-form:disabled .job-later {
+    visibility: hidden;
+  }
+
+  .job-form:disabled .job-later:has(.job-later__box:checked) {
+    border-color: var(--color-border);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+    visibility: visible;
+    cursor: not-allowed;
+  }
+
+  .job-form:disabled .job-later__box {
+    cursor: not-allowed;
+  }
+
+  /* ---------- The labour charge, under the jobs: worked out, never typed (JOB-74) ---------- */
+  /* Its sum ends at the line where the amounts over it end. */
+  .job-labour {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0 var(--space-3);
+    padding: var(--space-3) calc(var(--space-3) + var(--space-2) + 1px) var(--space-3) var(--space-4);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface-sunken);
+    text-align: right;
+  }
+
+  .job-labour__word {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+  }
+
+  .job-labour__of {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .job-labour__sum {
+    font-size: var(--text-lg);
+    white-space: nowrap;
+  }
+
+  /* ---------- The card's total, at its foot (JOB-76) ---------- */
+  .card-total {
+    container-type: inline-size;
+    margin-bottom: var(--space-6);
+    box-shadow: var(--shadow-card);
+  }
+
+  .card-total__tiles {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .card-total__missing {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    color: var(--color-warning-text);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .card-total__missing .icon {
+    align-self: center;
+  }
+
+  /* What an older figure gave goes out of sight until the answer is here, and its place stays: the total is
+     said to the customer on the phone (docs/DESIGN.md, static/jobs/job-amounts.js). */
+  .job-form.is-old :is(.job-labour__of, .job-labour__sum, .card-total dd, .card-total__missing) {
+    visibility: hidden;
+  }
+}

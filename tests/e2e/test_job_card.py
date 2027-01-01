@@ -340,7 +340,7 @@ def test_job_72_bill_saves_what_was_typed_first_then_opens_the_bill(
     expect(page.get_by_text(f"{card.plate} updated.")).to_be_hidden()
 
     page.goto(edit)
-    page.get_by_label("Labour Charge").fill("43000")
+    page.get_by_label("Amount of job 1").fill("43000")
     menu.click()
     expect(page.get_by_role("link", name="Bill", exact=True)).to_be_hidden()
     page.get_by_role("button", name="Bill", exact=True).click()
@@ -349,7 +349,7 @@ def test_job_72_bill_saves_what_was_typed_first_then_opens_the_bill(
     expect(page.get_by_text(f"{card.plate} updated.")).to_be_visible()
     assert page.url.endswith(reverse("billing:bill", args=[card.pk]))
     assert browser_asked == []
-    assert JobCard.objects.get(pk=card.pk).labour == 43000
+    assert card.job_lines.get().amount == 43000
 
 
 # Leaving with something typed and not saved (JOB-47, static/js/leaving.js).
@@ -465,23 +465,28 @@ def test_completed_12_enter_in_a_box_only_saves_and_never_completes(page, sign_i
     assert (card.is_open, card.mileage) == (True, 45000)
 
 
-# The Done tick (JOB-68) on the open row (JOB-35).
+# The Done tick (JOB-68) on the open row (JOB-35), in Floor's list and in the table of who prices
+# the work (JOB-73).
 
 
+@pytest.mark.parametrize(("who", "row"), [("floor", ".job-row"), ("office", ".long__row")])
 def test_job_35_68_a_tick_on_the_open_row_opens_no_new_row_and_typing_still_does(
-    page, sign_in, office, workshop
+    page, sign_in, request, workshop, who, row
 ):
     card = JobCardFactory(workshop=workshop)
-    sign_in(page.context, office)
+    sign_in(page.context, request.getfixturevalue(who))
     page.goto(reverse("jobs:edit", args=[card.pk]))
-    jobs = page.locator(".job-card:has(.job-done) [data-rows] .job-row")
+    jobs = page.locator(f".job-card:has(.job-done) [data-rows] {row}")
     expect(jobs).to_have_count(1)
 
-    # A tick alone is not typing: the open row stays the only row (JOB-35).
+    # A tick alone is not typing: the open row stays the only row, and looks it (JOB-35).
     page.get_by_label("The new job done").check()
     expect(jobs).to_have_count(1)
+    ticked = jobs.first.locator(".job-done__on")
+    expect(ticked).to_be_hidden()
 
     # Words typed into it open the next row, with its own tick, not done (JOB-35, JOB-68).
     page.locator('[name="job_lines-0-text"]').fill("Wheel alignment")
     expect(jobs).to_have_count(2)
+    expect(ticked).to_be_visible()
     expect(page.locator('[name="job_lines-1-done"]')).not_to_be_checked()

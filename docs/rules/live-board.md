@@ -71,19 +71,18 @@ board and Live report). Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
 
 ## The View drawer
 
-- **BOARD-13** View opens a drawer under the card, and Hide closes it. It is closed when
-  the page opens. It holds Car concerns, then Jobs, each with its count, and each only when
-  it has rows. With neither, it says No concerns or jobs yet. *v1, changed: v1 said "No
-  tasks or spare parts recorded yet", and called the lists Customer concerns and Job
-  performed (JOB-57). Spare Parts and then Products come with Parts on the job card (PART-30,
-  Phase 6).*
+- **BOARD-13** View opens a drawer under the card, and Hide closes it. It is closed when the
+  page opens. It holds Car concerns, then Jobs, each with its count, and each only when it has
+  rows, or a job for later (BOARD-14). With neither, it says No concerns or jobs yet. *v1,
+  changed: v1 said "No tasks or spare parts recorded yet", and called the lists Customer
+  concerns and Job performed (JOB-57). Spare Parts and then Products come with Parts on the job
+  card (PART-30, Phase 6).*
 - **BOARD-14** A concern shows its status by a mark and a word: Fixed a green tick, Working
   an amber clock, Pending a red dot. A job shows its tick the same way: Done a green tick,
   Not done a grey circle (JOB-68). The rows keep the order they were added in (JOB-38). The
-  word is for a screen reader. *v1, changed: v1's rows had no set order, and no words for a
-  screen reader, and every job was a green tick. With Job amounts, a job put off for later is
-  no row and in no count: one grey line under the jobs names it, as on Floor's job card
-  (JOB-75).*
+  word is for a screen reader. A job put off for later is no row and in no count: one grey line
+  under the jobs names it, as on Floor's job card (JOB-75). *v1, changed: v1's rows had no set
+  order, and no words for a screen reader, and every job was a green tick.*
 - **BOARD-15** Each section shows at most 25 rows, then "+N more on the job card". Its
   heading keeps the true count. *v1: `HOME_SECTION_ROW_CAP`.*
 

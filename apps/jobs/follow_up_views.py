@@ -95,14 +95,14 @@ def job_card_close_follow_up(request, key):
 @require_http_methods(["GET", "POST"])
 def job_card_add_inspection(request, key):
     """Add the inspection to this card, on a job card's follow-up note (FOLLOW-6). A GET shows the
-    job card. Then the card, with a notice that its charge is typed as the owners say."""
+    job card. Then the card, with a notice that its amount is typed as the owners say."""
     return _note_button(
         request,
         key,
         add_inspection,
         done=_(
-            "The inspection of %(number)s is on this card. Type its charge in the labour charge, "
-            "as the owners say."
+            "The inspection of %(number)s is on this card. Type its amount, as the owners say: 0 "
+            "when it is not charged."
         ),
         already=_("The inspection of %(number)s is on this card already."),
     )

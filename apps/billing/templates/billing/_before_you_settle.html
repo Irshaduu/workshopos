@@ -1,0 +1,24 @@
+{% load i18n static %}
+{% comment %}
+Before you settle: what is still not filled on the job card (SETTLE-10 to SETTLE-13). What stops the settle
+comes first, in red, each with what it lacks, and then Open job card is the only way on (SETTLE-55, SETTLE-72).
+What only needs a look stands on sand, so red stays for what stops it, and it never stops one (SETTLE-12). A
+job that is not done has the empty circle it has on the board (BOARD-14). The title has the keyboard, so a long
+list opens at its start.
+{% endcomment %}
+<dialog class="confirm {% if stops %}confirm--danger{% else %}confirm--warning{% endif %} bill-unfilled" id="settle-unfilled" aria-labelledby="settle-unfilled-title"{% if stops_open %} data-open-now{% endif %}>
+  <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg></div>
+  <h2 class="confirm__title" id="settle-unfilled-title" tabindex="-1" autofocus>{% translate "Before you settle" %}</h2>
+  {% if stops %}
+    <p class="confirm__text">{% blocktranslate count things=stops|length %}{{ things }} thing stops this settle. Put it right on the job card first.{% plural %}{{ things }} things stop this settle. Put them right on the job card first.{% endblocktranslate %}</p>
+    {% include "billing/_unfilled.html" with things=stops only %}
+    {% if looks %}<p class="bill-unfilled__also">{% blocktranslate count things=looks|length %}Look at this too. It does not stop it.{% plural %}Look at these too. They do not stop it.{% endblocktranslate %}</p>{% endif %}
+  {% else %}
+    <p class="confirm__text">{% blocktranslate count things=looks|length %}{{ things }} thing is not filled. Settling locks the job card.{% plural %}{{ things }} things are not filled. Settling locks the job card.{% endblocktranslate %}</p>
+  {% endif %}
+  {% if looks %}{% include "billing/_unfilled.html" with things=looks only %}{% endif %}
+  <div class="confirm__actions">
+    <a class="btn{% if stops %} btn--primary{% endif %}" href="{% url 'jobs:edit' card.pk %}">{% translate "Open job card" %}</a>
+    {% if not stops %}<button class="btn btn--primary" type="button" data-dialog-close data-dialog-open="settle-box">{% translate "Continue" %}</button>{% endif %}
+  </div>
+</dialog>

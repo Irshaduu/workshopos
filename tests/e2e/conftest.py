@@ -182,3 +182,13 @@ def office(workshop):
 @pytest.fixture
 def floor(workshop):
     return MembershipFactory(workshop=workshop, role=Role.FLOOR).user
+
+
+@pytest.fixture
+def phone(browser, browser_name, browser_context_args, playwright, sign_in, office):
+    """A page on a phone's touch screen, signed in, in either engine."""
+    device = playwright.devices["iPhone 17" if browser_name == "webkit" else "Pixel 7"]
+    context = browser.new_context(**browser_context_args | device)
+    sign_in(context, office)
+    yield context.new_page()
+    context.close()

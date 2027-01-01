@@ -1,0 +1,6 @@
+{% comment %}
+The server's answer as a job's words, its tick, its Later or its amount changes: the card's sums, each put in its
+own place, and never a box, so nothing that a person is typing moves (JOB-74, JOB-76, ADR-0016).
+{% endcomment %}
+<div id="labour-line" hx-swap-oob="innerHTML">{% include "jobs/_labour_line.html" %}</div>
+<div id="card-total" hx-swap-oob="innerHTML">{% include "jobs/_card_total.html" %}</div>

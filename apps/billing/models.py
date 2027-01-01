@@ -281,9 +281,9 @@ class BillLine(KeptForGood, WorkshopModel):
     same lines, made each time it is read and never saved (lines_now() in selectors.py).
 
     It has no link to the job card's own row, because the card may change once its bill is
-    cancelled (SETTLE-59). Until each job has an amount of its own (Phase 6), a bill's first job
-    has the whole labour charge. With no job done, the charge stands on a line of its own, with no
-    words, because the bill prints none for it.
+    cancelled (SETTLE-59). On a bill settled before each job had an amount of its own (JOB-73) the
+    first job has the whole labour charge; with no job done, the charge stands on a line of its own,
+    with no words, because the bill printed none for it.
     """
 
     # No way back from a bill, which Django would give a way past the guard: lines_of() reads them.

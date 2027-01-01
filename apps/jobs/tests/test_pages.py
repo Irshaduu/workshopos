@@ -16,6 +16,7 @@ from decimal import Decimal
 
 import pytest
 from django.db import connection, transaction
+from django.forms import model_to_dict
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -652,7 +653,7 @@ def test_job_57_the_page_is_in_v1s_order_with_its_lists_named_car_concerns_and_j
     jobs = '<h2 class="job-sec-name">Jobs</h2>'
     words = ["Car Details", "Customer &amp; Notes", concerns, jobs]
     assert [html.index(word) for word in words] == sorted(html.index(word) for word in words)
-    assert html.index(jobs) < html.index("Labour Charge") < html.index("Save Job Card")
+    assert html.index(jobs) < html.index('id="card-total"') < html.index("Save Job Card")
     assert "Customer Concerns" not in html
     assert "Job Performed" not in html
 
@@ -736,11 +737,11 @@ def test_job_1_a_card_saves_what_the_page_typed(client, office):
         note="Noise only when cold",
         customer_name="arun k",
         contact_number="+91 90000 00001",
-        labour="2950",
         **{
             "concerns-0-text": "Brake noise",
             "concerns-0-status": ConcernStatus.WORKING,
             "job_lines-0-text": "Brake disc skim",
+            "job_lines-0-amount": "2950",
         },
     )
 
@@ -753,13 +754,13 @@ def test_job_1_a_card_saves_what_the_page_typed(client, office):
     assert card.lead_mechanic == mechanic
     assert card.note == "Noise only when cold"
     assert (card.customer.name, card.customer.contact_number) == ("Arun K", "9000000001")
-    assert card.labour == Decimal("2950.00")
     assert card.concerns.get().status == ConcernStatus.WORKING
-    assert card.job_lines.get().text == "Brake disc skim"
+    line = card.job_lines.get()
+    assert (line.text, line.amount) == ("Brake disc skim", Decimal("2950.00"))
     assert [step.by for step in card.steps.all()] == [office.user, office.user]
 
 
-@pytest.mark.parametrize("changed", [{}, {"labour": "5000"}, {"plate": ""}])
+@pytest.mark.parametrize("changed", [{}, {"note": "Typed after it"}, {"plate": ""}])
 def test_job_42_a_repeat_opens_the_card_saved_first_and_never_says_that_it_saved_more(
     client, office, changed
 ):
@@ -774,7 +775,7 @@ def test_job_42_a_repeat_opens_the_card_saved_first_and_never_says_that_it_saved
     assert notices_of(response)[-1] == (
         f"This form already made job card {card.number}. Here it is as it is now."
     )
-    assert card.labour == 0
+    assert card.note == ""
     assert NumberCounter.objects.for_workshop(office.workshop).get().last_number == 1
 
 
@@ -999,13 +1000,21 @@ def test_job_43_a_page_sent_as_it_came_changes_nothing(client, office):
         lead_mechanic=mechanic,
         mileage=132022,
         note="A note\nwith two lines",
-        labour=Decimal("2950.00"),
         car__chassis_code="F30",
         car__colour=Colour.OTHER,
         car__colour_other="#7f1d1d",
     )
     concern = ConcernFactory(workshop=office.workshop, job_card=card, text="Oil leak")
-    JobLineFactory(workshop=office.workshop, job_card=card, text="Oil changed")
+    jobs = [
+        JobLineFactory(workshop=office.workshop, job_card=card, **values)
+        for values in (
+            {"done": True, "amount": Decimal("2950.00")},
+            {"amount": Decimal("0")},
+            {"put_off": True, "amount": Decimal("499.50")},
+            {},
+        )
+    ]
+    before = [model_to_dict(job) | {"later_at": job.later_at} for job in jobs]
 
     response = send_card(client, card)
 
@@ -1013,7 +1022,8 @@ def test_job_43_a_page_sent_as_it_came_changes_nothing(client, office):
     card.refresh_from_db()
     assert card.customer == customer
     assert card.note.split() == ["A", "note", "with", "two", "lines"]
-    assert card.labour == Decimal("2950.00")
+    after = [model_to_dict(job) | {"later_at": job.later_at} for job in card.job_lines.all()]
+    assert after == before
     assert card.car.colour_other == "#7f1d1d"
     concern.refresh_from_db()
     assert concern.status == ConcernStatus.PENDING
@@ -1954,7 +1964,7 @@ def test_job_21_the_heads_dot_shows_the_colour_and_other_goes_to_the_script(clie
 # Floor.
 
 
-def test_job_54_floors_page_has_no_customer_and_no_labour_anywhere(client, floor):
+def test_job_54_floors_page_has_no_customer_and_no_price_anywhere(client, floor):
     customer = CustomerFactory(
         workshop=floor.workshop, name="Secret Name", contact_number="9000000001"
     )
@@ -1966,40 +1976,62 @@ def test_job_54_floors_page_has_no_customer_and_no_labour_anywhere(client, floor
         "Secret Name",
         "9000000001",
         "2950",
+        "2,950",
         "customer_name",
         "contact_number",
         "labour",
+        "Labour",
+        "amount",
+        "Amount",
+        "card-total",
+        "&#8377;",
     ):
-        assert hidden not in html
-    assert "Labour Charge" not in html
+        assert hidden not in html, hidden
     assert "Customer Name" not in html
 
 
 def test_job_54_a_floor_send_naming_them_changes_nothing(client, floor):
     customer = CustomerFactory(workshop=floor.workshop, name="Arun")
     card = card_of(floor, customer=customer, labour=Decimal("2950.00"))
+    line = card.job_lines.get()
+    row = f"job_line-{line.pk}"
 
     response = send_card(
         client,
         card,
         customer_name="Changed",
         contact_number="",
-        labour="1",
-        **{"initial-labour": "2950", "initial-customer_name": "Arun"},
+        **{
+            "initial-customer_name": "Arun",
+            f"{row}-amount": "1",
+            f"initial-{row}-amount": "2950",
+            f"{row}-later": "on",
+            "job_lines-0-text": "Wheel alignment",
+            "job_lines-0-amount": "1",
+            "job_lines-0-later": "on",
+        },
     )
 
     assert response.status_code == 302
     card.refresh_from_db()
     assert card.customer == customer
-    assert card.labour == Decimal("2950.00")
+    assert [(job.amount, job.later) for job in card.job_lines.all()] == [
+        (Decimal("2950.00"), False),
+        (None, False),
+    ]
 
 
-def test_job_54_a_new_card_from_floor_has_no_customer_and_no_labour(client, floor):
-    send_new_card(client, customer_name="Invented", contact_number="9000000001", labour="1")
+def test_job_54_a_new_card_from_floor_has_no_customer_and_no_price(client, floor):
+    send_new_card(
+        client,
+        customer_name="Invented",
+        contact_number="9000000001",
+        **{"job_lines-0-text": "Wheel alignment", "job_lines-0-amount": "1"},
+    )
 
     card = cards_of(floor).get()
     assert card.customer is None
-    assert card.labour == 0
+    assert card.job_lines.get().amount is None
 
 
 def test_job_55_floors_section_is_called_workshop_note(client, floor):
@@ -2159,30 +2191,34 @@ def bill_from_its_page(client, card, **typed):
     return client.post(edit, what_the_page_sends(client.get(edit).text, then="bill", **typed))
 
 
+def its_amount(card, typed):
+    """The box of the amount of the card's one job, with this typed in it."""
+    return {f"job_line-{card.job_lines.get().pk}-amount": typed}
+
+
 @pytest.mark.parametrize("status", [JobCardStatus.OPEN, JobCardStatus.COMPLETED])
 def test_job_72_bill_saves_what_was_typed_then_opens_the_bill(client, office, status):
     card = card_of(office, status=status, labour=Decimal("3000"))
 
-    response = bill_from_its_page(client, card, labour="43000")
+    response = bill_from_its_page(client, card, **its_amount(card, "43000"))
 
     assert response.status_code == 302
     assert response.url == bill_of(card)
     assert notices_of(response) == [f"{card.plate} updated."]
     card.refresh_from_db()
     # It only saves: Bill completes nothing.
-    assert (card.labour, card.status) == (Decimal("43000"), status)
+    assert (card.job_lines.get().amount, card.status) == (Decimal("43000"), status)
 
 
 def test_job_72_a_wrong_box_stops_both_and_forgets_bill(client, office):
     card = card_of(office, labour=Decimal("3000"))
 
-    response = bill_from_its_page(client, card, labour="43000", mileage="lots")
+    response = bill_from_its_page(client, card, mileage="lots", **its_amount(card, "43000"))
 
     assert response.status_code == 200
     assert "Not saved: 1 thing to fix." in response.text
     assert KEPT_BILL not in response.text
-    card.refresh_from_db()
-    assert card.labour == Decimal("3000")
+    assert card.job_lines.get().amount == Decimal("3000")
 
 
 def test_job_72_a_question_keeps_bill_so_its_answer_opens_it(client, office):
@@ -2228,12 +2264,13 @@ def test_job_72_a_card_settled_meanwhile_says_so_and_saves_nothing(client, offic
     with transaction.atomic():
         end_as_settled(lock_job_card(office.workshop, card.branch, card.pk), office.user)
 
-    response = client.post(edit, what_the_page_sends(html, then="bill", labour="43000"))
+    response = client.post(
+        edit, what_the_page_sends(html, then="bill", **its_amount(card, "43000"))
+    )
 
     assert response.url == edit
     assert notices_of(response) == ["This job card is settled, so nothing was saved."]
-    card.refresh_from_db()
-    assert card.labour == Decimal("3000")
+    assert card.job_lines.get().amount == Decimal("3000")
 
 
 @pytest.mark.parametrize(

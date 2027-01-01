@@ -3,12 +3,16 @@
 {% comment %}
 A job card's one page, new, saved, refused, cancelled, No charge or settled (docs/rules/job-card.md): v1's job
 card, in its order. What a role may not see is left out of its form, so it is nowhere in its
-page (JOB-54). Parts come in their place in Phase 6.
+page (JOB-54), and so are the styles and the scripts of the prices. Parts come in their place in Phase 6.
 {% endcomment %}
 {% block title %}{% if card %}{{ card.number }}{% else %}{% translate "New Job Card" %}{% endif %}{% endblock %}
 
 {% block page_css %}
   <link rel="stylesheet" href="{% static 'jobs/job-card.css' %}">
+  {% if forms.prices %}
+    <link rel="stylesheet" href="{% static 'css/long-row.css' %}">
+    <link rel="stylesheet" href="{% static 'jobs/job-amounts.css' %}">
+  {% endif %}
 {% endblock %}
 {% block page_js %}
   {% if not locked %}
@@ -17,6 +21,13 @@ page (JOB-54). Parts come in their place in Phase 6.
   {% endif %}
   <script src="{% static 'js/paint.js' %}" type="module"></script>
   <script src="{% static 'jobs/job-card.js' %}" type="module"></script>
+  {% if forms.prices %}
+    <script src="{% static 'js/long-row.js' %}" type="module"></script>
+    {% if not locked %}
+      <script src="{% static 'jobs/job-amounts.js' %}" type="module"></script>
+      <script src="{% static 'js/ask-again.js' %}" type="module"></script>
+    {% endif %}
+  {% endif %}
   {% if card_menu %}<script src="{% static 'js/card-menu.js' %}" type="module"></script>{% endif %}
   {% if not locked %}<script src="{% static 'js/leaving.js' %}" type="module"></script>{% endif %}
 {% endblock %}
@@ -190,9 +201,18 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
   <dialog class="confirm" id="job-no-charge-card" aria-labelledby="job-no-charge-title"{% if asking_no_charge or no_charge_form.is_bound %} open{% endif %}>
     <div class="confirm__disc"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#gift"></use></svg></div>
     <h2 class="confirm__title" id="job-no-charge-title">{% blocktranslate with number=card.number %}No charge for {{ number }}?{% endblocktranslate %}</h2>
-    <p class="confirm__text">{% if jobs_not_done %}{% blocktranslate with car=card.car.name plate=card.plate count jobs=jobs_not_done %}{{ car }}, {{ plate }}. The customer pays nothing. The card and its number stay, with the reason, and its {{ jobs }} job not done stays for the car's next visit.{% plural %}{{ car }}, {{ plate }}. The customer pays nothing. The card and its number stay, with the reason, and its {{ jobs }} jobs not done stay for the car's next visit.{% endblocktranslate %}{% else %}{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}. The customer pays nothing. The card and its number stay, with the reason.{% endblocktranslate %}{% endif %}</p>
+    <p class="confirm__text">{% if free.not_done %}{% blocktranslate with car=card.car.name plate=card.plate count jobs=free.not_done %}{{ car }}, {{ plate }}. The customer pays nothing. The card and its number stay, with the reason, and its {{ jobs }} job not done stays for the car's next visit.{% plural %}{{ car }}, {{ plate }}. The customer pays nothing. The card and its number stay, with the reason, and its {{ jobs }} jobs not done stay for the car's next visit.{% endblocktranslate %}{% else %}{% blocktranslate with car=card.car.name plate=card.plate %}{{ car }}, {{ plate }}. The customer pays nothing. The card and its number stay, with the reason.{% endblocktranslate %}{% endif %}</p>
+    {% comment %}A card comes to 0 while nobody has priced it, and while nobody ticked what was done, so no work ends free by mistake (NOCHARGE-5). `seen` says what this question said of the jobs (NOCHARGE-13).{% endcomment %}
+    {% if free.not_ticked %}
+      <p class="confirm__text confirm__warn">{% blocktranslate with jobs=free.not_ticked|join:", " %}Not ticked done: {{ jobs }}. If the work was done, tick it on the job card first.{% endblocktranslate %}</p>
+    {% endif %}
+    {% if free.not_priced %}
+      <p class="confirm__text confirm__warn">{% blocktranslate with jobs=free.not_priced|join:", " count count=free.not_priced|length %}Done, with no amount yet: {{ jobs }}. If the customer pays for it, type its amount first.{% plural %}Done, with no amount yet: {{ jobs }}. If the customer pays for them, type their amounts first.{% endblocktranslate %}</p>
+    {% endif %}
     <form action="{% url 'jobs:no_charge' card.pk %}" method="post">
       {% csrf_token %}
+      <input type="hidden" name="seen" value="{{ free.stamp }}">
+      {% for problem in no_charge_form.non_field_errors %}<p class="field__error">{{ problem }}</p>{% endfor %}
       <div class="field confirm__reason">
         <label class="field__label" for="{{ no_charge_form.reason.id_for_label }}">{{ no_charge_form.reason.label }}</label>
         {{ no_charge_form.reason }}
@@ -244,7 +264,7 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
 {% endif %}
 
 {% if not locked %}{% include "components/leave_card.html" %}{% endif %}
-<form id="job-form" method="post" autocomplete="off"{% if not locked %} data-ask-leaving{% endif %}{% if form.is_bound %} data-unsaved{% endif %}{% if new_key %} action="{% url 'jobs:create' new_key %}"{% elif card %} action="{% url 'jobs:edit' card.pk %}"{% endif %}>
+<form id="job-form" method="post" autocomplete="off"{% if not locked %} data-ask-leaving{% if forms.prices %} data-ask-again="#job-amounts"{% endif %}{% endif %}{% if form.is_bound %} data-unsaved{% endif %}{% if new_key %} action="{% url 'jobs:create' new_key %}"{% elif card %} action="{% url 'jobs:edit' card.pk %}"{% endif %}>
   {% csrf_token %}
   <fieldset class="job-form"{% if locked %} disabled{% endif %}>
     <legend class="sr-only">{% translate "Job card boxes" %}</legend>{% comment %}For a screen reader: every section has its title on screen.{% endcomment %}
@@ -318,7 +338,7 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
       </div></div>
     </div>
 
-    {% if perms.jobs.save_customer_and_labour %}
+    {% if perms.jobs.save_customer %}
       <details class="job-card job-fold"{% if form.customer_name.value or form.contact_number.value or form.note.value %} open{% endif %}>
         <summary class="job-sec-head">
           <div class="job-sec-title">
@@ -371,24 +391,28 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
       {% include "jobs/_rows.html" with list=forms.concerns %}
     </div>
 
-    <div class="job-card">
+    <div class="job-card{% if forms.prices %} job-card--long{% endif %}">
       <div class="job-sec-head">
         <div class="job-sec-title">
           <span class="job-sec-icon"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wrench"></use></svg></span>
           <h2 class="job-sec-name">{% translate "Jobs" %}</h2>
         </div>
       </div>
-      {% include "jobs/_rows.html" with list=forms.job_lines %}
-      {% if perms.jobs.save_customer_and_labour %}
-        <div class="job-labour">
-          <div class="job-labour__box">
-            <label for="{{ form.labour.id_for_label }}">{{ form.labour.label }}</label>
-            <div class="job-labour__money"><span class="job-labour__sign" aria-hidden="true">&#8377;</span>{{ form.labour }}</div>
-          </div>
-          {% include "jobs/_box_error.html" with field=form.labour %}
-        </div>
+      {% if forms.prices %}
+        {% include "jobs/_priced_jobs.html" with list=forms.job_lines %}
+      {% else %}
+        {% include "jobs/_rows.html" with list=forms.job_lines %}
+        {% if forms.later %}
+          {% comment %}The jobs that the customer does not want now, in one grey line, so nobody writes one a second time (JOB-75).{% endcomment %}
+          <p class="job-put-off"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clock"></use></svg><span>{% blocktranslate with jobs=forms.later|join:", " %}Later: {{ jobs }}{% endblocktranslate %}</span></p>
+        {% endif %}
       {% endif %}
     </div>
+
+    {% if forms.prices and not locked %}
+      {% comment %}The figure for the call with the customer. A card that has ended shows none: its bill says what it came to (JOB-76).{% endcomment %}
+      <div id="card-total">{% include "jobs/_card_total.html" %}</div>
+    {% endif %}
 
     {% if not locked %}
       {% if card %}
