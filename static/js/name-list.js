@@ -32,6 +32,12 @@ export function heightIn(room, height, middles) {
   return height <= room ? height : (middles.filter((middle) => middle <= room).at(-1) ?? room);
 }
 
+// Where a list starts from the left: at its box. One that is wider than its box, like a job's on a phone, moves
+// back as far as it needs to stand whole on the screen.
+export function startOf(box, width, screen) {
+  return Math.max(EDGE, Math.min(box.left, screen - EDGE - width));
+}
+
 // The row that an arrow key goes to, from the one that is lit, or from none (-1): round from the last to the
 // first, and back.
 export function rowAfter(at, step, count) {
@@ -43,6 +49,9 @@ const listOf = (box) => document.getElementById(box.getAttribute("aria-controls"
 const rowsOf = (list) => [...list.querySelectorAll('[role="option"]')];
 const litIn = (list) => list.querySelector('[aria-selected="true"]');
 const isOpen = (list) => list.matches(":popover-open");
+// Whether a tap on its box, or an arrow key, opens it with all its names. One with too many of them, like a job's,
+// has no ask of its own, and opens only while someone types (NAME-22).
+const showsAll = (list) => list.hasAttribute("hx-get");
 // What a screen reader hears of a list, like how many names fit.
 const lineOf = (list) => document.getElementById(`${list.id}-said`);
 
@@ -60,13 +69,14 @@ function light(box, row) {
   }
 }
 
-// Puts a list beside its box, as wide as it, where all of it can be seen: on a phone the keyboard takes half of
-// the screen, and only visualViewport knows.
+// Puts a list beside its box, as wide as it or a little wider when that is narrow, where all of it can be seen: on
+// a phone the keyboard takes half of the screen, and only visualViewport knows.
 function place(box, list) {
   const from = box.getBoundingClientRect();
   const { offsetTop: top, height: seen } = window.visualViewport;
   const scrolled = list.scrollTop;
-  Object.assign(list.style, { left: `${from.left}px`, width: `${from.width}px`, height: "" });
+  Object.assign(list.style, { width: `${from.width}px`, height: "" });
+  list.style.left = `${startOf(from, list.offsetWidth, document.documentElement.clientWidth)}px`;
   const edges = list.offsetHeight - list.clientHeight;
   const whole = list.scrollHeight + edges;
   const most = parseFloat(getComputedStyle(list).maxHeight);
@@ -166,7 +176,7 @@ function startNames() {
   // or a tap on it would cut off what was typed since.
   function dropTheNewWord() {
     const list = listOf(box);
-    list.querySelector(".name-list__new")?.remove();
+    list.querySelector("[data-typed]")?.remove();
     if (isOpen(list)) {
       if (rowsOf(list).length === 0) {
         close();
@@ -202,6 +212,12 @@ function startNames() {
     if (isBox(target)) {
       want(target, false);
       dropTheNewWord();
+      // Its mark was for the word as it was (NAME-20). The server says it again once the box is left; a name that
+      // was taken needs none.
+      // An ask for it that is still on its way is given up, or its late answer would mark the new word.
+      const mark = document.getElementById(`${target.id}-mark`);
+      mark?.dispatchEvent(new Event("htmx:abort"));
+      mark?.replaceChildren();
     }
   });
 
@@ -209,7 +225,7 @@ function startNames() {
     const row = target.closest('.name-list [role="option"]');
     if (row) {
       take(row);
-    } else if (isBox(target) && !isOpen(listOf(target))) {
+    } else if (isBox(target) && showsAll(listOf(target)) && !isOpen(listOf(target))) {
       askForAll(target, 0);
     }
   });
@@ -245,7 +261,7 @@ function startNames() {
         step = by;
       } else if (by && isOpen(list)) {
         light(event.target, rows[rowAfter(at, by, rows.length)]);
-      } else if (by) {
+      } else if (by && showsAll(list)) {
         askForAll(event.target, by);
       } else if (event.key === "Enter" && isOpen(list) && at !== -1) {
         take(rows[at]);

@@ -85,7 +85,8 @@ class ProductForm(forms.Form):
         max_length=NAME_MAX_LENGTH,
         error_messages={"required": TYPE_A_CATEGORY},
         help_text=_("What the customer's bill prints, like Engine oil."),
-        # It offers the categories there are (NAME-25). A new one is just typed.
+        # It offers the categories there are (NAME-25), and the ready names for a new one (NAME-27),
+        # which may also just be typed.
         widget=names_box("inventory:category_names", autocapitalize="sentences"),
     )
     name = WordsField(

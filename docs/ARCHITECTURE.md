@@ -52,13 +52,13 @@ workshopos/
 
 | App | Holds |
 |---|---|
-| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the guard of a record that is kept for good, the stamp of what a page showed, the Indian formats, how a typed number is read (ADR-0047), money with its one rule for rounding and the ways it is paid, a quantity's box and its words, a typed day, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a box that offers names and which names fit (`docs/rules/names.md`), a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
+| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the guard of a record that is kept for good, the stamp of what a page showed, the Indian formats, how a typed number is read (ADR-0047), money with its one rule for rounding and the ways it is paid, a quantity's box and its words, a typed day, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a box that offers names, which names fit, what a ready list offers and a workshop's own names (`docs/rules/names.md`), a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
 | `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, each branch's letterhead with its logo (ADR-0040), status, the module list and switches (ADR-0011) |
 | `accounts` | users, memberships, roles, platform staff, login security, devices (each browser's session, ADR-0027) |
 | `audit` | change history: deleted, edited, back-dated |
 | `notifications` | the bell, push alerts, email |
 | `photos` | photos of cars and parts: a real link to the job card or the part, and a database check that exactly one is set (v1's shape) |
-| `inventory` | products and their categories, how many are on the shelf, counts, the cost per unit and the selling price (ADR-0046), opening stock |
+| `inventory` | products and their categories, the ready list of part names, which the shops and the job card offer too, how many are on the shelf, counts, the cost per unit and the selling price (ADR-0046), opening stock |
 | `vehicles` | customers, vehicles, brands and models, vehicle profile |
 | `staff` | the staff list, salary, advances |
 | `suppliers` | the shops, spare shops and stock shops, as one set of records (ADR-0044): shop parts and Parts in hand, purchases of stock (ADR-0046), payments, discounts, Cash purchase, statements, opening balances |

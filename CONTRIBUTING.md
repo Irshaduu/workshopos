@@ -238,7 +238,9 @@ reads it first.
 - **A box that offers names as a person types is a `names_box()`** (`apps/core/forms.py`), never the
   browser's own list, a `<datalist>`: a phone shows that above its keyboard, and on an iPhone it can
   hide what is typed (NAME-1, `docs/rules/names.md`). Which names fit has one home,
-  `names_that_fit()` (`apps/core/names.py`). pre-commit reads every template, and a test every form.
+  `apps/core/names.py`. One thing has one name on a ready list, as a bill prints it, and what else
+  people call it stands on the same line (NAME-15). pre-commit reads every template, and a test every
+  form and every list.
 - **Every amount and date on a screen takes a style from `docs/DESIGN.md`**
   (Numbers and dates). No formatting code of our own.
 - **A service that changes money or stock runs in one transaction** and locks

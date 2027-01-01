@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.suppliers import purchase_views, views
+from apps.suppliers import names_views, purchase_views, views
 
 app_name = "suppliers"
 
@@ -81,6 +81,8 @@ urlpatterns = [
     ),
     # A part's cards, over the page they were opened from: its shop's, or Parts in hand.
     path("shop-parts/sum/", views.part_sum, name="part_sum"),
+    path("shop-parts/names/", names_views.part_names, name="part_names"),
+    path("shop-parts/spelling/", names_views.part_spelling, name="part_spelling"),
     path("shop-parts/<uuid:key>/change/<uuid:change_key>/", views.change_part, name="change_part"),
     path("shop-parts/<uuid:key>/delete/<uuid:change_key>/", views.delete_part, name="delete_part"),
 ]

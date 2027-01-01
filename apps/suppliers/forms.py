@@ -20,6 +20,7 @@ from apps.core.forms import (
     OpensOnToday,
     WordsField,
     key_sent,
+    names_box,
     opened_with,
     refuse,
     text_box,
@@ -181,7 +182,9 @@ class PartForm(forms.Form):
         label=_("Part"),
         max_length=PART_NAME_MAX_LENGTH,
         error_messages={"required": TYPE_THE_PART},
-        widget=text_box(),
+        widget=names_box(
+            "suppliers:part_names", shows_all=False, spelling="suppliers:part_spelling"
+        ),
     )
     ordered_for = WordsField(
         label=_("Ordered for"),

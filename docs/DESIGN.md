@@ -78,13 +78,21 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   Chrome and was cut off on the iPhone.
 - The names that a box offers as a person types stand in a list of our own, the same for every
   such box (`docs/rules/names.md`). `names_box()` (`apps/core/forms.py`) brings the box with its
-  list (`templates/components/name_list.html`), and `static/js/name-list.js` opens it: right under
-  its box and as wide as it, and over it only when that side alone has the room. It stands in the
+  list (`templates/components/names_box.html`), and `static/js/name-list.js` opens it: right under
+  its box and as wide as it, or wider when that is narrow, like a job's on a phone, and over it only
+  when that side alone has the room. It stands in the
   part of the screen that shows, because a phone's keyboard takes the lower half. Of more than
   eight names the last one that shows is cut in half, which says there are more where no scroll bar
   does. The name that is in the box, or that the arrow keys are at, is soft gold, in the ring of
-  whatever the keyboard is at. It is never the browser's own list: each browser puts that somewhere
-  else. A short list that never changes, like Unit, is a select box, whose picker a phone does best.
+  whatever the keyboard is at. A name found by another word says which, small and grey under it. One
+  that would be a new record, like a new category, has a plus and gold words, and stands under the
+  workshop's own. It is never the browser's own list: each browser puts that somewhere else. A short
+  list that never changes, like Unit, is a select box, whose picker a phone does best.
+- A box with a word to look at again, like a job's that nobody knows, has a small amber mark at its
+  end, Check spelling (`.marked-box`), or on its lower edge where it is too narrow for both. It shows
+  only once the person has left the box, lies over the box and moves nothing, because the tap that
+  leaves a box is on its way to something under it, and a tap on the mark goes to the box. Red stays
+  for what stops a save.
 - A list search finds as the person types, 300 ms after the last key, as v1's
   lists did. Only the list under the box changes, never the box. The address
   follows the search with no new step for Back, and a newer search stops an

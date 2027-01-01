@@ -127,7 +127,8 @@ Built with shop parts.
   the job card and deleted the old one, and once lost a shop's balance that way (AUD-0109).*
 - **SHOP-20** A shop part has its shop, its name, its quantity, its shop price per unit, the day it
   was ordered, the day it was received, and Ordered for: the car it was bought for, in words, like
-  BMW X5 KL07AB1234. The name is required, up to 100 characters; Ordered for may be empty, up to 255.
+  BMW X5 KL07AB1234. The name is required, up to 100 characters, and its box offers names as it is
+  typed (`docs/rules/names.md`); Ordered for may be empty, up to 255.
   It also keeps who typed it, and when. *v1: `JobCardSpareItem`, with its Ordered For note. Who
   typed it is new. Its transport and its expected days come with Parts on the job card (PART-16,
   PART-17), for a part in hand too.*

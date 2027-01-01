@@ -59,11 +59,16 @@ NOT_PAGES = {
 #: open every page, like the accessibility check, leave them out.
 NOT_A_PAGE = {
     "jobs:known_plate": "a part of the job card's page, for the plate lookup (KNOWN-19)",
+    "jobs:concern_names": "the names a concern's box offers as it is typed (NAME-1)",
+    "jobs:job_names": "the names a job's box offers",
+    "jobs:job_spelling": "the mark of a job with a word that nobody knows (NAME-20)",
     "billing:bill_pdf": "the bill's PDF, a file and not a page (PRINT-1)",
     "billing:logo": "a letterhead's logo, a picture and not a page (PROFILE-17)",
-    "inventory:category_names": "the names a product's Category box offers (NAME-25)",
+    "inventory:category_names": "the names a product's Category box offers (NAME-25, NAME-27)",
     "inventory:count_difference": "the line in a count's card, as its number is typed (STOCK-9)",
     "suppliers:part_sum": "the sum inside a part's card, as it is typed (SHOP-24)",
+    "suppliers:part_names": "the names a part's box offers as it is typed (NAME-1)",
+    "suppliers:part_spelling": "the mark of a part with a word that nobody knows (NAME-20)",
     "suppliers:what_is_left": "the line under Record a payment, as it is typed (SHOP-89)",
     "suppliers:stock_shop_what_is_left": "the same for a stock shop's",
     "suppliers:statement_pdf": "a shop's statement as its PDF, a file and not a page (SHOP-74)",
@@ -136,6 +141,10 @@ MATRIX = {
     "jobs:edit": EVERY_ROLE_OPENS,
     # A known plate fills a new card for every role (KNOWN-18).
     "jobs:known_plate": EVERY_ROLE_OPENS,
+    # Every role types a card's concerns and jobs, and sees them all on the board.
+    "jobs:concern_names": EVERY_ROLE_OPENS,
+    "jobs:job_names": EVERY_ROLE_OPENS,
+    "jobs:job_spelling": EVERY_ROLE_OPENS,
     # A GET on a new key that is not saved goes back to the form, so a session that ended
     # while someone saved comes back to a real page (SIGN-38).
     "jobs:create": {
@@ -361,6 +370,9 @@ MATRIX = {
     "suppliers:change_part": OFFICE_AND_OWNERS,
     "suppliers:delete_part": OFFICE_AND_OWNERS,
     "suppliers:part_sum": OFFICE_AND_OWNERS,
+    # Every role adds a part in hand (SHOP-37).
+    "suppliers:part_names": EVERY_ROLE_OPENS,
+    "suppliers:part_spelling": EVERY_ROLE_OPENS,
 }
 
 

@@ -129,7 +129,7 @@ def test_shop_32_and_role_13_floors_form_has_no_price_box_and_never_reads_one(sh
     assert form.is_valid()
     assert "shop_price" not in form.cleaned_data
     # No box of it asks the server for a sum either.
-    assert "hx-get" not in form.as_p()
+    assert "/shop-parts/sum/" not in form.as_p()
 
 
 def test_shop_37_with_no_shop_turned_on_there_is_none_to_choose(db):
@@ -148,7 +148,7 @@ def test_shop_24_the_two_money_boxes_ask_the_server_for_their_sum_and_send_only_
         assert 'hx-include="#add-quantity, #add-shop_price"' in html
         assert 'hx-target="#add-sum"' in html
         assert 'type="number"' not in html
-    assert "hx-get" not in str(form["name"])
+    assert "/shop-parts/sum/" not in str(form["name"])
 
 
 # A part's card.

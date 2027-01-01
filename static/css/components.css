@@ -321,13 +321,59 @@
     background: var(--color-surface);
   }
 
-  /* The names a box offers as a person types (docs/rules/names.md, components/name_list.html): the
+  /* The mark of a part or a job with a word that nobody knows (docs/rules/names.md, NAME-20): small, amber
+     because it waits for a look, and never in the way. It shows once its person has left the box, and a tap on
+     it goes to the box. It never moves what stands under it, or the tap that leaves the box would miss. */
+  .marked-box {
+    position: relative;
+    display: block;
+    container-type: inline-size;
+  }
+
+  .marked-box__mark {
+    position: absolute;
+    inset: 0 var(--space-2) 0 auto;
+    height: fit-content;
+    margin-block: auto;
+    padding: 1px var(--space-2);
+    border: 1px solid var(--color-warning-edge);
+    border-radius: var(--radius-pill);
+    background: var(--color-warning-soft);
+    color: var(--color-warning-text);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-normal);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .marked-box__mark:empty,
+  .marked-box:focus-within .marked-box__mark {
+    display: none;
+  }
+
+  .marked-box:not(:focus-within):has(.marked-box__mark:not(:empty)) > input {
+    padding-right: var(--spelling-mark-room);
+  }
+
+  /* A box with no room for the name and the mark side by side, like a job's on a phone: the mark stands on the
+     box's lower edge, under the name. */
+  @container (max-width: 359.98px) {
+    .marked-box__mark {
+      inset-block: auto 0;
+      margin-block: 0;
+      transform: translateY(50%);
+    }
+  }
+
+  /* The names a box offers as a person types (docs/rules/names.md, components/names_box.html): the
      card menu's panel under the box, and the rows of New purchase's search. It stands in the browser's
-     top layer, where static/js/name-list.js puts it, as wide as its box. It scrolls inside itself, and
-     never the card or the page under it. */
+     top layer, where static/js/name-list.js puts it, as wide as its box, or a little wider when that is
+     narrow. It scrolls inside itself, and never the card or the page under it. */
   .name-list {
     position: fixed;
     inset: auto;
+    min-width: min(var(--name-list-min), calc(100vw - 2 * var(--space-2)));
     max-height: var(--name-list-height);
     padding: var(--space-1);
     overflow-y: auto;
@@ -374,7 +420,15 @@
     box-shadow: inset 0 0 0 2px var(--color-focus);
   }
 
-  /* The word typed is not on the list yet (NAME-26). */
+  /* The other name that found this one (NAME-15): it says why a name shows that was not typed. */
+  .name-list__also {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-normal);
+  }
+
+  /* A name that none of the workshop's own has yet (NAME-26, NAME-27). */
   .name-list__new {
     color: var(--color-primary-text);
   }

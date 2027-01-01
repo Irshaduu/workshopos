@@ -29,10 +29,11 @@ paid mark, and a stock shop has the same plain statement. Each product has its c
 average of what was really paid, and its selling price, with what is left on each one and a mark when
 its cost went up. The screens of the stock and the shops were then looked at again one by one, and
 made clearer: one look for every form, the stock's own pages, paying a shop, and New purchase, with
-its rows, its one date and what else its bill prints (ADR-0049). The Category box of a product offers
-its names in our own list under it, the first box that does. Next come the names of a concern, a job
-and a part, then an amount on each job and the parts on the job card, and on its bill: their rules and
-their decisions are written (ADR-0051, ADR-0052). The read-only Job card view comes after go-live, with
+its rows, its one date and what else its bill prints (ADR-0049). The boxes of a product's category, a
+concern, a job and a part offer their names in our own list under them, from one ready list and from
+the workshop's own words, and a part or a job with a word that nobody knows has a small mark. Next come
+an amount on each job and the parts on the job card, and on its bill: their rules and their decisions
+are written (ADR-0051, ADR-0052). The read-only Job card view comes after go-live, with
 Car profiles, and the Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
@@ -283,9 +284,10 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [x] Suggestions as you type, its first part: our own list of names under a
       box, on a product's category, in the place of the browser's own list
       (`docs/rules/names.md`)
-- [ ] Suggestions as you type, the names of a concern, a job and a part, from a
+- [x] Suggestions as you type, the names of a concern, a job and a part, from a
       ready list and the workshop's own words, so that they are typed in the same
-      words from their first day
+      words from their first day; the ready names on a product's category too; and
+      the mark Check spelling
 - [ ] Suggestions as you type, a car's brand, model and chassis code, with the
       small Add for a word on no list
 - [ ] Brands and models, the page with its one action, Change name

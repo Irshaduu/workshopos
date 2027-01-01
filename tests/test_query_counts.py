@@ -88,6 +88,9 @@ NO_ROWS = {
     "jobs:mark_completed",
     # What one plate names: one car, never a list (KNOWN-4).
     "jobs:known_plate",
+    # Whether one name has a word that nobody knows (NAME-20).
+    "jobs:job_spelling",
+    "suppliers:part_spelling",
     # It shows the bill page, through the same selector as billing:bill.
     "billing:settle",
     # One letterhead, the newest, never a list of its versions (PROFILE-16). Its saving
@@ -724,6 +727,22 @@ def category_names_rows(member):
     return reverse("inventory:category_names"), lambda: ProductFactory(workshop=member.workshop)
 
 
+def offered_rows(name, factory, column):
+    """What a box offers for a word that is on no ready list: one more of the workshop's own names
+    with each row, typed twice, up to the 8 that the box shows (NAME-1, NAME-2)."""
+
+    def rows(member):
+        numbers = itertools.count(1)
+
+        def add_row():
+            typed = f"Qz noise {next(numbers)}"
+            factory.create_batch(2, workshop=member.workshop, **{column: typed})
+
+        return f"{reverse(name)}?box=qz", add_row
+
+    return rows
+
+
 def counted_differently(workshop, product, moment):
     """A count that was not what the system said, with its reason and the person who counted
     (STOCK-12)."""
@@ -792,6 +811,9 @@ WITH_ROWS = {
     "inventory:new_product": stock_rows("inventory:new_product", key=uuid.uuid7()),
     "inventory:change_category": stock_rows("inventory:change_category"),
     "inventory:category_names": category_names_rows,
+    "jobs:concern_names": offered_rows("jobs:concern_names", ConcernFactory, "text"),
+    "jobs:job_names": offered_rows("jobs:job_names", JobLineFactory, "text"),
+    "suppliers:part_names": offered_rows("suppliers:part_names", ShopPartFactory, "name"),
     "inventory:product": product_page_rows,
     "inventory:count_history": count_history_rows,
     "suppliers:spare_shops": shop_rows("suppliers:spare_shops"),
@@ -858,6 +880,22 @@ def test_a_longer_list_means_no_more_queries(client, name):
     address, add_row = WITH_ROWS[name](member)
 
     assert_same_queries(client, address, add_row)
+
+
+@pytest.mark.django_db
+def test_name_20_a_card_with_many_words_to_check_makes_no_more_queries(client):
+    """The words of all its jobs are asked about together."""
+    member = MembershipFactory(owner=True)
+    client.force_login(member.user)
+    card = JobCardFactory(workshop=member.workshop)
+    wrong = itertools.cycle("abcdefghijklmnopqrstuvwxyz")
+
+    def add_row():
+        JobLineFactory(
+            workshop=member.workshop, job_card=card, text=f"Frnt brak pad qz{next(wrong)}"
+        )
+
+    assert_same_queries(client, reverse("jobs:edit", kwargs={"key": card.pk}), add_row)
 
 
 @pytest.mark.django_db

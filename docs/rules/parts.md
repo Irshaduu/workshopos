@@ -302,7 +302,7 @@ Built with each part of it.
 - The go-live day has one order of work: first the job cards of the cars that are there, then the opening
   count and what each shop is owed. So no part is owed twice, and no product is taken twice: with Go-live
   tools.
-- Names offered while a part is typed: Suggestions as you type (`docs/rules/names.md`). The last
-  price of the same part as a hint: with Estimates (After).
+- The last price of the same part as a hint: with Estimates (After). The names offered while a part is
+  typed are built already, and a spare part's row takes the same box (`docs/rules/names.md`).
 - A photo of a part, and warranty claims: After.
 - An alert to the owners when a shop price moves after the settle: with the bell (Phase 6).

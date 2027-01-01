@@ -11,6 +11,9 @@ PERMISSIONS = {
     # A known plate fills a new card for every role (ROLE-15, KNOWN-18).
     "see_known_plate": {Role.OWNER, Role.OFFICE, Role.FLOOR},
     "save_job_card": {Role.OWNER, Role.OFFICE, Role.FLOOR},
+    # The names a concern's and a job's box offer as they are typed: words of the job cards that
+    # every role sees already, with no price and no customer (NAME-6).
+    "see_names": {Role.OWNER, Role.OFFICE, Role.FLOOR},
     # Who the customer is, and the price of the work (ROLE-16, ROLE-17). It chooses the form.
     "save_customer_and_labour": {Role.OWNER, Role.OFFICE},
     "cancel_job_card": {Role.OWNER, Role.OFFICE},

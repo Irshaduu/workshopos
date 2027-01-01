@@ -261,6 +261,17 @@ def test_print_16_the_paper_never_prints_the_phone_vin_chassis_code_colour_or_no
         assert kept_back not in sheet
 
 
+def test_name_20_the_mark_of_a_job_that_needs_a_look_is_for_the_job_card_alone(client, office):
+    client.force_login(office.by)
+    card = office.card()
+    JobLineFactory(workshop=office.workshop, job_card=card, text="Frnt brak pad", done=True)
+
+    page = client.get(reverse("billing:bill", kwargs={"key": card.pk})).text
+
+    assert "Frnt brak pad" in sheet_of(page)
+    assert "Check spelling" not in page
+
+
 # ---------- The bill page's ways out ----------
 
 

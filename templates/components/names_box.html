@@ -1,0 +1,19 @@
+{% load i18n %}
+{% comment %}
+A box that offers names as a person types (docs/rules/names.md), as NamesBox (apps/core/forms.py) shows it.
+
+Its mark, Check spelling, stands in the box of a part or a job (NAME-20). It asks by itself once its person has
+changed the box and left it, and while they are in the box it does not show. What the page opens with is the
+server's too.
+
+Then its list (NAME-1), closed and empty. What the box's page answers with goes in it: a row for each name, a
+button with role="option" and the name in data-name, and last an unseen line whose data-says is what a screen
+reader hears, like how many names fit. An ask with nothing typed, for a tap on the box, is the list's own
+(hx-trigger), when the box shows all its names so; one for a typed word is the box's. It says where its answer
+goes, because a card that comes when it is asked for hands a target of its own down to all that is in it
+(suppliers/_asked_card.html). It stands in the browser's top layer, so no card cuts it off (docs/DESIGN.md), and
+static/js/name-list.js opens it, closes it and says where it stands. Tab never stops at it, as Chrome would at
+anything that scrolls.
+{% endcomment %}
+{% if spelling %}<span class="marked-box">{{ box }}<span class="marked-box__mark" id="{{ id }}-mark" role="status" hx-get="{{ spelling }}" hx-trigger="change from:#{{ id }}" hx-include="#{{ id }}" hx-target="this" hx-swap="innerHTML" hx-sync="this:replace">{% include "components/spelling_mark.html" %}</span></span>{% else %}{{ box }}{% endif %}
+<div class="name-list" id="{{ id }}-names" role="listbox" aria-label="{% translate 'Choices' %}" tabindex="-1" popover="manual"{% if shows_all %} hx-get="{{ page }}" hx-trigger="all-names" hx-target="this" hx-swap="innerHTML" hx-sync="this:replace"{% endif %}></div><span class="sr-only" id="{{ id }}-names-said" role="status"></span>

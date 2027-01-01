@@ -19,11 +19,12 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.days import wrong_day
-from apps.core.forms import ListSearchForm
+from apps.core.forms import ListSearchForm, names_box
 from apps.core.money import MoneyFormField
 from apps.core.numbers import DIGITS
 from apps.core.text import tidy_name, tidy_spaces
 from apps.jobs.models import (
+    CONCERN_MAX_LENGTH,
     HOLD_NOTE_MAX_LENGTH,
     JOB_MAX_LENGTH,
     MILEAGE_MAX,
@@ -335,8 +336,8 @@ class ConcernForm(RowForm):
     text = forms.CharField(
         label=_("Concern"),
         required=False,
-        max_length=255,
-        widget=forms.TextInput(attrs=box(autocomplete="off")),
+        max_length=CONCERN_MAX_LENGTH,
+        widget=names_box("jobs:concern_names", shows_all=False, **box()),
     )
     status = forms.ChoiceField(
         label=_("Status"),
@@ -353,7 +354,7 @@ class JobLineForm(RowForm):
         label=_("Job"),
         required=False,
         max_length=JOB_MAX_LENGTH,
-        widget=forms.TextInput(attrs=box(autocomplete="off")),
+        widget=names_box("jobs:job_names", shows_all=False, spelling="jobs:job_spelling", **box()),
     )
     # The job's Done tick, in every role's form: whoever does the work, or Office before the
     # bill, ticks it (JOB-68).

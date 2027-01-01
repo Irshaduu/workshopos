@@ -67,6 +67,7 @@ def test_name_3_with_nothing_typed_every_name_fits(typed):
         pytest.param("brakepad", "Brake pad", id="a space too few"),
         pytest.param("brakpad", "Brake pad", id="and a letter with it"),
         pytest.param("dash board", "Dashboard trim", id="a space too many"),
+        pytest.param("ori", "O ring", id="a space too few in a short word"),
     ],
 )
 def test_name_17_a_small_slip_still_finds_the_name(typed, found):
@@ -84,6 +85,13 @@ def test_name_17_a_small_slip_still_finds_the_name(typed, found):
 )
 def test_name_17_more_than_a_small_slip_finds_nothing(typed):
     assert names_that_fit(typed, [name for name in CATEGORIES if name != "Oil filter"]) == []
+
+
+@pytest.mark.parametrize(
+    ("typed", "name"), [("wd40", "WD 40"), ("r134a", "Gas R 134a"), ("h7b", "H7 bulb")]
+)
+def test_name_17_a_space_too_few_beside_a_figure_still_finds_the_name(typed, name):
+    assert names_that_fit(typed, ["WD 40", "Gas R 134a", "H7 bulb"]) == [name]
 
 
 @pytest.mark.parametrize("typed", ["530d", "x6", "c200d"])

@@ -85,6 +85,58 @@ def test_name_1_a_box_that_offers_names_brings_its_list_and_asks_its_page():
         assert 'hx-sync="this:replace"' in names_list
 
 
+def test_name_22_a_box_with_too_many_names_opens_only_while_someone_types():
+    """Its list has no ask of its own, which is the one that a tap sends."""
+
+    class Named(forms.Form):
+        name = WordsField(widget=names_box("jobs:job_names", shows_all=False))
+
+    box, names_list = re.findall(r"<(?:input|div)[^>]*>", str(Named()["name"]))
+
+    assert 'hx-get="/job-cards/job-names/"' in box
+    assert "hx-" not in names_list
+
+
+def test_name_20_the_mark_asks_when_its_box_was_changed_and_left_and_the_box_says_it():
+    class Named(forms.Form):
+        name = WordsField(
+            help_text="As on the box.",
+            widget=names_box("jobs:job_names", shows_all=False, spelling="jobs:job_spelling"),
+        )
+
+    form = Named({"name": ""})
+    form.is_valid()
+
+    def mark():
+        return re.search(
+            r'<span class="marked-box__mark"[^>]*>(.*?)</span>', str(form["name"]), re.S
+        )
+
+    assert 'hx-get="/job-cards/job-spelling/" hx-trigger="change from:#id_name"' in mark()[0]
+    assert 'hx-include="#id_name"' in mark()[0]
+    # Heard with the box, after its hint and its error.
+    described_by = 'aria-describedby="id_name_helptext id_name_error id_name-mark"'
+    assert described_by in str(form["name"])
+    assert mark()[1] == ""
+
+    form.fields["name"].widget.to_check = True
+    assert mark()[1] == "Check spelling"
+
+
+def test_a_box_where_nobody_may_type_is_a_plain_one():
+    class Named(forms.Form):
+        name = WordsField(
+            widget=names_box("jobs:job_names", shows_all=False, spelling="jobs:job_spelling")
+        )
+
+    form = Named()
+    form.fields["name"].widget.offers_names = False
+
+    assert str(form["name"]) == str(
+        type("Plain", (forms.Form,), {"name": WordsField(widget=text_box())})()["name"]
+    )
+
+
 def test_a_figures_box_says_rupees_for_money_and_the_unit_its_page_names():
     """Both are only seen: a screen reader hears what the figure is from the box's label."""
 
