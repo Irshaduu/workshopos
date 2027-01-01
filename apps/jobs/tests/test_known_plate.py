@@ -1,6 +1,6 @@
 """What a typed plate names, and the lookup's answer (docs/rules/known-plate.md, KNOWN-1 to
-KNOWN-9, KNOWN-18 and KNOWN-19; apps/jobs/selectors.py and views.py). Writing the answer into
-the boxes (KNOWN-5, KNOWN-6) needs a browser: its plain functions are in
+KNOWN-9, KNOWN-18 and KNOWN-19; apps/jobs/known_plate_selectors.py and known_plate_views.py).
+Writing the answer into the boxes (KNOWN-5, KNOWN-6) needs a browser: its plain functions are in
 tests/js/job-card.test.js, the fill and what a new plate takes back in
 tests/e2e/test_job_card.py, and the rest is clicked through by hand."""
 
@@ -9,13 +9,13 @@ from django.urls import reverse
 
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
-from apps.jobs.models import JobCardStatus
-from apps.jobs.selectors import (
+from apps.jobs.known_plate_selectors import (
     car_for_plate,
     cars_before_an_answered_save,
     known_car,
     last_customer,
 )
+from apps.jobs.models import JobCardStatus
 from apps.jobs.tests.cards import visit
 from apps.jobs.tests.factories import JobCardFactory
 from apps.vehicles.models import Colour

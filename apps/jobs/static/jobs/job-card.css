@@ -180,18 +180,6 @@
     border: 0;
   }
 
-  /* A name for screen readers: every box's section title says it on screen. And the line that
-     tells a screen reader the VIN was copied (JOB-66). */
-  .job-legend,
-  .job-sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   .job-state {
     margin-bottom: var(--space-4);
   }

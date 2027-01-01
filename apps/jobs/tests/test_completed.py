@@ -13,7 +13,8 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.core.tests.postgresql import wait_for_a_lock
-from apps.jobs import services
+from apps.jobs import known_plate_services, services
+from apps.jobs.known_plate_services import CarHasOpenCard, Question
 from apps.jobs.models import (
     ConcernStatus,
     FollowUpClosed,
@@ -28,7 +29,6 @@ from apps.jobs.selectors import (
     floor,
 )
 from apps.jobs.services import (
-    CarHasOpenCard,
     cancel_job_card,
     end_as_no_charge,
     end_as_settled,
@@ -319,7 +319,7 @@ def test_completed_12_a_question_completes_nothing_until_it_is_answered(place):
     other = make(place, plate="KL10AA2000")
     cancel(place, other)
 
-    with pytest.raises(services.Question):
+    with pytest.raises(Question):
         complete_with(place, card, changes={"plate": "KL10AA2000"})
     assert fresh(card).is_open
 
@@ -390,13 +390,13 @@ def test_completed_16_an_open_card_made_in_the_same_moment_refuses_the_undo_too(
     complete(place, card)
     newer = JobCardFactory(workshop=workshop, car=card.car)
     looked = []
-    real = services.open_card_of
+    real = known_plate_services.open_card_of
 
     def not_yet_the_first_time(*asked):
         looked.append(asked)
         return None if len(looked) == 1 else real(*asked)
 
-    monkeypatch.setattr(services, "open_card_of", not_yet_the_first_time)
+    monkeypatch.setattr(known_plate_services, "open_card_of", not_yet_the_first_time)
 
     with pytest.raises(CarHasOpenCard) as refused:
         undo(place, card)

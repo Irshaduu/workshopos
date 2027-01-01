@@ -1,7 +1,7 @@
 """What a save asks before it uses one car's record for another, and moving an open job card
 to the right car (docs/rules/known-plate.md, KNOWN-1 to KNOWN-3, KNOWN-10 to KNOWN-17 and
-KNOWN-20;
-apps/jobs/services.py). The cards' words and the notice after them: test_pages.py."""
+KNOWN-20; apps/jobs/known_plate_services.py, through the saves in services.py). The cards' words
+and the notice after them: test_pages.py."""
 
 import threading
 import time
@@ -13,10 +13,10 @@ from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.utils import timezone
 
-from apps.jobs import services
+from apps.jobs import known_plate_services
+from apps.jobs.known_plate_selectors import known_car
+from apps.jobs.known_plate_services import CarHasOpenCard, Question
 from apps.jobs.models import JobCard, JobCardStatus, NumberCounter, StepKind
-from apps.jobs.selectors import known_car
-from apps.jobs.services import CarHasOpenCard, Question
 from apps.jobs.tests.cards import change, fresh, make, said
 from apps.jobs.tests.cards import visit as a_visit
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory
@@ -564,14 +564,14 @@ def test_job_4_a_move_that_loses_a_race_is_refused_not_a_crash(place, monkeypatc
     audi = a_car(place, "KL10AB2000", brand="Audi", model="A4")
     open_card = JobCardFactory(workshop=place[0], car=audi)
     card = make(place, plate="KL10AA1000")
-    real = services.open_card_of
+    real = known_plate_services.open_card_of
     calls = []
 
     def blind_at_first(workshop, car):
         calls.append(car)
         return None if len(calls) == 1 else real(workshop, car)
 
-    monkeypatch.setattr(services, "open_card_of", blind_at_first)
+    monkeypatch.setattr(known_plate_services, "open_card_of", blind_at_first)
     monkeypatch.setattr(JobCard, "full_clean", lambda self, **_kwargs: None)
 
     with pytest.raises(CarHasOpenCard) as refused:

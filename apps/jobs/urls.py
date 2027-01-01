@@ -1,13 +1,13 @@
 from django.urls import path
 
-from apps.jobs import views
+from apps.jobs import follow_up_views, known_plate_views, views
 
 app_name = "jobs"
 
 urlpatterns = [
     path("", views.live_board, name="live_board"),
     path("job-cards/new/", views.job_card_new, name="new"),
-    path("job-cards/known-plate/", views.known_plate, name="known_plate"),
+    path("job-cards/known-plate/", known_plate_views.known_plate, name="known_plate"),
     path("job-cards/new/<uuid:key>/", views.job_card_create, name="create"),
     path("job-cards/<uuid:key>/", views.job_card_edit, name="edit"),
     path("job-cards/<uuid:key>/cancel/", views.job_card_cancel, name="cancel"),
@@ -30,20 +30,20 @@ urlpatterns = [
         views.job_card_undo_completion,
         name="undo_completion",
     ),
-    path("follow-up/", views.follow_up_list, name="follow_up_list"),
+    path("follow-up/", follow_up_views.follow_up_list, name="follow_up_list"),
     path(
         "follow-up/<uuid:key>/not-coming-back/",
-        views.follow_up_not_coming_back,
+        follow_up_views.follow_up_not_coming_back,
         name="not_coming_back",
     ),
     path(
         "job-cards/<uuid:key>/close-follow-up/",
-        views.job_card_close_follow_up,
+        follow_up_views.job_card_close_follow_up,
         name="close_follow_up",
     ),
     path(
         "job-cards/<uuid:key>/add-inspection/",
-        views.job_card_add_inspection,
+        follow_up_views.job_card_add_inspection,
         name="add_inspection",
     ),
 ]

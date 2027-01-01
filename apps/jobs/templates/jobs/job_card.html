@@ -244,7 +244,7 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
 <form id="job-form" method="post" autocomplete="off"{% if not locked %} data-ask-leaving{% endif %}{% if form.is_bound %} data-unsaved{% endif %}{% if new_key %} action="{% url 'jobs:create' new_key %}"{% elif card %} action="{% url 'jobs:edit' card.pk %}"{% endif %}>
   {% csrf_token %}
   <fieldset class="job-form"{% if locked %} disabled{% endif %}>
-    <legend class="job-legend">{% translate "Job card boxes" %}</legend>
+    <legend class="sr-only">{% translate "Job card boxes" %}</legend>{% comment %}For a screen reader: every section has its title on screen.{% endcomment %}
     {% for answer in kept_answers %}<input type="hidden" name="answers" value="{{ answer }}">{% endfor %}
     {% if kept_then %}<input type="hidden" name="kept_then" value="{{ kept_then }}">{% endif %}
     {% if question %}
@@ -284,7 +284,7 @@ the card's menu at the right, with Unsaved before it while unsaved (JOB-47).
           {% include "jobs/_box_error.html" with field=form.vin %}
           {% if not locked %}
             {% comment %}What Copy did (JOB-66): a line only a screen reader hears when the VIN was copied, and a line everyone sees when the browser refused.{% endcomment %}
-            <p class="job-sr" id="job-vin-copied" role="status" data-copied="{% translate 'VIN copied.' %}"></p>
+            <p class="sr-only" id="job-vin-copied" role="status" data-copied="{% translate 'VIN copied.' %}"></p>
             <p class="field__error" id="job-vin-not-copied" role="alert" hidden>{% translate "The VIN was not copied. Select it and copy it." %}</p>
           {% endif %}
         </div>

@@ -1,4 +1,4 @@
-"""Follow-up at its selectors and services (apps/jobs/selectors.py, apps/jobs/services.py,
+"""Follow-up at its selectors and services (apps/jobs/follow_up_selectors.py, follow_up_services.py,
 docs/rules/follow-up.md): a visit's follow-up, the note on the car's next card, the three ways to
 close it, and the Follow-up list; and No charge's undo while its inspection is on a later card
 (NOCHARGE-12). The pages are in test_follow_up_pages.py; who may open them, in
@@ -13,8 +13,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.core.tests.postgresql import wait_for_a_lock
-from apps.jobs.models import FollowUpClosed, JobCardStatus, JobCardStep, JobLine, StepKind
-from apps.jobs.selectors import (
+from apps.jobs.follow_up_selectors import (
     FOLLOW_UP_PAGE_SIZE,
     follow_up_list_for,
     follow_up_of,
@@ -23,15 +22,14 @@ from apps.jobs.selectors import (
     on_the_follow_up_list,
     visit_ended_on,
 )
+from apps.jobs.follow_up_services import add_inspection, close_follow_up, not_coming_back
+from apps.jobs.models import FollowUpClosed, JobCardStatus, JobCardStep, JobLine, StepKind
 from apps.jobs.services import (
-    add_inspection,
     cancel_job_card,
-    close_follow_up,
     end_as_no_charge,
     end_as_settled,
     lock_job_card,
     mark_completed,
-    not_coming_back,
     undo_no_charge,
 )
 from apps.jobs.tests.cards import change, fresh, make

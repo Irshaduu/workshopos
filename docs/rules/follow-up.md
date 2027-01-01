@@ -3,7 +3,7 @@
 The rules of the Follow-up module (`docs/MODULES.md`), new in v2: v1 had nothing like it. It
 comes from the client's request that a free scan be charged when the car comes back, agreed on
 2026-11-27, and was widened on 2026-12-12 to every job a visit left not done (ADR-0042).
-Words: `docs/GLOSSARY.md`. The code: `apps/jobs/`.
+Words: `docs/GLOSSARY.md`. The code: the `follow_up_` files of `apps/jobs/`.
 
 - Each rule has an ID. A test names the ID of the rule it protects.
 - An ID never changes. A new rule takes the next free number.

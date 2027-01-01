@@ -28,11 +28,9 @@ from pathlib import Path
 
 import pytest
 from django import forms
-from django.apps import apps
 from django.conf import settings
 from django.db import models
 from django.test.utils import isolate_apps
-from django.utils.module_loading import module_has_submodule
 from test_tenancy import NOT_WORKSHOP_MODELS, WORKSHOP_WIDE_MODELS
 
 from apps.workshops.models import Branch, WorkshopModel
@@ -451,18 +449,18 @@ def test_a_query_on_bills_that_says_which_passes(source):
 
 
 def form_classes():
-    """Every form in the forms.py of our apps."""
+    """Every form of our apps: in an app's forms.py, and in a file split from it, like
+    follow_up_forms.py."""
     found = []
-    for config in apps.get_app_configs():
-        if config.name.startswith("apps.") and module_has_submodule(config.module, "forms"):
-            module = import_module(f"{config.name}.forms")
-            found += [
-                value
-                for value in vars(module).values()
-                if isinstance(value, type)
-                and issubclass(value, forms.BaseForm)
-                and value.__module__ == module.__name__
-            ]
+    for path in sorted(APPS.glob("*/*forms.py")):
+        module = import_module(f"apps.{path.parent.name}.{path.stem}")
+        found += [
+            value
+            for value in vars(module).values()
+            if isinstance(value, type)
+            and issubclass(value, forms.BaseForm)
+            and value.__module__ == module.__name__
+        ]
     return found
 
 
@@ -475,6 +473,14 @@ def choices_that_start_full(form_class):
         and issubclass(field.queryset.model, WorkshopModel)
         and not field.queryset.query.is_empty()
     ]
+
+
+def test_the_form_scan_reads_every_file_that_holds_forms():
+    """An app with many forms has them in more than one file, and each guard that reads the forms
+    reads them all."""
+    found = {form.__module__ for form in form_classes()}
+
+    assert {"apps.accounts.forms", "apps.jobs.forms", "apps.jobs.follow_up_forms"} <= found
 
 
 def test_every_link_field_on_a_form_starts_empty():

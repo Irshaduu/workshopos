@@ -5,8 +5,8 @@ v1's code (`workshop/known_car.py`, `known_car_lookup` in `workshop/views/autoco
 the lookup script at the foot of `jobcard_form.html`, `workshop/vehicle_ids.py`, and their
 tests in `test_known_car.py` and `test_vehicle_ids.py`). It changes these job card rules:
 JOB-14, JOB-15, JOB-16, JOB-20 and JOB-59 (`docs/rules/job-card.md`). Why a car is one
-record: ADR-0030. Why these rules: ADR-0031. Words: `docs/GLOSSARY.md`. The code:
-`apps/jobs/` and `apps/vehicles/`.
+record: ADR-0030. Why these rules: ADR-0031. Words: `docs/GLOSSARY.md`. The code: the
+`known_plate_` files of `apps/jobs/`, and `apps/vehicles/`.
 
 - Each rule has an ID. A test names the ID of the rule it protects.
 - An ID never changes. A new rule takes the next free number.

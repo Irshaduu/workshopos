@@ -6,17 +6,6 @@
    CSP holds. */
 
 @layer page {
-  /* v1 shows no title; the page keeps one for screen readers. */
-  .board-title,
-  .board-sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   /* The board's search and New on one row, over v1's line (BOARD-5, BOARD-31). The All chip
      counts the cars, so the head needs no count. Floor's board has no New, so its search
      takes the row. */
