@@ -112,7 +112,7 @@ def change(member, purchase, changed, typed, answers=None, *, opened=None, **mor
     """Changes these boxes of a purchase, as a page that opened on it as it is now."""
     workshop, branch = member.workshop, branch_of(member.workshop)
     if opened is None:
-        opened = stamp_of(purchase)
+        opened = stamp_now(purchase)
     return change_purchase(
         workshop,
         branch,
@@ -153,7 +153,7 @@ def saved_lines(purchase):
     return lines_of(purchase.workshop, purchase.branch, purchase)
 
 
-def stamp_of(purchase):
+def stamp_now(purchase):
     """What a page opened on this purchase holds of its money."""
     purchase.refresh_from_db()
     return purchase_stamp(purchase, saved_lines(purchase))

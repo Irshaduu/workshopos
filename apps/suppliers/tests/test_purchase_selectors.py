@@ -676,6 +676,10 @@ def test_stock_29_the_stamp_changes_with_the_money_the_goods_and_their_place_and
 
     assert stamps[0] == stamps[1]
     assert len(set(stamps)) == len(stamps) - 1
-    # The same for two reads of one purchase, whenever they are made.
+    # The same for two reads of one purchase, whenever they are made, and for a figure as it was
+    # typed, 5, and as it was saved, 5.00.
     assert stamp() == stamps[-1]
+    typed = Purchase.objects.get(pk=purchase.pk)
+    typed.discount = D("5")
+    assert purchase_stamp(typed, saved_lines(typed)) == stamp()
     assert timezone.now() - purchase.typed_at < timedelta(hours=1)

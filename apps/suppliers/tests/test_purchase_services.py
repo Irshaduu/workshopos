@@ -57,7 +57,7 @@ from apps.suppliers.tests.purchases import (
     save,
     save_answered,
     saved_lines,
-    stamp_of,
+    stamp_now,
 )
 from apps.workshops.services import KeyUsed
 
@@ -685,7 +685,7 @@ def test_stock_29_a_figure_under_the_lines_from_an_old_page_is_refused_whole(
 ):
     """Someone else put its discount right meanwhile."""
     purchase = save(member, shop, a_bill(a_line(oil), total="12095", charge="250"))
-    opened = stamp_of(purchase)
+    opened = stamp_now(purchase)
     change(member, purchase, ["discount", "total"], a_bill(total="11095", discount="1000"))
 
     with pytest.raises(PurchaseChanged):
@@ -698,7 +698,7 @@ def test_stock_29_a_charge_and_a_discount_that_moved_together_make_an_old_page_t
     """The total and the GST stay the same then."""
     bill = a_bill(a_line(oil), total="10915", charge="250", discount="1000")
     purchase = save(member, shop, bill)
-    opened = stamp_of(purchase)
+    opened = stamp_now(purchase)
     both = a_bill(total="0", charge="350", discount="1100")
     changed = change(member, purchase, ["charge", "discount"], both)
     assert (changed.total, changed.gst) == (10915, 1665)
@@ -812,7 +812,7 @@ def test_stock_64_a_wrong_answer_is_put_right_with_its_reason_and_is_kept(
         change(member, in_the_count, [], a_bill(total="0"), no, reason=" ")
     assert refused.value.message_dict == {"reason": [WHY_PURCHASE_CHANGES]}
 
-    key, opened = uuid.uuid7(), stamp_of(in_the_count)
+    key, opened = uuid.uuid7(), stamp_now(in_the_count)
     for _tap in range(2):
         agrees(change(member, in_the_count, [], a_bill(total="0"), no, key=key, opened=opened))
 
@@ -840,7 +840,7 @@ def test_stock_64_the_answer_the_goods_have_changes_nothing(member, oil, in_the_
 
 def test_stock_64_an_answer_after_someone_elses_is_refused_whole(member, oil, in_the_count):
     """Two people open the change, and both put its answer right."""
-    opened = stamp_of(in_the_count)
+    opened = stamp_now(in_the_count)
     no = said_of(its_question(member, in_the_count, oil), Came.AFTER)
     change(member, in_the_count, [], a_bill(total="0"), no, opened=opened)
 
@@ -1023,7 +1023,7 @@ def test_shop_12_nothing_of_a_turned_off_shops_purchase_changes(member, shop, oi
 
 def test_stock_29_a_change_after_someone_elses_is_refused_whole(member, shop, oil):
     purchase = save(member, shop, a_bill(a_line(oil)))
-    opened = stamp_of(purchase)
+    opened = stamp_now(purchase)
     change(member, purchase, ["total"], a_bill(total="11800"))
 
     with pytest.raises(PurchaseChanged) as refused:
@@ -1038,7 +1038,7 @@ def test_stock_29_an_old_page_is_never_judged_with_someone_elses_figures(member,
     """The page shows the oil at 10,000. Someone else made it free, and this person types a total:
     the words about free goods would be about a line they do not see."""
     purchase = save(member, shop, a_bill(a_line(oil), total="11800"))
-    opened, (line,) = stamp_of(purchase), saved_lines(purchase)
+    opened, (line,) = stamp_now(purchase), saved_lines(purchase)
     free = a_bill(a_line(oil, "10", "0", line.pk), total="0")
     change(member, purchase, ["lines", "total"], free)
 
@@ -1048,7 +1048,7 @@ def test_stock_29_an_old_page_is_never_judged_with_someone_elses_figures(member,
 
 def test_stock_29_the_bills_number_is_put_over_someone_elses_change_of_the_money(member, shop, oil):
     purchase = save(member, shop, a_bill(a_line(oil)))
-    opened = stamp_of(purchase)
+    opened = stamp_now(purchase)
     change(member, purchase, ["total"], a_bill(total="11800"))
 
     change(member, purchase, ["bill_number"], a_bill(number="4521"), opened=opened, reason="")
@@ -1059,7 +1059,7 @@ def test_stock_29_the_bills_number_is_put_over_someone_elses_change_of_the_money
 
 def test_stock_29_a_change_sent_twice_is_kept_once(member, shop, oil):
     purchase = save(member, shop, a_bill(a_line(oil)))
-    opened, key = stamp_of(purchase), uuid.uuid7()
+    opened, key = stamp_now(purchase), uuid.uuid7()
     (line,) = saved_lines(purchase)
     bill = a_bill(a_line(oil, "12", "12000", key=line.pk), a_line(oil, "1", "0"), total="12000")
     sent = {"opened": opened, "key": key, "reason": "The bill says so"}
@@ -1318,7 +1318,7 @@ def test_stock_29_a_change_with_another_figure_is_never_called_saved(member, sho
     """What the bill says more was transport. An old page then says it was parts for a car, which
     are not owed here."""
     purchase = save(member, shop, a_bill(a_line(oil)))
-    bill, key, stamp = a_bill(a_line(oil), total="10400"), uuid.uuid7(), stamp_of(purchase)
+    bill, key, stamp = a_bill(a_line(oil), total="10400"), uuid.uuid7(), stamp_now(purchase)
     transport = replace(bill, charge=D("400"))
     car = replace(bill, car_parts=D("400"))
 
@@ -1341,7 +1341,7 @@ def test_stock_64_a_product_put_on_a_change_is_asked_about_and_the_same_send_twi
     counted(grease, "2", days_ago=1)
     (line,) = saved_lines(purchase)
     lines = (a_line(oil, "10", "10000", line.pk), a_line(grease, "2", "2000"))
-    bill, key, stamp = a_bill(*lines, bill_date=ago(1)), uuid.uuid7(), stamp_of(purchase)
+    bill, key, stamp = a_bill(*lines, bill_date=ago(1)), uuid.uuid7(), stamp_now(purchase)
     more = {"opened": stamp, "key": key}
     questions = asked(lambda: change(member, purchase, {"lines", "total"}, bill, **more))
     assert [(one.product, one.is_open) for one in questions.counts] == [
@@ -1391,7 +1391,7 @@ def test_stock_29_a_number_that_asks_is_done_when_its_answer_is_sent_again(membe
     """The number keeps no entry, so the second tap has none to know the first by."""
     save(member, shop, a_bill(a_line(oil, "9", "9000"), number="101"))
     purchase = save(member, shop, a_bill(a_line(oil), total="11800"))
-    stamp, bill = stamp_of(purchase), a_bill(a_line(oil), total="11800", number="101")
+    stamp, bill = stamp_now(purchase), a_bill(a_line(oil), total="11800", number="101")
     more = {"opened": stamp, "key": uuid.uuid7(), "reason": ""}
     questions = asked(lambda: change(member, purchase, {"bill_number"}, bill, **more))
     answers = answered(questions, another=True)
