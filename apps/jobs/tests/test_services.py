@@ -14,7 +14,7 @@ from apps.accounts.tests.factories import UserFactory
 from apps.jobs.known_plate_services import CarHasOpenCard, Question
 from apps.jobs.models import ConcernStatus, JobCard, JobCardStatus, StepKind
 from apps.jobs.selectors import cancelled_step, floor, job_card, open_card_of
-from apps.jobs.services import RowRefused, cancel_job_card, make_job_card
+from apps.jobs.services import RowsRefused, cancel_job_card, make_job_card
 from apps.jobs.tests.cards import change, fresh, make, said, typed
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
@@ -41,7 +41,6 @@ def test_job_1_a_card_holds_its_car_visit_and_rows(place):
         place,
         mileage=132022,
         note="Noise only when cold",
-        labour=Decimal("2950.00"),
         customer_name="Arun K",
         contact_number="9000000001",
         concerns=[concern_row("Brake noise")],
@@ -52,11 +51,7 @@ def test_job_1_a_card_holds_its_car_visit_and_rows(place):
     assert card.is_open
     assert card.car.name == "BMW 520d"
     assert card.plate == "KL10AA1000"
-    assert (card.mileage, card.note, card.labour) == (
-        132022,
-        "Noise only when cold",
-        Decimal("2950.00"),
-    )
+    assert (card.mileage, card.note) == (132022, "Noise only when cold")
     assert card.customer.name == "Arun K"
     assert [row.text for row in card.concerns.all()] == ["Brake noise"]
     assert [row.text for row in card.job_lines.all()] == ["Brake disc skim"]
@@ -73,11 +68,11 @@ def test_job_2_a_card_belongs_to_the_branch_it_was_made_in(place):
     assert not floor(workshop, branch).exists()
 
 
-def test_job_54_a_new_card_from_floor_has_no_customer_and_no_labour(place):
-    card = fresh(make(place))
+def test_job_54_a_new_card_from_floor_has_no_customer_and_no_price(place):
+    card = fresh(make(place, job_lines=[{"text": "Wheel alignment", "done": True}]))
 
     assert card.customer is None
-    assert card.labour == 0
+    assert card.job_lines.get().amount is None
 
 
 def test_job_26_a_card_may_have_no_customer_and_makes_no_record(place):
@@ -281,14 +276,6 @@ def test_job_24_a_card_may_be_dated_earlier(place):
     assert fresh(card).admitted_date == earlier
 
 
-def test_job_32_the_labour_charge_changes_alone(place):
-    card = make(place)
-
-    change(place, card, changes={"labour": Decimal("2950.00")})
-
-    assert fresh(card).labour == Decimal("2950.00")
-
-
 # The customer.
 
 
@@ -435,10 +422,12 @@ def test_job_37_a_saved_row_changed_to_repeat_another_is_refused(place):
     card = make(place, concerns=[concern_row("Oil leak"), concern_row("AC not cooling")])
     second = card.concerns.get(text="AC not cooling")
 
-    with pytest.raises(RowRefused) as refused:
+    with pytest.raises(RowsRefused) as refused:
         change(place, card, saved_concerns=[(second.pk, {"text": "OIL LEAK"})])
 
-    assert refused.value.key == second.pk
+    assert [(problem.row, problem.words) for problem in refused.value.problems] == [
+        (second.pk, "This is already on the card.")
+    ]
     assert second.__class__.objects.get(pk=second.pk).text == "AC not cooling"
 
 
@@ -633,9 +622,8 @@ def test_job_49_a_cancelled_card_keeps_everything_on_it(place):
     workshop, branch, by = place
     card = make(
         place,
-        labour=Decimal("2950.00"),
         concerns=[concern_row("Oil leak")],
-        job_lines=[{"text": "Oil changed"}],
+        job_lines=[{"text": "Oil changed", "done": True, "amount": Decimal("2950.00")}],
     )
 
     cancel_job_card(workshop, branch, card.pk, by, "  Customer   took the car ")
@@ -643,9 +631,8 @@ def test_job_49_a_cancelled_card_keeps_everything_on_it(place):
     card = fresh(card)
     assert card.status == JobCardStatus.CANCELLED
     assert card.cancel_reason == "Customer took the car"
-    assert card.labour == Decimal("2950.00")
     assert card.concerns.count() == 1
-    assert card.job_lines.count() == 1
+    assert card.job_lines.get().amount == Decimal("2950.00")
 
 
 def test_job_51_it_says_who_and_when(place):

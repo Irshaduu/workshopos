@@ -4,12 +4,10 @@ A job card builds on BranchModel. A row of a job card builds on WorkshopModel, w
 branch link of its own: it reaches its branch through its card, so that fact has one home.
 """
 
-from decimal import Decimal
-
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -151,7 +149,6 @@ class JobCard(BranchModel):
         validators=[MinValueValidator(1), MaxValueValidator(MILEAGE_MAX)],
     )
     note = models.CharField(_("internal note"), max_length=255, blank=True)
-    labour = MoneyField(_("labour charge"), allow_zero=True, blank=True, default=Decimal("0"))
     cancel_reason = models.CharField(_("reason"), max_length=255, blank=True, editable=False)
     # Empty when the card is not on hold. Only a service changes them, with their step
     # (BOARD-28), so no form can take them by mistake.
@@ -189,6 +186,10 @@ class JobCard(BranchModel):
         verbose_name=_("follow-up closed by"),
     )
 
+    #: The jobs that a save took off this card, as they went: only the card that the save answers
+    #: with has any, for its notice (JOB-36).
+    taken_off = ()
+
     class Meta(BranchModel.Meta):
         verbose_name = _("job card")
         verbose_name_plural = _("job cards")
@@ -215,11 +216,6 @@ class JobCard(BranchModel):
             models.CheckConstraint(
                 condition=Q(plate__regex=r"^[A-Z0-9]+$"),
                 name="jobs_jobcard_plate_form",
-            ),
-            models.CheckConstraint(
-                condition=Q(labour__gte=0),
-                name="jobs_jobcard_labour_not_negative",
-                violation_error_message=_("An amount cannot be negative."),
             ),
             models.CheckConstraint(
                 condition=Q(mileage__isnull=True) | Q(mileage__gte=1, mileage__lte=MILEAGE_MAX),
@@ -365,8 +361,8 @@ class Concern(WorkshopModel):
 
 
 class JobLine(WorkshopModel):
-    """One job the car needs or got, in words, with no price (JOB-31, JOB-34), done or not
-    (JOB-68)."""
+    """One job the car needs or got, in words (JOB-34), done or not (JOB-68), with its amount
+    (JOB-73, ADR-0051). One that the customer does not want now is for later (JOB-75)."""
 
     job_card = models.ForeignKey(
         JobCard, on_delete=models.PROTECT, related_name="job_lines", verbose_name=_("job card")
@@ -375,6 +371,22 @@ class JobLine(WorkshopModel):
     # Its Done tick. A new job is not done until someone ticks it, so a bill never shows work
     # that was not done (JOB-68, JOB-69, ADR-0042).
     done = models.BooleanField(_("done"), default=False, db_default=False)
+    # What the customer pays for it: the quote before the work, and the charge once it is done.
+    # Empty is not priced yet, and 0 is typed on purpose, when its labour sits on another job
+    # (JOB-73).
+    amount = MoneyField(_("amount"), allow_zero=True, null=True, blank=True)
+    # Who put it off for later, and when; both empty while it is not (JOB-75). Only a service
+    # changes them.
+    later_at = models.DateTimeField(_("put off at"), null=True, blank=True, editable=False)
+    later_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=_("put off by"),
+    )
     # The visit whose inspection this job is, when Add the inspection wrote it (FOLLOW-6). While
     # it is on a card that is not cancelled, that visit's follow-up stays closed, and its No
     # charge is never undone (FOLLOW-3, NOCHARGE-12). Only a service sets it, and new words keep
@@ -399,6 +411,22 @@ class JobLine(WorkshopModel):
             SameWorkshop("inspection_of", name="jobs_jobline_inspection_of_same_workshop"),
             models.UniqueConstraint(Lower("text"), "job_card", name="jobs_jobline_text_once"),
             models.CheckConstraint(condition=Q(text__regex=r"\S"), name="jobs_jobline_text_given"),
+            models.CheckConstraint(
+                condition=Q(amount__gte=0),
+                name="jobs_jobline_amount_not_negative",
+                violation_error_message=_("An amount cannot be negative."),
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(later_at__isnull=True, later_by__isnull=True)
+                    | Q(later_at__isnull=False, later_by__isnull=False)
+                ),
+                name="jobs_jobline_later_whole",
+            ),
+            models.CheckConstraint(
+                condition=Q(later_at__isnull=True) | Q(done=False),
+                name="jobs_jobline_done_or_later",
+            ),
         ]
 
     def __str__(self):
@@ -407,11 +435,18 @@ class JobLine(WorkshopModel):
     def clean(self):
         self.text = tidy_spaces(self.text)
 
+    @property
+    def later(self):
+        """The customer does not want it now: it counts in no total and is never on the bill
+        (JOB-75)."""
+        return self.later_at is not None
+
 
 class StepKind(models.TextChoices):
     """The steps a job card has today (JOB-39): No charge and its undo too (NOCHARGE-6,
-    NOCHARGE-11), and Bill cancelled, when a settled card's bill is cancelled (SETTLE-59). Part
-    ordered and received come with parts (Phase 6)."""
+    NOCHARGE-11), Bill cancelled, when a settled card's bill is cancelled (SETTLE-59), and Price
+    changed, when a saved amount becomes another or goes (JOB-78). Part ordered and received come
+    with parts (Phase 6)."""
 
     CAR_IN = "car_in", _("Car in")
     CONCERN_PENDING = "concern_pending", _("Concern pending")
@@ -426,7 +461,11 @@ class StepKind(models.TextChoices):
     BILL_CANCELLED = "bill_cancelled", _("Bill cancelled")
     NO_CHARGE = "no_charge", _("No charge")
     NO_CHARGE_UNDONE = "no_charge_undone", _("No charge undone")
+    PRICE_CHANGED = "price_changed", _("Price changed")
 
+
+#: An amount as a step keeps it: with its paise, like 1800.00.
+KEPT_AMOUNT = r"[0-9]+\.[0-9]{2}"
 
 #: The step that says a concern reached this status.
 CONCERN_STEPS = {
@@ -478,6 +517,14 @@ class JobCardStep(WorkshopModel):
     # (NOCHARGE-5, NOCHARGE-11). Every other step has none. Its default in the database lets code
     # that does not know the column yet still save a step, as during a deploy.
     reason = models.CharField(_("reason"), max_length=255, blank=True, default="", db_default="")
+    # A Price changed step says which job it is about, in words, because the job may go, and what it
+    # came to before and after (JOB-78): each as it was saved, like 1800.00, and nothing after one
+    # that was emptied or went with its job. Every other step has none of the three.
+    about = models.CharField(
+        _("what it is about"), max_length=255, blank=True, default="", db_default=""
+    )
+    was = models.CharField(_("before"), max_length=255, blank=True, default="", db_default="")
+    now = models.CharField(_("after"), max_length=255, blank=True, default="", db_default="")
 
     class Meta(WorkshopModel.Meta):
         ordering = ["id"]
@@ -515,6 +562,22 @@ class JobCardStep(WorkshopModel):
                     | (~Q(kind=StepKind.NO_CHARGE) & Q(reason=""))
                 ),
                 name="jobs_jobcardstep_reason_only_on_no_charge",
+            ),
+            # A first price leaves no step, and neither does one that stays as it was (JOB-78).
+            models.CheckConstraint(
+                condition=(
+                    (
+                        Q(
+                            kind=StepKind.PRICE_CHANGED,
+                            about__regex=r"\S",
+                            was__regex=rf"^{KEPT_AMOUNT}$",
+                            now__regex=rf"^({KEPT_AMOUNT})?$",
+                        )
+                        & ~Q(was=F("now"))
+                    )
+                    | (~Q(kind=StepKind.PRICE_CHANGED) & Q(about="", was="", now=""))
+                ),
+                name="jobs_jobcardstep_a_price_says_what_changed",
             ),
         ]
 

@@ -30,7 +30,6 @@ from apps.jobs.selectors import (
 )
 from apps.jobs.services import (
     cancel_job_card,
-    end_as_no_charge,
     end_as_settled,
     lock_job_card,
     mark_completed,
@@ -39,7 +38,7 @@ from apps.jobs.services import (
     undo_completion,
     undo_no_charge,
 )
-from apps.jobs.tests.cards import change, fresh, make, said
+from apps.jobs.tests.cards import change, end_free, fresh, make, said
 from apps.jobs.tests.factories import JobCardFactory, JobCardStepFactory
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.vehicles.tests.factories import CarFactory, CustomerFactory
@@ -202,9 +201,13 @@ def test_completed_6_a_completed_card_can_be_cancelled(place):
 
 
 def test_completed_9_marking_completed_checks_nothing_first(place):
-    """No mileage, no lead mechanic, no labour charge and a concern not fixed: it is still
+    """No mileage, no lead mechanic, a done job with no amount and a concern not fixed: it is still
     marked completed, because what is not filled is listed before settling (SETTLE-10)."""
-    card = make(place, concerns=[{"text": "AC not cooling"}])
+    card = make(
+        place,
+        concerns=[{"text": "AC not cooling"}],
+        job_lines=[{"text": "AC gas refill", "done": True}],
+    )
 
     _done, changed = complete(place, card)
 
@@ -300,7 +303,7 @@ def test_completed_12_a_refused_row_saves_nothing_and_completes_nothing(place):
     card = make(place, concerns=[{"text": "Oil leak"}, {"text": "AC not cooling"}])
     second = card.concerns.get(text="AC not cooling")
 
-    with pytest.raises(services.RowRefused):
+    with pytest.raises(services.RowsRefused):
         complete_with(
             place,
             card,
@@ -515,10 +518,10 @@ def test_completed_19_a_cards_state_and_its_newest_completion_step_always_agree(
         lambda: cancel(place, other),
         # No charge completes an open card first, and its undo leaves it completed
         # (NOCHARGE-6, NOCHARGE-11).
-        lambda: end_as_no_charge(workshop, branch, free.pk, by, "Free check"),
+        lambda: end_free(place, free),
         lambda: undo_no_charge(workshop, branch, free.pk, by),
         lambda: undo(place, free),
-        lambda: end_as_no_charge(workshop, branch, free.pk, by, "Free check again"),
+        lambda: end_free(place, free, "Free check again"),
     ):
         act()
         assert agrees(card)

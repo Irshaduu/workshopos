@@ -18,7 +18,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.accounts.decorators import page
 from apps.accounts.menu import on_the_tab_bar
 from apps.core.htmx import asks_for_a_part
-from apps.jobs.card_forms import CardForms
+from apps.jobs.card_forms import CardForms, taken_off
 from apps.jobs.card_pages import (
     THEN_BILL,
     THEN_COMPLETED,
@@ -50,7 +50,8 @@ from apps.jobs.selectors import (
     saved_job_card,
 )
 from apps.jobs.services import (
-    RowRefused,
+    JobsChanged,
+    RowsRefused,
     cancel_job_card,
     change_job_card,
     end_as_no_charge,
@@ -309,9 +310,13 @@ def job_card_create(request, key):
         except CarHasOpenCard as refused:
             stopped = {"open_card": refused.card, "open_card_box": refused.box}
             forms.refuse(refused)
+        except RowsRefused as refused:
+            forms.refuse_rows(refused)
         except ValidationError as refused:
             forms.refuse(refused)
         else:
+            # Of a job typed twice, what it did not take (JOB-80).
+            _name_what_was_left_out(request, forms, card, saved=True)
             return _made(request, card, what_the_answers_did(request.workshop, before, card))
     return card_page(request, forms, new_key=key, answers=answers, **stopped)
 
@@ -368,13 +373,16 @@ def job_card_edit(request, key):
         except CarHasOpenCard as refused:
             stopped = {"open_card": refused.card, "open_card_box": refused.box}
             forms.refuse(refused)
-        except RowRefused as refused:
-            forms.refuse_row(refused)
+        except RowsRefused as refused:
+            forms.refuse_rows(refused)
         except ValidationError as refused:
             forms.refuse(refused)
         else:
             _name_what_was_left_out(request, forms, saved, saved=True)
-            did = what_the_answers_did(request.workshop, before, saved)
+            did = [
+                *what_the_answers_did(request.workshop, before, saved),
+                *taken_off(saved.taken_off),
+            ]
             if completing:
                 if completed_now:
                     words = _("%(plate)s marked completed.") % {"plate": saved.plate}
@@ -446,7 +454,8 @@ def job_card_no_charge(request, key):
     """Ends a job card as No charge, after asking, with a reason (NOCHARGE-5). A GET shows the
     job card with that question open, so the menu's row and the bill page's button work with no
     script (NOCHARGE-4); a card that may not end so opens as it is. A refused reason comes back
-    in the question. Then the card, with a notice (NOCHARGE-7, NOCHARGE-13)."""
+    in the question, and so does the question of a card whose jobs changed since it was asked, on
+    what is true now. Then the card, with a notice (NOCHARGE-7, NOCHARGE-13)."""
     card = job_card(request.workshop, request.branch, key)
     forms = CardForms.of(request.user, request.workshop, request.branch, card=card)
     offered = no_charge_offered(request.workshop, card)
@@ -461,8 +470,18 @@ def job_card_no_charge(request, key):
     reason = no_charge_form.cleaned_data.get("reason", "")
     try:
         ended, changed = end_as_no_charge(
-            request.workshop, request.branch, key, request.user, reason
+            request.workshop,
+            request.branch,
+            key,
+            request.user,
+            reason,
+            seen=request.POST.get("seen", ""),
         )
+    except JobsChanged as refused:
+        no_charge_form.add_error(None, refused)
+        card = job_card(request.workshop, request.branch, key)
+        forms = CardForms.of(request.user, request.workshop, request.branch, card=card)
+        return card_page(request, forms, card=card, no_charge_form=no_charge_form)
     except ValidationError as refused:
         messages.error(request, refused.messages[0])
     else:
@@ -503,7 +522,8 @@ def job_card_undo_no_charge(request, key):
 
 
 def _with(words, did):
-    """A save's notice, with what its answers did after it (KNOWN-21)."""
+    """A save's notice, and after it what its answers did (KNOWN-21) and the priced jobs that it
+    took off (JOB-36)."""
     return " ".join([str(words), *did])
 
 

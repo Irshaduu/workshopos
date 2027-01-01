@@ -1,0 +1,10 @@
+{% load static %}
+{% comment %}What is not filled, one row for each, by its own words (SETTLE-11): red when it stops the settle, sand when it only needs a look.{% endcomment %}
+<ul class="bill-unfilled__list">
+  {% for thing in things %}
+    <li class="bill-unfilled__item{% if thing.stops %} bill-unfilled__item--stops{% endif %}">
+      <svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#{% if thing.kind == 'vin' %}car{% elif thing.kind == 'mileage' %}gauge{% elif thing.kind == 'mechanic' %}user-cog{% elif thing.kind == 'amount' %}wrench{% elif thing.kind == 'job' %}circle{% else %}circle-alert{% endif %}"></use></svg>
+      <span class="bill-unfilled__words">{% if thing.name %}<span class="bill-unfilled__name">{{ thing.name }}</span> {% endif %}<span class="bill-unfilled__what">{{ thing.missing }}</span></span>
+    </li>
+  {% endfor %}
+</ul>

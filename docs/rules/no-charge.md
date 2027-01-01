@@ -26,24 +26,27 @@ job's Done tick (ADR-0042). It builds the job card's No charge state (JOB-3). Wo
   did anyone look at the car? *New.*
 - **NOCHARGE-3** No charge is a row of the job card's menu (JOB-65), after Bill, for Office and
   owners, while the card has not ended and comes to 0, worked out as its bill's total is
-  (SETTLE-3). So it never shows beside Settle, and a priced job is never made free with one
-  tap: its price is taken off first. *New. A button always there could be pressed by mistake.
-  It is in the menu because it ends the card, as Cancel does, and staff look there for a visit
-  with no bill.*
+  (SETTLE-3). So it never shows beside Settle, and a done job that has a price is never made
+  free with one tap: its price is taken off first. A job that was quoted and not done does not
+  hold it back, because a customer who refuses the work pays nothing, and the question names it
+  (NOCHARGE-5). *New. A button always there could be pressed by mistake. It is in the menu
+  because it ends the card, as Cancel does, and staff look there for a visit with no bill.*
 - **NOCHARGE-4** A bill of 0.00 says so on its page (SETTLE-18), with a No charge button for
   Office and owners that opens the job card with No charge's question open. *New.*
 - **NOCHARGE-5** No charge asks first, on a card over the page, with a reason that must be
-  typed, up to 255 characters, like Free check, normal for this model. An amount an owner
-  names for the check, to charge at the car's next visit, goes in the reason too. Its words
-  say what it does: the customer pays nothing, the card keeps its number, and a job not done
-  stays for the car's next visit. Its two buttons say Keep job card and No charge. A GET on
-  its address shows the job card with the question open, so it works with no script. *New,
-  like Cancel (JOB-50). A typed reason, not a list of kinds: staff should not stop to sort a
-  visit into a kind, and the reports can read the words later. With Job amounts and the parts
-  (Phase 6), the question also names each done job and each part that has no price yet, because
-  a card comes to 0 while nobody has priced it. What was bought or used for the car stays as it
-  is: the shop is owed, and the shelf gave. A part that is not ordered stays on the card, as the
-  record of what was found.*
+  typed, up to 255 characters, like Free check, normal for this model. An amount an owner names
+  for the check, to charge at the car's next visit, goes in the reason too. Its words say what
+  it does: the customer pays nothing, the card keeps its number, and a job not done stays for
+  the car's next visit. So that no work ends free by mistake, they also name each priced job
+  that nobody ticked, with its amount, "Not ticked done: Clutch overhaul (14,900). If the work
+  was done, tick it on the job card first.", and each done job with no amount, "Done, with no
+  amount yet: Scanning. If the customer pays for it, type its amount first." Its two buttons say
+  Keep job card and No charge. A GET on its address shows the job card with the question open,
+  so it works with no script. *New, like Cancel (JOB-50). A typed reason, not a list of kinds:
+  staff should not stop to sort a visit into a kind, and the reports can read the words later.
+  With the parts (Phase 6) the question names each part that has no price yet too. What was
+  bought or used for the car stays as it is: the shop is owed, and the shelf gave. A part that
+  is not ordered stays on the card, as the record of what was found.*
 - **NOCHARGE-6** No charge on a card still open completes it first, in the same step: it keeps
   a Completed step, then its No charge step (JOB-39), each with who acted and the lead
   mechanic then (JOB-40), and a hold ends with its Off hold step (BOARD-26). *New, like a
@@ -75,8 +78,11 @@ job's Done tick (ADR-0042). It builds the job card's No charge state (JOB-3). Wo
   Built with Follow-up, the first module that adds an inspection.*
 - **NOCHARGE-13** A double tap or a slow network ends a card once. A send that finds the card
   already No charge changes nothing and says so. A settled or cancelled card is never made No
-  charge, and a card that comes to more than 0 is refused, naming its total, in plain words.
-  An undo keeps to the same. *New, like Mark Completed (COMPLETED-11).*
+  charge, and a card that comes to more than 0 is refused, naming its total, in plain words. The
+  send says what the question said of the jobs, and when one was ticked, priced or added since,
+  nothing is saved, and the question comes back on what is true now: a page that stands open all
+  day would else end work free that it never named. An undo keeps to the same. *New, like Mark
+  Completed (COMPLETED-11) and the settle (SETTLE-75).*
 - **NOCHARGE-14** No charge is never a debt and never a discount: it keeps no amount, and a No
   charge card is never on Paid bills, the discount audit or a bill total (PAID-3). *New.*
 

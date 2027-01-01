@@ -40,12 +40,19 @@ def models_at(app, migration):
     """An app's models as they stand at this migration, once the database went there, back or
     forth: models_at("billing", "0003_cancel_bill").get_model("billing", "Bill").
 
-    Every check of a link is made at once here. A real run leaves them to its end, and then stops at
-    a table that the same migration filled and changes after that. So a migration that fills rows is
-    also run for real, on a database with rows saved before it."""
+    Inside a test's own transaction every check of a link is made at once. A real run leaves them to
+    its end, and then stops at a table that the same migration filled and changes after that. So the
+    test of a migration that makes rows has transaction=True: then this is a real run."""
     with connection.cursor() as cursor:
         # What was just saved is checked now, or PostgreSQL lets no column change after it.
         cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
     executor = MigrationExecutor(connection)
     executor.migrate([(app, migration)])
     return executor.loader.project_state([(app, migration)]).apps
+
+
+def back_to_the_newest():
+    """Every app at its newest migration again: the end of a test that ran one for real, also when
+    it failed half way, or every test after it would meet older tables."""
+    executor = MigrationExecutor(connection)
+    executor.migrate(executor.loader.graph.leaf_nodes())

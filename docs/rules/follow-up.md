@@ -43,10 +43,9 @@ Words: `docs/GLOSSARY.md`. The code: the `follow_up_` files of `apps/jobs/`.
 - **FOLLOW-6** When the last visit ended No charge, the note also has Add the inspection to
   this card. It adds the job Inspection on 12 Nov 2026, with the day that visit ended, ticked
   done, so it prints on the bill, and closes the follow-up (FOLLOW-3). The job keeps which visit
-  it came from, whatever its words become. Office types the labour charge as the
-  owners say (JOB-31): no amount is ever added for it. *New: the owners name the amount each
-  time, and may decide not to charge. With Job amounts, the inspection has an amount of its own,
-  empty until Office types it, and 0 when it is not charged (JOB-73).*
+  it came from, whatever its words become. Its amount is empty until Office types it as the
+  owners say, 0 when it is not charged (JOB-73): no amount is ever added for it. *New: the owners
+  name the amount each time, and may decide not to charge.*
 - **FOLLOW-7** Do not show again hides the note for good, keeping who and when (FOLLOW-3). It
   asks first, on a card over the page, which says that the note leaves the car's job cards for
   good and that the jobs not done stay on their card. Its buttons are Keep it and Do not show
@@ -96,6 +95,5 @@ Words: `docs/GLOSSARY.md`. The code: the `follow_up_` files of `apps/jobs/`.
 - Copying the jobs not done onto the new card with one tap: if real use asks. Until then they
   are typed again, as the customer agrees.
 - The customer's yes to each job, with a WhatsApp approval link: Estimates (After), on top of
-  the Done tick (ADR-0042). Later, for a job that the customer puts off, comes with Job amounts
-  (JOB-75).
+  the Done tick (ADR-0042) and of Later, for a job that the customer puts off (JOB-75).
 - Reminders by WhatsApp: WhatsApp messages (After).

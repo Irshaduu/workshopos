@@ -28,11 +28,10 @@ the discount, and the bill is final.
 ## The bill
 
 - **SETTLE-1** A bill is what a customer pays for one job card: its done jobs (JOB-68,
-  JOB-69), with the one labour charge (JOB-31), and the total. A job not done is never on
-  it. Once settled, it also has its number, its date, the discount, the net and the
-  payments. *v1: `build_invoice`. v1, changed: v1's jobs were written after the work, so all
-  of them were done (ADR-0042). Phase 6 brings an amount on each job, which the labour charge
-  adds up (JOB-74), then the parts (SETTLE-71).*
+  JOB-69), with the labour charge, which adds up their amounts (JOB-74), and the total. A job
+  not done is never on it. Once settled, it also has its number, its date, the discount, the net
+  and the payments. *v1: `build_invoice`. v1, changed: v1's jobs were written after the work, so
+  all of them were done (ADR-0042). Phase 6 brings the parts (SETTLE-71).*
 - **SETTLE-71** Of a car's parts, its bill has each spare part that is ordered, received or
   still on the way, and each product. A part that is not ordered is never on it: nobody bought
   it. How they print: PRINT-22 to PRINT-25. *New. Built with the parts (Phase 6).*
@@ -73,23 +72,24 @@ the discount, and the bill is final.
   a valid GSTIN (Phase 9). *v1, changed: v1's bill said Invoice.*
 
 - **SETTLE-76** A Preview's page says in amber, over the sheet, what its total leaves out: "2
-  jobs are not done, and 1 part is not ordered, so they are not on this bill. 1 job and 2 parts
-  have no price, so this total is too low." The paper never says it, and it stops nothing, not
-  even Share. *New: the customer gets this paper before paying (PRINT-13), and a total that was
-  too low is hard to take back. Built with Job amounts, and its half on parts with them.*
+  jobs are not done, so they are not on this bill. 1 job has no amount, so this total is too
+  low." A job put off for later is left out on purpose, so it is not counted (JOB-75). The paper
+  never says it, and it stops nothing, not even Share. *New: the customer gets this paper before
+  paying (PRINT-13), and a total that was too low is hard to take back. With the parts it also
+  counts those not ordered and those with no price.*
 
 ## Before you settle
 
 - **SETTLE-10** Settle bill first lists what is still not filled on the job card, because
   settling locks it (SETTLE-36): a car with no VIN, an empty mileage (JOB-22), no lead
-  mechanic, done jobs with a labour charge of 0, each concern not marked Fixed, and each job
-  not done, in the job card's own order (JOB-57). A card with nothing to list goes straight to
-  the settle box. *v1:
+  mechanic, each concern not marked Fixed, and each job not done, in the job card's own order
+  (JOB-57). What stops the settle stands before them (SETTLE-72). A job put off for later is not
+  listed (JOB-75). A card with nothing to list goes straight to the settle box. *v1:
   `settlement.py`. The VIN is new: once it is saved, Known plate fills it at the car's next
   visit. A job not done is new (ADR-0042): it stays off the bill, so this is the last check
-  that it really was not done. With Job amounts, a job put off for later is not listed
-  (JOB-75), and in place of a labour charge of 0, each done job with no amount stops the settle
-  (SETTLE-55). What a job's amount and the parts add to the list: SETTLE-73.*
+  that it really was not done. v1, changed: a labour charge of 0 was on the list, and now a done
+  job with no amount stops the settle (SETTLE-55). What a job's amount and the parts add to the
+  list: SETTLE-73.*
 - **SETTLE-11** Each thing not filled is one short phrase, like "no mileage", and a concern
   or a job is named by its own words, like "AC not cooling: not fixed" and "AC gas refill:
   not done". The head says how many things are not filled. *v1: `MISSING`, `NOT_FIXED`,
@@ -113,19 +113,19 @@ the discount, and the bill is final.
   later. A price is money, and it can still be found, on the shop's bill or by asking the shop,
   while the car waits for its bill; its settle then takes the day it was really paid
   (SETTLE-21). A part that was fitted, and that nobody marked ordered, would be left off the
-  bill and off the shop's account, so it stops the settle too (decided 2026-12-31). Built with
-  Job amounts and with the parts (Phase 6).*
-- **SETTLE-72** When something stops the settle, Before you settle shows that first, in red: "4
+  bill and off the shop's account, so it stops the settle too (decided 2026-12-31). The first is
+  built; the three of the parts come with them (Phase 6).*
+- **SETTLE-72** When something stops the settle, Before you settle shows that first, in red: "2
   things stop this settle. Put them right on the job card first." Each is named with what it
-  lacks, like "Rear shock bolt left: no customer price", and Open job card is the only way on.
-  What only needs a look follows on sand: "Look at these too. They do not stop it." *New, as
-  drawn in the lab (2026-12-31). Built with Job amounts.*
+  lacks, like "Front brake pad replacement: no amount", and Open job card is the only way on.
+  What only needs a look follows on sand: "Look at these too. They do not stop it." A settle
+  that was sent from an older page opens it by itself. *New, as drawn in the lab (2026-12-31).*
 - **SETTLE-73** The list also names, and never stops for: a part still on the way; a part priced
   0, so a 0 typed only to get past gets a second look; and a job that is not done and has an
   amount, with how much that leaves off the bill, like "AC gas refill: not done, so its 1,500 is
   not on this bill". A product has its own name there, because that is the job card's word, where
   the bill prints its category (PRINT-23). *v1, for a part on the way: it said "no dates". The
-  others are new. Built with Job amounts and with the parts.*
+  others are new. The job's is built; the two of the parts come with them.*
 
 ## Settling
 
@@ -144,9 +144,9 @@ the discount, and the bill is final.
 - **SETTLE-17** The payments together are never more than the total. More is refused,
   naming the total. *v1, changed: v1 kept it and called it an
   overpayment.*
-- **SETTLE-18** A bill whose total is 0 is never settled. The page says so: add the labour
-  charge (with Job amounts, a price) on the job card, or, if the visit is free, end it with No
-  charge, with a button that opens No charge's question on the job card (NOCHARGE-4). *New.*
+- **SETTLE-18** A bill whose total is 0 is never settled. The page says so: tick each job that
+  was done on the job card, with its amount, or, if the visit is free, end it with No charge,
+  with a button that opens No charge's question on the job card (NOCHARGE-4). *New.*
 - **SETTLE-19** The discount is the total less the payments. It is saved on the bill as
   its own amount, before tax, and it may be 0. It is always less than the total, because a
   customer paid something (SETTLE-16), and PostgreSQL holds that. *v1: `discount_amount`.*
@@ -193,9 +193,10 @@ the discount, and the bill is final.
   saved. Its total is now 45,000.00. Close this box to look at the bill, then check the payments
   and settle again." So a job with 500 more beside a part with 500 less is seen too, though the
   total is the same. A box that comes back for a slip says it as well, and a send with no stamp
-  is refused the same way. A bill that comes to 0 by now has no box to open (SETTLE-18), so a
-  notice says "Nothing was saved." What the bill does not keep, like a job that is not done or
-  the customer's number, never stops a settle. *New (ADR-0050).*
+  is refused the same way. A bill that comes to 0 by now has no box to open (SETTLE-18), nor has
+  one with a done job that has no amount by now (SETTLE-55): a notice says "Nothing was saved.",
+  and the page why. What the bill does not keep, like a job that is not done or the customer's
+  number, never stops a settle. *New (ADR-0050).*
 - **SETTLE-27** A job card's save sent after the card was settled, like from a tablet left
   open, is refused, and nothing is saved. *New, like JOB-51.*
 
@@ -244,10 +245,10 @@ the discount, and the bill is final.
   keeps its total. The settle writes them once, and nothing changes them: not a change on the
   job card after its bill was cancelled (SETTLE-59), not another word for a category (STOCK-2),
   and not what is put right on a part's shop side (PART-11). The lines add up to the total, and
-  so do the payments with the discount; a test holds both. Until each job has its amount
-  (JOB-73), the first job's line has the whole labour charge, because a bill prints only the
-  sum. With no job done, the charge has a line of its own with no words, and nothing prints for
-  it. *New (ADR-0050): before it, a bill read its jobs, its labour charge and its mileage from
+  so do the payments with the discount; a test holds both. A bill settled before each job had an
+  amount (JOB-73) keeps its whole labour charge on its first job's line, because a bill prints
+  only the sum, or, with no job done, on a line of its own with no words, for which nothing
+  prints. *New (ADR-0050): before it, a bill read its jobs, its labour charge and its mileage from
   its job card, so a cancelled one forgot them when the card changed. The first parts come with
   the parts (Phase 6).*
 
@@ -409,8 +410,8 @@ the discount, and the bill is final.
 
 ## Left out for now
 
-- Each job's amount, and then the parts, with what they stop and name before settling
-  (SETTLE-55, SETTLE-71 to SETTLE-73, SETTLE-76): the next steps of Phase 6.
+- The parts, with what they stop and name before settling (SETTLE-55, SETTLE-71 to SETTLE-73,
+  SETTLE-76): the next steps of Phase 6.
 - What a cancelled bill was for, among what its line says (SETTLE-66): it keeps its own lines, so
   they can show there when someone asks.
 - The alerts for a large discount, a changed bill, a cancelled bill and a back-dated

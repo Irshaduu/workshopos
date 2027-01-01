@@ -515,8 +515,9 @@ class Sheet:
 
     @property
     def job_lines(self):
-        """The words of its done jobs. A labour charge with no job done has none, so nothing prints
-        for it but the sum (ADR-0050)."""
+        """The words of its done jobs. A bill settled before each job had an amount may have a
+        labour charge with no job done: that line has no words, so only the sum prints for it
+        (ADR-0050)."""
         return [line.words for line in self._lines_of(BillLineKind.JOB) if line.words]
 
     @property

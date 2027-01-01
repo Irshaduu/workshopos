@@ -8,11 +8,11 @@ a row is swiped, in tests/js/long-row.test.js."""
 
 import re
 import uuid
-from contextlib import contextmanager
 from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from live_page import comes_whole_into_its_row, is_whole_in_its_row, on_its_way, ready
 from playwright.sync_api import expect
 
 from apps.accounts.models import Membership
@@ -72,13 +72,6 @@ def bought(office, shop, products):
     return save(member, shop, bill)
 
 
-def ready(page):
-    """Waits until the page's own script and htmx are there, as they are long before a person types.
-    htmx sets a page up in the moment after it has loaded."""
-    page.wait_for_load_state()
-    page.locator("[data-htmx-powered]").first.wait_for(state="attached")
-
-
 def new_purchase(page, shop, scripts=True, dated=None):
     """New purchase, opened from the shop's own page, with the date of its bill typed when it is
     given."""
@@ -96,27 +89,6 @@ def change_of(page, purchase):
     keys = {"key": purchase.pk, "change_key": uuid.uuid7()}
     page.goto(reverse("suppliers:change_purchase", kwargs=keys) + f"?back={purchase.shop_id}")
     ready(page)
-
-
-@contextmanager
-def on_its_way(page, address):
-    """Holds what the page itself asks at an address while the block runs, as on a slow network, and
-    waits for the first one at `wait()`. Then each goes on, in its order."""
-    held = []
-    page.route(address, lambda route: held.append(route))
-
-    def wait():
-        # Playwright hands over a held ask only while it is waiting.
-        for _ in range(100):
-            if held:
-                return
-            page.wait_for_timeout(50)
-        pytest.fail(f"Nothing was asked at {address}")
-
-    yield wait
-    for route in held:
-        route.continue_()
-    page.unroute(address)
 
 
 def row_of(page, name):
@@ -147,25 +119,6 @@ def under_the_total(page):
 
 def save_of(page):
     return page.get_by_role("button", name="Save purchase")
-
-
-def comes_whole_into_its_row(part):
-    """Whether this part of a row shows whole beside the pinned number, with nothing cut, once every
-    move of the row is over: ours, and the engine's own that may come after it."""
-    part.page.wait_for_timeout(1100)
-    return is_whole_in_its_row(part)
-
-
-def is_whole_in_its_row(part):
-    """Whether this part of a row shows whole beside the pinned number, with nothing cut."""
-    return part.evaluate(
-        """part => {
-            const rows = part.closest(".long__scroll").getBoundingClientRect();
-            const number = part.closest(".line").querySelector(".long__index").offsetWidth;
-            const box = part.getBoundingClientRect();
-            return box.left >= rows.left + number - 1 && box.right <= rows.right + 1;
-        }"""
-    )
 
 
 def test_stock_22_23_and_55_a_bill_is_typed_from_box_to_box_with_its_figures_under_it(
@@ -1100,16 +1053,6 @@ def test_stock_22_what_a_row_needs_goes_with_the_figures_it_was_about(
     expect(page.get_by_text("Type how many came.")).to_have_count(0)
     expect(empty).not_to_have_attribute("aria-invalid", "true")
     assert empty.evaluate(edge) != red
-
-
-@pytest.fixture
-def phone(browser, browser_name, browser_context_args, playwright, sign_in, office):
-    """A page on a phone's touch screen, signed in, in either engine."""
-    device = playwright.devices["iPhone 17" if browser_name == "webkit" else "Pixel 7"]
-    context = browser.new_context(**browser_context_args | device)
-    sign_in(context, office)
-    yield context.new_page()
-    context.close()
 
 
 def test_stock_22_on_a_phone_the_rows_swipe_and_the_box_in_use_shows_whole(

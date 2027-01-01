@@ -26,13 +26,12 @@ from apps.jobs.follow_up_services import add_inspection, close_follow_up, not_co
 from apps.jobs.models import FollowUpClosed, JobCardStatus, JobCardStep, JobLine, StepKind
 from apps.jobs.services import (
     cancel_job_card,
-    end_as_no_charge,
     end_as_settled,
     lock_job_card,
     mark_completed,
     undo_no_charge,
 )
-from apps.jobs.tests.cards import change, fresh, make
+from apps.jobs.tests.cards import change, end_free, fresh, make
 from apps.jobs.tests.factories import JobCardFactory, JobLineFactory
 from apps.workshops.tests.factories import BranchFactory
 
@@ -66,8 +65,7 @@ def settle(place, card):
 
 
 def no_charge(place, card, reason=REASON):
-    workshop, branch, by = place
-    end_as_no_charge(workshop, branch, card.pk, by, reason)
+    end_free(place, card, reason)
     return fresh(card)
 
 
@@ -138,6 +136,17 @@ def test_follow_1_a_visit_that_ended_with_a_job_not_done_leaves_a_follow_up(plac
     assert shown.visit == first
     assert [job.text for job in shown.jobs] == ["Rear wiper blade"]
     assert listed(place) == []
+
+
+def test_follow_1_a_job_put_off_for_later_is_left_too(place):
+    """The customer said not now, so its words are there when the car comes back (JOB-75)."""
+    first = visit(place, done=["Oil service"])
+    JobLineFactory(workshop=place[0], job_card=first, text="Rear shocks", amount=2000, put_off=True)
+    settle(place, first)
+
+    shown = note(place, visit(place))
+
+    assert [job.text for job in shown.jobs] == ["Rear shocks"]
 
 
 def test_follow_1_a_visit_with_every_job_done_leaves_none(place):
@@ -456,7 +465,7 @@ def test_follow_6_it_is_the_cards_last_change_and_adds_no_amount(place):
 
     after = fresh(back)
     assert after.changed_at > before.changed_at
-    assert after.labour == before.labour == 0
+    assert after.job_lines.get().amount is None
 
 
 def test_follow_6_only_after_a_visit_that_ended_no_charge(place):
@@ -481,6 +490,20 @@ def test_follow_6_a_job_with_the_same_words_becomes_the_inspection(place):
 
     assert jobs_of(back) == [("inspection on 12 nov 2026", True)]
     assert fresh(back).job_lines.get().inspection_of == first
+
+
+def test_follow_6_an_inspection_that_was_put_off_for_later_is_on_the_bill_again(place):
+    """Its customer pays for it now, and a job is done or for later, never both (JOB-75)."""
+    first, back = a_free_check(place, days_ago=30)
+    first = ended_at(first, datetime(2026, 11, 12, 10, 0, tzinfo=INDIA))
+    JobLineFactory(
+        workshop=place[0], job_card=back, text="Inspection on 12 Nov 2026", amount=500, put_off=True
+    )
+
+    add(place, back, first)
+
+    line = fresh(back).job_lines.get()
+    assert (line.done, line.later, line.later_by, line.amount) == (True, False, None, 500)
 
 
 def test_follow_6_a_repeat_changes_nothing(place):

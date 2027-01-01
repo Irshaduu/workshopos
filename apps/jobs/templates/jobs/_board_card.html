@@ -63,7 +63,7 @@ car keeps of its own (PostgreSQL holds this), is painted by static/js/paint.js.
           {% if car.more_concerns %}<p class="board-more">{% blocktranslate count more=car.more_concerns %}+{{ more }} more on the job card{% plural %}+{{ more }} more on the job card{% endblocktranslate %}</p>{% endif %}
         </section>
       {% endif %}
-      {% if car.jobs_count %}
+      {% if car.jobs_count or car.later %}
         <section class="board-sec">
           <h4 class="board-sec__title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#wrench"></use></svg>{% translate "Jobs" %}<span class="board-sec__n num">{{ car.jobs_count }}</span></h4>
           {% comment %}A job shows its tick as a concern shows its status: done a green tick, not done a grey circle, each with its word for a screen reader (BOARD-14, JOB-68).{% endcomment %}
@@ -73,9 +73,11 @@ car keeps of its own (PostgreSQL holds this), is painted by static/js/paint.js.
             {% endfor %}
           </ul>
           {% if car.more_jobs %}<p class="board-more">{% blocktranslate count more=car.more_jobs %}+{{ more }} more on the job card{% plural %}+{{ more }} more on the job card{% endblocktranslate %}</p>{% endif %}
+          {% comment %}The jobs put off for later, in one grey line, as on Floor's job card (BOARD-14, JOB-75).{% endcomment %}
+          {% if car.later %}<p class="board-more board-later"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#clock"></use></svg><span>{% blocktranslate with jobs=car.later|join:", " %}Later: {{ jobs }}{% endblocktranslate %}</span></p>{% endif %}
         </section>
       {% endif %}
-      {% if not car.concerns_count and not car.jobs_count %}
+      {% if not car.concerns_count and not car.jobs_count and not car.later %}
         <p class="board-empty"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#inbox"></use></svg>{% translate "No concerns or jobs yet." %}</p>
       {% endif %}
     </div>

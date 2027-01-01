@@ -10,11 +10,13 @@ from urllib.parse import urlencode
 
 from django.db.models import F, OuterRef, Prefetch, Q, Subquery
 from django.shortcuts import get_object_or_404
+from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from apps.core.pages import SEARCH, Chip, list_query, one_page
+from apps.core.stamps import stamp_of
 from apps.jobs.models import (
     Concern,
     ConcernStatus,
@@ -94,6 +96,8 @@ class BoardCar:
     concerns: list
     jobs_count: int
     jobs: list
+    #: The jobs put off for later, in words: no rows, and in no count (BOARD-14).
+    later: list
 
     @property
     def percent(self):
@@ -172,7 +176,8 @@ class Board:
 
 def _board_car(card, today):
     concerns = list(card.concerns.all())
-    jobs = list(card.job_lines.all())
+    every_job = list(card.job_lines.all())
+    jobs = [job for job in every_job if not job.later]
     return BoardCar(
         card=card,
         # Whole days in India time; a hold never pauses it (BOARD-9).
@@ -185,6 +190,7 @@ def _board_car(card, today):
         concerns=concerns[:DRAWER_ROWS],
         jobs_count=len(jobs),
         jobs=jobs[:DRAWER_ROWS],
+        later=[job.text for job in every_job if job.later],
     )
 
 
@@ -355,21 +361,17 @@ def saved_job_card(workshop, branch, key):
 def charged_jobs(workshop, card):
     """What this card's bill charges for the work, in the order it prints: the words of each done
     job with its amount, because a job not done never prints and is never charged (SETTLE-1,
-    JOB-69). Its home is here, under billing, which makes the bill's lines from it (SETTLE-74),
-    because the job card's menu and No charge ask what the card comes to (NOCHARGE-3).
-
-    Until each job has an amount of its own (Phase 6), the first one has the whole labour charge,
-    because a bill prints only the sum. With no job done the charge stands alone, with no words,
-    and the bill prints nothing for it (ADR-0050)."""
-    words = list(
+    JOB-69). Their sum is the labour charge (JOB-74). One with no amount yet adds nothing, and
+    stops the settle (SETTLE-55). Its home is here, under billing, which makes the bill's lines
+    from it (SETTLE-74), because the job card's menu and No charge ask what the card comes to
+    (NOCHARGE-3)."""
+    jobs = (
         JobLine.objects.for_workshop(workshop)
         .filter(job_card=card, done=True)
         .order_by("id")
-        .values_list("text", flat=True)
+        .values_list("text", "amount")
     )
-    if not words and card.labour:
-        words = [""]
-    return [(text, Decimal("0") if number else card.labour) for number, text in enumerate(words)]
+    return [(text, amount or Decimal("0")) for text, amount in jobs]
 
 
 def bill_total(workshop, card):
@@ -470,33 +472,84 @@ def _step_of(workshop, card, kind):
 @dataclass(frozen=True)
 class Unfilled:
     """One thing still not filled on a job card (SETTLE-11): what kind of thing, what is
-    missing, and for a concern or a job its own words. The card's own boxes have no name."""
+    missing, and for a concern or a job its own words. The card's own boxes have no name. One that
+    `stops` the settle is money that nobody typed yet; the others only need a look (SETTLE-72)."""
 
     kind: str
     missing: str
     name: str = ""
+    stops: bool = False
+
+
+def _jobs_of(workshop, card):
+    return list(JobLine.objects.for_workshop(workshop).filter(job_card=card).order_by("id"))
+
+
+def what_stops_a_settle(workshop, card):
+    """What this card's bill is never settled without, each by its own name (SETTLE-55): today each
+    done job with no amount, and the parts' prices with them (Phase 6). A 0 typed on purpose is
+    filled. The one home of it: Before you settle shows it first (SETTLE-72), and a settle sent
+    anyway is refused."""
+    return _stops_in(_jobs_of(workshop, card))
+
+
+def _stops_in(jobs):
+    return [
+        Unfilled("amount", _("no amount"), job.text, stops=True)
+        for job in jobs
+        if job.done and job.amount is None
+    ]
+
+
+@dataclass(frozen=True)
+class BeforeNoCharge:
+    """What No charge's question says of a card's jobs before the card ends free (NOCHARGE-5): how
+    many are not done, which stay for the car's next visit; and, so that no work ends free by
+    mistake, each done one that nobody priced, and each priced one that nobody ticked, with its
+    amount."""
+
+    not_done: int
+    not_priced: list
+    not_ticked: list
+
+    @property
+    def stamp(self):
+        """What the question said, in a few letters: another one when someone ticked, priced or
+        added a job since (NOCHARGE-13)."""
+        return stamp_of((self.not_done, self.not_priced, self.not_ticked))
+
+
+def before_no_charge(workshop, card):
+    jobs = _jobs_of(workshop, card)
+    return BeforeNoCharge(
+        not_done=sum(not job.done for job in jobs),
+        not_priced=[thing.name for thing in _stops_in(jobs)],
+        not_ticked=[
+            f"{job.text} ({floatformat(job.amount, '-2g')})"
+            for job in jobs
+            if job.amount and not job.done and not job.later
+        ],
+    )
 
 
 def unfilled(workshop, card):
-    """What is still not filled on this job card, in the order someone would fix it
-    (SETTLE-10 to SETTLE-13): its car's VIN, its own boxes, then each concern not marked
-    Fixed and each job not done, in the job card's own order (JOB-57). Only the settle box
-    reads it: no list of settled bills with gaps is kept.
+    """What is still not filled on this job card (SETTLE-10 to SETTLE-13): first what stops its
+    settle (SETTLE-72), then the rest, in the order someone would fix it: its car's VIN, its own
+    boxes, each concern not marked Fixed and each job not done, in the job card's own order
+    (JOB-57). Only the settle box reads it: no list of settled bills with gaps is kept.
 
     The VIN is the car's, so once it is saved, Known plate fills it at the car's next
-    visit. A labour charge of 0 is asked for only when a done job is listed: a card with no
-    done job is a parts-only bill, where 0 is right (v1). A job not done stays off the bill
-    (JOB-69), so naming it here is the last check that it really was not done."""
-    jobs = list(JobLine.objects.for_workshop(workshop).filter(job_card=card).order_by("id"))
-    found = []
+    visit. A job not done stays off the bill (JOB-69), so naming it here, with the amount that it
+    takes along (SETTLE-73), is the last check that it really was not done. One that was put off
+    for later is not asked about (JOB-75)."""
+    jobs = _jobs_of(workshop, card)
+    found = _stops_in(jobs)
     if not card.car.vin:
         found.append(Unfilled("vin", _("no VIN")))
     if card.mileage is None:
         found.append(Unfilled("mileage", _("no mileage")))
     if card.lead_mechanic_id is None:
         found.append(Unfilled("mechanic", _("no lead mechanic")))
-    if not card.labour and any(job.done for job in jobs):
-        found.append(Unfilled("labour", _("no labour charge")))
     found += [
         Unfilled("concern", _("not fixed"), concern.text)
         for concern in Concern.objects.for_workshop(workshop)
@@ -504,5 +557,38 @@ def unfilled(workshop, card):
         .exclude(status=ConcernStatus.FIXED)
         .order_by("id")
     ]
-    found += [Unfilled("job", _("not done"), job.text) for job in jobs if not job.done]
+    found += [
+        Unfilled("job", _not_done_words(job), job.text)
+        for job in jobs
+        if not job.done and not job.later
+    ]
     return found
+
+
+def _not_done_words(job):
+    """What is said of a job that is not done: how much it leaves off the bill, when it has an
+    amount, because a forgotten tick costs just that (SETTLE-73)."""
+    if not job.amount:
+        return _("not done")
+    return _("not done, so its %(amount)s is not on this bill") % {
+        "amount": floatformat(job.amount, "-2g")
+    }
+
+
+@dataclass(frozen=True)
+class OffTheBill:
+    """What the total of a card's bill leaves out while it is a preview (SETTLE-76): how many jobs
+    are not done, so they are not on it, and how many done ones have no amount yet, so it is too
+    low."""
+
+    not_done: int
+    not_priced: int
+
+
+def off_the_bill(workshop, card):
+    """What a preview's total leaves out, or None when that is nothing (SETTLE-76). A job put off
+    for later is left out on purpose, so it is not counted (JOB-75)."""
+    jobs = _jobs_of(workshop, card)
+    not_done = sum(not job.done and not job.later for job in jobs)
+    not_priced = len(_stops_in(jobs))
+    return OffTheBill(not_done, not_priced) if not_done or not_priced else None

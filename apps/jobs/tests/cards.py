@@ -6,7 +6,8 @@ from datetime import timedelta
 from django.utils import timezone
 
 from apps.jobs.models import JobCard, JobCardStatus
-from apps.jobs.services import change_job_card, make_job_card
+from apps.jobs.selectors import before_no_charge
+from apps.jobs.services import change_job_card, end_as_no_charge, make_job_card
 from apps.jobs.tests.factories import JobCardFactory
 
 
@@ -38,6 +39,13 @@ def make(place, key=None, concerns=(), job_lines=(), answers=(), **more):
 def change(place, card, **more):
     workshop, branch, by = place
     return change_job_card(workshop, branch, card.pk, by, changes=more.pop("changes", {}), **more)
+
+
+def end_free(place, card, reason="Free check, normal for this model"):
+    """Ends a card as No charge, as its question's button does: on what it says of the jobs now."""
+    workshop, branch, by = place
+    seen = before_no_charge(workshop, card).stamp
+    return end_as_no_charge(workshop, branch, card.pk, by, reason, seen=seen)
 
 
 def fresh(card):

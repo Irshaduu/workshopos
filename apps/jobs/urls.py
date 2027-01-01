@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.jobs import follow_up_views, known_plate_views, names_views, views
+from apps.jobs import follow_up_views, known_plate_views, names_views, price_views, views
 
 app_name = "jobs"
 
@@ -11,6 +11,7 @@ urlpatterns = [
     path("job-cards/concern-names/", names_views.concern_names, name="concern_names"),
     path("job-cards/job-names/", names_views.job_names, name="job_names"),
     path("job-cards/job-spelling/", names_views.job_spelling, name="job_spelling"),
+    path("job-cards/total/", price_views.card_total, name="card_total"),
     path("job-cards/new/<uuid:key>/", views.job_card_create, name="create"),
     path("job-cards/<uuid:key>/", views.job_card_edit, name="edit"),
     path("job-cards/<uuid:key>/cancel/", views.job_card_cancel, name="cancel"),

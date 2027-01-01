@@ -19,9 +19,11 @@ from apps.jobs.forms import (
     OTHER_STARTS_AT,
     CancelForm,
     JobCardForm,
+    JobLineForm,
     MileageField,
     NoChargeForm,
     OfficeJobCardForm,
+    PricedJobLineForm,
     RowForm,
     form_for,
 )
@@ -74,7 +76,7 @@ def checked(place, form_class=JobCardForm, **typed):
 
 
 def office(place, **typed):
-    return checked(place, OfficeJobCardForm, **{"labour": "", **typed})
+    return checked(place, OfficeJobCardForm, **typed)
 
 
 pytestmark = pytest.mark.django_db
@@ -83,16 +85,14 @@ pytestmark = pytest.mark.django_db
 # Who has which form.
 
 
-def test_job_54_floors_form_has_no_customer_and_no_labour():
+def test_job_54_floors_form_has_no_customer_and_its_jobs_no_amount_and_no_later():
     assert set(JobCardForm.base_fields) == FLOOR_BOXES
+    assert set(JobLineForm.base_fields) == {"text", "done"}
 
 
-def test_job_54_office_adds_the_customer_and_the_labour_charge():
-    assert set(OfficeJobCardForm.base_fields) == FLOOR_BOXES | {
-        "customer_name",
-        "contact_number",
-        "labour",
-    }
+def test_job_54_office_adds_the_customer_and_to_each_job_its_amount_and_later():
+    assert set(OfficeJobCardForm.base_fields) == FLOOR_BOXES | {"customer_name", "contact_number"}
+    assert set(PricedJobLineForm.base_fields) == {"text", "done", "amount", "later"}
 
 
 @pytest.mark.parametrize(
@@ -107,6 +107,25 @@ def test_role_13_a_permission_chooses_the_form(role, form):
     assert form_for(MembershipFactory(role=role).user) is form
 
 
+@pytest.mark.parametrize(
+    ("role", "form"),
+    [
+        (Role.OWNER, PricedJobLineForm),
+        (Role.OFFICE, PricedJobLineForm),
+        (Role.FLOOR, JobLineForm),
+    ],
+)
+def test_role_13_a_permission_of_its_own_chooses_the_form_of_a_job(role, form):
+    card = JobCardFactory(labour=Decimal("2950"))
+    user = MembershipFactory(role=role, workshop=card.workshop).user
+
+    rows = CardForms.of(user, card.workshop, card.branch, card=card).job_lines
+
+    assert {type(row) for row in rows.saved} == {form}
+    # The new rows too. A formset makes a class of its own of each, from the same form.
+    assert all(set(row.fields) == set(form.base_fields) for row in rows.new)
+
+
 def test_role_13_what_floor_may_not_see_never_reaches_its_form():
     customer = CustomerFactory(name="Arun")
     card = JobCardFactory(workshop=customer.workshop, customer=customer, labour=Decimal("2950"))
@@ -114,7 +133,8 @@ def test_role_13_what_floor_may_not_see_never_reaches_its_form():
 
     forms = CardForms.of(floor, card.workshop, card.branch, card=card)
 
-    assert not {"customer_name", "contact_number", "labour"} & forms.main.initial.keys()
+    assert not {"customer_name", "contact_number"} & forms.main.initial.keys()
+    assert [set(row.initial) for row in forms.job_lines.saved] == [{"text", "done"}]
 
 
 # The plate.
@@ -399,32 +419,92 @@ def test_job_30_a_wrong_number_is_refused(place):
 
 
 def test_job_26_the_customer_is_optional(place):
-    assert office(place, customer_name="", contact_number="", labour="").errors == {}
+    assert office(place, customer_name="", contact_number="").errors == {}
 
 
-# The labour charge.
+# A job's amount and its Later.
 
 
-def test_job_32_an_empty_labour_box_means_zero(place):
-    assert office(place, labour="").cleaned_data["labour"] == Decimal("0.00")
+def priced(**typed):
+    """A new job's row as its page sends it, with these boxes typed."""
+    return PricedJobLineForm(
+        {"row-text": "Wheel alignment", "row-amount": "", "initial-row-amount": "", **typed},
+        prefix="row",
+        empty_permitted=True,
+        use_required_attribute=False,
+    )
+
+
+def test_job_73_an_empty_amount_is_not_priced_yet_and_0_is_a_price():
+    empty, free = priced(), priced(**{"row-amount": "0"})
+
+    assert empty.is_valid() and free.is_valid()
+    assert empty.cleaned_data["amount"] is None
+    assert free.cleaned_data["amount"] == Decimal("0.00")
 
 
 @pytest.mark.parametrize(
     ("typed", "words"),
     [("-1", "cannot be negative"), ("2,95", "in numbers"), ("2950.555", "at most")],
 )
-def test_job_32_a_wrong_amount_is_refused_in_plain_words(place, typed, words):
-    assert words in office(place, labour=typed).errors["labour"][0]
+def test_job_73_a_wrong_amount_is_refused_in_plain_words(typed, words):
+    assert words in priced(**{"row-amount": typed}).errors["amount"][0]
 
 
-def test_job_32_a_labour_typed_as_a_bill_prints_it_is_taken(place):
-    assert office(place, labour="1,47,500.50").cleaned_data["labour"] == Decimal("147500.50")
+def test_job_73_an_amount_typed_as_a_bill_prints_it_is_taken():
+    row = priced(**{"row-amount": "1,47,500.50"})
+
+    assert row.is_valid()
+    assert row.cleaned_data["amount"] == Decimal("147500.50")
 
 
-def test_adr_29_a_labour_box_never_sent_refuses_the_form(place):
-    form = OfficeJobCardForm(sent(), **place)
+def test_adr_29_an_amount_box_never_sent_refuses_the_row():
+    row = PricedJobLineForm({"row-text": "Wheel alignment"}, prefix="row")
 
-    assert "labour" in form.errors
+    assert "amount" in row.errors
+
+
+def test_job_73_an_amount_needs_its_jobs_words():
+    row = priced(**{"row-text": "  ", "row-amount": "1200"})
+
+    assert row.errors["text"] == ["Type the job this amount is for."]
+
+
+@pytest.mark.parametrize(
+    ("typed", "errors"),
+    [
+        pytest.param({}, {}, id="the job goes with its amount (JOB-36)"),
+        pytest.param({"row-amount": ""}, {}, id="both emptied"),
+        pytest.param(
+            {"row-amount": "1500"},
+            {"text": ["Type the job this amount is for."]},
+            id="another amount typed",
+        ),
+    ],
+)
+def test_job_73_a_saved_job_whose_words_are_emptied(typed, errors):
+    saved = {"row-text": "", "row-amount": "1800", "initial-row-amount": "1800"}
+
+    assert priced(**{"initial-row-text": "Wheel alignment", **saved, **typed}).errors == errors
+
+
+def test_job_75_a_job_is_never_sent_done_and_for_later():
+    row = priced(**{"row-done": "on", "row-later": "on"})
+
+    assert row.non_field_errors() == ["A job is done or for later, never both."]
+    assert priced(**{"row-later": "on"}).is_valid()
+
+
+def test_job_79_a_changed_amount_says_what_its_box_opened_with():
+    row = priced(**{"row-amount": "1,500", "initial-row-amount": "1800.50"})
+    first = priced(**{"row-amount": "1,500"})
+    assert row.is_valid() and first.is_valid()
+
+    assert row.changes()["amount_opened"] == Decimal("1800.50")
+    assert first.changes()["amount_opened"] is None
+    ticked = priced(**{"row-done": "on"})
+    assert ticked.is_valid()
+    assert "amount_opened" not in ticked.changes()
 
 
 # What a page marks and what a box keeps.
@@ -435,9 +515,16 @@ def test_job_48_these_empty_boxes_wear_the_hairline(place, name):
     assert OfficeJobCardForm(**place).fields[name].widget.attrs.get("placeholder") == " "
 
 
-@pytest.mark.parametrize("name", ["customer_name", "contact_number", "note", "labour"])
+@pytest.mark.parametrize("name", ["customer_name", "contact_number", "note"])
 def test_job_48_these_empty_boxes_do_not(place, name):
     assert "placeholder" not in OfficeJobCardForm(**place).fields[name].widget.attrs
+
+
+def test_job_48_an_empty_amount_wears_the_hairline_and_a_job_does_not():
+    boxes = PricedJobLineForm.base_fields
+
+    assert boxes["amount"].widget.attrs["placeholder"] == " "
+    assert "placeholder" not in boxes["text"].widget.attrs
 
 
 def test_every_box_keeps_the_value_the_page_opened_with(place):
@@ -448,7 +535,8 @@ def test_every_box_keeps_the_value_the_page_opened_with(place):
 
 
 def test_role_13_the_field_itself_is_never_hidden():
-    assert not isinstance(OfficeJobCardForm.base_fields["labour"].widget, HiddenInput)
+    for form in (OfficeJobCardForm, PricedJobLineForm):
+        assert not any(isinstance(box.widget, HiddenInput) for box in form.base_fields.values())
 
 
 def opened_with(place, **values):
@@ -542,14 +630,25 @@ def card_data(card, **typed):
         "car_model": card.car.car_model.name,
         "admitted_date": card.admitted_date.isoformat(),
         "colour_other": OTHER_STARTS_AT,
-        "labour": "",
     }
     return {
         **opening,
         **{f"initial-{box}": value for box, value in opening.items()},
         **list_data("concerns"),
         **list_data("job_lines"),
+        "job_lines-0-amount": "",
         **typed,
+    }
+
+
+def row_data(line, **typed):
+    """What a saved job's row sends with nothing touched, its amount not priced yet, and these boxes
+    typed. An unticked box sends nothing: only the opening value says whether it was ticked."""
+    row = f"job_line-{line.pk}"
+    opening = {"text": line.text, "amount": ""} | ({"done": "True"} if line.done else {})
+    return {
+        **{f"initial-{row}-{box}": value for box, value in opening.items()},
+        **{f"{row}-{box}": value for box, value in (opening | typed).items() if value is not None},
     }
 
 
@@ -651,10 +750,8 @@ def test_job_43_a_saved_row_gives_only_what_changed_and_its_key():
 def test_job_36_emptied_words_are_a_change_not_an_error():
     row = JobLineFactory(text="Oil changed")
     card = row.job_card
-    prefix = f"job_line-{row.pk}"
-    data = card_data(card, **{f"{prefix}-text": "", f"initial-{prefix}-text": "Oil changed"})
 
-    forms = forms_of(card, data)
+    forms = forms_of(card, card_data(card, **row_data(row, text="")))
 
     assert forms.is_valid(), forms.problems()
     assert forms.job_lines.saved_changes() == [(row.pk, {"text": ""})]
@@ -786,18 +883,8 @@ def test_job_68_a_tick_changed_alone_is_the_rows_only_change():
 def test_job_68_unticking_a_done_job_is_a_change():
     row = JobLineFactory(text="Wheel alignment", done=True)
     card = row.job_card
-    prefix = f"job_line-{row.pk}"
-    # An unticked box sends nothing: only the opening value says it was ticked.
-    data = card_data(
-        card,
-        **{
-            f"{prefix}-text": "Wheel alignment",
-            f"initial-{prefix}-text": "Wheel alignment",
-            f"initial-{prefix}-done": "True",
-        },
-    )
 
-    forms = forms_of(card, data)
+    forms = forms_of(card, card_data(card, **row_data(row, done=None)))
 
     assert forms.is_valid(), forms.problems()
     assert forms.job_lines.saved_changes() == [(row.pk, {"done": False})]
@@ -806,18 +893,8 @@ def test_job_68_unticking_a_done_job_is_a_change():
 def test_job_68_a_tick_left_as_it_opened_is_no_change():
     row = JobLineFactory(text="Wheel alignment", done=True)
     card = row.job_card
-    prefix = f"job_line-{row.pk}"
-    data = card_data(
-        card,
-        **{
-            f"{prefix}-text": "Wheel alignment",
-            f"initial-{prefix}-text": "Wheel alignment",
-            f"{prefix}-done": "on",
-            f"initial-{prefix}-done": "True",
-        },
-    )
 
-    forms = forms_of(card, data)
+    forms = forms_of(card, card_data(card, **row_data(row)))
 
     assert forms.is_valid(), forms.problems()
     assert forms.job_lines.saved_changes() == []

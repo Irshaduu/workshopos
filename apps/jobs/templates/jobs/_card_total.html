@@ -1,0 +1,11 @@
+{% load i18n static %}{% comment %}
+At the card's foot, its total for the call with the customer (JOB-76): every job that is not for later, done or
+not yet. Under it stands what is in it, and when a job has no amount yet, that it is too low. The tiles of the
+jobs and of the parts come with the parts: until then the jobs are all of it. A card with no job shows none of
+this. `asked` says for what the page held it was worked out (static/jobs/job-amounts.js).
+{% endcomment %}<span data-asked-at="{{ asked|default:0 }}" hidden></span>{% if not total.is_empty %}<section class="card card-total" aria-labelledby="card-total-word">
+  <dl class="card-total__tiles">
+    <div class="tile tile--main"><dt id="card-total-word">{% translate "Total" %}</dt><dd class="num">&#8377; {{ total.total|floatformat:"-2g" }}<span class="tile__under">{% blocktranslate count jobs=total.jobs_count %}{{ jobs }} job{% plural %}{{ jobs }} jobs{% endblocktranslate %}{% if total.later_count %}{% blocktranslate with later=total.later_count %}, {{ later }} for later{% endblocktranslate %}{% endif %}</span></dd></div>
+  </dl>
+  {% if total.not_priced %}<p class="card-total__missing"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg><span>{% blocktranslate count jobs=total.not_priced %}Too low: {{ jobs }} job has no amount yet.{% plural %}Too low: {{ jobs }} jobs have no amount yet.{% endblocktranslate %}</span></p>{% endif %}
+</section>{% endif %}

@@ -4,6 +4,8 @@ its menu's rows, and the button Enter presses."""
 import re
 from typing import NamedTuple
 
+from django.urls import reverse
+
 from apps.core.tests.page_reader import FormReader
 
 
@@ -12,6 +14,13 @@ def what_the_page_sends(html, **typed):
     reader = FormReader("job-form")
     reader.feed(html)
     return {**reader.sent, **typed}
+
+
+def answer_no_charge(client, card, reason):
+    """Opens No charge's question, and presses its button with this reason."""
+    address = reverse("jobs:no_charge", kwargs={"key": card.pk})
+    seen = re.search(r'name="seen" value="([^"]+)"', client.get(address, follow=True).text)
+    return client.post(address, {"reason": reason, "seen": seen[1] if seen else ""})
 
 
 class AskedOnTheCard(NamedTuple):

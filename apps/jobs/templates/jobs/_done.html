@@ -1,0 +1,12 @@
+{% load i18n static %}
+{% comment %}
+A job's Done tick, in every list of jobs: a checkbox that covers its whole label, so a finger anywhere on it
+ticks it, and its word stays Done while the mark shows the state, so colour never carries it alone (JOB-68,
+docs/DESIGN.md).
+{% endcomment %}
+<label class="job-done">
+  {{ row.done }}
+  <svg class="icon job-done__off" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle"></use></svg>
+  <svg class="icon job-done__on" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#circle-check"></use></svg>
+  <span aria-hidden="true">{% translate "Done" %}</span>
+</label>

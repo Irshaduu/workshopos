@@ -23,7 +23,7 @@ from apps.core.money import PaymentMethod
 from apps.core.periods import Period, chosen_period
 from apps.core.tests.page_reader import FormReader
 from apps.jobs.models import JobCardStatus
-from apps.jobs.services import end_as_no_charge
+from apps.jobs.tests.cards import end_free
 from apps.jobs.tests.factories import JobCardFactory
 from apps.vehicles.tests.factories import CarFactory
 from apps.workshops.tests.factories import BranchFactory
@@ -207,7 +207,7 @@ def test_nocharge_14_a_no_charge_card_is_never_a_paid_bill_or_in_the_figures(own
     of bills (NOCHARGE-14)."""
     bill = bill_of(owner, job_card__labour=Decimal("43000"), discount=Decimal("5000"))
     free = JobCardFactory(workshop=owner.workshop, branch=owner.branch, labour=Decimal("0"))
-    end_as_no_charge(owner.workshop, owner.branch, free.pk, owner.by, "Free check")
+    end_free((owner.workshop, owner.branch, owner.by), free)
 
     listing = listing_of(owner, period(Period.ALL_TIME))
     audit = discount_audit_for(owner.workshop, owner.branch, today=TODAY)

@@ -51,7 +51,7 @@ class MoneyField(models.DecimalField):
     """A column of rupees and paise, the same size everywhere.
 
     MoneyField() is money that moved, like a payment: it must be above zero.
-    MoneyField(allow_zero=True) is a charge, like labour: zero is fine.
+    MoneyField(allow_zero=True) is a charge, like a job's amount: zero is fine.
     Nothing is ever negative.
 
     Each one also has its check in its model's Meta, so PostgreSQL refuses a wrong amount
@@ -127,9 +127,9 @@ class MoneyFormField(forms.DecimalField):
     It is a text box, because a number box can change with the mouse wheel and hands the
     server an empty value for "2,950".
 
-    zero_is_empty is for a column that cannot be empty. If its box may be left empty, like
-    labour's, empty means 0. Anywhere else, empty means not filled yet and 0 means free, so
-    a saved 0 stays on show (v1's lesson: a free part came back as "no cost recorded").
+    zero_is_empty is for a column that cannot be empty. If its box may be left empty, like the
+    GST's on a purchase, empty means 0. Anywhere else, empty means not filled yet and 0 means
+    free, so a saved 0 stays on show (v1's lesson: a free part came back as "no cost recorded").
 
     is_per_unit is for the price of one, like a shop price: a template puts the words "per unit",
     small, after the label, so the label itself stays short in an error (docs/GLOSSARY.md).

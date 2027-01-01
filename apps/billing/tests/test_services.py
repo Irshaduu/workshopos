@@ -14,7 +14,7 @@ from apps.accounts.models import Role
 from apps.billing.models import Bill, BillCounter, number_from
 from apps.billing.selectors import bill_sheet
 from apps.billing.services import NotOpen, settle_bill
-from apps.billing.tests.conftest import Place, payments, refused
+from apps.billing.tests.conftest import Place, makes_it, payments, refused
 from apps.billing.tests.factories import BillCounterFactory
 from apps.core.periods import financial_year_of
 from apps.core.tests.postgresql import wait_for_a_lock
@@ -118,7 +118,7 @@ def test_settle_3_a_previews_total_is_worked_out_from_the_card_each_time(office)
     card = office.card(labour="43000")
     assert office.sheet_of(card).total == Decimal("43000.00")
 
-    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("45000"))
+    makes_it(card, "45000")
 
     assert office.sheet_of(card).total == Decimal("45000.00")
 
@@ -171,8 +171,9 @@ def test_settle_18_a_bill_of_zero_is_never_settled(office):
     words = refused(lambda: office.settle(card, cash="100"))
 
     assert words == [
-        "This bill comes to 0.00, so there is nothing to settle. To charge the customer, add the "
-        "labour charge on the job card. If the visit is free, end it with No charge."
+        "This bill comes to 0.00, so there is nothing to settle. To charge the customer, tick each "
+        "job that was done on the job card, with its amount. If the visit is free, end it with No "
+        "charge."
     ]
 
 

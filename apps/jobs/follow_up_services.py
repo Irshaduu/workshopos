@@ -18,7 +18,12 @@ from apps.jobs.follow_up_selectors import (
     visit_ended_on,
 )
 from apps.jobs.models import FollowUpClosed, JobCard, JobLine
-from apps.jobs.services import FOLLOW_UP_FIELDS, lock_job_card, not_open_words
+from apps.jobs.services import (
+    FOLLOW_UP_FIELDS,
+    lock_job_card,
+    not_open_words,
+    take_off_later,
+)
 
 
 def _close_follow_up(visit, by, how):
@@ -96,8 +101,9 @@ def add_inspection(workshop, branch, key, by, *, visit):
     (FOLLOW-6): the job Inspection on 12 Nov 2026, with the day the visit ended, ticked done so it
     prints on the bill, and keeping the visit it came from. Then the visit's follow-up is closed,
     keeping who and when (FOLLOW-3), and it is the card's last change (BOARD-3). No amount is ever
-    added: Office types the labour charge as the owners say (JOB-31). A job already on the card
-    with the same words becomes the inspection, ticked done.
+    added: its box stays empty until Office types what the owners say, 0 when it is not charged
+    (JOB-73). A job already on the card with the same words becomes the inspection, ticked done, so
+    it is not for later any more (JOB-75).
 
     It answers with the visit, and whether it changed: an inspection already on this card changes
     nothing. A note that changed since the page opened, a visit that did not end No charge, or a
@@ -127,6 +133,7 @@ def add_inspection(workshop, branch, key, by, *, visit):
         if line is None:
             line = JobLine(workshop_id=card.workshop_id, job_card=card, text=words)
         line.done = True
+        take_off_later(line)
         line.inspection_of = shown
         line.save()
         card.changed_at = timezone.now()

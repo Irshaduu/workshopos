@@ -90,6 +90,8 @@ NO_ROWS = {
     "jobs:known_plate",
     # Whether one name has a word that nobody knows (NAME-20).
     "jobs:job_spelling",
+    # It adds up what the page sends, and reads no record (JOB-76).
+    "jobs:card_total",
     "suppliers:part_spelling",
     # It shows the bill page, through the same selector as billing:bill.
     "billing:settle",
@@ -312,12 +314,13 @@ def cancel_page_rows(member):
 
 
 def card_rows(name, whole=False):
-    """A job card's page, or its bill's, with its rows: its job lines, and the concerns. A
-    labour charge, so the bill page offers its settle box and names each concern not fixed in
-    Before you settle (SETTLE-10). With whole, the car is on hold with its step, has a VIN, and
-    its last visit ended No charge with a job not done, so the hold, Copy and the follow-up note
-    with both its buttons are counted here, and measured by the accessibility test, which makes
-    its pages this way (JOB-66, JOB-67, FOLLOW-4, FOLLOW-6)."""
+    """A job card's page, or its bill's, with its rows: the concerns, and the jobs, one of each
+    kind: done, with an amount of a crore with paise, not done and not priced, and for later. So the
+    bill page has something to settle, names each concern and each job not done in Before you settle
+    (SETTLE-10), and says what its total leaves out (SETTLE-76). With whole, the car is on hold with
+    its step, has a VIN, and its last visit ended No charge with a job not done, so the hold, Copy
+    and the follow-up note with both its buttons are counted here, and measured by the accessibility
+    test, which makes its pages this way (JOB-66, JOB-67, FOLLOW-4, FOLLOW-6)."""
 
     def rows(member):
         card = JobCardFactory(
@@ -337,8 +340,11 @@ def card_rows(name, whole=False):
 
         def add_row():
             ConcernFactory(workshop=member.workshop, job_card=card)
+            common = {"workshop": member.workshop, "job_card": card}
             # Done, so the bill and its PDF print it too (JOB-69).
-            JobLineFactory(workshop=member.workshop, job_card=card, done=True)
+            JobLineFactory(done=True, amount=Decimal("11248650.55"), **common)
+            JobLineFactory(**common)
+            JobLineFactory(put_off=True, **common)
 
         return reverse(name, kwargs={"key": card.pk}), add_row
 
@@ -366,13 +372,14 @@ def a_last_visit(member, car, days_ago=30):
 
 def no_charge_rows(member):
     """No charge's page: the job card with its question open, which comes only on a card that
-    comes to 0 (NOCHARGE-3), with its rows; each job is not done, so the question names them
-    (NOCHARGE-5)."""
+    comes to 0 (NOCHARGE-3), with its rows: a job not done, which the question counts, and a done
+    one that nobody priced, which it names (NOCHARGE-5)."""
     card = JobCardFactory(workshop=member.workshop, labour=Decimal("0"))
 
     def add_row():
         ConcernFactory(workshop=member.workshop, job_card=card)
         JobLineFactory(workshop=member.workshop, job_card=card)
+        JobLineFactory(workshop=member.workshop, job_card=card, done=True)
 
     return reverse("jobs:no_charge", kwargs={"key": card.pk}), add_row
 
@@ -391,7 +398,9 @@ def undo_no_charge_rows(member):
 
     def add_row():
         ConcernFactory(workshop=member.workshop, job_card=card)
-        JobLineFactory(workshop=member.workshop, job_card=card)
+        common = {"workshop": member.workshop, "job_card": card}
+        JobLineFactory(done=True, amount=Decimal("0"), **common)
+        JobLineFactory(put_off=True, **common)
 
     return reverse("jobs:undo_no_charge", kwargs={"key": card.pk}), add_row
 

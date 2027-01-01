@@ -4,6 +4,7 @@ their services, in test_no_charge.py; who may open each page, in tests/test_perm
 the bill page's side, in apps/billing/tests/test_pages.py. The question opening over the page
 from the menu needs a browser: tests/e2e/test_job_card.py."""
 
+import re
 import threading
 from decimal import Decimal
 
@@ -16,9 +17,9 @@ from apps.accounts.tests.factories import MembershipFactory
 from apps.core.tests.page_reader import notices_of
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.jobs.models import JobCardStatus, StepKind
-from apps.jobs.services import end_as_no_charge
+from apps.jobs.tests.cards import end_free
 from apps.jobs.tests.factories import JobCardFactory, JobCardStepFactory, JobLineFactory
-from apps.jobs.tests.page_reader import menu_rows, what_the_page_sends
+from apps.jobs.tests.page_reader import answer_no_charge, menu_rows, what_the_page_sends
 
 pytestmark = pytest.mark.django_db
 
@@ -185,7 +186,7 @@ def test_nocharge_5_a_refused_reason_comes_back_in_the_question(client, office):
 def test_nocharge_7_the_card_ends_and_its_page_says_no_charge_why_who_and_when(client, office):
     card = card_of(office)
 
-    response = client.post(address("jobs:no_charge", card), {"reason": REASON})
+    response = answer_no_charge(client, card, REASON)
 
     assert response.url == address("jobs:edit", card)
     assert notices_of(response) == ["JC-0007 ended as No charge."]
@@ -214,7 +215,7 @@ def test_nocharge_7_floor_sees_no_charge_who_and_when_but_never_the_reason(clien
 def test_nocharge_7_a_send_to_a_no_charge_card_is_refused(client, office):
     card = card_of(office)
     html = client.get(address("jobs:edit", card)).text
-    client.post(address("jobs:no_charge", card), {"reason": REASON})
+    answer_no_charge(client, card, REASON)
 
     response = client.post(address("jobs:edit", card), what_the_page_sends(html, note="Typed"))
 
@@ -223,11 +224,38 @@ def test_nocharge_7_a_send_to_a_no_charge_card_is_refused(client, office):
     assert notices_of(response)[-1] == "This job card ended as No charge, so nothing was saved."
 
 
+def test_nocharge_13_an_old_question_comes_back_on_what_is_true_now(client, office):
+    card = card_of(office)
+    hose = JobLineFactory(workshop=office.workshop, job_card=card, text="Coolant hose replacement")
+    old = question_of(client.get(address("jobs:no_charge", card)).text, "job-no-charge-card")
+    seen = re.search(r'name="seen" value="([^"]+)"', old)[1]
+    hose.done = True
+    hose.save()
+
+    response = client.post(address("jobs:no_charge", card), {"reason": REASON, "seen": seen})
+
+    question = question_of(response.text, "job-no-charge-card")
+    assert " open>" in question
+    assert (
+        "The jobs on this card changed while you were asked, so nothing was saved. Read this "
+        "again, then answer."
+    ) in question
+    assert "Done, with no amount yet: Coolant hose replacement." in question
+    # What was typed stays, and the button now answers this question.
+    assert f'value="{REASON}"' in question
+    card.refresh_from_db()
+    assert card.is_open
+    now = re.search(r'name="seen" value="([^"]+)"', question)[1]
+    client.post(address("jobs:no_charge", card), {"reason": REASON, "seen": now})
+    card.refresh_from_db()
+    assert card.is_no_charge
+
+
 def test_nocharge_13_a_second_send_says_the_card_already_ended_so(client, office):
     card = card_of(office)
-    client.post(address("jobs:no_charge", card), {"reason": REASON})
+    answer_no_charge(client, card, REASON)
 
-    response = client.post(address("jobs:no_charge", card), {"reason": "Again"})
+    response = answer_no_charge(client, card, "Again")
 
     assert notices_of(response)[-1] == "JC-0007 already ended as No charge."
 
@@ -235,7 +263,7 @@ def test_nocharge_13_a_second_send_says_the_card_already_ended_so(client, office
 def test_nocharge_13_a_send_for_a_card_that_comes_to_more_than_0_is_refused(client, office):
     card = card_of(office, labour=Decimal("1500"))
 
-    response = client.post(address("jobs:no_charge", card), {"reason": REASON})
+    response = answer_no_charge(client, card, REASON)
 
     assert response.url == address("jobs:edit", card)
     assert notices_of(response) == [
@@ -262,7 +290,7 @@ def test_nocharge_1_a_cancel_that_waits_for_a_no_charge_says_the_card_ended_so(c
     thread = threading.Thread(target=cancel)
     with transaction.atomic():
         # A No charge in progress: the card is locked and ended, and not saved yet.
-        end_as_no_charge(office.workshop, card.branch, card.pk, office.user, REASON)
+        end_free((office.workshop, card.branch, office.user), card, REASON)
         thread.start()
         wait_for_a_lock()
     thread.join()

@@ -13,6 +13,7 @@ from apps.jobs.forms import CancelForm, NoChargeForm
 from apps.jobs.known_plate_views import known_for
 from apps.jobs.names_selectors import jobs_to_check
 from apps.jobs.selectors import (
+    before_no_charge,
     cancelled_step,
     completed_step,
     held,
@@ -145,13 +146,9 @@ def card_page(
         "asking_no_charge": asking_no_charge,
         "asking_to_undo_no_charge": asking_to_undo_no_charge,
         "asking_to_close_follow_up": asking_to_close_follow_up,
-        # No charge's question names the jobs not done that stay, from the card as saved
-        # (NOCHARGE-5, NOCHARGE-9): the saved rows' ticks, with no query of their own.
-        "jobs_not_done": (
-            sum(1 for row in forms.job_lines.saved if not row.initial["done"])
-            if menu and menu["no_charge"]
-            else 0
-        ),
+        # What No charge's question says of the jobs, from the card as saved (NOCHARGE-5,
+        # NOCHARGE-9).
+        "free": (before_no_charge(request.workshop, card) if menu and menu["no_charge"] else None),
         # Why it ended so, who ended it and when (NOCHARGE-7).
         "no_charge": (
             no_charge_step(request.workshop, card)
@@ -184,6 +181,9 @@ def card_page(
         "follow_up": follow_up,
         "follow_up_here": follow_up is not None and follow_up.visit.branch_id == request.branch.pk,
         "locked": locked,
+        # The labour charge under the jobs and the total at the card's foot, as the boxes stand
+        # (JOB-74, JOB-76). Nobody else's page holds any of it (JOB-54).
+        "total": forms.total() if forms.prices else None,
         # A completed card's page lights the Completed tab, for a role that has it (JOB-63).
         "own_tab": own_tab_of(card) if card is not None else None,
     }

@@ -35,6 +35,7 @@ from apps.billing.services import (
 from apps.billing.tests.conftest import (
     Place,
     changes,
+    makes_it,
     payments,
     refused,
     settled,
@@ -397,7 +398,7 @@ def test_settle_65_a_cancelled_bill_keeps_its_total_when_its_card_changes(office
     card = settled(office, cash="40000")
     office.cancel(card)
 
-    JobCard.objects.filter(pk=card.pk).update(labour=Decimal("50000"))
+    makes_it(card, "50000")
 
     (row,) = cancelled_bills_of(office.workshop, office.branch, card)
     assert (row.bill.total, row.bill.discount, row.bill.net) == (

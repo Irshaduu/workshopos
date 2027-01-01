@@ -32,7 +32,7 @@ def planted(db):
         class Planted(BaseModel):
             # Money that moved, like a payment.
             paid = MoneyField()
-            # A charge, like labour: an empty box means 0.
+            # A charge, like the GST on a shop's bill: an empty box means 0.
             charge = MoneyField(allow_zero=True, blank=True, default=Decimal("0"))
             # A price, like a part's: empty means not priced yet, and 0 means free.
             price = MoneyField(allow_zero=True, null=True, blank=True)

@@ -48,9 +48,9 @@ code: `apps/jobs/`.
   colour of done, and it asks nothing. *v1: `_pit_card.html`. The owners took its question
   off on 2026-09-29: it is pressed all day, Undo Completion puts a car back, and the question
   only taught people to press through it.*
-- **COMPLETED-9** Marking a card completed checks nothing first: not the concerns, the labour
-  charge, the mileage or the lead mechanic. What is still not filled is listed before
-  settling (SETTLE-10). *v1: `mark_completed`.*
+- **COMPLETED-9** Marking a card completed checks nothing first: not the concerns, the jobs'
+  amounts, the mileage or the lead mechanic. What is still not filled is listed before settling
+  (SETTLE-10). *v1: `mark_completed`.*
 - **COMPLETED-10** After Mark Completed on the board, the board comes back with the same chip
   or search, with a notice and its sound: "KL00AA0001 marked completed." *v1's words. v1,
   changed: v1 lost the chip.*

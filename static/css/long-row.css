@@ -1,12 +1,15 @@
 /*
  * A row with more boxes than a phone has room for swipes sideways, the same for every section like it
- * (docs/DESIGN.md), as the job card's lab chose it (docs/design/job-card.jpg): first New purchase's products.
- * Its bar alone stands under Record a payment and under a wide table of parts. In a file of its own, because
- * the lightest pages, like a new job card's, need none of it (tests/e2e/test_speed.py). static/js/long-row.js
- * keeps the bar, the chips and the box in use. Needs tokens.css and components.css first.
+ * (docs/DESIGN.md), as the job card's lab chose it (docs/design/job-card.jpg): New purchase's products, and
+ * the jobs of a job card for who prices them. Its bar alone stands under Record a payment and under a wide
+ * table of parts. In a file of its own, because the lightest pages, like Floor's new job card, need none of it
+ * (tests/e2e/test_speed.py). static/js/long-row.js keeps the bar, the chips and the box in use. Needs
+ * tokens.css and components.css first.
  */
 
 @layer components {
+  /* Never inside a fieldset with a box of its own: Chrome's engine then draws nothing of it on a page's first
+     load. The job card's makes none (jobs/job-card.css). */
   .long {
     container-type: inline-size;
   }
@@ -129,7 +132,10 @@
     transition: translate 140ms ease-out;
   }
 
-  .long.is-moved .long__row > tr:first-child > td:not(.long__index) > * {
+  /* A name that is typed in its row, like a job's, may be longer than its box: the chip then stands there at
+     once, because the box cannot show all of it. The list of names under that box finds its own place
+     (static/js/name-list.js). */
+  :is(.long.is-moved .long__row, .long__row.is-cut) > tr:first-child > td:not(.long__index) > :not(.name-list) {
     translate: 0 var(--long-row-lower);
   }
 
@@ -156,7 +162,7 @@
     transition: opacity 140ms ease-out;
   }
 
-  .long.is-moved .long__chip {
+  :is(.long.is-moved, .long__row.is-cut) .long__chip {
     opacity: 1;
   }
 

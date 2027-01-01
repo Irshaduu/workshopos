@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}
+The labour charge, worked out and never typed: the amounts of the done jobs added up, and how many of the jobs
+those are, because while work goes on it is less than the card's total (JOB-74).
+{% endcomment %}{% if total.jobs_count %}<p class="job-labour"><span class="job-labour__word">{% translate "Labour charge" %}</span> <span class="job-labour__of">{% blocktranslate with done=total.done_count count jobs=total.jobs_count %}{{ done }} of {{ jobs }} job done{% plural %}{{ done }} of {{ jobs }} jobs done{% endblocktranslate %}</span> <strong class="job-labour__sum num">&#8377; {{ total.labour|floatformat:"-2g" }}</strong></p>{% endif %}

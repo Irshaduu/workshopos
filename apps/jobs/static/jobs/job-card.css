@@ -21,7 +21,8 @@
   .job-head {
     position: sticky;
     top: calc(var(--line-h) + var(--bar-h));
-    z-index: 3;
+    /* Over the jobs' rows and the bar under them (long-row.css), which slide under it. */
+    z-index: 5;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -173,11 +174,11 @@
 
   /* ---------- The sections ---------- */
 
+  /* The fieldset that locks every box of an ended card at once (JOB-51). It makes no box of its own: inside
+     one, Chrome's engine leaves out a part that measures its own width, like the jobs' rows (long-row.css), on
+     a page's first load. */
   .job-form {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
+    display: contents;
   }
 
   .job-state {
@@ -905,18 +906,19 @@
     outline-offset: 2px;
   }
 
-  /* The open row's tick stays plain, as its status does: a tick alone is not typing (JOB-35). */
-  .job-row.is-open .job-done:has(.job-done__box:checked) {
+  /* The open row's tick stays plain, as its status does: a tick alone is not typing (JOB-35). It is so in the
+     table of who prices the work too (long-row.css). */
+  :is(.job-row, .long__row).is-open .job-done:has(.job-done__box:checked) {
     border-color: var(--color-border-control);
     background: var(--color-surface);
     color: var(--color-text-muted);
   }
 
-  .job-row.is-open .job-done:has(.job-done__box:checked) .job-done__on {
+  :is(.job-row, .long__row).is-open .job-done:has(.job-done__box:checked) .job-done__on {
     display: none;
   }
 
-  .job-row.is-open .job-done:has(.job-done__box:checked) .job-done__off {
+  :is(.job-row, .long__row).is-open .job-done:has(.job-done__box:checked) .job-done__off {
     display: block;
   }
 
@@ -933,50 +935,22 @@
     cursor: not-allowed;
   }
 
-  .job-labour {
+  /* For a role that sees no amount, the jobs that the customer does not want now, in one grey line under
+     the others (JOB-75). */
+  .job-put-off {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
     padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--color-border);
-    background: var(--color-surface-sunken);
-    text-align: right;
-  }
-
-  .job-labour__box {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-3);
-  }
-
-  .job-labour label {
+    overflow-wrap: anywhere;
     color: var(--color-text-muted);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
+    font-size: var(--text-sm);
   }
 
-  /* Its rupee sign lies on the box, at its start, as in every money box. The box itself stays the
-     job card's own, with its marks for empty and changed (JOB-47, JOB-48). */
-  .job-labour__money {
-    position: relative;
-  }
-
-  .job-labour__sign {
-    position: absolute;
-    inset: 0 auto 0 var(--space-3);
-    display: flex;
-    align-items: center;
-    color: var(--color-text-muted);
-    font-weight: var(--weight-semibold);
-    pointer-events: none;
-  }
-
-  .job-labour .job-input {
-    width: var(--job-labour-width);
-    padding-left: var(--space-8);
-    font-weight: var(--weight-bold);
-    text-align: right;
+  .job-put-off .icon {
+    flex: none;
+    align-self: center;
   }
 
   /* ---------- The buttons ---------- */

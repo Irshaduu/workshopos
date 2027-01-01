@@ -3,7 +3,8 @@
 //     node --test "tests/js/*.test.js"
 //
 // They test where the bar's mark stands, when the chips come and go, how a long name is cut, and how far a
-// row moves for the box in use. The rest is tested in a browser (tests/e2e/test_purchases.py).
+// row moves for the box in use. The rest is tested in a browser (tests/e2e/test_purchases.py), and a name that
+// is typed in its row in tests/e2e/test_job_amounts.py.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

@@ -14,8 +14,12 @@ PERMISSIONS = {
     # The names a concern's and a job's box offer as they are typed: words of the job cards that
     # every role sees already, with no price and no customer (NAME-6).
     "see_names": {Role.OWNER, Role.OFFICE, Role.FLOOR},
-    # Who the customer is, and the price of the work (ROLE-16, ROLE-17). It chooses the form.
-    "save_customer_and_labour": {Role.OWNER, Role.OFFICE},
+    # Who the customer is (ROLE-17). It chooses the form.
+    "save_customer": {Role.OWNER, Role.OFFICE},
+    # What each job costs the customer, and Later, which takes one out of the total (ROLE-16,
+    # JOB-73, JOB-75). It chooses the form of a job's row, and only who has it takes a priced job
+    # off a card (JOB-77).
+    "save_prices": {Role.OWNER, Role.OFFICE},
     "cancel_job_card": {Role.OWNER, Role.OFFICE},
     # No charge ends a free visit (NOCHARGE-15, ROLE-19). Only owners undo it, because the
     # owners decide what is free (NOCHARGE-11, ROLE-21).

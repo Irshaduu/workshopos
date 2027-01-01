@@ -93,14 +93,64 @@ def test_job_22_a_mileage_in_range_or_none_is_fine(mileage):
     assert JobCardFactory(mileage=mileage).mileage == mileage
 
 
-def test_job_32_a_labour_charge_may_be_zero_and_is_never_negative():
-    assert JobCardFactory(labour=Decimal("0")).labour == 0
-    assert JobCardFactory().labour == 0
+@pytest.mark.parametrize("amount", [None, Decimal("0"), Decimal("1800.50")])
+def test_job_73_an_amount_may_be_empty_or_zero(amount):
+    line = JobLineFactory(amount=amount)
 
+    line.refresh_from_db()
+    assert line.amount == amount
+
+
+def test_job_73_an_amount_is_never_negative():
     # The column refuses it before PostgreSQL does (ADR-0029). tests/test_money.py checks that
     # PostgreSQL has its own check too.
     with pytest.raises(ValueError, match="cannot be negative"):
-        JobCardFactory(labour=Decimal("-1"))
+        JobLineFactory(amount=Decimal("-1"))
+
+
+def test_job_75_a_job_is_done_or_for_later_and_never_both():
+    assert JobLineFactory(put_off=True).later
+    assert not JobLineFactory(done=True).later
+
+    refused_by_postgresql(
+        lambda: JobLineFactory(put_off=True, done=True), "jobs_jobline_done_or_later"
+    )
+
+
+@pytest.mark.parametrize("missing", ["later_at", "later_by"])
+def test_job_75_who_put_it_off_and_when_come_together(missing):
+    refused_by_postgresql(
+        lambda: JobLineFactory(put_off=True, **{missing: None}), "jobs_jobline_later_whole"
+    )
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pytest.param({"about": ""}, id="with no job"),
+        pytest.param({"was": ""}, id="a first price"),
+        pytest.param({"now": "1800.00"}, id="nothing changed"),
+        pytest.param({"was": "1,800.00"}, id="not as it was saved"),
+        pytest.param({"now": "1500"}, id="without its paise"),
+    ],
+)
+def test_job_78_a_price_step_says_what_changed(values):
+    step = {"about": "Front brake pads", "was": "1800.00", "now": "1500.00"}
+
+    JobCardStepFactory(kind=StepKind.PRICE_CHANGED, **step)
+    JobCardStepFactory(kind=StepKind.PRICE_CHANGED, **step | {"now": ""})
+    refused_by_postgresql(
+        lambda: JobCardStepFactory(kind=StepKind.PRICE_CHANGED, **step | values),
+        "jobs_jobcardstep_a_price_says_what_changed",
+    )
+
+
+@pytest.mark.parametrize("box", ["about", "was", "now"])
+def test_job_78_only_a_price_step_has_figures(box):
+    refused_by_postgresql(
+        lambda: JobCardStepFactory(kind=StepKind.CAR_IN, **{box: "1800.00"}),
+        "jobs_jobcardstep_a_price_says_what_changed",
+    )
 
 
 @pytest.mark.parametrize("plate", ["KL 10", "kl10", ""])
