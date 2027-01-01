@@ -12,6 +12,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.models import KeptForGood, KeptForGoodQuerySet
 from apps.workshops.models import BranchModel, BranchQuerySet, WorkshopModel
 
 #: How many days back Office may date money, when a workshop never chose its own: v1's
@@ -107,17 +108,11 @@ class RowFigure:
     row: uuid.UUID
 
 
-class ChangeQuerySet(BranchQuerySet):
+class ChangeQuerySet(KeptForGoodQuerySet, BranchQuerySet):
     """A change is never changed or removed, not even many at once (CHANGE-6)."""
 
-    def update(self, **kwargs):
-        raise TypeError("A change is kept for good, so it is never changed (CHANGE-6).")
 
-    def delete(self):
-        raise TypeError("A change is kept for good, so it is never removed (CHANGE-6).")
-
-
-class Change(BranchModel):
+class Change(KeptForGood, BranchModel):
     """One change to money after it was recorded, or its delete, kept for good: what it was
     about, each figure that moved before and after, who, when and why (CHANGE-1 to CHANGE-6,
     CHANGE-8).
@@ -172,12 +167,3 @@ class Change(BranchModel):
 
     def __str__(self):
         return self.label
-
-    def save(self, *args, **kwargs):
-        # Only a first insert: a saved change, or an update forced onto a kept key, is refused.
-        if not self._state.adding or kwargs.get("force_update") or kwargs.get("update_fields"):
-            raise TypeError("A change is kept for good, so it is never changed (CHANGE-6).")
-        super().save(*args, **kwargs)
-
-    def delete(self, *args, **kwargs):
-        raise TypeError("A change is kept for good, so it is never removed (CHANGE-6).")

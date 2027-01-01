@@ -1,5 +1,6 @@
-"""Safe defaults from the first app: sign-in, a strict CSP, one language, a small admin, and
-the files from outside as they were checked: htmx and the heading font."""
+"""Safe defaults from the first app: sign-in, a strict CSP, one language, a small admin, records
+that are kept for good, and the files from outside as they were checked: htmx and the heading
+font."""
 
 import hashlib
 
@@ -7,6 +8,8 @@ import pytest
 from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import path
+
+from apps.core.models import KeptForGood, KeptForGoodQuerySet
 
 
 def plain_page(request):
@@ -118,3 +121,20 @@ def test_a_form_too_big_to_be_real_is_refused_before_any_page_reads_it(client, s
 
     assert client.post("/sign-in/", {"who": "x" * (limit // 2)}).status_code == 200
     assert client.post("/sign-in/", {"who": "x" * (limit + 1)}).status_code == 400
+
+
+def test_every_record_kept_for_good_is_guarded_one_by_one_and_many_at_once(our_models):
+    """The model stops a save and a delete of one; its manager stops them for many, and a model that
+    forgot that manager would look guarded and not be (KeptForGood, apps/core/models.py). And what
+    it links to has no way back to it, like bill.lines, because Django's own manager there goes past
+    both."""
+    kept = [model for model in our_models if issubclass(model, KeptForGood)]
+
+    assert {model._meta.label for model in kept} == {
+        "audit.Change",
+        "workshops.Letterhead",
+    }
+    for model in kept:
+        assert isinstance(model.objects.all(), KeptForGoodQuerySet), model
+        links = [field for field in model._meta.get_fields() if field.many_to_one]
+        assert [link.name for link in links if not link.remote_field.hidden] == [], model
