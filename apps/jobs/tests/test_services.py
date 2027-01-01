@@ -11,15 +11,10 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.accounts.tests.factories import UserFactory
+from apps.jobs.known_plate_services import CarHasOpenCard, Question
 from apps.jobs.models import ConcernStatus, JobCard, JobCardStatus, StepKind
 from apps.jobs.selectors import cancelled_step, floor, job_card, open_card_of
-from apps.jobs.services import (
-    CarHasOpenCard,
-    Question,
-    RowRefused,
-    cancel_job_card,
-    make_job_card,
-)
+from apps.jobs.services import RowRefused, cancel_job_card, make_job_card
 from apps.jobs.tests.cards import change, fresh, make, said, typed
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory

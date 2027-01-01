@@ -1,4 +1,6 @@
-"""Changes in jobs: rules that change data (ADR-0005)."""
+"""Changes in jobs: rules that change data (ADR-0005). A job card, from its first save to its end.
+Each save asks known_plate_services.py for the car it is for; a car's follow-up is closed in
+follow_up_services.py, which stands on this file."""
 
 from decimal import Decimal
 
@@ -6,16 +8,21 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
 from apps.core.money import paise_always
 from apps.core.text import tidy_spaces
+from apps.jobs.follow_up_selectors import inspection_card_of
+from apps.jobs.known_plate_services import (
+    CAR_BOXES,
+    car_after_changes,
+    car_for_a_new_card,
+    refuse_a_second_open_card,
+)
 from apps.jobs.models import (
     CONCERN_STEPS,
     Concern,
     ConcernStatus,
-    FollowUpClosed,
     HoldReason,
     JobCard,
     JobCardStatus,
@@ -25,336 +32,16 @@ from apps.jobs.models import (
     StepKind,
     number_from,
 )
-from apps.jobs.selectors import (
-    VISIT_ENDS,
-    bill_total,
-    car_for_plate,
-    has_other_visits,
-    inspection_card_of,
-    inspection_words,
-    is_follow_up_open,
-    is_follow_up_shown,
-    last_visit,
-    newest_visit,
-    not_ended_card_of,
-    nothing_to_settle,
-    open_card_of,
-    saved_job_card,
-    visit_ended_on,
-)
-from apps.vehicles.models import tidy_plate
-from apps.vehicles.selectors import car_brand_named, car_with_vin
-from apps.vehicles.services import (
-    change_car,
-    customer_for,
-    empty_plate,
-    empty_vin,
-    new_car,
-    remove_if_unused,
-)
+from apps.jobs.selectors import bill_total, nothing_to_settle, saved_job_card
+from apps.vehicles.services import customer_for, remove_if_unused
 from apps.workshops.services import save_once
 
-#: The boxes of a job card that belong to the car, besides its plate, brand and model.
-CAR_OWN_BOXES = ("chassis_code", "vin", "colour", "colour_other")
-#: All the boxes of a job card that belong to the car (JOB-12).
-CAR_BOXES = ("plate", "brand", "car_model", *CAR_OWN_BOXES)
 #: The boxes that belong to this visit, and live on the card itself.
 CARD_BOXES = ("lead_mechanic", "admitted_date", "mileage", "note", "labour")
 #: What a change of a card's hold saves: the hold, and the card's last change (BOARD-3).
 HOLD_FIELDS = ["hold", "hold_note", "changed_at"]
 #: What a follow-up's close keeps on its visit: how, when and who (FOLLOW-3).
 FOLLOW_UP_FIELDS = ["follow_up_closed", "follow_up_closed_at", "follow_up_closed_by"]
-
-
-class CarHasOpenCard(ValidationError):
-    """A second open job card for a car (JOB-4), or a VIN on a car with an open job card
-    (KNOWN-12). It carries the open card and the box it is about, so the page can link to the
-    card next to that box when it is in this branch."""
-
-    def __init__(self, card, box="plate", words=None):
-        if words is None:
-            words = _("This car already has an open job card, %(number)s.") % {
-                "number": card.number
-            }
-        super().__init__({box: words})
-        self.card = card
-        self.box = box
-
-
-class Question(Exception):
-    """A save that asks first, because the records disagree (KNOWN-13).
-
-    It names the car it is about. A button answers it by sending "question:answer:car key", so
-    an answer about any other car is no answer, and if the records changed in between, the save
-    asks again. `plate` is the plate typed, `old` says it is only an old plate of the car, `same`
-    says whether this may be that car with a new plate, and `last_in` is the day it was last in.
-    `typed_name` is the name typed for it when that has another brand (KNOWN-10). `vin` is a VIN
-    typed over another one, and `over` the car it is typed over (KNOWN-20): the car asked about, or
-    the car in front of you when the VIN is on another one.
-    """
-
-    def __init__(self, kind, car, *, plate, old, same, last_in, typed_name="", vin="", over=None):
-        super().__init__(kind)
-        self.kind = kind
-        self.car = car
-        self.plate = plate
-        self.old = old
-        self.same = same
-        self.last_in = last_in
-        self.typed_name = typed_name
-        self.vin = vin
-        self.over = over
-
-
-def _answered(answers, question, answer, car):
-    return f"{question}:{answer}:{car.pk}" in answers
-
-
-def _another_brand(workshop, car, typed):
-    """Whether typed words name another brand than the car's, by the list's own rule (JOB-17)."""
-    return car_brand_named(workshop, typed) != car.car_model.brand
-
-
-def _ask(workshop, kind, car, plate, *, card=None, same=False, **facts):
-    """The question about this car, with the day it was last in, besides this card."""
-    newest = newest_visit(workshop, car, besides=card)
-    return Question(
-        kind,
-        car,
-        plate=plate,
-        old=car.plate != plate,
-        same=same,
-        last_in=newest.admitted_date if newest is not None else None,
-        **facts,
-    )
-
-
-def _is_another_car(workshop, car, plate, answers, *, typed_name="", card=None):
-    """Whether the car in front of you is another car than this one, as the person answered; until
-    they do, the save asks (KNOWN-10). Another car, checked against its RC, takes the plate when
-    this car has it today, but never from a car with an open job card besides this one: both are in
-    the workshop, so one of the cards is wrong (KNOWN-12)."""
-    if _answered(answers, "brand", "another", car):
-        if car.plate == plate:
-            open_card = open_card_of(workshop, car)
-            if open_card is not None and open_card != card:
-                raise CarHasOpenCard(open_card)
-            empty_plate(workshop, car)
-        return True
-    if not _answered(answers, "brand", "same", car):
-        raise _ask(workshop, "brand", car, plate, card=card, typed_name=typed_name)
-    return False
-
-
-def _car_by_its_vin(workshop, vin, car, brand, plate, answers, *, alone, card=None):
-    """The car the card is for once the VIN typed is settled (KNOWN-11, KNOWN-12, KNOWN-20): `car`,
-    or the car the VIN is on, when the person says it is the same one. That is offered only for a
-    car with no record of its own yet (`alone`), of the same brand. Otherwise this car keeps the VIN
-    typed, in place of its own, and the other car's is emptied; one card asks about both."""
-    if not vin or (car is not None and car.vin == vin):
-        return car
-    over = car if car is not None and car.vin and not alone else None
-    holder = car_with_vin(workshop, vin, besides=car)
-    if holder is None:
-        if over is None or _answered(answers, "vin", "keep", over):
-            return car
-        # A person who said that this is the same car is not asked about its VIN too.
-        if _answered(answers, "brand", "same", over):
-            return car
-        raise _ask(workshop, "vin", over, plate, card=card, vin=vin, over=over)
-    open_card = open_card_of(workshop, holder)
-    # Not this card itself: the car it is leaving can hold the VIN typed again.
-    if open_card is not None and open_card != card:
-        words = _("This VIN is on %(car)s, %(plate)s, which has an open job card, %(number)s.") % {
-            "car": holder.name,
-            "plate": holder.plate or _("no plate now"),
-            "number": open_card.number,
-        }
-        raise CarHasOpenCard(open_card, box="vin", words=words)
-    same = alone and not _another_brand(workshop, holder, brand)
-    if same and _answered(answers, "vin", "same", holder):
-        return holder
-    if _answered(answers, "vin", "keep", holder):
-        empty_vin(workshop, holder)
-        return car
-    raise _ask(workshop, "vin", holder, plate, card=card, same=same, vin=vin, over=over)
-
-
-def _not_what_it_holds(filled, car):
-    """What a new car takes from the boxes: never what the other car holds, because the fill
-    wrote that there (KNOWN-10). The two colour boxes are one answer."""
-    kept = dict(filled)
-    for box in ("chassis_code", "vin"):
-        if kept.get(box) == getattr(car, box):
-            del kept[box]
-    if (kept.get("colour"), kept.get("colour_other", "")) == (car.colour, car.colour_other):
-        kept.pop("colour", None)
-        kept.pop("colour_other", None)
-    return kept
-
-
-def _is_named(workshop, car, brand, car_model):
-    """Whether these two boxes hold this car's own name, as the fill writes it (KNOWN-4)."""
-    same_model = tidy_spaces(car_model).lower() == car.car_model.name.lower()
-    return same_model and not _another_brand(workshop, car, brand)
-
-
-def _car_for_a_new_card(workshop, typed, answers):
-    """The car a new job card is for, saved with what was typed on it (JOB-14).
-
-    The plate finds its car, by its plate today or an old one (KNOWN-1). A car with that plate
-    today and an open job card is refused first (JOB-4). An old plate always asks first, and
-    so does another brand (KNOWN-10), another VIN than the car's own (KNOWN-20) or a VIN saved on
-    another car (KNOWN-11, KNOWN-12). A box left empty changes nothing.
-    """
-    plate = tidy_plate(typed["plate"])
-    brand, car_model = typed["brand"], typed["car_model"]
-    filled = {box: typed[box] for box in CAR_OWN_BOXES if typed.get(box)}
-
-    car = car_for_plate(workshop, plate)
-    not_this_one = None  # the car the plate names, once the person said that it is another
-    if car is not None:
-        old = car.plate != plate
-        if not old:
-            _refuse_a_second_open_card(workshop, car)
-        typed_name = ""
-        if _another_brand(workshop, car, brand):
-            typed_name = tidy_spaces(f"{brand} {car_model}")
-        if (old or typed_name) and _is_another_car(
-            workshop, car, plate, answers, typed_name=typed_name
-        ):
-            filled = _not_what_it_holds(filled, car)
-            not_this_one, car = car, None
-        elif old:
-            _refuse_a_second_open_card(workshop, car)
-
-    car = _car_by_its_vin(
-        workshop, filled.get("vin", ""), car, brand, plate, answers, alone=car is None
-    )
-    if car is None:
-        return change_car(workshop, new_car(workshop, plate, brand, car_model), filled)
-    changes = {"plate": plate, "brand": brand, "car_model": car_model, **filled}
-    if not_this_one is not None and _is_named(workshop, not_this_one, brand, car_model):
-        # The fill wrote the other car's name there, and the car its VIN found keeps its own.
-        del changes["brand"], changes["car_model"]
-    return change_car(workshop, car, changes)
-
-
-def _moved_onto(workshop, card, target, plate, shown, answers):
-    """The car a card moves to takes the plate typed, and nothing else from boxes that showed
-    another car (KNOWN-14).
-
-    A car with no other visit was typed for the car in front of you, so what it holds goes
-    into the boxes the target has empty, never over what the target holds (KNOWN-16). It gives
-    up the plate and the VIN first, so neither is ever on two cars. A VIN typed in this save
-    may be on a third car, which asks first (KNOWN-11, KNOWN-12).
-    """
-    car = card.car
-    changes = {"plate": plate}
-    if not has_other_visits(workshop, car, card):
-        if shown["chassis_code"] and not target.chassis_code:
-            changes["chassis_code"] = shown["chassis_code"]
-        if shown["colour"] and not target.colour:
-            changes["colour"] = shown["colour"]
-            changes["colour_other"] = shown["colour_other"]
-        if shown["vin"] and not target.vin:
-            if car.vin == shown["vin"]:
-                empty_vin(workshop, car)
-            else:
-                _car_by_its_vin(
-                    workshop,
-                    shown["vin"],
-                    target,
-                    shown["brand"],
-                    plate,
-                    answers,
-                    alone=False,
-                    card=card,
-                )
-            changes["vin"] = shown["vin"]
-    if car.plate == plate:
-        empty_plate(workshop, car)
-    return change_car(workshop, target, changes)
-
-
-def _car_after_changes(workshop, card, car_changes, answers):
-    """The car an open job card is on after this save, with what this person changed on it
-    saved (JOB-12, JOB-43).
-
-    A plate that names another car moves the card there (KNOWN-14). A plate that names no car
-    is the car's new plate, or another car's (KNOWN-15). Another brand on a car with other
-    visits asks first (KNOWN-10), and so does another VIN than its own (KNOWN-20), or a VIN saved
-    on another car (KNOWN-11). Each move asks first, and the answers come back with the next send
-    (KNOWN-13).
-    """
-    car = card.car
-    # The car's boxes as the page shows them: the car's own, with what this person changed.
-    shown = {
-        "brand": car.car_model.brand.name,
-        "car_model": car.car_model.name,
-        "chassis_code": car.chassis_code,
-        "vin": car.vin,
-        "colour": car.colour,
-        "colour_other": car.colour_other,
-        **car_changes,
-    }
-    plate = tidy_plate(car_changes.get("plate", card.plate))
-    target = car  # the car the card ends on; None for a new car
-
-    if "plate" in car_changes and plate != car.plate:
-        other = car_for_plate(workshop, plate)
-        old = other is not None and other.plate != plate
-        if other == car or (old and _answered(answers, "move", "another", other)):
-            # Its own old plate, or another car's, which takes nothing from that car.
-            other = None
-        if other is not None:
-            moving = _answered(answers, "move", "move", other)
-            # An old plate asks first, because "another car" takes nothing from that car.
-            if moving or not old:
-                _refuse_a_second_open_card(workshop, other)
-            if not moving:
-                raise _ask(workshop, "move", other, plate, card=card)
-            target = other
-        elif has_other_visits(workshop, car, card):
-            if _answered(answers, "plate", "another", car):
-                target = None
-            elif not _answered(answers, "plate", "new", car):
-                raise _ask(workshop, "plate", car, plate, card=card)
-
-    if (
-        "brand" in car_changes
-        and target == car
-        and _another_brand(workshop, car, car_changes["brand"])
-        and has_other_visits(workshop, car, card)
-    ):
-        typed_name = tidy_spaces(f"{shown['brand']} {shown['car_model']}")
-        if _is_another_car(workshop, car, plate, answers, typed_name=typed_name, card=card):
-            target = None
-
-    # A card moving to another car asks about a typed VIN only if that car takes it, below.
-    if car_changes.get("vin") and (target is None or target == car):
-        alone = target is None or not has_other_visits(workshop, car, card)
-        target = _car_by_its_vin(
-            workshop,
-            car_changes["vin"],
-            target,
-            shown["brand"],
-            plate,
-            answers,
-            alone=alone,
-            card=card,
-        )
-
-    if target is None:
-        # The brand and model shown, and only what was typed: the rest shows the car it leaves
-        # (KNOWN-16).
-        typed = {box: car_changes[box] for box in CAR_OWN_BOXES if box in car_changes}
-        return change_car(
-            workshop, new_car(workshop, plate, shown["brand"], shown["car_model"]), typed
-        )
-    if target != car:
-        return _moved_onto(workshop, card, target, plate, shown, answers)
-    return change_car(workshop, car, car_changes)
 
 
 class RowRefused(ValidationError):
@@ -453,11 +140,6 @@ def _complete(card, by):
     _step(card, by, StepKind.COMPLETED)
 
 
-def _refuse_a_second_open_card(workshop, car):
-    if (open_card := open_card_of(workshop, car)) is not None:
-        raise CarHasOpenCard(open_card)
-
-
 def make_job_card(
     workshop, branch, key, by, *, typed, concerns=(), job_lines=(), answers=frozenset()
 ):
@@ -480,7 +162,7 @@ def make_job_card(
         if saved is not None:
             return saved
 
-        car = _car_for_a_new_card(workshop, typed, answers)
+        car = car_for_a_new_card(workshop, typed, answers)
         counter.last_number += 1
         counter.save(update_fields=["last_number"])
         card = JobCard(
@@ -503,7 +185,7 @@ def make_job_card(
             card, _saved_now = save_once(card)
         except IntegrityError:
             # The car had no open card when it was checked, then another send made one.
-            _refuse_a_second_open_card(workshop, car)
+            refuse_a_second_open_card(workshop, car)
             raise
         _step(card, by, StepKind.CAR_IN)
         _add_concerns(card, by, concerns, set())
@@ -639,7 +321,7 @@ def change_job_card(
         left = None
         car_changes = {box: changes[box] for box in CAR_BOXES if box in changes}
         if car_changes:
-            car = _car_after_changes(workshop, card, car_changes, answers)
+            car = car_after_changes(workshop, card, car_changes, answers)
             moved = car != card.car
             if moved:
                 left = card.car
@@ -662,7 +344,7 @@ def change_job_card(
                     card.save()
             except IntegrityError:
                 # The car had no open card when it was checked, then another send made one.
-                _refuse_a_second_open_card(workshop, card.car)
+                refuse_a_second_open_card(workshop, card.car)
                 raise
         if left is not None:
             remove_if_unused(workshop, left)
@@ -762,7 +444,7 @@ def undo_completion(workshop, branch, key, by):
             raise ValidationError(not_open_words(card))
         if card.is_open:
             return card, False
-        _refuse_a_second_open_card(workshop, card.car)
+        refuse_a_second_open_card(workshop, card.car)
         card.status = JobCardStatus.OPEN
         card.changed_at = timezone.now()
         try:
@@ -771,7 +453,7 @@ def undo_completion(workshop, branch, key, by):
                 card.save(update_fields=["status", "changed_at"])
         except IntegrityError:
             # The car had no open card when it was checked, then another send made one.
-            _refuse_a_second_open_card(workshop, card.car)
+            refuse_a_second_open_card(workshop, card.car)
             raise
         _step(card, by, StepKind.COMPLETION_UNDONE)
     return card, True
@@ -895,145 +577,3 @@ def undo_no_charge(workshop, branch, key, by):
         card.save(update_fields=["status", "changed_at", *FOLLOW_UP_FIELDS])
         _step(card, by, StepKind.NO_CHARGE_UNDONE)
     return card, True
-
-
-def _close_follow_up(visit, by, how):
-    """Closes a visit's follow-up, keeping how, who and when (FOLLOW-3). The caller locked the
-    visit and checked it may be closed so."""
-    visit.follow_up_closed = how
-    visit.follow_up_closed_at = timezone.now()
-    visit.follow_up_closed_by = by
-    visit.save(update_fields=FOLLOW_UP_FIELDS)
-
-
-def _note_changed_words():
-    """A send about a follow-up that is no longer the one its page showed (FOLLOW-3)."""
-    return _("This car's follow-up changed since the page opened, so nothing changed.")
-
-
-def _closed_words(visit):
-    """How a follow-up was closed already, who closed it and when (FOLLOW-3), for a send that
-    finds it closed another way."""
-    return _("This follow-up was closed already by %(who)s, %(when)s: %(how)s.") % {
-        "who": visit.follow_up_closed_by.shown_name(),
-        "when": date_format(timezone.localtime(visit.follow_up_closed_at), "DATETIME_FORMAT"),
-        "how": visit.get_follow_up_closed_display(),
-    }
-
-
-def _left_a_job_not_done(workshop, visit):
-    """Whether a visit left a job not done, so it has a follow-up at all (FOLLOW-1)."""
-    return JobLine.objects.for_workshop(workshop).filter(job_card=visit, done=False).exists()
-
-
-def _visit_of_the_note(workshop, card, visit_key):
-    """The visit whose follow-up the note on this card showed, locked (FOLLOW-4). The card has not
-    ended, the visit is still its car's last visit, and it left a job not done (FOLLOW-1,
-    FOLLOW-2). Anything else is refused in plain words, so nobody closes a follow-up they did not
-    see. The caller locked the card first, so the card's car cannot change in between."""
-    if card.has_ended:
-        raise ValidationError(not_open_words(card))
-    visit = (
-        # not for_branch: the car's last visit may have been in another branch (FOLLOW-4).
-        JobCard.objects.for_workshop(workshop).select_for_update().filter(pk=visit_key).first()
-    )
-    newest = last_visit(workshop, card.car_id)
-    if (
-        visit is None
-        or newest is None
-        or newest.pk != visit.pk
-        or not _left_a_job_not_done(workshop, visit)
-    ):
-        raise ValidationError(_note_changed_words())
-    return visit
-
-
-def close_follow_up(workshop, branch, key, by, *, visit):
-    """Do not show again, on the follow-up note of the job card with this key: hides its car's
-    follow-up for good, keeping who and when (FOLLOW-3, FOLLOW-7). `visit` is the key of the visit
-    the note showed.
-
-    It answers with that visit, and whether it changed: a follow-up already closed so changes
-    nothing. A note that changed since the page opened, or a follow-up closed another way, is
-    refused in plain words."""
-    with transaction.atomic():
-        card = lock_job_card(workshop, branch, key)
-        shown = _visit_of_the_note(workshop, card, visit)
-        if not is_follow_up_shown(workshop, shown):
-            if shown.follow_up_closed == FollowUpClosed.CLOSED:
-                return shown, False
-            raise ValidationError(_closed_words(shown))
-        _close_follow_up(shown, by, FollowUpClosed.CLOSED)
-    return shown, True
-
-
-def add_inspection(workshop, branch, key, by, *, visit):
-    """Add the inspection to this card, on the follow-up note of the job card with this key
-    (FOLLOW-6): the job Inspection on 12 Nov 2026, with the day the visit ended, ticked done so it
-    prints on the bill, and keeping the visit it came from. Then the visit's follow-up is closed,
-    keeping who and when (FOLLOW-3), and it is the card's last change (BOARD-3). No amount is ever
-    added: Office types the labour charge as the owners say (JOB-31). A job already on the card
-    with the same words becomes the inspection, ticked done.
-
-    It answers with the visit, and whether it changed: an inspection already on this card changes
-    nothing. A note that changed since the page opened, a visit that did not end No charge, or a
-    follow-up closed another way is refused in plain words."""
-    with transaction.atomic():
-        card = lock_job_card(workshop, branch, key)
-        shown = _visit_of_the_note(workshop, card, visit)
-        if not is_follow_up_shown(workshop, shown):
-            holder = inspection_card_of(workshop, shown)
-            if holder is not None and holder.pk == card.pk:
-                return shown, False
-            raise ValidationError(_closed_words(shown))
-        if not shown.is_no_charge:
-            raise ValidationError(
-                _("%(number)s did not end as No charge, so it has no inspection to add.")
-                % {"number": shown.number}
-            )
-        words = inspection_words(visit_ended_on(workshop, shown))
-        line = (
-            JobLine.objects.for_workshop(workshop).filter(job_card=card, text__iexact=words).first()
-        )
-        if line is not None and line.inspection_of_id not in (None, shown.pk):
-            raise ValidationError(
-                _("%(job)s is on this card already, as another visit's inspection.")
-                % {"job": line.text}
-            )
-        if line is None:
-            line = JobLine(workshop_id=card.workshop_id, job_card=card, text=words)
-        line.done = True
-        line.inspection_of = shown
-        line.save()
-        card.changed_at = timezone.now()
-        card.save(update_fields=["changed_at"])
-        _close_follow_up(shown, by, FollowUpClosed.INSPECTION_ADDED)
-    return shown, True
-
-
-def not_coming_back(workshop, branch, key, by):
-    """Not coming back, on the Follow-up list: takes the car of the visit with this key off the
-    list for good, keeping who and when. The car's next card still shows the note, because a
-    customer who said so may come back after all (FOLLOW-3, FOLLOW-10).
-
-    It answers with the visit, and whether it changed: one already off the list so changes
-    nothing. A car that came back, a newer visit, or a follow-up closed another way is refused in
-    plain words."""
-    with transaction.atomic():
-        visit = lock_job_card(workshop, branch, key)
-        if visit.follow_up_closed == FollowUpClosed.NOT_COMING_BACK:
-            return visit, False
-        if visit.status not in VISIT_ENDS:
-            raise ValidationError(_note_changed_words())
-        if (back := not_ended_card_of(workshop, visit.car_id)) is not None:
-            raise ValidationError(
-                _("%(plate)s came back on %(number)s, so its follow-up shows on that card.")
-                % {"plate": back.plate, "number": back.number}
-            )
-        newest = last_visit(workshop, visit.car_id)
-        if newest is None or newest.pk != visit.pk or not _left_a_job_not_done(workshop, visit):
-            raise ValidationError(_note_changed_words())
-        if not is_follow_up_open(workshop, visit):
-            raise ValidationError(_closed_words(visit))
-        _close_follow_up(visit, by, FollowUpClosed.NOT_COMING_BACK)
-    return visit, True

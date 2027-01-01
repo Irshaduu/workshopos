@@ -1,8 +1,9 @@
-"""The wiring of Follow-up's pages (apps/jobs/views.py, docs/rules/follow-up.md): the Follow-up
-list with its search and Not coming back, and the note on a job card with its two buttons. The
-rules themselves are tested at their services and selectors, in test_follow_up.py; who may open
-each page, in tests/test_permissions.py; the menu's row, in apps/accounts/tests/test_menu.py. The
-question opening over the list needs a browser: tests/e2e/test_follow_up.py."""
+"""The wiring of Follow-up's pages (apps/jobs/follow_up_views.py, docs/rules/follow-up.md): the
+Follow-up list with its search and Not coming back, and the note on a job card with its two
+buttons. The rules themselves are tested at their services and selectors, in test_follow_up.py; who
+may open each page, in tests/test_permissions.py; the menu's row, in
+apps/accounts/tests/test_menu.py. The question opening over the list needs a browser:
+tests/e2e/test_follow_up.py."""
 
 from datetime import timedelta
 

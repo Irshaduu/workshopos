@@ -143,7 +143,10 @@ jobs/
 - **A file that grows too long is split by what it is about,** and each part keeps the
   layer's name at its end or says what it holds: `suppliers` has `purchase_views.py`
   beside `views.py`, what both share in `shop_pages.py`, and the rules of a purchase that
-  only read in `purchase_check.py`, `purchase_foot.py` and `purchase_money.py`.
+  only read in `purchase_check.py`, `purchase_foot.py` and `purchase_money.py`. `jobs` has
+  Known plate and Follow-up in files of their own, like `follow_up_services.py`, what its
+  pages share in `card_pages.py`, and the forms of a job card's page, as one set, in
+  `card_forms.py`.
 - **No business logic in signals.** Every change happens through an explicit
   service call.
 - **No CSS or JS inside templates.** It lives in static files, which allows a

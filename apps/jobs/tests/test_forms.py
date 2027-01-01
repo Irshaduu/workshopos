@@ -1,26 +1,29 @@
-"""What is typed on a job card (apps/jobs/forms.py)."""
+"""What is typed on a job card (apps/jobs/forms.py), and its page's forms as one set
+(apps/jobs/card_forms.py)."""
 
 import time
+import uuid
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.forms import HiddenInput
+from django.forms import CharField, HiddenInput, formset_factory
 from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
+from apps.jobs.card_forms import CardForms, RowList, initial_of, lost_changes
 from apps.jobs.forms import (
     OTHER_STARTS_AT,
     CancelForm,
-    CardForms,
     JobCardForm,
     MileageField,
     NoChargeForm,
     OfficeJobCardForm,
+    RowForm,
     form_for,
-    initial_of,
 )
 from apps.jobs.models import ConcernStatus
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
@@ -666,6 +669,65 @@ def test_job_43_a_row_someone_else_added_after_the_page_opened_is_left_alone():
     assert forms.is_valid(), forms.problems()
     assert forms.concerns.saved_changes() == []
     assert forms.concerns.saved[0]["text"].value() == "Added by someone else"
+
+
+class NamedRow(RowForm):
+    """A row that another box than "text" names, so no list is tied to that one box."""
+
+    named_by = "name"
+
+    name = CharField(required=False)
+    price = CharField(required=False)
+
+
+def named_list(rows, data):
+    words = {"name": "", "price": "", "new_name": "", "new_price": ""}
+    new_rows = formset_factory(NamedRow, extra=1)
+    return RowList.of(rows, NamedRow, new_rows, "row", words, data={**list_data("rows"), **data})
+
+
+def boxes_of(key, name, price, *, was):
+    """What a page sends for a saved row that opened with this name and `was` as its price."""
+    prefix = f"row-{key}"
+    return {
+        f"{prefix}-name": name,
+        f"initial-{prefix}-name": name,
+        f"{prefix}-price": price,
+        f"initial-{prefix}-price": was,
+    }
+
+
+def test_job_43_a_list_knows_a_row_by_the_box_that_names_it():
+    shown = SimpleNamespace(pk=uuid.uuid7(), name="Front brake pads", price="100")
+    added_since = SimpleNamespace(pk=uuid.uuid7(), name="Front discs", price="200")
+
+    rows = named_list(
+        [shown, added_since], boxes_of(shown.pk, "Front brake pads", "150", was="100")
+    )
+
+    assert rows.is_valid()
+    assert rows.shown() == [shown.pk]
+    assert rows.saved_changes() == [(shown.pk, {"price": "150"})]
+    # The one that the page never showed opens with what it holds.
+    assert [rows.saved[1][box].value() for box in ("name", "price")] == ["Front discs", "200"]
+
+
+def test_job_35_a_new_row_is_one_only_with_the_box_that_names_it():
+    rows = named_list([], {"rows-0-name": "Shock absorbers", "rows-0-price": "900"})
+    assert rows.is_valid()
+    assert rows.new_rows() == [{"name": "Shock absorbers", "price": "900"}]
+
+    rows = named_list([], {"rows-0-price": "900"})
+    assert rows.is_valid()
+    assert rows.new_rows() == []
+
+
+def test_job_71_a_lost_change_is_told_by_the_box_that_names_its_row():
+    sent = boxes_of(uuid.uuid7(), "Front brake pads", "150", was="100")
+
+    (lost,) = lost_changes(sent, [], NamedRow, "row")
+
+    assert (lost.row, lost.typed) == ("Front brake pads", "")
 
 
 def test_every_box_of_a_list_has_a_name_for_a_screen_reader():

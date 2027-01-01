@@ -27,6 +27,7 @@ from apps.core.tests.page_reader import notices_of
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.jobs import views
 from apps.jobs.forms import SEARCH_MAX_LENGTH
+from apps.jobs.known_plate_selectors import cars_before_an_answered_save, what_the_answers_did
 from apps.jobs.models import (
     ConcernStatus,
     HoldReason,
@@ -35,7 +36,6 @@ from apps.jobs.models import (
     NumberCounter,
     StepKind,
 )
-from apps.jobs.selectors import cars_before_an_answered_save, what_the_answers_did
 from apps.jobs.services import end_as_settled, lock_job_card, put_on_hold
 from apps.jobs.tests.cards import visit
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
@@ -121,7 +121,7 @@ def test_board_1_the_home_page_is_the_live_board(client, office):
 
     html = client.get(HOME).text
 
-    assert '<h1 class="board-title" id="board-title">Live board</h1>' in html
+    assert '<h1 class="sr-only" id="board-title">Live board</h1>' in html
     assert "KL10AA1000" in html
 
 
@@ -217,7 +217,7 @@ def test_board_2_only_a_screen_reader_hears_the_first_groups_line_and_on_hold_ha
 
     html = client.get(HOME).text
 
-    assert '<h2 class="board-sr">Can be worked on <span class="num">2</span></h2>' in html
+    assert '<h2 class="sr-only">Can be worked on <span class="num">2</span></h2>' in html
     assert html.count('<h2 class="board-group') == 1
     on_hold = re.search(r'<h2 class="board-group board-group--hold">.*?</h2>', html)[0]
     assert "#circle-pause" in on_hold
@@ -271,11 +271,11 @@ def test_board_13_14_the_drawer_holds_each_concern_and_each_job_with_its_mark_an
     assert "Customer concerns" not in html
     assert ">Jobs<" in html
     assert "Job performed" not in html
-    assert 'Brake noise<span class="board-sr">, Working</span>' in html
-    assert 'Brake disc skim<span class="board-sr">, Done</span>' in html
+    assert 'Brake noise<span class="sr-only">, Working</span>' in html
+    assert 'Brake disc skim<span class="sr-only">, Done</span>' in html
     assert (
         '<span class="board-st is-not-done"></span><span class="board-item__text">'
-        'AC gas refill<span class="board-sr">, Not done</span>'
+        'AC gas refill<span class="sr-only">, Not done</span>'
     ) in html
     assert "No concerns or jobs yet." not in html
 
@@ -617,7 +617,7 @@ def test_board_32_the_status_line_says_how_many_cars_the_search_found(
 
     # In the page from the start, so a screen reader hears its words change; and in the
     # answer, out of band, so htmx puts them into that same line.
-    assert f'<p class="board-sr" id="board-found" role="status">{words}</p>' in page
+    assert f'<p class="sr-only" id="board-found" role="status">{words}</p>' in page
     assert f'<p id="board-found" hx-swap-oob="innerHTML">{words}</p>' in answer
 
 
@@ -974,7 +974,7 @@ def test_job_66_copy_ships_hidden_at_the_end_of_the_vins_row_for_every_role(clie
         # The VIN's name, its meter, then Copy at the row's far end, above the box.
         parts = ['id="job-vin-word"', "data-vin-meter", 'id="job-vin-copy"', 'name="vin"']
         assert [html.index(part) for part in parts] == sorted(html.index(part) for part in parts)
-        assert '<p class="job-sr" id="job-vin-copied" role="status"' in html
+        assert '<p class="sr-only" id="job-vin-copied" role="status"' in html
         assert '<p class="field__error" id="job-vin-not-copied" role="alert" hidden>' in html
 
 
@@ -1150,8 +1150,11 @@ def test_job_37_a_refused_row_shows_its_error_next_to_it(client, office):
 
     response = send_card(client, card, **{f"concern-{second.pk}-text": "OIL LEAK"})
 
+    html = response.text
     assert response.status_code == 200
-    assert "This is already on the card." in response.text
+    assert f'id="id_concern-{second.pk}-text_error">This is already on the card.</p>' in html
+    # And in the list over the form, by the words typed there (JOB-44).
+    assert "<li>Concern, OIL LEAK: This is already on the card.</li>" in html
     second.refresh_from_db()
     assert second.text == "AC not cooling"
 
