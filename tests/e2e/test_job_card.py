@@ -368,6 +368,8 @@ def test_job_47_a_tap_on_a_link_asks_on_our_own_card_and_stay_here_keeps_everyth
     completed = page.locator("a:visible", has_text="Completed").first
 
     note.fill("Brake pads replaced")
+    # The names for it may be there by now, over a phone's tab bar. They go once the box is left.
+    note.press("Tab")
     completed.click()
     expect(asks).to_be_visible()
     expect(asks).to_contain_text("If you leave this page, what you typed is lost.")
