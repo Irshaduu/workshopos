@@ -10,7 +10,7 @@ from django.db.models.lookups import LessThanOrEqual
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.models import BaseModel
+from apps.core.models import BaseModel, KeptForGood, KeptForGoodQuerySet
 from apps.core.text import tidy_name, tidy_spaces
 from apps.workshops.constraints import SameWorkshop
 
@@ -220,7 +220,11 @@ def phone_problem(phone):
     return ""
 
 
-class Letterhead(BranchModel):
+class LetterheadQuerySet(KeptForGoodQuerySet, BranchQuerySet):
+    """A saved version is never changed or removed, not even many at once (PROFILE-13)."""
+
+
+class Letterhead(KeptForGood, BranchModel):
     """What a branch prints at the top of its papers, as one save of the Workshop profile kept
     it (PROFILE-13, ADR-0040): the logo, the address, the phone, the email, and the contact a
     bill's foot names.
@@ -250,6 +254,8 @@ class Letterhead(BranchModel):
         _("contact's name"), max_length=CONTACT_NAME_MAX_LENGTH, blank=True
     )
     contact_phone = models.CharField(_("contact's phone"), max_length=PHONE_MAX_LENGTH, blank=True)
+
+    objects = LetterheadQuerySet.as_manager()
 
     class Meta(BranchModel.Meta):
         verbose_name = _("letterhead")
