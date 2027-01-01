@@ -52,7 +52,7 @@ workshopos/
 
 | App | Holds |
 |---|---|
-| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the Indian formats, how a typed number is read (ADR-0047), money with its one rule for rounding and the ways it is paid, a quantity's box and its words, a typed day, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
+| `core` | shared tools: the base model that gives every model its UUID7 key (ADR-0022), the guard of a record that is kept for good, the stamp of what a page showed, the Indian formats, how a typed number is read (ADR-0047), money with its one rule for rounding and the ways it is paid, a quantity's box and its words, a typed day, dates and the period filter (`docs/rules/period.md`), a list's search, its chips and its pages, a printed paper's PDF (ADR-0039) and a file's name, what htmx asks for, template helpers like the chip of a money day. No business rules. (Shared UI components live in `templates/components/` and `static/`.) |
 | `workshops` | the tenant: the workshop, its branches, the bases of every business model and the link check (ADR-0023, ADR-0028), saving a new record once, each branch's letterhead with its logo (ADR-0040), status, the module list and switches (ADR-0011) |
 | `accounts` | users, memberships, roles, platform staff, login security, devices (each browser's session, ADR-0027) |
 | `audit` | change history: deleted, edited, back-dated |
@@ -246,8 +246,8 @@ How each workshop's data stays its own: ADR-0023.
   `Change`, keeps a frozen copy of what changed, with who, when and why, and no link to
   the record, so it outlives the record. A service asks `money_change_refusal()`
   (`apps/audit/selectors.py`) first, whether this person may still change it (the edit
-  window), and before a delete also `money_day_refusal()`, whether they could type it
-  again on its day (CHANGE-21). It keeps the entry with `keep_change()`
+  window), and before a delete or a bill's cancel also `money_day_refusal()`, whether they
+  could type it again on its day (CHANGE-21). It keeps the entry with `keep_change()`
   (`apps/audit/services.py`) in the same transaction as the change, so one never commits
   without the other. A deleted record's entry keeps its figures with nothing after them,
   marked as a delete (CHANGE-8). A part bought from a shop has no edit window, because
@@ -260,9 +260,13 @@ How each workshop's data stays its own: ADR-0023.
   series of numbers. Every report, list figure and export reads the bills that are not
   cancelled, through `not_cancelled()`; a query that reads cancelled bills too says why on
   the line above (`# with cancelled: ...`), and `tests/test_queries.py` reads every query.
-  A cancelled bill keeps its number, so a branch's numbers have no gaps. The settle will
-  also write each bill's own lines and its total, which nothing changes after it
+  A cancelled bill keeps its number, so a branch's numbers have no gaps. The settle also
+  writes each bill's own lines and its total, and nothing changes them after it
   (ADR-0050).
+- **A yes is about what was seen:** a page that asks a person to confirm money, like the
+  settle box, sends back what it showed, in a few figures or as a stamp (`stamp_of()`,
+  `apps/core/stamps.py`). When that is no longer so, nothing is saved, and it is asked again
+  on what is true now (SETTLE-75, SHOP-52).
 - **Stock** (ADR-0046): the shelf changes only through `inventory`'s services, each
   change one stock movement: Came in, Used or Counted. A purchase's line, and later a
   job card's product, point down to theirs. How many are there and what one costs are

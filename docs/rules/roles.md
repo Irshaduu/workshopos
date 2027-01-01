@@ -100,8 +100,8 @@ checks its own line again, and its pages' marks follow it.
   (STOCK-14). v1's page of what each mechanic used, read only for every role,
   comes early after go-live (decided 2026-12-31).*
 - **ROLE-19** Office does the daily work and the money: all that Floor does,
-  and also bills and settling, a bill's cancel within the edit window
-  (SETTLE-60), No charge, the Follow-up list, the completed list with its
+  and also bills and settling, a bill's cancel within the edit window and the
+  back-date limit (SETTLE-60), No charge, the Follow-up list, the completed list with its
   undo, the live report, the read-only job card, pending and paid bills, the
   cashbook, salary and advances, estimates, car profiles, warranty claims,
   master lists, old bills, the stock with its products and counts, stock shops

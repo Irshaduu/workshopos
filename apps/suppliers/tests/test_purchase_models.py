@@ -6,14 +6,13 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, connection, transaction
-from django.db.migrations.executor import MigrationExecutor
+from django.db import IntegrityError, transaction
 from django.db.models import Value
 from django.utils import timezone
 
 from apps.audit.models import LABEL_MAX_LENGTH
 from apps.core.days import DAY_IN_THE_FUTURE, DAY_LONG_PAST
-from apps.core.tests.postgresql import refused_by_postgresql
+from apps.core.tests.postgresql import models_at, refused_by_postgresql
 from apps.inventory.tests.factories import ProductFactory, StockMovementFactory
 from apps.suppliers.models import (
     BILL_NUMBER_MAX_LENGTH,
@@ -72,13 +71,7 @@ def test_stock_25_what_is_owed_is_never_more_than_the_papers_total():
 
 def purchases_at(name):
     """The purchases as they stand at this migration, once the database went there."""
-    with connection.cursor() as cursor:
-        # What was just saved is checked now, or PostgreSQL lets no column change after it.
-        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-    executor = MigrationExecutor(connection)
-    executor.migrate([("suppliers", name)])
-    state = executor.loader.project_state([("suppliers", name)])
-    return state.apps.get_model("suppliers", "Purchase").objects
+    return models_at("suppliers", name).get_model("suppliers", "Purchase").objects
 
 
 TWO_DAYS, ONE_DATE = "0007_purchases_of_stock", "0008_one_date_for_a_purchase"

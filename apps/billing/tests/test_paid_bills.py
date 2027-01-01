@@ -233,8 +233,8 @@ def test_paid_8_the_figures_equal_the_rows_of_every_page(owner):
     figures = listing_of(owner).figures
 
     assert len(rows) == BILLS_PAGE_SIZE + 5
-    assert figures.total == sum(row.total for row in rows)
-    assert figures.net == sum(row.net for row in rows)
+    assert figures.total == sum(row.bill.total for row in rows)
+    assert figures.net == sum(row.bill.net for row in rows)
     assert figures.discount == sum(row.bill.discount for row in rows)
 
 
@@ -335,7 +335,7 @@ def test_paid_10_each_row_has_its_total_net_and_payments_in_the_boxs_order(owner
 
     (row,) = listing_of(owner).rows
 
-    assert (row.total, row.net) == (Decimal("43000.00"), Decimal("40000.00"))
+    assert (row.bill.total, row.bill.net) == (Decimal("43000.00"), Decimal("40000.00"))
     assert [payment.method for payment in row.payments] == ["cash", "upi"]
 
 
@@ -603,6 +603,7 @@ def cancelled_bill_of(place, paid="40000", discount="3000", **more):
     more.setdefault("job_card__status", JobCardStatus.COMPLETED)
     bill = bill_of(
         place,
+        total=Decimal(paid) + Decimal(discount),
         discount=Decimal(discount),
         cancelled_at=at(TODAY, hour=11),
         cancelled_by=place.by,
@@ -629,12 +630,12 @@ def test_paid_25_a_cancelled_bill_keeps_its_row_but_counts_in_nothing(owner):
     )
 
 
-def test_paid_25_a_cancelled_rows_total_comes_from_its_own_rows_not_its_card(owner):
+def test_paid_25_a_cancelled_rows_total_is_its_own_not_its_cards(owner):
     cancelled_bill_of(owner, paid="30000", discount="13000", job_card__labour=Decimal("99999"))
 
     (row,) = listing_of(owner).rows
 
-    assert (row.total, row.net) == (Decimal("43000.00"), Decimal("30000.00"))
+    assert (row.bill.total, row.bill.net) == (Decimal("43000.00"), Decimal("30000.00"))
 
 
 def test_paid_25_the_search_finds_a_cancelled_bill_by_its_number(owner):

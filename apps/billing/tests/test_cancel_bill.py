@@ -15,17 +15,17 @@ from django.apps import apps as django_apps
 from django.db import connection, transaction
 from django.http import Http404
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from apps.accounts.models import Role
 from apps.audit.services import PastTheWindow
+from apps.audit.tests.factories import AuditSettingsFactory
 from apps.billing.models import Bill, BillCounter
 from apps.billing.selectors import (
     BOXES,
     bill_figures,
     bill_of,
     cancelled_bills_of,
-    cancelled_total,
-    payments_of,
 )
 from apps.billing.services import (
     BillCancelled,
@@ -38,11 +38,11 @@ from apps.billing.tests.conftest import (
     payments,
     refused,
     settled,
+    settled_by_an_owner_for,
     settled_hours_ago,
 )
 from apps.core.tests.postgresql import wait_for_a_lock
 from apps.jobs.models import JobCard, JobCardStatus, StepKind
-from apps.jobs.selectors import bill_total
 from apps.workshops.tests.factories import BranchFactory
 
 pytestmark = pytest.mark.django_db
@@ -162,6 +162,53 @@ def test_settle_60_an_owner_may_cancel_at_any_time(owner):
     _bill, changed = owner.cancel(card)
 
     assert changed
+
+
+def test_settle_60_change_21_office_never_cancels_a_bill_of_a_day_it_may_not_settle_it_on_again(
+    office,
+):
+    owner, card = settled_by_an_owner_for(office, 10)
+    bill = office.bill_of(card)
+
+    with pytest.raises(PastTheWindow) as too_far:
+        office.cancel(card)
+
+    assert too_far.value.words == (
+        f"Dated {date_format(bill.date)}. Office can cancel a bill only up to 3 days back. "
+        "Ask an owner."
+    )
+    assert not office.bill_of(card).is_cancelled
+    assert fresh(card).is_settled
+    # Only its payments keep the day, so Office may still change those (CHANGE-21).
+    _bill, change = office.change(card, cash="39000")
+    assert change.moved
+    assert owner.cancel(card)[1]
+
+
+def test_settle_60_change_21_office_cancels_a_bill_of_the_last_day_it_may_settle_on(office):
+    _owner, card = settled_by_an_owner_for(office, 3)
+
+    assert office.cancel(card)[1]
+    # And so it settles the card again on that day.
+    day = timezone.localdate() - timedelta(days=3)
+    assert office.settle(fresh(card), paid_on=day).date == day
+
+
+def test_settle_60_change_18_the_days_are_the_workshops_own(office):
+    AuditSettingsFactory(workshop=office.workshop, back_date_days=1)
+    _owner, card = settled_by_an_owner_for(office, 2)
+
+    with pytest.raises(PastTheWindow, match="Office can cancel a bill only up to 1 day back."):
+        office.cancel(card)
+
+
+def test_settle_60_office_past_the_window_and_the_days_reads_the_window(office):
+    """One reason is enough, and the window holds for Change payments too."""
+    _owner, card = settled_by_an_owner_for(office, 10)
+    settled_hours_ago(card, 30)
+
+    with pytest.raises(PastTheWindow, match="^Settled 30 hours ago."):
+        office.cancel(card)
 
 
 # The reason, and sends that come again or late (SETTLE-61 to SETTLE-63).
@@ -292,7 +339,6 @@ def test_settle_63_an_old_change_box_changes_nothing_while_the_card_waits(office
             payments={"upi": Decimal("40000")},
             opening={box: opened[box] for box in BOXES},
             reason="UPI, not cash",
-            total_seen=Decimal("43000"),
         )
 
     assert payments(first) == {"cash": Decimal("40000.00")}
@@ -354,27 +400,12 @@ def test_settle_65_a_cancelled_bill_keeps_its_total_when_its_card_changes(office
     JobCard.objects.filter(pk=card.pk).update(labour=Decimal("50000"))
 
     (row,) = cancelled_bills_of(office.workshop, office.branch, card)
-    assert (row.total, row.bill.discount, row.net) == (
+    assert (row.bill.total, row.bill.discount, row.bill.net) == (
         Decimal("43000.00"),
         Decimal("3000.00"),
         Decimal("40000.00"),
     )
     assert [payment.method for payment in row.payments] == ["cash"]
-
-
-def test_settle_65_every_bill_not_cancelled_totals_its_payments_plus_its_discount(office):
-    cards = [
-        settled(office, cash="40000"),
-        settled(office, cash="20000", upi="23000"),
-        settled(office, card="1"),
-    ]
-    office.change(cards[0], cash="30000", upi="5000")
-    office.change(cards[2], bank_transfer="42999.99")
-
-    for bill in Bill.objects.for_workshop(office.workshop).not_cancelled():
-        assert bill_total(office.workshop, bill.job_card) == cancelled_total(
-            bill, payments_of(office.workshop, bill)
-        )
 
 
 def test_settle_66_a_cards_cancelled_bills_come_newest_first_with_who_cancelled_each(office):

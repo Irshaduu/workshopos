@@ -111,7 +111,7 @@ reads it first.
   `.for_workshop(workshop).for_branch(branch)`, with the page's
   `request.branch` (ADR-0028). One that truly spans branches says why
   (`# not for_branch: ...`). The same test reads them.
-- **A query on bills or their payments says which bills it reads:**
+- **A query on bills, their lines or their payments says which bills it reads:**
   `.not_cancelled()` for every report, total and list figure, `.cancelled()` for
   only the cancelled ones, or `# with cancelled: ...` and why, on the query's lines
   or the line above (ADR-0043). The same test reads them.
@@ -217,10 +217,10 @@ reads it first.
   send after someone else changed the record is refused whole, never merged box by box,
   because a person confirms money as a whole (SETTLE-52). A cancelled bill asks the same,
   and keeps no Change: the bill keeps its cancel itself, and never changes again (SETTLE-64,
-  ADR-0043). A delete asks `money_day_refusal()` too, because money that was wrong is typed
-  again on its day (CHANGE-21). A part bought from a shop is a purchase: it keeps its Change,
-  and asks nothing first, because no edit window holds it, unless it is at Cash purchase
-  (CHANGE-19).
+  ADR-0043). A delete and a bill's cancel ask `money_day_refusal()` too, because money that was
+  wrong is typed again on its day (CHANGE-21). A part bought from a shop is a purchase: it keeps
+  its Change, and asks nothing first, because no edit window holds it, unless it is at Cash
+  purchase (CHANGE-19).
 - **A calculation rounds on purpose before it saves.** PostgreSQL rounds a third
   decimal with no error. Saving a plain amount refuses a float or a third decimal,
   but an expression like `F("amount") * Decimal("1.18")` goes straight to PostgreSQL. One
@@ -249,6 +249,10 @@ reads it first.
   stored only when measured slowness needs it, with a test that it equals its
   rows. A settled bill's total and its lines are the exception: they are
   written once, as a record of what was agreed, and never change (ADR-0050).
+- **A record that is written once and never changes builds on `KeptForGood`**
+  (`apps/core/models.py`), and its manager on `KeptForGoodQuerySet`, like a change to money, a
+  line of a bill and a letterhead's version, so no code changes or removes one by mistake. A
+  test checks every such model.
 - **Stock changes only through `inventory`'s services** (ADR-0046), each change one
   stock movement. A purchase's line in `suppliers`, and a job card's shelf part, point
   down to theirs, and write it in the same transaction.

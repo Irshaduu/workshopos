@@ -1,7 +1,7 @@
 {% load i18n static %}
 {% comment %}
 One cancelled bill of this job card (SETTLE-66): one line with who cancelled it, when and why,
-and behind a tap what it said, read from its own rows, never from the job card, which may have
+and behind a tap what it said, as the bill itself keeps it, never from the job card, which may have
 changed since (SETTLE-65). A cancelled bill has no page of its own and no PDF. A row of Paid
 bills opens this page at its line (PAID-25).
 {% endcomment %}
@@ -13,14 +13,14 @@ bills opens this page at its line (PAID-25).
   </summary>
   <dl class="bill-sum bill-cancelled__said">
     <div class="bill-sum__row"><dt>{% translate "Date paid" %}</dt><dd>{{ row.bill.date }}</dd></div>
-    <div class="bill-sum__row"><dt>{% translate "Total" %}</dt><dd>&#8377; {{ row.total|floatformat:"2g" }}</dd></div>
+    <div class="bill-sum__row"><dt>{% translate "Total" %}</dt><dd>&#8377; {{ row.bill.total|floatformat:"2g" }}</dd></div>
     {% for payment in row.payments %}
       <div class="bill-sum__row bill-sum__row--paid"><dt>{{ payment.get_method_display }}</dt><dd>&#8377; {{ payment.amount|floatformat:"2g" }}</dd></div>
     {% endfor %}
     {% if row.bill.discount %}
       <div class="bill-sum__row"><dt>{% translate "Discount" %}</dt><dd>&#8377; {{ row.bill.discount|floatformat:"2g" }}</dd></div>
     {% endif %}
-    <div class="bill-sum__row bill-sum__row--net"><dt>{% translate "Net" %}</dt><dd>&#8377; {{ row.net|floatformat:"2g" }}</dd></div>
+    <div class="bill-sum__row bill-sum__row--net"><dt>{% translate "Net" %}</dt><dd>&#8377; {{ row.bill.net|floatformat:"2g" }}</dd></div>
   </dl>
   <p class="bill-cancelled__who">{% blocktranslate with who=row.bill.settled_by.shown_name when=row.bill.settled_at %}Settled by {{ who }}, {{ when }}.{% endblocktranslate %}</p>
 </details>

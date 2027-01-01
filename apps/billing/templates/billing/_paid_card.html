@@ -16,7 +16,7 @@ static/js/paint.js.
     <span class="car-card__when"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#calendar"></use></svg><span class="sr-only">{% translate "Paid on" %} </span>{{ row.bill.date }}</span>
   </p>
   <div class="bill-card__money">
-    <p class="bill-card__side"><span>{% translate "Total" %} <span class="num">&#8377; {{ row.total|floatformat:"-2g" }}</span></span>{% if row.bill.is_cancelled %}<span><span class="badge badge--danger">{% translate "Cancelled" %}</span></span>{% else %}<span>{% for payment in row.payments %}{{ payment.get_method_display }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</p>
-    <p class="bill-card__end"><span class="bill-card__word">{% translate "Net" %}</span><span class="bill-card__amount num">&#8377; {{ row.net|floatformat:"-2g" }}</span></p>
+    <p class="bill-card__side"><span>{% translate "Total" %} <span class="num">&#8377; {{ row.bill.total|floatformat:"-2g" }}</span></span>{% if row.bill.is_cancelled %}<span><span class="badge badge--danger">{% translate "Cancelled" %}</span></span>{% else %}<span>{% for payment in row.payments %}{{ payment.get_method_display }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</p>
+    <p class="bill-card__end"><span class="bill-card__word">{% translate "Net" %}</span><span class="bill-card__amount num">&#8377; {{ row.bill.net|floatformat:"-2g" }}</span></p>
   </div>
 </article>

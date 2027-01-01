@@ -16,9 +16,9 @@ A record with a branch that truly spans branches says # not for_branch: and why.
 A form's link field queries by itself too, with no code of ours to read, so the
 forms are checked as well: each link field starts empty.
 
-A query on bills or their payments also says which bills it reads (SETTLE-69,
-ADR-0043): not_cancelled(), which every report, total and list figure reads, or
-cancelled(), or # with cancelled: and why it reads both.
+A query on bills, their lines or their payments also says which bills it reads
+(SETTLE-69, ADR-0043): not_cancelled(), which every report, total and list figure
+reads, or cancelled(), or # with cancelled: and why it reads both.
 """
 
 import ast
@@ -353,7 +353,7 @@ def test_a_line_that_does_not_really_say_why_is_caught(source):
 # Which bills: every query on a sale's records says which bills it reads (SETTLE-69).
 
 #: The records of a sale, whose queries choose which bills they read.
-SALES = {"Bill", "Payment"}
+SALES = {"Bill", "BillLine", "Payment"}
 #: The choices: the bills that count, or only the cancelled ones.
 WHICH_BILLS = {"not_cancelled", "cancelled"}
 #: What a query that reads both says on its line or the line above, with why.
@@ -393,7 +393,7 @@ def which_bills_problems(source):
     return sorted(found)
 
 
-def test_every_query_on_bills_or_payments_says_which_bills_it_reads():
+def test_every_query_on_bills_their_lines_or_payments_says_which_bills_it_reads():
     found = [
         f"{path.relative_to(settings.BASE_DIR)}:{number}: {what}"
         for path in scanned_files()
@@ -414,6 +414,7 @@ def test_every_query_on_bills_or_payments_says_which_bills_it_reads():
         "models.Bill.objects.for_workshop(w).for_branch(b)",
         "get_object_or_404(Bill.objects.for_workshop(w).for_branch(b), pk=1)",
         "Payment.objects.for_workshop(w).filter(bill=b)",
+        "BillLine.objects.for_workshop(w).filter(bill=b)",
         "Prefetch('payments', queryset=Payment.objects.for_workshop(w))",
         "bills = Bill.objects",
         # No reason, the workshop's word, and a reason too far above.
@@ -433,6 +434,7 @@ def test_a_query_on_bills_that_does_not_say_which_is_caught(source):
         "Bill.objects.for_workshop(w).for_branch(b).filter(a=1).cancelled().first()",
         "bills = (\n    Bill.objects.for_workshop(w)\n    .for_branch(b)\n    .not_cancelled()\n)",
         "Payment.objects.for_workshop(w).not_cancelled().filter(bill=b)",
+        "BillLine.objects.for_workshop(w).not_cancelled().filter(bill=b)",
         "# with cancelled: a key names one bill\nBill.objects.for_workshop(w).filter(pk=k)",
         "Bill.objects.for_workshop(w).filter(pk=k)  # with cancelled: a key names one bill",
         "Bill.objects.none()",

@@ -39,11 +39,10 @@ the discount, and the bill is final.
 - **SETTLE-2** While the job card has not ended, open or completed, its bill is a preview: its
   page says Preview, it has no number, and it changes with the card. It becomes final when it
   is settled. Its paper never says Preview (PRINT-13). *New (ADR-0030).*
-- **SETTLE-3** The total is worked out from the bill's rows each time it is read: the
-  labour charge today, and the parts later. It is never typed, and never stored beside the
-  rows. *v1, changed: v1 stored the total beside its rows and kept the two equal by hand. With
-  the bill's own lines (SETTLE-74), this is so for a preview alone: a settled bill keeps the
-  total it was settled with.*
+- **SETTLE-3** A preview's total is worked out from its rows each time it is read: the labour
+  charge today, and the parts later. It is never typed, and never stored. A settled bill keeps
+  the total it was settled with, beside its own lines (SETTLE-74). *v1, changed: v1 stored the
+  total beside rows that could still change, and kept the two equal by hand.*
 - **SETTLE-4** A cancelled or No charge job card has no bill, so its menu has no Bill
   (JOB-65), its bill's address opens the job card, and its PDF is not found. One that ended so
   after its bill was cancelled (SETTLE-59) shows, at its bill's address, only that bill's line
@@ -149,7 +148,8 @@ the discount, and the bill is final.
   charge (with Job amounts, a price) on the job card, or, if the visit is free, end it with No
   charge, with a button that opens No charge's question on the job card (NOCHARGE-4). *New.*
 - **SETTLE-19** The discount is the total less the payments. It is saved on the bill as
-  its own amount, before tax, and it may be 0. *v1: `discount_amount`.*
+  its own amount, before tax, and it may be 0. It is always less than the total, because a
+  customer paid something (SETTLE-16), and PostgreSQL holds that. *v1: `discount_amount`.*
 - **SETTLE-20** The discount is shown before it is saved. A settle with a discount answers
   first with a check: the total, each payment, the discount and the net, with two buttons,
   Go back and Settle bill. A settle with no discount saves at once. The server works this
@@ -183,16 +183,19 @@ the discount, and the bill is final.
   paid: a box brought back by Back, sent again with other figures, is refused like a settle
   sent from another page after the bill was settled, saying who settled it and when. A repeat
   after the bill was cancelled settles nothing (SETTLE-63). *New.*
-- **SETTLE-26** The settle box sends the total it showed, and so does the check. If the job
-  card changed the total since then, the settle is refused and the box shows the new total,
-  so a discount is never worked out on a total nobody saw. A send that says no total is
-  refused the same way. *New. With the bill's own lines, SETTLE-75 takes its place.*
-- **SETTLE-75** The settle box, and so the check, sends a mark of all that its bill showed: the
+- **SETTLE-26** Went with ADR-0050: the settle box sent only the total it showed, and now it
+  sends a stamp of its whole bill (SETTLE-75).
+- **SETTLE-75** The settle box, and so the check, sends a stamp of all that its bill showed: the
   jobs and the parts with their figures, the total, and the names, the plate and the mileage
-  that the bill will keep. When any of it changed since, nothing is saved, and the box opens
-  again on the bill as it is now. So a job with 500 more beside a part with 500 less is seen
-  too, though the total is the same. A send with no mark is refused the same way. *New
-  (ADR-0050). Built with the bill's own lines (Phase 6).*
+  that the bill will keep. The stamp is a few letters, other ones when anything of it is
+  another. When any of it changed since, nothing is saved, and the box opens again on the bill
+  as it is now, with what was typed: "This bill changed while you were settling, so nothing was
+  saved. Its total is now 45,000.00. Close this box to look at the bill, then check the payments
+  and settle again." So a job with 500 more beside a part with 500 less is seen too, though the
+  total is the same. A box that comes back for a slip says it as well, and a send with no stamp
+  is refused the same way. A bill that comes to 0 by now has no box to open (SETTLE-18), so a
+  notice says "Nothing was saved." What the bill does not keep, like a job that is not done or
+  the customer's number, never stops a settle. *New (ADR-0050).*
 - **SETTLE-27** A job card's save sent after the card was settled, like from a tablet left
   open, is refused, and nothing is saved. *New, like JOB-51.*
 
@@ -226,23 +229,27 @@ the discount, and the bill is final.
 ## The frozen copy
 
 - **SETTLE-34** A settled bill keeps its own copy of what it prints about the customer and
-  the car: the customer's name, the car's brand and model, and the plate the job card came
-  with. A later change to those records, like a name fixed on another card, the car's next
-  visit, a renamed brand (Master lists, Phase 6), a customer's request to delete their data,
-  or a plate changed on the job card after its bill was cancelled (SETTLE-59), never changes a
-  settled bill. The mileage is already the visit's own (JOB-22). *New. The plate was added
-  with Cancel bill (ADR-0043), because a cancel opens the job card to changes. The bill's own
-  lines, its total and its mileage join the copy with SETTLE-74.*
+  the car: the customer's name, the car's brand and model, the plate the job card came with,
+  and the visit's mileage (JOB-22). A later change to those records, like a name fixed on
+  another card, the car's next visit, a renamed brand (Master lists, Phase 6), a customer's
+  request to delete their data, or a plate changed on the job card after its bill was cancelled
+  (SETTLE-59), never changes a settled bill. *New. The plate was added with Cancel bill
+  (ADR-0043), because a cancel opens the job card to changes, and the mileage with the bill's
+  own lines (ADR-0050).*
 - **SETTLE-35** A preview reads the records as they are now. A settled bill reads only its
-  copy, and with SETTLE-74 its own lines. *New.*
+  copy and its own lines (SETTLE-74), and nothing of its job card but that card's number.
+  *New.*
 - **SETTLE-74** A settled bill keeps its own lines: each done job with its amount, and each part
-  with its words as they print, how many, the price of one and the amount. It also keeps its
-  total and the mileage. The settle writes them once, and nothing changes them: not a change on
-  the job card after its bill was cancelled (SETTLE-59), not another word for a category
-  (STOCK-2), and not what is put right on a part's shop side (PART-11). The lines add up to the
-  total, and so do the payments with the discount; a test holds both. *New (ADR-0050): until
-  then a bill reads its jobs, its labour charge and its mileage from its job card, so a
-  cancelled one forgets them when the card changes. Built with the bill's own lines (Phase 6).*
+  with its words as they print, how many, the customer's price for one, and the amount. It also
+  keeps its total. The settle writes them once, and nothing changes them: not a change on the
+  job card after its bill was cancelled (SETTLE-59), not another word for a category (STOCK-2),
+  and not what is put right on a part's shop side (PART-11). The lines add up to the total, and
+  so do the payments with the discount; a test holds both. Until each job has its amount
+  (JOB-73), the first job's line has the whole labour charge, because a bill prints only the
+  sum. With no job done, the charge has a line of its own with no words, and nothing prints for
+  it. *New (ADR-0050): before it, a bill read its jobs, its labour charge and its mileage from
+  its job card, so a cancelled one forgot them when the card changed. The first parts come with
+  the parts (Phase 6).*
 
 ## The settled job card
 
@@ -263,11 +270,11 @@ the discount, and the bill is final.
   anything else is cancelled, and its job card is put right and settled again (SETTLE-56,
   SETTLE-59). *v1: settling a paid bill again, the Financial Lock, and `delete_window`.*
 - **SETTLE-39** Change payments opens the settle box with the payments and the date paid
-  as saved, and a box for why. The same rules hold (SETTLE-15 to SETTLE-20, SETTLE-26): the
-  discount becomes the total less the new payments, and a change that leaves a discount
-  answers first with the check, which also shows what each changed figure was. The date
-  paid follows SETTLE-54. *v1, changed: v1 settled a paid bill again, with no check and no
-  reason.*
+  as saved, and a box for why. The same rules hold (SETTLE-15 to SETTLE-20): the discount
+  becomes the bill's total, which never moves (SETTLE-74), less the new payments, and a change
+  that leaves a discount answers first with the check, which also shows what each changed
+  figure was. The date paid follows SETTLE-54. *v1, changed: v1 settled a paid bill again, with
+  no check and no reason.*
 - **SETTLE-40** A settled job card is never opened for a change while its bill stands. *v1,
   changed: v1 could unlock one for a save, and until 2026-12-31 this rule planned the same, as
   Change job card. It would move stock and shop money under a paid bill, for mistakes that
@@ -310,11 +317,11 @@ the discount, and the bill is final.
   payments or the date paid is put right with Change payments, which keeps the number
   (SETTLE-39). *New (ADR-0043). v1, changed: v1 had no Cancel, and Office settled the bill
   again with 0.*
-- **SETTLE-57** A cancelled bill keeps its number, its date paid, its payments, its discount,
-  its frozen copy (SETTLE-34) and who settled it and when, and shows as Cancelled, with who
-  cancelled it, when and why. It is final: never changed, cancelled again or brought back.
-  *New (ADR-0043). v1, changed: v1 emptied the card's money, so nothing of the bill was
-  left.*
+- **SETTLE-57** A cancelled bill keeps its number, its date paid, its own lines with their
+  total (SETTLE-74), its payments, its discount, its frozen copy (SETTLE-34) and who settled it
+  and when, and shows as Cancelled, with who cancelled it, when and why. It is final: never
+  changed, cancelled again or brought back. *New (ADR-0043). v1, changed: v1 emptied the card's
+  money, so nothing of the bill was left.*
 - **SETTLE-58** A cancelled bill counts in nothing: no figure of a list, no discount audit,
   no report and no money total (SETTLE-69). *New (ADR-0043).*
 - **SETTLE-59** A cancel sends its job card back to the Completed list, open to changes, with
@@ -329,11 +336,14 @@ the discount, and the bill is final.
   because the undo changes what the visit was.*
 - **SETTLE-60** Office may cancel a bill within the edit window, which starts when the bill
   was settled; after that only an owner may (CHANGE-9 to CHANGE-12). Office past it sees why,
-  in place of Cancel bill (SETTLE-46). Cancel bill is its own permission, so a role added
-  later may settle without cancelling. *v1: the same window for settling again with 0. With the
-  bill's own lines (Phase 6), Office also needs a bill whose day it may still date money on
-  (CHANGE-21), because its job card is settled again on that day: a bill that an owner settled
-  today for a day 10 days back is an owner's to cancel (decided 2026-12-31).*
+  in place of Cancel bill (SETTLE-46). Office also needs a bill whose day it may still date
+  money on (CHANGE-21), because its job card is settled again on that day: a bill that an owner
+  settled today for a day 10 days back is an owner's to cancel. Its page then says "Dated 22 Dec
+  2026. Office can cancel a bill only up to 3 days back. Ask an owner." Change payments stays: a
+  change may keep the day, or move it with a reason that is kept (SETTLE-54), and the bill is
+  then judged by its new day, on which Office can settle it again. Cancel bill is its own
+  permission, so a role added later may settle without cancelling. *v1: the same window for
+  settling again with 0. The day is new (decided 2026-12-31).*
 - **SETTLE-61** Cancel bill is the last row of the bill's menu, in red, after a thin line. It
   asks first, on a card over the page: what Cancel bill is for and what it does, that the
   payments alone are put right with Change payments, and a reason that must be typed, up to
@@ -351,11 +361,10 @@ the discount, and the bill is final.
   figure, and who, when and why, and it never changes again. The change history page reads
   cancelled bills from the bills (CHANGE-8). *New (ADR-0043), as for back-dated money
   (CHANGE-17).*
-- **SETTLE-65** A cancelled bill's total is its payments plus its discount, read from its own
-  rows, never from its job card, which may change after the cancel. A settled bill's total
-  always equals its payments plus its discount (SETTLE-19, SETTLE-39), and a test holds it,
-  so the total is still never stored (SETTLE-3). *New (ADR-0043). With the bill's own lines,
-  it is the total that the bill keeps (SETTLE-74).*
+- **SETTLE-65** A cancelled bill's total is the one it keeps (SETTLE-74), never what its job
+  card comes to, which may change after the cancel. A bill's total always equals its payments
+  plus its discount (SETTLE-19, SETTLE-39), cancelled or not, and a test holds it. *New
+  (ADR-0043). Until a bill kept its total, those two added up were a cancelled one's.*
 - **SETTLE-66** The bill page of a job card with a cancelled bill says so, in one line for
   each, newest first, like "INV-26-27-0045 was cancelled by Office on 13 Dec 2026, 10:30
   AM: wrong car", with what it said behind a tap: the date paid, the total, the discount, the net,
@@ -373,8 +382,8 @@ the discount, and the bill is final.
   (NOCHARGE-1). *New (ADR-0043).*
 - **SETTLE-69** Every report, list figure and export reads the same bills, through one
   rule: a bill not cancelled counts, and a cancelled one is listed with its number, marked
-  Cancelled, and counts in nothing. Every query on bills or their payments says which it
-  reads, and a test reads every query (`tests/test_queries.py`). *New (ADR-0043).*
+  Cancelled, and counts in nothing. Every query on bills, their lines or their payments says
+  which it reads, and a test reads every query (`tests/test_queries.py`). *New (ADR-0043).*
 - **SETTLE-70** In each branch and financial year, the bill numbers run from 0001 to the
   last one given, with no gap: a cancelled bill keeps its number, and a settle that fails
   uses none (SETTLE-29). A test holds it. *New.*
@@ -400,9 +409,10 @@ the discount, and the bill is final.
 
 ## Left out for now
 
-- The bill's own lines (SETTLE-74, SETTLE-75), each job's amount, and then the parts, with what
-  they stop and name before settling (SETTLE-55, SETTLE-71 to SETTLE-73, SETTLE-76): the next
-  steps of Phase 6.
+- Each job's amount, and then the parts, with what they stop and name before settling
+  (SETTLE-55, SETTLE-71 to SETTLE-73, SETTLE-76): the next steps of Phase 6.
+- What a cancelled bill was for, among what its line says (SETTLE-66): it keeps its own lines, so
+  they can show there when someone asks.
 - The alerts for a large discount, a changed bill, a cancelled bill and a back-dated
   payment: with the bell (Phase 6). The large discount line comes first, with the discount
   audit (PAID-14).

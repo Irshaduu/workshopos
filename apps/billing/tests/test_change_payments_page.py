@@ -35,7 +35,7 @@ def address(name, card):
 
 def change_box(client, card):
     """The bill page, the change box's address, and what the box sends as it came, with its
-    Change payments pressed, which sends the total the box shows (SETTLE-26)."""
+    Change payments pressed."""
     html = client.get(address("billing:bill", card)).text
     action = re.search(r'id="change-form" method="post" action="([^"]+)"', html)[1]
     reader = FormReader("change-form")
@@ -61,7 +61,6 @@ def test_settle_38_a_settled_bill_offers_change_payments_as_saved(client, office
     assert sent["upi"] == sent["initial-upi"] == ""
     assert sent["paid_on"] == sent["initial-paid_on"] == timezone.localdate().isoformat()
     assert sent["reason"] == ""
-    assert sent["seen"] == "43000.00"
     assert "Why are you changing this bill?" in html
     assert "Kept in the change history, with what it was." in html
     assert 'id="change-box" aria-labelledby="change-title" data-open-now' not in html
@@ -96,16 +95,29 @@ def test_settle_39_a_change_that_leaves_a_discount_answers_with_the_check_and_wh
     assert "Discount &#8377; 4,000.00" in html
     for was in ("40,000.00", "0.00", "3,000.00"):
         assert f"was &#8377; {was}" in html
-    assert 'form="change-form" name="checked" value="43000.00"' in html
+    assert 'form="change-form" name="checked" value="yes"' in html
     assert 'id="change-box" aria-labelledby="change-title" data-open-now' not in html
     assert not changes(office).exists()
+
+
+def test_settle_39_the_check_says_that_a_bill_paid_in_full_had_no_discount(client, office):
+    card = settled(office, cash="43000")
+
+    html = send(client, card, cash="40000").text
+
+    rows = re.findall(r"<dt>(\w+)</dt><dd>&#8377; ([\d,.]+)<span[^>]*>was &#8377; ([\d,.]+)<", html)
+    assert rows == [
+        ("Cash", "40,000.00", "43,000.00"),
+        ("Discount", "3,000.00", "0.00"),
+        ("Net", "40,000.00", "43,000.00"),
+    ]
 
 
 def test_settle_39_the_checks_button_saves_with_its_notice(client, office):
     card = settled(office, cash="40000")
     number = office.bill_of(card).number
 
-    response = send(client, card, cash="20000", upi="19000", checked="43000.00")
+    response = send(client, card, cash="20000", upi="19000", checked="yes")
 
     assert response.url == address("billing:bill", card)
     assert notices_of(response) == [

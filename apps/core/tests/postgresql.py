@@ -1,9 +1,11 @@
-"""What the tests of every app share about PostgreSQL's own checks and locks."""
+"""What the tests of every app share about PostgreSQL's own checks and locks, and about running a
+migration."""
 
 import time
 
 import pytest
 from django.db import IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
 
 
 def refused_by_postgresql(make, constraint=None):
@@ -32,3 +34,18 @@ def wait_for_a_lock(count=1, seconds=10):
                 return
             time.sleep(0.05)
     raise AssertionError(f"{count} sessions never waited for a lock.")
+
+
+def models_at(app, migration):
+    """An app's models as they stand at this migration, once the database went there, back or
+    forth: models_at("billing", "0003_cancel_bill").get_model("billing", "Bill").
+
+    Every check of a link is made at once here. A real run leaves them to its end, and then stops at
+    a table that the same migration filled and changes after that. So a migration that fills rows is
+    also run for real, on a database with rows saved before it."""
+    with connection.cursor() as cursor:
+        # What was just saved is checked now, or PostgreSQL lets no column change after it.
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    executor = MigrationExecutor(connection)
+    executor.migrate([(app, migration)])
+    return executor.loader.project_state([(app, migration)]).apps

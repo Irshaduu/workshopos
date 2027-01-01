@@ -14,7 +14,7 @@ back to the audit as it was (PAID-11).
     <span class="bill-card__by">{% blocktranslate with who=row.bill.settled_by.shown_name %}Settled by {{ who }}{% endblocktranslate %}</span>
   </p>
   <div class="bill-card__money">
-    <p class="bill-card__side"><span>{% translate "Total" %} <span class="num">&#8377; {{ row.total|floatformat:"-2g" }}</span></span><span>{% translate "Net" %} <span class="num">&#8377; {{ row.net|floatformat:"-2g" }}</span></span></p>
+    <p class="bill-card__side"><span>{% translate "Total" %} <span class="num">&#8377; {{ row.bill.total|floatformat:"-2g" }}</span></span><span>{% translate "Net" %} <span class="num">&#8377; {{ row.bill.net|floatformat:"-2g" }}</span></span></p>
     <p class="bill-card__end"><span class="bill-card__word">{% translate "Discount" %}</span><span class="bill-card__amount"><span class="num">&#8377; {{ row.bill.discount|floatformat:"-2g" }}</span><span class="bill-card__share num">{% if row.share %}{% blocktranslate with share=row.share %}{{ share }}%{% endblocktranslate %}{% else %}{% translate "under 1%" %}{% endif %}</span></span></p>
   </div>
 </article>

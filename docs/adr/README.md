@@ -36,7 +36,7 @@ costs.
 | [0029](0029-money.md) | Money: one column and one box for every amount | Accepted; its line on commas is replaced by 0047 |
 | [0030](0030-cars-customers-and-the-job-card.md) | Cars and customers as records, and a job card that keeps its visit | Accepted; a car's customer leaves a cancelled card out (JOB-29); a box of money that moved is refused with 0051, and a part's line has its own branch with 0052 |
 | [0031](0031-known-plate.md) | Known plate: which car a plate names, and a save that asks first | Accepted; a plate of today also asks over another VIN, and a card says what to check (KNOWN-13, KNOWN-20) |
-| [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted; a cancelled bill reads its total from its own rows with 0043; a settled bill keeps its lines and its total, and Change job card is never built, with 0050 |
+| [0032](0032-settle-bill.md) | Settle bill: the bill's shape, and who may date or change money | Accepted; Cancel bill is built with 0043; a settled bill keeps its lines and its total, a settle compares all that it showed, and Change job card is never built, with 0050 |
 | [0033](0033-browser-tests.md) | Browser tests: Playwright for Python, in Chrome's and Safari's engines | Accepted; its time limit for Browser tests is replaced by 0035 |
 | [0034](0034-sign-in-answers.md) | Sign-in: the email step tells an owner's email from any other | Accepted |
 | [0035](0035-browser-time-limits.md) | Browser tests: a time limit on the tests, a loose one on the job | Accepted; its test step's limit has grown by its own rule |
@@ -47,7 +47,7 @@ costs.
 | [0040](0040-the-workshop-profile.md) | The Workshop profile: each save kept, its records in workshops, its page in billing | Accepted |
 | [0041](0041-every-device-code-makes-its-own-login.md) | Staff logins: every device code makes its own login | Accepted |
 | [0042](0042-a-done-tick-on-each-job.md) | A Done tick on each job: only done jobs go on the bill | Accepted; its line that only a done job carries an amount is replaced by 0051 |
-| [0043](0043-cancel-bill-and-one-sales-register.md) | Cancel bill, and one sales register | Accepted; what it left to check, Change job card, is never built with 0050 |
+| [0043](0043-cancel-bill-and-one-sales-register.md) | Cancel bill, and one sales register | Accepted; a bill keeps its total, Office's cancel asks the bill's day too, and what it left to check, Change job card, is never built, with 0050 |
 | [0044](0044-one-set-of-shop-records.md) | One set of shop records, and one record for a shop part | Accepted; the job card's part line has its shape with 0052 |
 | [0045](0045-each-lab-starts-from-v1s-layout.md) | Each lab starts from v1's layout, in our look | Accepted |
 | [0046](0046-the-purchase-and-the-shelf.md) | Stock: the purchase in suppliers, the shelf in inventory, and a cost worked out from the shelf's own movements | Accepted; goods before their bill wait until a workshop asks (STOCK-20); its line on a movement's day is replaced by 0048, and the one on what goods cost by 0049 |

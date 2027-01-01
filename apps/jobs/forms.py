@@ -23,7 +23,13 @@ from apps.core.forms import ListSearchForm
 from apps.core.money import MoneyFormField
 from apps.core.numbers import DIGITS
 from apps.core.text import tidy_name, tidy_spaces
-from apps.jobs.models import HOLD_NOTE_MAX_LENGTH, MILEAGE_MAX, ConcernStatus, HoldReason
+from apps.jobs.models import (
+    HOLD_NOTE_MAX_LENGTH,
+    JOB_MAX_LENGTH,
+    MILEAGE_MAX,
+    ConcernStatus,
+    HoldReason,
+)
 from apps.staff.models import StaffMember
 from apps.staff.selectors import may_lead
 from apps.vehicles.models import (
@@ -346,7 +352,7 @@ class JobLineForm(RowForm):
     text = forms.CharField(
         label=_("Job"),
         required=False,
-        max_length=150,
+        max_length=JOB_MAX_LENGTH,
         widget=forms.TextInput(attrs=box(autocomplete="off")),
     )
     # The job's Done tick, in every role's form: whoever does the work, or Office before the

@@ -199,7 +199,8 @@ def test_paid_20_each_row_has_its_total_net_share_and_who_settled_it(owner):
 
     (row,) = audit_of(owner).rows
 
-    assert (row.total, row.net, row.share) == (Decimal("6000.00"), Decimal("2000.00"), 67)
+    assert (row.bill.total, row.bill.net) == (Decimal("6000.00"), Decimal("2000.00"))
+    assert row.share == 67
     assert row.bill.settled_by.shown_name() == "Priya"
 
 

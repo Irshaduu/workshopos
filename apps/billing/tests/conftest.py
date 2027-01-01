@@ -13,8 +13,9 @@ from apps.accounts.models import Role
 from apps.accounts.tests.factories import MembershipFactory
 from apps.audit.models import Change
 from apps.billing.models import Bill, Payment
-from apps.billing.selectors import BOXES, bill_figures
+from apps.billing.selectors import BOXES, bill_figures, bill_sheet
 from apps.billing.services import cancel_bill, change_payments, settle_bill
+from apps.jobs.selectors import job_card as read_card
 from apps.jobs.tests.factories import ConcernFactory, JobCardFactory, JobLineFactory
 from apps.staff.tests.factories import StaffMemberFactory
 from apps.workshops.models import Branch
@@ -53,12 +54,16 @@ class Place:
     def concern(self, card, **more):
         return ConcernFactory(workshop=self.workshop, job_card=card, **more)
 
-    def settle(
-        self, job_card, total_seen=None, key=None, paid_on=None, cancels_seen=None, **payments
-    ):
+    def sheet_of(self, job_card):
+        """The card's bill as its page shows it now."""
+        card = read_card(self.workshop, job_card.branch, job_card.pk)
+        return bill_sheet(self.workshop, job_card.branch, card)
+
+    def settle(self, job_card, seen=None, key=None, paid_on=None, cancels_seen=None, **payments):
         """Settles through the service, as the settle box does, with Cash 40000 unless told.
-        Each payment is named by its method, like cash="20000". The box knew of the card's
-        cancelled bills, as one opened now does, unless told (SETTLE-63)."""
+        Each payment is named by its method, like cash="20000". The box shows the bill as it is
+        now, unless told the stamp of another (SETTLE-75), and it knew of the card's cancelled
+        bills, as one opened now does, unless told (SETTLE-63)."""
         payments = {method: Decimal(amount) for method, amount in payments.items()} or {
             "cash": Decimal("40000")
         }
@@ -72,7 +77,7 @@ class Place:
             self.by,
             paid_on=paid_on or timezone.localdate(),
             payments=payments,
-            total_seen=job_card.labour if total_seen is None else Decimal(total_seen),
+            seen=self.sheet_of(job_card).stamp if seen is None else seen,
             cancels_seen=cancels_seen,
         )
 
@@ -86,7 +91,6 @@ class Place:
         reason="UPI was part of it",
         opening=None,
         paid_on=None,
-        total_seen=None,
         key=None,
         bill_key=None,
         **payments,
@@ -108,7 +112,6 @@ class Place:
             payments={method: Decimal(amount) for method, amount in payments.items()},
             opening={box: saved[box] for box in BOXES} if opening is None else opening,
             reason=reason,
-            total_seen=job_card.labour if total_seen is None else Decimal(total_seen),
         )
 
     def cancel(self, job_card, reason="Settled the wrong car", bill=None):
@@ -144,6 +147,15 @@ def settled(place, **payments):
     card = place.card(labour="43000")
     place.settle(card, **payments)
     return card
+
+
+def settled_by_an_owner_for(office, days_ago):
+    """A card of Office's workshop that its owner settled just now, for a day so many days back."""
+    owner = Place(Role.OWNER, workshop=office.workshop)
+    today = timezone.localdate()
+    card = office.card(labour="43000", admitted_date=today - timedelta(days=30))
+    owner.settle(card, paid_on=today - timedelta(days=days_ago))
+    return owner, card
 
 
 def settled_hours_ago(card, hours):

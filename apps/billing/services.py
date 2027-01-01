@@ -1,8 +1,7 @@
 """Changes in billing: settling a bill, changing a settled bill's payments, and cancelling a
-bill settled by mistake (docs/rules/settle-bill.md, ADR-0032, ADR-0043)."""
+bill settled by mistake (docs/rules/settle-bill.md, ADR-0032, ADR-0043, ADR-0050)."""
 
 from dataclasses import dataclass
-from decimal import Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
@@ -16,22 +15,31 @@ from django.utils.translation import gettext_lazy
 from apps.audit.models import ChangedRecord
 from apps.audit.selectors import kept_change, money_date_problem
 from apps.audit.services import PastTheWindow, keep_change
-from apps.billing.models import Bill, BillCounter, Payment, number_from
+from apps.billing.models import (
+    NO_MONEY,
+    Bill,
+    BillCounter,
+    BillLine,
+    Payment,
+    discount_of,
+    number_from,
+)
 from apps.billing.selectors import (
     BOXES,
     bill_figures,
+    bill_sheet,
+    cancel_refusal,
     cancelled_since,
     change_refusal,
     holds,
     is_kept_as,
-    printed_names,
     saved_bill,
     typed_boxes,
 )
 from apps.core.money import PaymentMethod, paise_always
 from apps.core.periods import financial_year_of
 from apps.core.text import tidy_spaces
-from apps.jobs.selectors import bill_total, job_card, nothing_to_settle
+from apps.jobs.selectors import job_card, nothing_to_settle
 from apps.jobs.services import back_to_completed, end_as_settled, lock_job_card
 from apps.workshops.services import save_once
 
@@ -42,26 +50,20 @@ NOTHING_TO_BILL = gettext_lazy(
 )
 
 
-#: The words for a total that moved since the person saw it, while settling (SETTLE-26).
-SETTLING_TOTAL_MOVED = gettext_lazy(
-    "The bill changed while you were settling: its total is now %(total)s. Check the "
-    "payments, then settle again."
-)
-#: The same, while changing a settled bill's payments (SETTLE-39).
-CHANGING_TOTAL_MOVED = gettext_lazy(
-    "The bill changed while you had this box open: its total is now %(total)s. Check the "
-    "payments, then change them again."
-)
+class PreviewChanged(ValidationError):
+    """What the bill shows changed after the person saw it, so it would be settled as nobody saw it
+    (SETTLE-75). A refusal like the others, in plain words: it may be one word of a job, so it says
+    to look at the bill, and its total as it is now."""
 
-
-class TotalChanged(ValidationError):
-    """The bill's total moved after the person saw it, so a discount would be worked out on a
-    total nobody saw (SETTLE-26). A refusal like the others, in plain words, with the total
-    now."""
-
-    def __init__(self, total, words=SETTLING_TOTAL_MOVED):
-        super().__init__(words % {"total": paise_always(total)})
-        self.total = total
+    def __init__(self, sheet):
+        super().__init__(
+            _(
+                "This bill changed while you were settling, so nothing was saved. Its total is "
+                "now %(total)s. Close this box to look at the bill, then check the payments and "
+                "settle again."
+            )
+            % {"total": paise_always(sheet.total)}
+        )
 
 
 class NotOpen(Exception):
@@ -83,33 +85,39 @@ class BillCancelled(Exception):
         self.bill = bill
 
 
-def check_settle(workshop, by, card, total, paid_on, payments, *, total_seen):
+def refuse_a_changed_preview(sheet, seen):
+    """Refuses a settle of a bill that changed in anything since the person saw it (SETTLE-75).
+    `sheet` is the card's bill as it is now, and `seen` the stamp of the bill the person saw."""
+    if seen != sheet.stamp:
+        raise PreviewChanged(sheet)
+
+
+def check_settle(workshop, by, card, sheet, paid_on, payments, *, seen):
     """Refuses a settle that breaks a rule, saying each one in plain words (SETTLE-16 to
-    SETTLE-21, SETTLE-26). When it keeps them all, it answers with the discount: the rest of
-    the bill (SETTLE-19). `payments` are the boxes typed, by method, and `total_seen` is the
-    total the person saw.
+    SETTLE-21, SETTLE-75). When it keeps them all, it answers with the discount: the rest of
+    the bill (SETTLE-19). `sheet` is the card's bill as it is now, `payments` are the boxes
+    typed, by method, and `seen` is the stamp of the bill the person saw.
 
     The settle box asks this before it shows the check, and settle_bill() asks it again
     under the lock, so both answer the same, and the check shows the discount that is saved.
     """
-    if total_seen != total:
-        raise TotalChanged(total)
-    if nothing_to_settle(total):
+    refuse_a_changed_preview(sheet, seen)
+    if nothing_to_settle(sheet.total):
         raise ValidationError(NOTHING_TO_BILL)
     problems = {}
-    if (problem := _payments_problem(total, payments)) is not None:
+    if (problem := _payments_problem(sheet.total, payments)) is not None:
         problems[NON_FIELD_ERRORS] = [problem]
     if (problem := _date_problem(workshop, by, card, paid_on)) is not None:
         problems["paid_on"] = [problem]
     if problems:
         raise ValidationError(problems)
-    return total - sum(payments.values(), Decimal("0"))
+    return discount_of(sheet.total, payments)
 
 
 def _payments_problem(total, payments):
     """What is wrong with the payments typed, in plain words; None when nothing is: each
     above zero, at least one, and never more than the total (SETTLE-16, SETTLE-17)."""
-    paid = sum(payments.values(), Decimal("0"))
+    paid = sum(payments.values(), NO_MONEY)
     if any(amount <= 0 for amount in payments.values()):
         return _("Type an amount above zero.")
     if not payments:
@@ -134,11 +142,10 @@ def _date_problem(workshop, by, card, day):
     return None
 
 
-def settle_bill(
-    workshop, branch, card_key, bill_key, by, *, paid_on, payments, total_seen, cancels_seen
-):
+def settle_bill(workshop, branch, card_key, bill_key, by, *, paid_on, payments, seen, cancels_seen):
     """Settles a job card's bill once, however many times the box is sent (SETTLE-14 to
-    SETTLE-33). It answers with the bill.
+    SETTLE-33). It answers with the bill, which keeps the sheet it was settled as: its lines,
+    its total, the names, the plate and the mileage (SETTLE-34, SETTLE-74).
 
     The card's lock comes first and the question whether the key is saved after it, so a
     double tap waits, then finds the bill (SETTLE-25). A send under that key with other payments
@@ -146,10 +153,10 @@ def settle_bill(
     always after the card, so two settles never wait for each other in a circle. A refusal
     undoes all of it, so a settle that fails uses no number (SETTLE-29).
 
-    `total_seen` is the total the person saw: a bill that moved since then is refused
-    (SETTLE-26). `cancels_seen` is how many cancelled bills of the card the box knew of: a box
-    opened before a cancel settles nothing, whatever its key, and so does a key whose bill was
-    cancelled since (SETTLE-63).
+    `seen` is the stamp of the bill the person saw: one that changed in anything since is
+    refused, so what is kept is what was seen (SETTLE-75). `cancels_seen` is how many cancelled
+    bills of the card the box knew of: a box opened before a cancel settles nothing, whatever its
+    key, and so does a key whose bill was cancelled since (SETTLE-63).
     """
     with transaction.atomic():
         card = lock_job_card(workshop, branch, card_key)
@@ -168,18 +175,10 @@ def settle_bill(
             raise NotOpen(card)
         if (gone := cancelled_since(workshop, branch, card, cancels_seen)) is not None:
             raise BillCancelled(gone)
-        discount = check_settle(
-            workshop,
-            by,
-            card,
-            bill_total(workshop, card),
-            paid_on,
-            payments,
-            total_seen=total_seen,
-        )
         # Read with its links after the card's lock, which joins nothing, and before the
         # number's lock, so that lock is held as briefly as it can be (CONTRIBUTING.md).
-        customer_name, brand, car_model = printed_names(job_card(workshop, branch, card_key))
+        sheet = bill_sheet(workshop, branch, job_card(workshop, branch, card_key))
+        discount = check_settle(workshop, by, card, sheet, paid_on, payments, seen=seen)
 
         year = financial_year_of(paid_on)
         counter, _made = (
@@ -201,14 +200,20 @@ def settle_bill(
                 number=number_from(year, counter.last_number),
                 date=paid_on,
                 settled_by=by,
+                total=sheet.total,
                 discount=discount,
-                customer_name=customer_name,
-                brand=brand,
-                car_model=car_model,
-                plate=card.plate,
+                customer_name=sheet.customer_name,
+                brand=sheet.brand,
+                car_model=sheet.car_model,
+                plate=sheet.plate,
+                mileage=sheet.mileage,
             ),
             parent="job_card",
         )
+        for line in sheet.lines:
+            line.bill = bill
+        # with cancelled: new lines, each of the bill just made.
+        BillLine.objects.for_workshop(workshop).bulk_create(sheet.lines)
         for method in PaymentMethod.values:
             if method in payments:
                 Payment(workshop=workshop, bill=bill, method=method, amount=payments[method]).save()
@@ -242,17 +247,15 @@ class PaymentsChange:
         return self.after != self.before
 
 
-def check_change(
-    workshop, by, card, bill, total, *, paid_on, payments, opening, reason, total_seen
-):
+def check_change(workshop, by, card, bill, *, paid_on, payments, opening, reason):
     """Refuses a change that breaks a rule, in plain words, or answers with what it would do
     (SETTLE-39, SETTLE-44, SETTLE-52, SETTLE-54, CHANGE-5, CHANGE-9 to CHANGE-12).
 
     `payments` are the boxes typed, by method; `opening` is what each box held when the box
-    opened, or None when the send does not say; `total_seen` is the total the person saw.
-    The box asks this before it shows the check, and change_payments() asks it again under
-    the locks, so both answer the same. A double tap is answered before this, by the
-    change's own key.
+    opened, or None when the send does not say. The bill's total never moves (SETTLE-74), so
+    nobody asks which one was seen. The box asks this before it shows the check, and
+    change_payments() asks it again under the locks, so both answer the same. A double tap is
+    answered before this, by the change's own key.
     """
     if (refusal := change_refusal(workshop, by, bill)) is not None:
         raise PastTheWindow(refusal)
@@ -263,10 +266,8 @@ def check_change(
     typed = typed_boxes(paid_on, payments)
     if typed == saved:
         return PaymentsChange(before, before)
-    if total_seen != total:
-        raise TotalChanged(total, CHANGING_TOTAL_MOVED)
     problems = {}
-    if (problem := _payments_problem(total, payments)) is not None:
+    if (problem := _payments_problem(bill.total, payments)) is not None:
         problems[NON_FIELD_ERRORS] = [problem]
     # Only a changed date is judged, on the day it is changed (SETTLE-54).
     if paid_on != bill.date:
@@ -285,7 +286,7 @@ def check_change(
         problems["reason"] = [_("Type why you are changing this bill.")]
     if problems:
         raise ValidationError(problems)
-    return PaymentsChange(before, {**typed, "discount": total - sum(payments.values())})
+    return PaymentsChange(before, {**typed, "discount": discount_of(bill.total, payments)})
 
 
 def change_payments(
@@ -300,7 +301,6 @@ def change_payments(
     payments,
     opening,
     reason,
-    total_seen,
 ):
     """Changes a settled bill's payments and its date paid, and keeps the change in the change
     history under `change_key`, in one locked transaction (SETTLE-38, SETTLE-39, SETTLE-41,
@@ -341,12 +341,10 @@ def change_payments(
             by,
             card,
             bill,
-            bill_total(workshop, card),
             paid_on=paid_on,
             payments=payments,
             opening=opening,
             reason=reason,
-            total_seen=total_seen,
         )
         if change.moved:
             _apply(workshop, bill, change.after)
@@ -357,7 +355,7 @@ def change_payments(
                 key=change_key,
                 what=ChangedRecord.BILL,
                 record_key=bill.pk,
-                label=f"{bill.number}, {card.plate}",
+                label=f"{bill.number}, {bill.plate}",
                 before=change.before,
                 after=change.after,
                 reason=reason,
@@ -400,9 +398,10 @@ def cancel_bill(workshop, branch, card_key, bill_key, by, *, reason):
     The card's lock comes first and the bill's after it, the same order as every save of a card
     and its bill, so two saves never wait for each other in a circle; both join nothing. The
     cancel names its bill by its key, so a late send never cancels the bill made after it
-    (SETTLE-62). Office past the edit window is refused (SETTLE-60), and so is a blank reason
-    (SETTLE-61). Nothing goes into the change history: the bill keeps it all, and it never
-    changes again (SETTLE-64).
+    (SETTLE-62). Office past the edit window is refused, and so is Office for a bill of a day it
+    may not date money on, because the card is settled again on that day (SETTLE-60); and so is a
+    blank reason (SETTLE-61). Nothing goes into the change history: the bill keeps it all, its own
+    lines too, and it never changes again (SETTLE-64, SETTLE-74).
     """
     with transaction.atomic():
         card = lock_job_card(workshop, branch, card_key)
@@ -414,7 +413,7 @@ def cancel_bill(workshop, branch, card_key, bill_key, by, *, reason):
         )
         if bill.is_cancelled:
             return bill, False
-        if (refusal := change_refusal(workshop, by, bill)) is not None:
+        if (refusal := cancel_refusal(workshop, by, bill)) is not None:
             raise PastTheWindow(refusal)
         reason = tidy_spaces(reason)
         if not reason:

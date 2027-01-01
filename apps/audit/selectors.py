@@ -8,10 +8,18 @@ from decimal import Decimal
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
+from django.utils.translation import ngettext, ngettext_lazy
 
 from apps.audit.models import DATE, MONEY, QUANTITY, AuditSettings, Change, RowFigure
 from apps.core.days import wrong_day
+
+#: How far back Office may delete money, in the words a refusal takes (CHANGE-21). What is taken
+#: back in another way, like a cancelled bill, hands over its own, with the same `days` in them.
+DELETES_SO_FAR_BACK = ngettext_lazy(
+    "Office can type or delete money only up to %(days)d day back.",
+    "Office can type or delete money only up to %(days)d days back.",
+    "days",
+)
 
 
 def limits(workshop):
@@ -87,24 +95,22 @@ def money_change_refusal(workshop, user, recorded_at, *, happened, now=None, own
     return " ".join((happened % {"ago": how_long_ago(age)}, rule, _("Ask an owner.")))
 
 
-def money_day_refusal(workshop, user, day, *, today=None, own_limits=None):
-    """Why this person may not delete money of this day, in plain words; None when they may
+def money_day_refusal(
+    workshop, user, day, *, rule=DELETES_SO_FAR_BACK, today=None, own_limits=None
+):
+    """Why this person may not take back money of this day, in plain words; None when they may
     (CHANGE-21). Money that is wrong is deleted and typed again, so who may not date money on its
     day (money_date_problem()) would leave the repair half done. A delete asks this beside
-    money_change_refusal(), and a change that keeps the day never does. A list hands over the
-    workshop's limits() once, as there.
+    money_change_refusal(), and so does a bill's cancel, which says so in its own `rule`; a change
+    that keeps the day never does. A list hands over the workshop's limits() once, as there.
     """
     if user.has_perm("audit.date_money_any_day"):
         return None
     days, earliest = _back_date(workshop, today, own_limits)
     if day >= earliest:
         return None
-    rule = ngettext(
-        "Office can type or delete money only up to %(days)d day back.",
-        "Office can type or delete money only up to %(days)d days back.",
-        days,
-    ) % {"days": days}
-    return " ".join((_("Dated %(day)s.") % {"day": date_format(day)}, rule, _("Ask an owner.")))
+    dated = _("Dated %(day)s.") % {"day": date_format(day)}
+    return " ".join((dated, rule % {"days": days}, _("Ask an owner.")))
 
 
 def kept_change(workshop, branch, key):

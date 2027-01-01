@@ -21,7 +21,6 @@ from apps.billing.models import Bill
 from apps.billing.selectors import BOXES, bill_figures
 from apps.billing.services import (
     BillChanged,
-    TotalChanged,
     change_payments,
 )
 from apps.billing.tests.conftest import (
@@ -214,21 +213,6 @@ def test_settle_16_17_a_change_keeps_the_rules_of_the_payments(office):
     assert not changes(office).exists()
 
 
-def test_settle_26_a_total_that_moved_since_it_was_shown_is_refused_in_the_change_boxs_words(
-    office,
-):
-    card = settled(office)
-
-    with pytest.raises(TotalChanged) as moved:
-        office.change(card, total_seen="45000", cash="39000")
-
-    assert moved.value.messages == [
-        "The bill changed while you had this box open: its total is now 43,000.00. Check the "
-        "payments, then change them again."
-    ]
-    assert not changes(office).exists()
-
-
 def test_settle_52_a_change_sent_after_someone_else_changed_the_bill_is_refused_whole(office):
     card = settled(office, cash="40000")
     opened = opened_on(office, card)
@@ -396,7 +380,6 @@ def test_settle_50_a_bill_of_another_branch_or_workshop_is_never_changed(office)
                 payments={"cash": Decimal("1")},
                 opening={box: None for box in BOXES} | {"paid_on": bill.date},
                 reason="Not ours",
-                total_seen=Decimal("0"),
             )
         assert not payments(bill)
 

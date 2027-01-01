@@ -24,6 +24,7 @@ from apps.billing.pdf import LOGO_ADDRESS, logo_files
 from apps.billing.selectors import bill_sheet, file_name
 from apps.core.pdf import own_files_only, pdf_document, render_pdf
 from apps.core.text import FILE_NAME_LENGTH
+from apps.jobs.selectors import job_card
 from apps.jobs.services import cancel_job_card
 from apps.jobs.tests.factories import JobLineFactory
 from apps.vehicles.models import Colour
@@ -41,7 +42,9 @@ BILL_PDF = "billing/bill_pdf.html"
 
 
 def context_of(place, card):
-    """What the bill's page gives its PDF (apps/billing/views.py)."""
+    """What the bill's page gives its PDF (apps/billing/views.py). It reads the card first, as the
+    page does, so a card that the test settled is a settled one here too."""
+    card = job_card(place.workshop, card.branch, card.pk)
     sheet = bill_sheet(place.workshop, card.branch, card)
     return {"card": card, "sheet": sheet, "file_name": file_name(sheet, card)}
 
@@ -84,9 +87,10 @@ def test_print_1_a_preview_and_a_settled_bill_are_each_one_a4_page_in_the_bills_
     settled = office.card()
     office.settle(settled)
 
-    for card in (preview, settled):
+    for card, is_settled in ((preview, False), (settled, True)):
         document = document_of(office, card)
 
+        assert context_of(office, card)["sheet"].settled is is_settled
         assert len(document.pages) == 1
         page = document.pages[0]
         assert (round(page.width * MM), round(page.height * MM)) == (210, 297)
@@ -508,6 +512,7 @@ def test_print_18_the_logo_prints_at_most_56_by_20_mm_on_one_page(office, logo_s
 
     document = document_with_letterhead(office, settled)
 
+    assert context_of(office, settled)["sheet"].discount == 3000
     assert len(document.pages) == 1
     assert logo_boxes(document) == [printed]
 
