@@ -17,9 +17,9 @@ The bill: `docs/rules/settle-bill.md` and `docs/rules/printed-bill.md`. A shop's
   their numbers do not run in order.
 - Each rule says where it comes from: **v1** (kept as it was), **v1, changed** (and what changed),
   or **new** (v2 only).
-- The parts are built in five pull requests: the markup; the spare parts, on the card and on its
-  bill; a part and its shop; the products; and Parts orders. Each section says which builds it. The
-  bill's own lines (ADR-0050) and each job's amount (ADR-0051) come before them.
+- The parts are built in five pull requests: the markup, which is built; the spare parts, on the
+  card and on its bill; a part and its shop; the products; and Parts orders. Each section says which
+  builds it. The bill's own lines (ADR-0050) and each job's amount (ADR-0051) came before them.
 
 Two questions say where a part is typed. **Where did it come from?** Bought for this car, it is a
 spare part; taken from our own shelf, it is a product. **When is the shop paid?** On the spot, its
@@ -102,18 +102,28 @@ Built with the spare parts. The transport and the expected days come with a part
   counted from the ordered day. While the part is on the way it reads "13 left", "due today", or "2
   late" in red. It is kept after the part came, because the Ready-date estimate (After) learns from it.
   *v1, changed: v1 deleted it as the part arrived.*
-- **PART-16** Transport is what a bus, a courier or an auto took to bring a part, and never what its
-  shop asks. Office or an owner types it on the status card, or on the part's own card, once the part is
-  received, because it was paid on that day: with no day in Received it is refused. The shop is not
-  owed it, and it never prints on a bill or on a statement (PRINT-16, SHOP-80). It counts in what is
-  left on the part (PART-5), and stays with the part when that goes to Parts in hand. A saved one is
-  changed on the part's own card, with why, as a shop price is (SHOP-30). *v1. v1, changed: only its
-  page of parts on no car asked for the day; and why is new.*
+- **PART-16** Transport is what the workshop itself paid to get a part: a bus, a courier, an auto, or
+  another cost of that part that its shop is not owed. What a shop puts on its own bill, like a bus of
+  120, is no transport. It goes into the shop price of a part on that bill, because the shop is owed
+  it. The customer pays both, inside the customer price (PART-33), and sees neither: for a part of
+  3,000 with the shop's 120 on its bill and an auto of 200, the shop is owed 3,120, and at 40% the
+  price fills with 4,568. Office or an owner types it on the status card, or on the part's own card,
+  once the part is received, because it was paid on that day: with no day in Received it is refused. It
+  never prints on a bill or on a statement (PRINT-16, SHOP-80). It counts in what is left on the part
+  (PART-5), and stays with the part when that goes to Parts in hand. A saved one is changed on the
+  part's own card, with why, as a shop price is (SHOP-30). A customer price is often saved before the
+  part comes, for the call with the customer, and a saved one stays (PART-35). So while a transport is
+  typed for such a part, one line under its box says how to collect it: "The customer price stays
+  7,280. To collect this 200 too, make it 7,480." It moves no price, and it is not there once the card
+  has ended, because that price cannot change any more. *v1. v1, changed: only its page of parts on no
+  car asked for the day; and why is new. What goes where, and the line, were decided on real bills
+  (2027-01-02).*
 
 ## The prices
 
-The markup and its page are built first. The rest is built with the spare parts, and for a product
-with the products.
+The markup and its page are built: PART-32, PART-37, and what PART-33 makes of a price
+(`apps/jobs/markup.py`). The rest is built with the spare parts, and for a product with the
+products.
 
 - **PART-5** A row's amount is how many times the customer price per unit, rounded half up to the
   paisa (ADR-0044), and nobody types it: a bargain goes into the discount at the settle (SETTLE-19).
@@ -129,9 +139,12 @@ with the products.
   999, put on what a shop asks for a spare part. An owner types it on the page Settings, in the menu
   under Administration (ROLE-36). Every workshop starts with an empty box, which fills nothing, for one
   that sells at MRP. A 0 counts: parts are then sold at their cost. Under the box stands what it does,
-  "A part bought at 1,000 is priced 1,400.", so nobody takes it for a margin, and one line of care: "A
-  part with an MRP on its box must not be sold above it. Type the MRP on those." *v1, changed
-  (ADR-0052): v1 had 40 in its code, for everybody.*
+  "At 40%, a part bought at 1,000 is priced 1,400.", so nobody takes it for a margin. The line follows
+  what is typed, and names its number, so on a slow network an older line never passes for the newer
+  one. Then one line of care: "A part with an MRP on its box must not be sold above it. Type the MRP on
+  those." A dealer's price is often the MRP less 10%, so there the markup alone goes above it: a part
+  with an MRP of 3,000, bought at 2,700, makes 3,780 at 40%. *v1, changed (ADR-0052): v1 had 40 in its
+  code, for everybody.*
 - **PART-33** When Office or an owner types a shop price in a row, the customer price fills beside it:
   the shop price with the markup, up to the next whole rupee, so 3,000 at 40% fills 4,200. A transport
   that is typed joins it at its cost, shared by how many there are: with 200 for one, 4,400. The server
@@ -152,9 +165,12 @@ with the products.
   3,200 says "1,000 left, 31%". *v1. ADR-0024.*
 - **PART-36** With no shop price, or with a free part at 0, nothing fills: a person decides. *v1.*
 - **PART-37** A change of the markup asks why and is kept in the change history (CHANGE-18). Typing it
-  the first time is no change (CHANGE-7). Floor never sees it, nor any figure made from it. When What
-  Office sees hides the shop prices, the grey figure, the filling and what is left go with them,
-  because 4,200 at 40% says 3,000. *New.*
+  the first time is no change (CHANGE-7). Emptying it is one, and so is typing it again after that, so
+  the history has no hole in it. The box for why shows only while another number is typed than the
+  saved one. When someone else changed the markup since the page opened, nothing is saved: the page
+  says beside the box what it is now, and keeps what was typed (as JOB-79). Floor never sees it, nor
+  any figure made from it. When What Office sees hides the shop prices, the grey figure, the filling
+  and what is left go with them, because 4,200 at 40% says 3,000. *New.*
 
 ## A part and its shop
 

@@ -35,8 +35,8 @@ LABEL_MAX_LENGTH = 255
 
 class AuditSettings(WorkshopModel):
     """A workshop's own limits (CHANGE-18). A workshop with no saved row uses the values
-    above, and reading never writes one (ADR-0024). Only an owner changes one; until a
-    settings screen exists, the developer does it for them."""
+    above, and reading never writes one (ADR-0024). Only an owner changes one; until the page
+    Settings has a box for it, the developer does it for them."""
 
     back_date_days = models.PositiveSmallIntegerField(
         _("back-date limit"),
@@ -80,20 +80,23 @@ class AuditSettings(WorkshopModel):
 
 
 class ChangedRecord(models.TextChoices):
-    """What kind of money record a change is about. Each later money record adds its own
-    with its module (CHANGE-8)."""
+    """What kind of record a change is about: a money record, each with its own module
+    (CHANGE-8), or one of a workshop's settings (CHANGE-18)."""
 
     BILL = "bill", _("Bill")
     SHOP_PART = "shop_part", _("Shop part")
     SHOP_PAYMENT = "shop_payment", _("Shop payment")
     SHOP_DISCOUNT = "shop_discount", _("Shop discount")
     PURCHASE = "purchase", _("Purchase")
+    SETTING = "setting", _("Setting")
 
 
-#: The kinds of figure a change keeps: an amount, a day, or how many of a thing (CHANGE-4).
+#: The kinds of figure a change keeps: an amount, a day, how many of a thing, or a setting's plain
+#: number (CHANGE-4).
 MONEY = "money"
 DATE = "date"
 QUANTITY = "quantity"
+NUMBER = "number"
 
 
 @dataclass(frozen=True)
@@ -119,8 +122,8 @@ class Change(KeptForGood, BranchModel):
 
     It keeps its record's key with no link to it, and names it in words frozen when it was
     kept, so it outlives the record (CHANGE-2). It belongs to its record's branch, like the
-    bill it is about, so every branch rule guards it; a change about a workshop-wide record,
-    like a setting (CHANGE-18), decides its branch when that is built. Its figures are frozen
+    bill it is about, so every branch rule guards it. A setting is the whole workshop's, so its
+    change belongs to the branch its page was open in (CHANGE-18). Its figures are frozen
     text, never money columns: an amount with its paise, a day as a date (CHANGE-4). Only
     keep_change() makes one, in the same transaction as the change itself (CHANGE-3), under
     the key its change box was opened with; nothing changes or removes one, and it is never
@@ -133,8 +136,9 @@ class Change(KeptForGood, BranchModel):
     #: The record in words, as it was when the change was kept, like "INV-26-27-0045,
     #: KL07AB1234" (CHANGE-2).
     label = models.CharField(_("record"), max_length=LABEL_MAX_LENGTH)
-    #: Each figure that moved: its name, its kind (money, date or quantity), and its value before
-    #: and after, as saved. One of a row also says which row, in words and by its key (CHANGE-4).
+    #: Each figure that moved: its name, its kind (money, date, quantity or number), and its value
+    #: before and after, as saved. One of a row also says which row, in words and by its key
+    #: (CHANGE-4).
     figures = models.JSONField(_("figures"), encoder=DjangoJSONEncoder)
     #: The record itself was deleted, so each figure has nothing after it (CHANGE-8). Its default
     #: in the database lets older code still keep a change, as during a deploy.

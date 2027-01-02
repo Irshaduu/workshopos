@@ -92,6 +92,11 @@ NO_ROWS = {
     "jobs:job_spelling",
     # It adds up what the page sends, and reads no record (JOB-76).
     "jobs:card_total",
+    # One row of the workshop's own settings (PART-32). Its saving address answers a GET by going to
+    # the page.
+    "jobs:workshop_settings",
+    "jobs:workshop_settings_save",
+    "jobs:markup_line",
     "suppliers:part_spelling",
     # It shows the bill page, through the same selector as billing:bill.
     "billing:settle",

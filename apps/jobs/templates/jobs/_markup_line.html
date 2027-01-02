@@ -1,0 +1,7 @@
+{% load i18n %}{% comment %}
+What the spare parts markup in its box does, on a part's price (PART-32), so nobody takes it for a margin: the
+server's answer while the number is typed, and the line as the page opens or comes back. It names its number,
+so on a slow network an older line never passes for the newer one. `problems` is what to type in place of a
+number that cannot be read; a page that comes back says that beside the box. The mark says that the save asks
+why, which shows that box (workshop-settings.css).
+{% endcomment %}{% if look %}<span{% if look.asks_why %} data-differs{% endif %}>{% if look.priced is None %}{% translate "Nothing is filled: each customer price is typed, like the MRP." %}{% else %}{% blocktranslate with markup=look.markup cost=look.example|floatformat:"-2g" price=look.priced|floatformat:"-2g" %}At {{ markup }}%, a part bought at {{ cost }} is priced {{ price }}.{% endblocktranslate %}{% endif %}</span>{% elif problems %}{{ problems.0 }}{% endif %}

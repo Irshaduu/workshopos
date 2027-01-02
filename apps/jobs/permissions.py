@@ -40,4 +40,8 @@ PERMISSIONS = {
     # (FOLLOW-14, ROLE-17). Close, Add the inspection and Not coming back each close one.
     "see_follow_up": {Role.OWNER, Role.OFFICE},
     "close_follow_up": {Role.OWNER, Role.OFFICE},
+    # The page Settings is an owner's (ROLE-21, PART-32). Office reads the markup only off a part's
+    # prices, and Floor never does, because it tells what a shop asks (PART-37).
+    "see_settings": {Role.OWNER},
+    "save_settings": {Role.OWNER},
 }

@@ -77,6 +77,30 @@ def test_change_4_each_figure_is_kept_as_it_was_saved(member):
     ]
 
 
+def test_change_4_18_a_settings_number_is_kept_as_it_was_typed(member):
+    """A percent, or a number of hours: never with the paise of an amount, and a 0 is a number."""
+    change = keep(
+        member,
+        {"spare_markup": 0},
+        before={"spare_markup": 40},
+        what=ChangedRecord.SETTING,
+    )
+    emptied = keep(member, {"spare_markup": None}, before={"spare_markup": 40})
+
+    assert change.figures == [
+        {"figure": "spare_markup", "kind": "number", "before": "40", "after": "0"}
+    ]
+    assert figures_before(change) == {"spare_markup": 40}
+    assert figures_after(change) == {"spare_markup": 0}
+    assert figures_after(emptied) == {"spare_markup": None}
+
+
+def test_change_4_a_yes_or_no_is_no_number(member):
+    """Python counts True as 1, so a tick would be kept as a number that nobody typed."""
+    with pytest.raises(TypeError):
+        keep(member, {"is_on": True}, before={"is_on": None})
+
+
 def test_change_4_a_save_that_moves_nothing_keeps_nothing(member):
     # 40000 and 40000.00 are one amount.
     assert keep(member, {**BEFORE, "cash": Decimal("40000")}) is None
@@ -265,14 +289,16 @@ def test_change_6_the_change_history_is_never_in_the_admin():
     assert Change not in admin.site._registry
 
 
-def test_change_8_a_change_is_about_one_kind_of_money_record():
-    # Each later money record adds its own kind with its module.
+def test_change_8_18_a_change_is_about_one_kind_of_record():
+    # Each later money record adds its own kind with its module. A setting is no money record, and
+    # its change is kept all the same.
     assert ChangedRecord.values == [
         "bill",
         "shop_part",
         "shop_payment",
         "shop_discount",
         "purchase",
+        "setting",
     ]
     with pytest.raises(IntegrityError), transaction.atomic():
         ChangeFactory(what="cashbook")

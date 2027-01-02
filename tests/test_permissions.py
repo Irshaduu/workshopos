@@ -62,6 +62,7 @@ NOT_A_PAGE = {
     "jobs:concern_names": "the names a concern's box offers as it is typed (NAME-1)",
     "jobs:job_names": "the names a job's box offers",
     "jobs:job_spelling": "the mark of a job with a word that nobody knows (NAME-20)",
+    "jobs:markup_line": "the line under the markup in Settings, as it is typed (PART-32)",
     "billing:bill_pdf": "the bill's PDF, a file and not a page (PRINT-1)",
     "billing:logo": "a letterhead's logo, a picture and not a page (PROFILE-17)",
     "inventory:category_names": "the names a product's Category box offers (NAME-25, NAME-27)",
@@ -91,6 +92,7 @@ TO_STAFF_LIST = "/staff/"
 TO_NEW_JOB_CARD = "/job-cards/new/"
 TO_LOGINS = "/logins/"
 TO_PROFILE = "/profile/"
+TO_SETTINGS = "/settings/"
 TO_STOCK_LIST = "/stock/"
 #: A stock shop's page, whose address holds that shop's own key.
 TO_ITS_STOCK_SHOP = re.compile(r"/stock-shops/[0-9a-f-]{36}/")
@@ -248,6 +250,32 @@ MATRIX = {
         SUPERUSER: 403,
     },
     "billing:logo": OFFICE_AND_OWNERS,
+    # Only owners open Settings and save there, because its markup tells what a shop asks (PART-32,
+    # PART-37). A GET of the saving address goes to the page (SIGN-38).
+    "jobs:workshop_settings": {
+        SIGNED_OUT: TO_SIGN_IN,
+        OWNER: 200,
+        OFFICE: 403,
+        FLOOR: 403,
+        STAFF: 403,
+        SUPERUSER: 403,
+    },
+    "jobs:markup_line": {
+        SIGNED_OUT: TO_SIGN_IN,
+        OWNER: 200,
+        OFFICE: 403,
+        FLOOR: 403,
+        STAFF: 403,
+        SUPERUSER: 403,
+    },
+    "jobs:workshop_settings_save": {
+        SIGNED_OUT: TO_SIGN_IN,
+        OWNER: TO_SETTINGS,
+        OFFICE: 403,
+        FLOOR: 403,
+        STAFF: 403,
+        SUPERUSER: 403,
+    },
     # The sign-in steps: public; a signed-in person goes home (SIGN-12), and a
     # later step opened first goes back to step 1 (SIGN-26).
     "accounts:sign_in": {
@@ -524,6 +552,7 @@ WORKSHOP_WIDE_PAGES = {
 NEW_KEY_PAGES = {
     "staff:new",
     "jobs:create",
+    "jobs:workshop_settings_save",
     "billing:workshop_profile_save",
     "accounts:link_device",
     "inventory:new_product",

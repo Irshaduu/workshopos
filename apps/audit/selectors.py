@@ -10,7 +10,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext, ngettext_lazy
 
-from apps.audit.models import DATE, MONEY, QUANTITY, AuditSettings, Change, RowFigure
+from apps.audit.models import DATE, MONEY, NUMBER, QUANTITY, AuditSettings, Change, RowFigure
 from apps.core.days import wrong_day
 
 #: How far back Office may delete money, in the words a refusal takes (CHANGE-21). What is taken
@@ -121,8 +121,8 @@ def kept_change(workshop, branch, key):
 
 def figures_after(change):
     """What each figure of a kept change became, by its name, as it was saved: an amount, a day, a
-    quantity, or None for no figure (CHANGE-4). A send under a used key is compared with it, because
-    the record itself may have been changed again since."""
+    quantity, a setting's number, or None for no figure (CHANGE-4). A send under a used key is
+    compared with it, because the record itself may have been changed again since."""
     return _figures(change, "after")
 
 
@@ -132,7 +132,7 @@ def figures_before(change):
 
 
 def _figures(change, side):
-    read = {MONEY: Decimal, DATE: date.fromisoformat, QUANTITY: Decimal}
+    read = {MONEY: Decimal, DATE: date.fromisoformat, QUANTITY: Decimal, NUMBER: int}
     return {
         _name_of(figure): None if figure[side] is None else read[figure["kind"]](figure[side])
         for figure in change.figures

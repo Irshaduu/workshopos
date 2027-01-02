@@ -1,4 +1,5 @@
-"""One visit of one car: the job card and its rows (docs/rules/job-card.md, ADR-0030).
+"""One visit of one car: the job card and its rows (docs/rules/job-card.md, ADR-0030), and the
+workshop's own settings for them (docs/rules/parts.md, PART-32).
 
 A job card builds on BranchModel. A row of a job card builds on WorkshopModel, with no
 branch link of its own: it reaches its branch through its card, so that fact has one home.
@@ -75,6 +76,8 @@ class JobCardStatus(models.TextChoices):
 
 #: The longest note of a hold for another reason (BOARD-21).
 HOLD_NOTE_MAX_LENGTH = 100
+#: The most a markup may be, v1's: a fourth digit is a slip of the keyboard, never a price.
+MARKUP_MOST = 999
 
 
 class HoldReason(models.TextChoices):
@@ -583,3 +586,34 @@ class JobCardStep(WorkshopModel):
 
     def __str__(self):
         return self.get_kind_display()
+
+
+class JobsSettings(WorkshopModel):
+    """A workshop's own settings for its job cards (ADR-0024): its spare parts markup (PART-32).
+
+    A workshop has its row from the first time an owner typed the markup. With none, or with an
+    empty one, nothing fills a price: no workshop's prices come from a number that it did not choose
+    (ADR-0052). Only save_spare_markup() writes it, and it is never in the admin: platform staff
+    never change a workshop's settings (ADR-0023)."""
+
+    spare_markup = models.PositiveSmallIntegerField(
+        _("spare parts markup"),
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(MARKUP_MOST)],
+        help_text=_("The whole percent put on what a shop asks for a spare part."),
+    )
+
+    class Meta(WorkshopModel.Meta):
+        verbose_name = _("job card settings")
+        verbose_name_plural = _("job card settings")
+        constraints = [
+            *WorkshopModel.Meta.constraints,
+            models.UniqueConstraint(fields=["workshop"], name="jobs_jobssettings_one_each"),
+            models.CheckConstraint(
+                condition=Q(spare_markup__lte=MARKUP_MOST), name="jobs_jobssettings_markup_most"
+            ),
+        ]
+
+    def __str__(self):
+        return str(self.workshop)

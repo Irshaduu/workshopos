@@ -104,6 +104,8 @@ OFFICE_SECTIONS = (
                 Link("accounts:logins_and_devices", _("Logins and devices"), "monitor-smartphone"),
                 # What every bill of the branch prints about it (PROFILE-1).
                 Link("billing:workshop_profile", _("Workshop profile"), "store"),
+                # What the workshop does its own way, like its spare parts markup (PART-32).
+                Link("jobs:workshop_settings", _("Settings"), "sliders-horizontal"),
             ),
         ),
     ),

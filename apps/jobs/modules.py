@@ -19,4 +19,7 @@ MODULES = (
     # The jobs a visit left not done: the note on the car's next card, and the list of the cars
     # that have not come back (FOLLOW-1).
     Module("follow_up", _("Follow-up")),
+    # The page Settings, what an owner's workshop does its own way: it starts with the spare parts
+    # markup (PART-32).
+    Module("workshop_settings", _("Workshop settings")),
 )

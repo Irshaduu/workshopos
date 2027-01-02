@@ -97,9 +97,10 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
   confirmation, above and not equal. A flat rupee line, an owner's choice of 2026-08-10 in place
   of 30% of the bill: "what an owner wants to be told about is money".*
 - **PAID-15** The line is the workshop's own setting (ADR-0024), 3,500 until it chooses its own.
-  Only an owner changes it, and the change is kept: built with the first way to change a setting,
-  as for the edit window (CHANGE-18). A changed line changes which bills the audit lists, from
-  then on, and never changes a bill. *New: v1 had one constant for its one workshop.*
+  Only an owner changes it, and the change is kept, as for the edit window (CHANGE-18): built when
+  the owners want its box on the page Settings (PART-32). A changed line changes which bills the
+  audit lists, from then on, and never changes a bill. *New: v1 had one constant for its one
+  workshop.*
 - **PAID-16** Only owners open it (ROLE-21), from a row in the menu's Money section, after Paid
   bills. Office never sees its way in. *v1: `owner_required`, with its one way in on Paid Bills'
   three-dot menu, shown only to owners: "A menu entry Office can see but not open is worse than no
@@ -138,7 +139,7 @@ and on the period filter (`docs/rules/period.md`). Words: `docs/GLOSSARY.md`. Th
 - Bills still owed, and their list: Pay later (After, `docs/MODULES.md`).
 - What customers owe for the cars waiting for their bill: Overview (After).
 - The large discount alert to the owners, from the same line (PAID-14): with the bell (Phase 6).
-- A screen to change the large discount line: with the first settings screen.
+- A box for the large discount line on the page Settings (PART-32): only if the owners want it there.
 - No charge visits: they have no bill, so they are never on Paid bills (`docs/rules/no-charge.md`).
   A visit that left a job not done is on the Follow-up list (`docs/rules/follow-up.md`).
 - The money by payment method, like the cash in hand: the Cashbook, and Overview (After).

@@ -55,8 +55,9 @@ their own, Bill Sans, inside each PDF and on its page (ADR-0039).
   its hint read as one group. A figure a person types stands firmer than words. The job
   card's boxes keep their own marks for empty and changed (JOB-47, JOB-48).
 - A box for a figure says what it counts (`templates/components/figure_box.html`): a rupee
-  sign at its start for money, and at its end a product's unit on a small chip of sand. The
-  chip has one word for each unit, the same beside every number: litre, piece, metre or kg.
+  sign at its start for money, and at its end a product's unit, or the percent sign, on a small
+  chip of sand. The chip has one word for each unit, the same beside every number: litre, piece,
+  metre or kg.
   On a new product's card nothing stands there until the unit is chosen, and then the
   boxes beside it follow (`apps/inventory/static/inventory/unit.js`).
   The box is a label, so a finger on the sign or on the chip is in it too. The figure in it

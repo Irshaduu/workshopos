@@ -1,5 +1,5 @@
-"""How a number a person types is read, the same in every box: a money box, a quantity's and a
-mileage's (ADR-0047). A tool with no business rule, for apps on every floor."""
+"""How a number a person types is read, the same in every box: a money box, a quantity's, a
+mileage's and a markup's (ADR-0047). A tool with no business rule, for apps on every floor."""
 
 import re
 
