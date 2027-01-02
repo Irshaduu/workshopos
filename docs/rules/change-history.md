@@ -57,7 +57,7 @@ keep that for every money record, in one place.
   one change, and a shop's discount saved alone (SHOP-62), then a purchase of stock, with each
   line's quantity and amount, and the day of the count that had its goods in it (STOCK-28).
   A cancelled bill is not deleted: it keeps its cancel on itself, and the page reads it from
-  there (SETTLE-64).
+  there (SETTLE-64). A change of a setting is kept beside them all (CHANGE-18).
   *v1: `EditLog` and `DeletionLog`, here in one table.*
 
 ## The edit window
@@ -135,8 +135,9 @@ keep that for every money record, in one place.
   its own uses v1's values. A new value acts from the next action, never on what is saved.
   Only an owner changes one, and the change is kept (CHANGE-1), with why, in the branch that
   the page was open in, because a setting is the whole workshop's. It is built with the first
-  way to change a setting: the page Settings, which starts with the spare parts markup alone
-  (PART-32). *New (ADR-0024).*
+  way to change a setting: the page Settings, where the spare parts markup stands alone for now
+  (PART-32, PART-37). Until a limit has its box there, it has no such way. *New (ADR-0024). Built with
+  the markup.*
 
 ## Left out for now
 

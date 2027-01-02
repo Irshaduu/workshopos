@@ -1,0 +1,65 @@
+/* Settings (docs/rules/parts.md, PART-32): an owner's page of what their workshop does its own way, one card
+   for each subject. Chosen in the lab; every size is a token. */
+
+@layer page {
+  .settings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    max-width: var(--settings-max-width);
+    box-shadow: var(--shadow-card);
+  }
+
+  .settings__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-lg);
+  }
+
+  .settings__title .icon {
+    color: var(--color-primary-text);
+  }
+
+  /* A box, what its number does, and its hint: one group. */
+  .settings__one {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .settings__one .figure-box {
+    max-width: var(--settings-box-width);
+  }
+
+  /* A rule to keep as a price is typed, not a hint: it is darker and larger than one. */
+  .settings__care {
+    display: flex;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    text-wrap: pretty;
+  }
+
+  .settings__care .icon {
+    margin-top: 0.15em;
+    color: var(--color-warning-text);
+  }
+
+  /* Why is asked only once the number is another one: the line under its box says so
+     (jobs/_markup_line.html). */
+  .settings:not(:has([data-differs], .settings__why .field__error)) > .settings__why {
+    display: none;
+  }
+
+  .settings__save {
+    width: 100%;
+  }
+
+  @media (min-width: 768px) {
+    .settings__save {
+      width: auto;
+      min-width: var(--pay-method-width);
+      justify-self: start;
+    }
+  }
+}

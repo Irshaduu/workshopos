@@ -1,0 +1,40 @@
+{% extends "app.html" %}
+{% load i18n static %}
+{% comment %}
+Settings (docs/rules/parts.md, PART-32), as the parts lab chose it: an owner's page of what their workshop
+does its own way. It starts with one box, the spare parts markup. The line under the box says what its number
+does, worked out by the server as it is typed (jobs/_markup_line.html). Only a change asks why: that box shows
+with the line (workshop-settings.css), so with no script it comes with the answer to the first send. The form's
+address holds the change's key (PART-37). It has no back control: the menu opens it.
+{% endcomment %}
+{% block title %}{% translate "Settings" %}{% endblock %}
+
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/page-parts.css' %}">
+  <link rel="stylesheet" href="{% static 'jobs/workshop-settings.css' %}">
+{% endblock %}
+{% block page_js %}
+  <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/ask-again.js' %}" type="module"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-head"><div class="page-head__text">
+  <h1 class="list-title list-title--sign"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#sliders-horizontal"></use></svg>{% translate "Settings" %}</h1>
+  <p class="page-head__line">{% translate "What your workshop does its own way. Only an owner sees this page." %}</p>
+</div></div>
+
+<form class="card settings" id="settings-form" action="{% url 'jobs:workshop_settings_save' key %}" method="post" data-ask-again="#{{ form.spare_markup.auto_id }}">
+  {% csrf_token %}
+  <h2 class="settings__title"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#cog"></use></svg>{% translate "Spare parts" %}</h2>
+  <div class="settings__one">
+    {% include "components/field.html" with field=form.spare_markup unit="%" hint_below=True %}
+    <p class="sum-line" id="{{ form.line_id }}" aria-live="polite">{% include "jobs/_markup_line.html" %}</p>
+    {% include "components/hint.html" with field=form.spare_markup %}
+  </div>
+  <p class="settings__care"><svg class="icon" aria-hidden="true"><use href="{% static 'icons/icons.svg' %}#triangle-alert"></use></svg><span>{% translate "A part with an MRP on its box must not be sold above it. Type the MRP on those." %}</span></p>
+  <div class="settings__why">{% include "components/field.html" with field=form.reason %}</div>
+  {% for problem in form.non_field_errors %}<p class="field__error" role="alert">{{ problem }}</p>{% endfor %}
+  <button class="btn btn--primary settings__save" type="submit">{% translate "Save" %}</button>
+</form>
+{% endblock %}

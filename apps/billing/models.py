@@ -352,9 +352,9 @@ class BillLine(KeptForGood, WorkshopModel):
 class BillingSettings(WorkshopModel):
     """A workshop's own billing settings (ADR-0024): its large discount line (PAID-14). A
     workshop with no saved row uses the value above, and reading never writes one. Only an
-    owner changes it, and the change is kept: built with the first way to change a setting, a
-    settings screen or a command (PAID-15, CHANGE-18). No admin: platform staff never change
-    a workshop's settings (ADR-0023)."""
+    owner changes it, and the change is kept: built when the owners want its box on the page
+    Settings (PAID-15, CHANGE-18). No admin: platform staff never change a workshop's settings
+    (ADR-0023)."""
 
     large_discount_line = MoneyField(
         _("large discount line"),

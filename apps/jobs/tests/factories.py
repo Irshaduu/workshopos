@@ -5,7 +5,15 @@ from django.utils import timezone
 from factory.django import DjangoModelFactory
 
 from apps.accounts.tests.factories import UserFactory
-from apps.jobs.models import Concern, JobCard, JobCardStep, JobLine, NumberCounter, StepKind
+from apps.jobs.models import (
+    Concern,
+    JobCard,
+    JobCardStep,
+    JobLine,
+    JobsSettings,
+    NumberCounter,
+    StepKind,
+)
 from apps.vehicles.tests.factories import CarFactory
 from apps.workshops.tests.factories import WorkshopFactory, first_branch
 
@@ -74,3 +82,13 @@ class JobCardStepFactory(DjangoModelFactory):
     job_card = factory.SubFactory(JobCardFactory, workshop=factory.SelfAttribute("..workshop"))
     kind = StepKind.CAR_IN
     by = factory.SubFactory(UserFactory)
+
+
+class JobsSettingsFactory(DjangoModelFactory):
+    """A workshop's own settings for its job cards: its spare parts markup (PART-32)."""
+
+    class Meta:
+        model = JobsSettings
+
+    workshop = factory.SubFactory(WorkshopFactory)
+    spare_markup = 40

@@ -232,7 +232,8 @@ reads it first.
   (ADR-0029). pre-commit reads every template, and a test reads every form.
 - **A number a person types is read in one place,** `apps/core/numbers.py` (ADR-0047):
   as a bill prints it, with a comma only where it groups the digits, so 2,95 is refused and
-  never guessed. A new box for a number is a money box or a quantity's. No script works
+  never guessed. A new box for a number is a money box or a quantity's, or one that reads what
+  was typed with `typed_number()`, like the markup's. No script works
   with the figure typed in one: it may only see whether something is typed, whether it is the
   same text, and whether it is more than 0.
 - **A box that offers names as a person types is a `names_box()`** (`apps/core/forms.py`), never the

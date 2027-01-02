@@ -34,9 +34,10 @@ concern, a job and a part offer their names in our own list under them, from one
 the workshop's own words, and a part or a job with a word that nobody knows has a small mark. Each
 job has an amount of its own, or is put off for later; the job card's foot has its total for the call
 with the customer, which follows what is typed; and a bill is settled only when each done job has its
-amount (ADR-0051). Next come the parts on the job card, and on its bill: their rules and their
-decision are written (ADR-0052). The read-only Job card view comes after go-live, with
-Car profiles, and the Live report with Overview.
+amount (ADR-0051). The parts on the job card, and on its bill, are in progress (ADR-0052): each
+workshop has its own spare parts markup, which its owner types on the page Settings. Next come the
+spare parts themselves. The read-only Job card view comes after go-live, with Car profiles, and the
+Live report with Overview.
 **Alongside:** the client agreement, needed before go-live, not before code.
 
 Marks: `[x]` done, `[~]` in progress, `[ ]` to do
@@ -295,10 +296,12 @@ Every module marked Go-live in `docs/MODULES.md`, each through the loop in
 - [ ] Brands and models, the page with its one action, Change name
 - [x] Job amounts, with Later and the card's total (ADR-0051), in place of the
       one labour charge
-- [ ] Parts on the job card, and on its bill (ADR-0052, `docs/rules/parts.md`):
+- [~] Parts on the job card, and on its bill (ADR-0052, `docs/rules/parts.md`):
       the spare parts markup in Settings; the spare parts, with the history's
       part ordered and received; a part and its shop; the products, taken from
       the shelf; and Parts orders
+  - built: Settings, an owner's page of what their workshop does its own way,
+    with the spare parts markup, and each change of it kept with why
 - [ ] What Office sees, once the shops and parts are built, with an ADR
       first, because it changes ROLE-1 (`docs/MODULES.md`)
 - [ ] Cashbook

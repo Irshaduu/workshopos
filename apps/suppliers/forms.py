@@ -19,6 +19,7 @@ from apps.audit.selectors import earliest_money_date
 from apps.core.forms import (
     OpensOnToday,
     WordsField,
+    asks_as_it_is_typed,
     key_sent,
     names_box,
     opened_with,
@@ -156,22 +157,6 @@ class PaidByField(forms.ChoiceField):
 
     def clean(self, value):
         return super().clean(value) or PaymentMethod.CASH.value
-
-
-def asks_as_it_is_typed(address, *, boxes, line):
-    """What makes a money box ask the server what the boxes come to, 300 ms after the last key, as a
-    list's search does (SHOP-24, SHOP-89, ADR-0016). They send only each other, by their ids, never
-    the words beside them, and a newer ask stops an older one, whichever box it came from. The
-    answer goes in the line under them, by its id. The same figure typed again is asked again (no
-    `changed` here), because the first ask may have failed on a weak network."""
-    return {
-        "hx-get": address,
-        "hx-trigger": "input delay:300ms",
-        "hx-include": ", ".join(f"#{box}" for box in boxes),
-        "hx-target": f"#{line}",
-        "hx-swap": "innerHTML",
-        "hx-sync": "closest form:replace",
-    }
 
 
 class PartForm(forms.Form):

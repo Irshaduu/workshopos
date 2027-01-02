@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.http import Http404
 
-from apps.audit.models import DATE, MONEY, Change, RowFigure
+from apps.audit.models import DATE, MONEY, NUMBER, Change, RowFigure
 from apps.core.money import ONE_PAISA
 from apps.core.text import tidy_spaces
 
@@ -31,8 +31,9 @@ def keep_change(workshop, branch, by, *, key, what, record_key, label, before, a
     `key` is the change's own key, made when its box opened, like every new record's
     (CONTRIBUTING.md), so a caller asks kept_change() first and a double tap keeps one change.
     `before` and `after` hold each figure by its name, in the order to show them: an amount as a
-    Decimal, a day as a date, or None for no figure, like a method with no payment. A figure of one
-    row of the record, like a purchase's line, has a RowFigure for its name.
+    Decimal, a day as a date, a setting's number as an int, or None for no figure, like a method
+    with no payment. A figure of one row of the record, like a purchase's line, has a RowFigure for
+    its name.
     """
     if not transaction.get_connection().in_atomic_block:
         raise RuntimeError("A change is kept in the transaction of what it changed (CHANGE-3).")
@@ -95,14 +96,18 @@ def _kind_of(value):
         return MONEY
     if isinstance(value, datetime.date) and not isinstance(value, datetime.datetime):
         return DATE
-    raise TypeError(f"A change keeps amounts, days and quantities, not {value!r}.")
+    if isinstance(value, int) and not isinstance(value, bool):
+        return NUMBER
+    raise TypeError(f"A change keeps amounts, days, quantities and numbers, not {value!r}.")
 
 
 def _as_saved(value):
-    """An amount with its paise, like 40000.00, a quantity with its two decimals, and a day as
-    2026-11-18; None as none."""
+    """An amount with its paise, like 40000.00, a quantity with its two decimals, a day as
+    2026-11-18, and a setting's number as it was typed, like 40; None as none."""
     if value is None:
         return None
     if isinstance(value, Decimal):
         return str(value.quantize(ONE_PAISA))
+    if isinstance(value, int):
+        return str(value)
     return value.isoformat()

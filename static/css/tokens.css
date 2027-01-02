@@ -250,6 +250,9 @@
     --device-tile-size: 2rem;
     --device-about-min-width: 12rem;
     --logins-max-width: 45rem;
+    /* Settings: its one card, and a box for a short figure in it */
+    --settings-max-width: 34rem;
+    --settings-box-width: 10rem;
     /* The job card (v1): its head's Bill, lower than the head (JOB-58), and the room to keep
        clear under the pinned head, a section's tile, the colour swatch, a status box and the
        main button. The colour choices' box, a choice's patch, and the stripes of no colour.

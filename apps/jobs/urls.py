@@ -1,6 +1,13 @@
 from django.urls import path
 
-from apps.jobs import follow_up_views, known_plate_views, names_views, price_views, views
+from apps.jobs import (
+    follow_up_views,
+    known_plate_views,
+    names_views,
+    price_views,
+    settings_views,
+    views,
+)
 
 app_name = "jobs"
 
@@ -49,5 +56,12 @@ urlpatterns = [
         "job-cards/<uuid:key>/add-inspection/",
         follow_up_views.job_card_add_inspection,
         name="add_inspection",
+    ),
+    path("settings/", settings_views.workshop_settings, name="workshop_settings"),
+    path("settings/markup/", settings_views.markup_line, name="markup_line"),
+    path(
+        "settings/<uuid:key>/",
+        settings_views.workshop_settings_save,
+        name="workshop_settings_save",
     ),
 ]

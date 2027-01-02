@@ -72,9 +72,9 @@ workshopos/
 An app is created with its first real code: a model, a page or a shared
 tool (ADR-0021). No empty apps.
 
-An owner's page about the workshop itself, like the Workshop profile, lives in
-the app that uses what it saves. `workshops` holds no page: every page needs
-`accounts`, a floor above it (ADR-0040).
+An owner's page about the workshop itself, like the Workshop profile and
+Settings, lives in the app that uses what it saves. `workshops` holds no page:
+every page needs `accounts`, a floor above it (ADR-0040).
 
 ## Layers: who may import whom
 
@@ -147,7 +147,8 @@ jobs/
   Known plate and Follow-up in files of their own, like `follow_up_services.py`, what its
   pages share in `card_pages.py`, the forms of a job card's page, as one set, in
   `card_forms.py`, what its jobs come to in `card_total.py`, and what the page asks as its
-  prices are typed in `price_views.py`.
+  prices are typed in `price_views.py`; and the page Settings in files of its own, like
+  `settings_services.py`, with what the markup makes of a price in `markup.py`.
 - **No business logic in signals.** Every change happens through an explicit
   service call.
 - **No CSS or JS inside templates.** It lives in static files, which allows a
@@ -298,7 +299,8 @@ How each workshop's data stays its own: ADR-0023.
 - **Per-workshop settings** (ADR-0024): each lives beside the rule that
   uses it, in its app's settings model, one row per workshop. No saved row
   means the default in the code. A setting acts at the moment of an
-  action, never on saved records.
+  action, never on saved records. Only an owner changes one, on the page
+  Settings, and each change is kept with why (CHANGE-18).
 
 ---
 

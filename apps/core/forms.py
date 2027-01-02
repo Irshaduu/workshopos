@@ -6,7 +6,7 @@ for a form whose money day has the chip that says Today. old_form_words() says w
 not save, opened_with() reads what a box held when its page opened, refuse() shows why a service
 refused, beside the box it is about, and point_at_the_problem() gives the first wrong box the
 keyboard, or point_at_the_question() the question. NamesBox is a box that offers names under it
-as a person types.
+as a person types, and asks_as_it_is_typed() makes one for a figure ask the server what it comes to.
 """
 
 import uuid
@@ -228,6 +228,24 @@ def searches_as_it_is_typed(page, part, progress):
         "hx-swap": "innerHTML",
         "hx-sync": "this:replace",
         "hx-indicator": f"#{progress}",
+    }
+
+
+def asks_as_it_is_typed(address, *, boxes, line):
+    """What makes a box for a figure ask the server what it comes to, alone or with the other
+    `boxes` beside it, 300 ms after the last key, as a list's search does (ADR-0016): like a part's
+    sum (SHOP-24), what is left to pay (SHOP-89), or what a markup does (PART-32). They send only
+    each other, by their ids, never the words beside them, and a newer ask stops an older one,
+    whichever box it came from. The answer goes in the line under them, by its id. The same figure
+    typed again is asked again (no `changed` here), because the first ask may have failed on a weak
+    network."""
+    return {
+        "hx-get": address,
+        "hx-trigger": "input delay:300ms",
+        "hx-include": ", ".join(f"#{box}" for box in boxes),
+        "hx-target": f"#{line}",
+        "hx-swap": "innerHTML",
+        "hx-sync": "closest form:replace",
     }
 
 
