@@ -68,10 +68,18 @@ jobs:
       - name: JavaScript unit tests (ADR-0020)
         run: node --test "tests/js/*.test.js"
 
-  browser-tests:
-    name: Browser tests
+  # The browser tests, each engine in a job of its own, side by side (ADR-0033, ADR-0035). In one job
+  # they took 1,077 seconds on 2027-01-02, one engine after the other, and each module brings more.
+  browser-engine:
+    name: Browser tests in ${{ matrix.engine }}
+    strategy:
+      # A red engine never stops the other one, so one run shows every fault.
+      fail-fast: false
+      matrix:
+        # Chrome's engine and Safari's.
+        engine: [chromium, webkit]
     # Named, not ubuntu-latest: Playwright supports this Ubuntu, and ubuntu-latest can move
-    # to one it does not support yet, while main requires this job (ADR-0033). Its PostgreSQL
+    # to one it does not support yet, while main requires these tests (ADR-0033). Its PostgreSQL
     # comes with it too.
     runs-on: ubuntu-26.04
     # Loose on purpose, only to stop a job that hangs: a slow mirror can make the download
@@ -97,26 +105,42 @@ jobs:
         run: uv sync --locked
       # No cache: Playwright's docs say restoring one takes about as long as downloading,
       # and that the system packages are not cacheable (ADR-0035).
-      - name: Chrome's and Safari's engines, with the system packages they need
-        run: uv run playwright install --with-deps --only-shell chromium webkit
+      - name: The engine, with the system packages it needs
+        run: uv run playwright install --with-deps --only-shell ${{ matrix.engine }}
       # Pango, for the PDFs, which Share fetches on the iPhone (ADR-0039).
       - name: Pango, for the PDFs
         run: sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
-      - name: Browser tests in both engines (ADR-0033)
+      - name: Browser tests in this engine (ADR-0033)
         # About 3 times the step's slowest run when last checked, so a slow suite fails
-        # loudly (ADR-0035). Checked on 2026-12-31: the last four runs took 439 to 748 seconds
-        # for nearly the same tests, as the machine was, and 19 more came in each engine that
-        # day, so 15 minutes was too near.
+        # loudly (ADR-0035). Set on 2026-12-31 for both engines in one job. One engine alone
+        # needs less: check it again at the end of the phase, from its own runs.
         timeout-minutes: 35
-        run: uv run pytest tests/e2e --browser chromium --browser webkit --tracing retain-on-failure
+        run: uv run pytest tests/e2e --browser ${{ matrix.engine }} --tracing retain-on-failure
       # Fake data only, so a trace is safe in public.
       - name: Keep the traces of the tests that failed
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-test-traces
+          name: browser-test-traces-${{ matrix.engine }}
           path: test-results/
           retention-days: 7
+
+  browser-tests:
+    # The check that main requires, under the name it always had, so a split or a new engine
+    # never changes the rules of main. It passes only when every engine's job passed.
+    name: Browser tests
+    needs: browser-engine
+    # Also when one failed or was stopped: GitHub counts a skipped job as passed, and main would
+    # then take the change.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every engine passed
+        env:
+          RESULT: ${{ needs.browser-engine.result }}
+        run: |
+          echo "The engines together: $RESULT"
+          [ "$RESULT" = "success" ]
 
   audit:
     name: Dependency audit

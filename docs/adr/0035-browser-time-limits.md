@@ -2,6 +2,7 @@
 
 **Status:** Accepted (2026-12-08). Both limits have grown since: the test step's by its own rule
 of about 3 times the slowest run, and the job's with it. The workflow file holds the numbers.
+Since 2027-01-02 each engine has a job of its own, so both limits are for one engine.
 
 ## Context
 
